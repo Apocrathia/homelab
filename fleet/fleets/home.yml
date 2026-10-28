@@ -70,6 +70,13 @@ software:
       self_service: true
     - slug: spotify/darwin
       self_service: true
+    # Steam's FMA manifest pins a content-addressed installer URL
+    # (appdmg_osx.zip.<sha256>); Fleet's filepath.Ext parse of that
+    # filename overflows software_installers.extension VARCHAR(32) and
+    # fails the live apply (dry-run passes). Drop this slug if the
+    # scheduled apply fails on it again.
+    - slug: steam/darwin
+      self_service: true
     - slug: tailscale-app/darwin
       self_service: true
     - slug: vlc/darwin
