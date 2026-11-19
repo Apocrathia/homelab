@@ -7,6 +7,8 @@ metadata:
 resources:
   - secret.yaml
   - modelconfig.yaml
+  - summary-modelconfig.yaml
   - remotemcpserver.yaml
   - agenttemplate.yaml
   - agent.yaml
+  - summary-agent.yaml
