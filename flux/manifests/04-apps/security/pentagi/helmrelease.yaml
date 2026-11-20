@@ -48,15 +48,27 @@ spec:
                 name: pentagi-secrets
                 key: cookie-signing-salt
                 optional: true
-          # LLM provider keys are env-only in PentAGI (no web-UI credential
-          # editing); the app boots with zero providers and flows fail until
-          # at least one is set. Optional keys: wire only what you use.
+          # LLM: the openai provider slot points at the in-cluster LiteLLM
+          # gateway (operator decision; upstream's own docs describe this
+          # LiteLLM-proxy setup for their custom-provider flow, and the
+          # provider code notes "passthrough mode in LiteLLM"). The bundled
+          # OpenAI model catalog is served to the UI regardless of the
+          # backend URL - only names LiteLLM has deployments or aliases for
+          # actually work; see the README's model list. Keys are env-only in
+          # PentAGI (no web-UI credential editing); the app boots with zero
+          # providers and flows fail until one is set.
+          - name: OPEN_AI_SERVER_URL
+            value: http://litellm.litellm.svc.cluster.local:4000/v1
+          # LiteLLM master key (field being added to the 1Password item);
+          # optional so the pod still boots if the field is not there yet.
           - name: OPEN_AI_KEY
             valueFrom:
               secretKeyRef:
                 name: pentagi-secrets
-                key: openai-key
+                key: litellm-key
                 optional: true
+          # Direct Anthropic fallback: leave unset to route everything
+          # through LiteLLM instead.
           - name: ANTHROPIC_API_KEY
             valueFrom:
               secretKeyRef:
@@ -69,12 +81,12 @@ spec:
                 name: pentagi-secrets
                 key: gemini-api-key
                 optional: true
-          # Agent sandboxes: the privileged dockerd from dind.yaml. The app
-          # Fatals without a reachable daemon, and worker containers stay
-          # inside that daemon (docker named-volume workspaces, the
-          # documented remote-socket path).
+          # Agent sandboxes: the rootless podman daemon from podman.yaml
+          # (Docker-compat API). The app Fatals without a reachable daemon,
+          # and worker containers stay inside that daemon (podman named
+          # volumes, the documented remote-socket path).
           - name: DOCKER_HOST
-            value: tcp://pentagi-dind.pentagi.svc.cluster.local:2375
+            value: tcp://pentagi-podman.pentagi.svc.cluster.local:2375
           # Public URL behind the Authentik proxy; used for OAuth callbacks
           # and generated links.
           - name: PUBLIC_URL
@@ -192,8 +204,8 @@ spec:
       group: security
       path: /api/v1/info
 
-    # Kopia snapshots of the durable app volume; the dind image cache
-    # (dind.yaml PVC) is deliberately excluded, it re-pulls.
+    # Kopia snapshots of the durable app volume; the podman image cache
+    # (podman.yaml PVC) is deliberately excluded, it re-pulls.
     backup:
       enabled: true
       volumes:
