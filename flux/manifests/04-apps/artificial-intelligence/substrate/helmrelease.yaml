@@ -75,6 +75,13 @@ spec:
     # Cluster-wide snapshot URI (atelet writes, actors restore). gs:// URIs are
     # the S3-backend convention. Per-template prefixes (kagent, agent-*) ride
     # on the kagent-side Harnesses.
+    atenetRouter:
+      # Frontend network authorization: agentgateway denies any mTLS client
+      # whose SPIFFE ID is not listed (the chart default is an empty list,
+      # which denies everything). The kagent controller is the ingress client.
+      ingressAllowedSPIFFEIDs:
+        - spiffe://cluster.local/ns/kagent/sa/kagent-controller
+
     ateApi:
       snapshotLocation: "gs://ate-snapshots/"
       # The kagent controller's mTLS SPIFFE identity must be an owner or every
