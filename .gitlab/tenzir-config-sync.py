@@ -31,6 +31,9 @@ def request(method, path, body=None):
         method=method,
     )
     try:
+        # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected
+        # Audited: the URL is the API constant plus platform-returned IDs;
+        # no user input controls the scheme or path.
         with urllib.request.urlopen(req, timeout=60) as resp:
             text = resp.read().decode()
             return json.loads(text) if text else {}
