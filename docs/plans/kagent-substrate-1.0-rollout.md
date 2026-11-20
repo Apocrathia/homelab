@@ -1,8 +1,8 @@
 ---
 title: "kagent + substrate 1.0 rollout runbook"
-status: active
+status: done
 found_at: 2026-11-19
-updated_at: 2026-11-19
+updated_at: 2026-11-20
 area: agents
 ---
 
@@ -80,8 +80,15 @@ planes restarted, 1Password items created, and the MCPServer CRD annotated
 1Password items; the annotation only protects the 14 in-cluster MCP
 servers from a fleet bounce.
 
-- [ ] 1. **Merge and let Flux run.** Expect this state — it is the plan,
+- [x] 1. **Merge and let Flux run.** Expect this state — it is the plan,
      not a broken deploy:
+
+     **Actual (2026-11-20):** merged ~13:47Z and executed by the operator —
+     but not as a quiet fail-loop. The CRD swap, old-fleet teardown, and
+     Step-2 unblock ran; `apps-ai` was suspended (~14:30Z) to stop the churn.
+     The kagent upgrade then raced the substrate rollout instead of waiting
+     it out: every attempt timed out and remediation rolled back
+     (14:42–17:01Z). See Outcome.
 
   - `kagent-crds` upgrade succeeds: helm creates the 8 `api.kagent.dev`
     CRDs and prunes the old release manifest. The 8 `kagent.dev` CRDs are
@@ -93,8 +100,9 @@ servers from a fleet bounce.
     git-tracked v1alpha2 CRs may land first (apps-ai prunes on its 10m
     interval); do not rely on it. CRD deletion waits for all custom
     resources to clear — it does NOT bypass CR finalizers — so a
-    finalizer-stuck object (e.g. `AgentHarness/openclaw`, broken for 115d —
-    see `docs/issues/substrate-kagent-version-skew.md`) keeps its CRD in
+    finalizer-stuck object (e.g. `AgentHarness/openclaw`, broken for 115d;
+    the version-skew issue that tracked it was superseded by this upgrade
+    and delete-on-ship'd — git history is the archive) keeps its CRD in
     Terminating. Strip the finalizer and the CRD completes:
 
     ```bash
@@ -130,7 +138,7 @@ knowledge,media,search}` namespaces to terminate during convergence
     old substrate 0.0.6 server — agents stay down until step 2 unblocks
     substrate.
 
-- [ ] 2. **Unblock substrate-crds (the one required intervention):**
+- [x] 2. **Unblock substrate-crds (the one required intervention):**
 
   ```bash
   # The v1alpha1 object pinning v1alpha1 into storedVersions. Flux pruning
@@ -160,11 +168,22 @@ knowledge,media,search}` namespaces to terminate during convergence
   `actortemplates.ate.dev` (dropped from the chart — the kagent 0.10.x
   integration that created ActorTemplates is gone with this migration).
 
-- [ ] 3. **Converge.** `substrate-podcert` and `substrate-atelet`
+  **Actual (2026-11-20):** ran as written by the operator right after
+  merge — the one prediction that held exactly (substrate-crds Ready at
+  1.0.1, storedVersions `["v1"]`).
+
+- [x] 3. **Converge.** `substrate-podcert` and `substrate-atelet`
      reconcile (both gated by `substrate-crds` and `ate-cache`), then
      `substrate` (depends on all of them); the `substrate-postgres` CNPG
      cluster is applied by kustomize and converges alongside. Then kagent
      harness compiles succeed and the fleet returns.
+
+  **Actual (2026-11-20):** the removed-API fail-loop matched (helm
+  retried every 15m, 12:24→14:33Z), but convergence took the incident
+  path: substrate needed ~2h15m to come up, every rollback after the
+  first 1.0.1 controller start crashed on the migrated postgres schema,
+  and the substrate v109 upgrade pruned the atelet DaemonSet. Helm
+  converged at 17:01:03Z (v390). See Outcome.
 
   Expect first-install retries on `substrate`: the CNPG Cluster is a plain
   CR, not a HelmRelease, so `substrate` cannot dependsOn it (same posture
@@ -204,7 +223,13 @@ knowledge,media,search}` namespaces to terminate during convergence
   kubectl delete crd agents.kagent.dev modelconfigs.kagent.dev remotemcpservers.kagent.dev
   ```
 
-- [ ] 4. **Verify.**
+- [x] 4. **Verify.**
+
+  **Actual (2026-11-20):** verified live at ~22:10Z — 16/16 Agents Ready
+  (all conditions True), `apps-ai` resumed and Ready, substrate control
+  plane healthy. First convergence (17:01Z) was helm-green but
+  fleet-down: authz, the missing GoldenEgressPolicy gate, and two agent
+  configs still blocked the fleet. See Outcome.
 
   ```bash
   kubectl get helmrelease -n ate-system substrate-crds substrate substrate-atelet
@@ -232,7 +257,11 @@ knowledge,media,search}` namespaces to terminate during convergence
   that should route to git-agent) to prove the consolidated subAgent
   bindings compile.
 
-- [ ] 5. **Clean up dropped CRDs.**
+- [x] 5. **Clean up dropped CRDs.**
+
+  **Actual (2026-11-20):** executed by the operator during convergence;
+  end state confirmed by the live verify (fleet 16/16 Ready, substrate
+  control plane healthy).
 
   ```bash
   # Expected end state: 8 api.kagent.dev CRDs, mcpservers.kagent.dev,
@@ -281,3 +310,60 @@ knowledge,media,search}` namespaces to terminate during convergence
   git-managed, so Flux re-applies them until the MR lands. The teardown
   belongs to the merge-time CRD swap, not to a pre-merge maintenance
   window.
+
+## Outcome
+
+Closed out 2026-11-20: converged and verified live (~22:10Z, read-only) —
+16/16 Agents Ready with all conditions True, `apps-ai` resumed and Ready,
+substrate control plane healthy. The rollout is complete, but it did not
+run the written sequence. Four findings the runbook did not anticipate
+(full timeline and evidence: the incident report,
+`.scratch/ledger-clearout/incident-kagent-101-rollback-trap.md`):
+
+1. **Upgrade race (missing dependsOn).** The kagent HelmRelease ordered
+   only against `kagent-crds`/`kmcp-crds`, never `substrate`. The 1.0.1
+   controller hard-exits ~10s after start when it cannot dial
+   `api.ate-system.svc:443`, so every upgrade that raced the substrate
+   rollout failed helm's 5m `Deployment … InProgress` wait and
+   remediation rolled back — the loop ran 14:42–17:01Z, until the
+   api-server had ready endpoints (v390 deployed 17:01:03Z).
+2. **Schema-migrations one-way door.** The first 1.0.1 controller run
+   (15:39:54Z) created `kagent.schema_migrations` (sql-migrate), which
+   shadows `public.schema_migrations` (golang-migrate, 0.10.4) through
+   the shared `kagent` role's search_path. Any fresh 0.10.4 pod dies
+   with `column 'version' does not exist … schema_migrations`, so helm
+   rollback to 0.10.4 is unrecoverable after that point: the only way
+   back is a CNPG restore from the last pre-migration backup
+   (`kagent-postgres-backup-20261120050000`). Lesson: suspend upgrade
+   remediation before major kagent upgrades so a racing controller
+   cannot walk through the door.
+3. **atelet name-collision prune.** The substrate 0.0.6→1.0.1 upgrade
+   (v109, 16:52:11Z) pruned the `atelet` DaemonSet, SA, ClusterRole,
+   Role, and RoleBinding from its stored old manifest — the same names
+   the split-out `substrate-atelet` release had just created — taking
+   the worker fleet down silently while `substrate-atelet` kept
+   reporting in-sync (helm-controller never re-diffs live objects). The
+   operator restored the DaemonSet ~17:11Z. One-time collision: the
+   1.0.1 manifest no longer contains those objects.
+4. **Live-fixed substrate values.** Two values git did not carry:
+   `ateApi.authorization.bootstrapOwners` lacked the kagent
+   controller's SPIFFE principal (every `actor_template` RPC came back
+   PermissionDenied), and the `GoldenEgressPolicy` preview gate was off
+   (`CreateActorTemplate` rejected with
+   `actor_template.golden_egress_policy: Forbidden`). The operator
+   applied both live as substrate v110 (17:02:19Z) and v111 (17:20:39Z).
+
+Where the fixes live now:
+
+- The live-fix values — `GoldenEgressPolicy` on both `substrate` and
+  `substrate-atelet`, the `bootstrapOwners` principal, plus the worker
+  labels/resources and NetworkPolicy carve-outs the fleet needed —
+  landed via the operator's direct push `5afa2dac2` ("fix(ai): converge
+  git with the live 1.0.1 rollout"). MR !6137 carried the same substrate
+  values and is redundant now (still open).
+- The prevention — `dependsOn` the substrate release on the kagent
+  HelmRelease — rides open MR !6143.
+
+Delete-on-ship: this plan stays in place until !6143 merges (the
+prevention it must record is still pending), then deletes per the ledger
+convention — git history is the archive.
