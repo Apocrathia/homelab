@@ -35,7 +35,7 @@ module the task needs:
 
 Reference docs for this stack, vendored from
 [github.com/tenzir/skills](https://github.com/tenzir/skills) @
-`a47ab4c6bd0518bf132be3751d95ae7e61468c29` (2026-10-16), Apache-2.0:
+`568c838d6d32bfc734e0dd09967768f7eb54be9f` (2026-11-20), Apache-2.0:
 
 | Skill                                                  | Covers                                                           |
 | ------------------------------------------------------ | ---------------------------------------------------------------- |

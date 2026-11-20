@@ -12,7 +12,7 @@ section: "Docs"
 Reads events from a Microsoft Graph collection.
 
 ```tql
-from_microsoft_graph resource:string, auth=record, [delta=bool, poll_interval=duration, version=string, odata=record, tls=bool|record]
+from_microsoft_graph resource:string, auth=record, [delta=bool, poll_interval=duration, version=string, odata=record, tls=bool|record, pushdown=bool]
 ```
 
 ## Description
@@ -91,6 +91,20 @@ The Microsoft Graph API version to use for the initial request. Supported values
 
 TLS options for Microsoft Graph requests. Use a record to configure options such as `cacert` when a local proxy or custom trust store intercepts HTTPS traffic.
 
+The options also apply to token requests to the OAuth authority, except for `certfile` and `keyfile`: only Microsoft Graph receives the client certificate.
+
+### `pushdown = bool (optional)`
+
+Whether Microsoft Graph takes over the operators that follow the operator. With `pushdown=false`, they stay in the pipeline and run with TQL semantics. See [Optimizations](from_microsoft_graph.md#optimizations).
+
+Defaults to `true`.
+
+## Optimizations
+
+The operator hands Microsoft Graph the operators that follow it as OData query parameters, and those operators then run with Graph’s semantics: a [`where`](where.md) becomes a `$filter` for the resources and properties for which Graph documents `$filter` support, a [`select`](select.md) becomes a `$select`, and a [`head`](head.md) stops paging. Graph compares many directory strings without regard to case, so `displayName == "alice"` also matches `Alice`. Use `pushdown=false` to keep every operator in the pipeline.
+
+Our [Microsoft Graph optimization reference](../optimizations/microsoft-graph.md) lists the resources and properties, how operators spell in OData, and what stays in Tenzir.
+
 ## Examples
 
 ### Read Microsoft Entra sign-in logs
@@ -156,5 +170,5 @@ from_microsoft_graph "users",
 
 ## See Also
 
-* [`from_http`](https://tenzir.com/docs/reference/operators/from_http.md)
-* [Microsoft Graph](../../integrations/microsoft/graph.md)
+* [`from_http`](from_http.md)
+* [Graph](https://tenzir.com/product/integrations/microsoft/graph)

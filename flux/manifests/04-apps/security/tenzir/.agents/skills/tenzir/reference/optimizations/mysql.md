@@ -7,114 +7,145 @@ section: "Docs"
 
 # MySQL
 
-> When frommysql reads a table, it lets MySQL filter the rows, pick the columns, stop after enough rows, and compute summaries, so that MySQL sends only what the pipeline needs instead of the whole table. This page describes when that happens, which filters MySQL evaluates, and why the others stay in Tenzir. The optimizations overview explains how Tenzir optimizes pipelines in general and compares the databases.
+> When frommysql reads a table, MySQL takes over the operators that follow it, so that it sends only what the pipeline keeps instead of the whole table. Those operators leave the pipeline and run in MySQL, with MySQL’s semantics, and the rest of the pipeline runs in Tenzir. This page describes which operators MySQL takes over, which functions it computes, and how its results can differ from Tenzir’s. Our optimizations overview compares the targets and describes the rules that all sources share.
 
-When [`from_mysql`](https://tenzir.com/docs/reference/operators/from_mysql.md) reads a table, it lets MySQL filter the rows, pick the columns, stop after enough rows, and compute summaries, so that MySQL sends only what the pipeline needs instead of the whole table. This page describes when that happens, which filters MySQL evaluates, and why the others stay in Tenzir. The [optimizations overview](../optimizations.md) explains how Tenzir optimizes pipelines in general and compares the databases.
+When [`from_mysql`](../operators/from_mysql.md) reads a table, MySQL takes over the operators that follow it, so that it sends only what the pipeline keeps instead of the whole table. Those operators leave the pipeline and run in MySQL, with MySQL’s semantics, and the rest of the pipeline runs in Tenzir. This page describes which operators MySQL takes over, which functions it computes, and how its results can differ from Tenzir’s. Our [optimizations overview](../optimizations.md) compares the targets and describes the rules that all sources share.
 
 ## When it applies
 
-The operator reads in one of these modes, and only table mode optimizes:
+The operator reads in one of these modes:
 
-* **Table mode** reads a table that you name with `table`, as in `from_mysql table="alerts"`. The operator writes the query itself and adds the work of the operators that follow it. The rest of this page describes this mode.
-* **SQL mode** sends the query that you write with `sql` exactly as written, and Tenzir applies the rest of the pipeline to its result. To have MySQL filter, write the filter into your query.
-* **Live mode**, with `live=true`, polls a table for new rows. Every poll carries the filters and the columns of table mode, but neither the limit, since the limit counts rows across polls, nor a summary, since the input of a live read never ends.
+* **Table mode** reads a table that you name with `table`, as in `from_mysql table="alerts"`. The operator writes the query itself, and MySQL takes over the operators that follow it. The rest of this page describes this mode.
+* **SQL mode** sends the query that you write with `sql` exactly as written, and the rest of the pipeline runs in Tenzir. So does **show mode** with `show`. Use SQL mode for what the operators cannot express, such as joins or casts.
+* **Live mode**, with `live=true`, polls a table for new rows. Every poll carries the [`where`](../operators/where.md) operators that directly follow the operator. All other operators run in Tenzir, since a [`head`](../operators/head.md) counts events across polls and a live read never ends.
 
-## How the query changes
+With `pushdown=false`, every operator runs in Tenzir with TQL semantics. The operator still reads only the columns that the pipeline uses.
 
-The operator turns the operators that follow it into parts of its `SELECT`:
+## Operators that MySQL takes over
 
-* [`where`](https://tenzir.com/docs/reference/operators/where.md) becomes a `WHERE` clause, as far as MySQL evaluates the filter exactly like Tenzir.
-* [`select`](https://tenzir.com/docs/reference/operators/select.md) narrows the selected columns to those that the pipeline reads.
-* [`head`](https://tenzir.com/docs/reference/operators/head.md) becomes a `LIMIT`, if every filter before it went into the query.
+MySQL takes over the [longest run of operators](../optimizations.md#the-run-of-operators-after-the-source) directly after the source that it can spell:
 
-For example, the pipeline
+* [`where`](../operators/where.md), as the [filters and functions](mysql.md#filters-and-functions) section describes.
+* [`select`](../operators/select.md) of top-level fields, including renames, such as `select ip=src_ip, ts`.
+* [`drop`](../operators/drop.md) after a [`select`](../operators/select.md) or a [`summarize`](../operators/summarize.md) that MySQL took over, which names the fields that remain. MySQL has no way to select every column but some, so a [`drop`](../operators/drop.md) of table columns runs in Tenzir.
+* [`summarize`](../operators/summarize.md) with group keys and the functions that the [summaries](mysql.md#summaries) section lists. The summary may follow [`select`](../operators/select.md), [`drop`](../operators/drop.md), and assignments, as [Aggregations in the source](../optimizations.md#aggregations-in-the-source) describes.
+* [`sort`](../operators/sort.md) by fields.
+* [`head`](../operators/head.md), and [`top`](../operators/top.md) or [`rare`](../operators/rare.md) followed by [`head`](../operators/head.md).
 
-```tql
-from_mysql table="alerts", host="db.example.com", database="soc"
-where severity >= 3 and rule.starts_with("ET ")
-select id, message
-head 100
-```
-
-sends a query equivalent to
-
-```sql
-SELECT `id`, `message`, `severity`, `rule`
-FROM `alerts`
-WHERE `severity` >= 3
-  AND LEFT(CAST(`rule` AS BINARY), LENGTH(_binary'ET ')) = _binary'ET '
-LIMIT 100
-```
-
-The [text comparisons](mysql.md#text-comparisons) section explains the `CAST`. The [`where`](https://tenzir.com/docs/reference/operators/where.md), [`select`](https://tenzir.com/docs/reference/operators/select.md), and [`head`](https://tenzir.com/docs/reference/operators/head.md) operators still run in Tenzir on the rows that MySQL returns, so the result is the same whether MySQL evaluated a filter or not. The exception is a pipeline in which MySQL computes a summary, as [Aggregations](mysql.md#aggregations) describes.
-
-## Aggregations
-
-When a [`summarize`](https://tenzir.com/docs/reference/operators/summarize.md) follows the operator, after the filters that went into the query, MySQL computes the summary with `GROUP BY` and returns one row per group instead of every matching row. This also applies to [`top`](https://tenzir.com/docs/reference/operators/top.md) and [`rare`](https://tenzir.com/docs/reference/operators/rare.md), which count with `summarize`. For example, the pipeline
+For example, MySQL runs every step of
 
 ```tql
 from_mysql table="alerts", host="db.example.com", database="soc"
 where severity >= 3
-summarize rule, alerts=count(), last.id=max(id)
-where alerts >= 10
+summarize src_ip, events=count()
+where events >= 10
+sort -events
+head 20
 ```
 
-sends a query equivalent to
+and returns at most 20 groups. The operator nests derived tables where SQL’s clause order requires it, and keeps the order of a [`sort`](../operators/sort.md) across them.
 
-```sql
-SELECT ANY_VALUE(`rule`), CAST(COUNT(*) AS SIGNED), MAX(`id`)
-FROM `alerts`
-WHERE `severity` >= 3
-GROUP BY CAST(`rule` AS BINARY)
+## Summaries
+
+MySQL computes these aggregation functions of a [`summarize`](../operators/summarize.md):
+
+| TQL                   | MySQL                           | Notes                                                         |
+| --------------------- | ------------------------------- | ------------------------------------------------------------- |
+| `count()`             | `COUNT(*)`                      |                                                               |
+| `count(x)`            | `COUNT(x)`                      |                                                               |
+| `min(x)`              | `MIN(x)`                        |                                                               |
+| `max(x)`              | `MAX(x)`                        |                                                               |
+| `count_if(x, v => p)` | `COUNT(CASE WHEN p THEN x END)` | Skips `NULL` values                                           |
+| `count_distinct(x)`   | `COUNT(DISTINCT x)`             |                                                               |
+| `sum(x)`              | `SUM(x)`                        | Sums integers as a `DECIMAL`, which still arrives as an `int` |
+| `mean(x)`             | `AVG(x)`                        |                                                               |
+| `stddev(x)`           | `STDDEV_POP(x)`                 |                                                               |
+| `variance(x)`         | `VAR_POP(x)`                    |                                                               |
+
+MySQL has no booleans, so `all(x)` and `any(x)` run in Tenzir.
+
+Group keys and aggregate arguments can be computed values, such as `level` in
+
+```tql
+level = severity * 2
+summarize src_ip, worst=max(level)
 ```
 
-Tenzir then arranges the result columns into the fields of the summary, such as `last.id`. MySQL takes over the [`where`](https://tenzir.com/docs/reference/operators/where.md) before the summary together with the summary itself, and returns only the group keys and the aggregates. In the example, the `severity` column never reaches Tenzir. The [`where`](https://tenzir.com/docs/reference/operators/where.md) after the summary runs in Tenzir. MySQL computes these parts of a summary:
+MySQL computes an assignment that the summary reads with its own semantics, including calls of the functions that the [filters and functions](mysql.md#filters-and-functions) section lists. An assignment that the summary doesn’t read must be infallible, as the rules for [computed keys and arguments](../optimizations.md#computed-keys-and-arguments) explain.
 
-The summary may also follow [`select`](https://tenzir.com/docs/reference/operators/select.md), [`drop`](https://tenzir.com/docs/reference/operators/drop.md), [`set`](https://tenzir.com/docs/reference/operators/set.md), and assignments that keep or copy the fields that it reads, as [Aggregations in the source](../optimizations.md#aggregations-in-the-source) describes. MySQL then reads the original columns, and the result keeps the new names. For example, `select ip=src_ip` followed by `summarize ip, n=count()` groups by the `src_ip` column and returns the field `ip`. A computed value for a field that the summary reads, such as `level = severity * 2` before `max(level)`, keeps the summary in Tenzir.
+A time bucket, such as `hour = floor(ts, 1h)` before a `summarize hour, events=count()`, runs in MySQL for these widths:
 
-* Group keys on integer columns, and on text columns that compare by their bytes as the [text comparisons](mysql.md#text-comparisons) section describes. A text key groups by its bytes, like Tenzir, so `a`, `A`, and `a `form three groups, which a collation such as `utf8mb4_0900_ai_ci` would merge into one.
-* `count()`, and `count(x)` on such columns and on `DOUBLE` columns, cast to `SIGNED`, which Tenzir reads as `int` like the result of `count`.
-* `min(x)` and `max(x)` on integer columns.
+| Width                                  | MySQL                                                                                                 |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Whole seconds, such as `1h`            | Runs as flooring of the microseconds since the epoch, which arrive as a time                          |
+| Fractions of a second, such as `250ms` | Runs as flooring of the microseconds since the epoch, which arrive as a time. Whole microseconds only |
+| Multiples of a week or a month         | Runs in Tenzir, since TQL aligns them to the calendar                                                 |
 
-Like Tenzir, MySQL returns one row for an empty table when the summary has no group keys, with `0` for `count()` and `null` for `min` and `max`, and no rows when it has some. The rows arrive in the order in which MySQL returns the groups. Since a table has no defined row order, this is as valid as the first-seen order in which [`summarize`](https://tenzir.com/docs/reference/operators/summarize.md) emits groups. Use [`sort`](https://tenzir.com/docs/reference/operators/sort.md) when you need a particular order.
+The buckets arrive as times, although MySQL returns `DATETIME` and `DATE` values as text otherwise, and read the values as UTC, as comparisons with time literals do.
 
-Everything else runs in Tenzir with the same result. The operator then reads the rows as usual and summarizes them itself, still selecting only the columns that the summary reads:
+## Filters and functions
 
-* A summary with another function, such as `sum`, an option such as `emit`, or a group key or argument that is not a field.
-* A summary after a [`head`](https://tenzir.com/docs/reference/operators/head.md), after a predicate that stays in Tenzir, or behind an operator that computes a field that the summary reads.
-* Group keys on `DOUBLE` columns, since `GROUP BY` considers `-0.0` equal to `0.0`, and extremes of anything but integers, since MySQL compares text under its collation and Tenzir rejects text.
-* Columns that Tenzir reads differently from MySQL, such as `DECIMAL`, `DATETIME`, `ENUM`, and text in a character set other than UTF-8.
+MySQL takes over a [`where`](../operators/where.md) whose predicate consists of:
 
-## Filters that MySQL evaluates
+* Top-level fields.
+* Literals: numbers, strings, booleans, `null`, times with at most microsecond precision, and IP addresses.
+* Comparisons, `in` with a list of literals, arithmetic with `+`, `-`, `*`, and `/`, and the boolean operators `and`, `or`, and `not`.
+* The functions in the following table.
 
-The operator puts a filter into the query only if MySQL evaluates it exactly like Tenzir. These filters qualify:
+| TQL                       | MySQL                                               | Notes                                                 |
+| ------------------------- | --------------------------------------------------- | ----------------------------------------------------- |
+| `x.starts_with(y)`        | `LEFT(x, CHAR_LENGTH(y)) = y`                       | In filters only, since the target has no booleans     |
+| `x.ends_with(y)`          | `RIGHT(x, CHAR_LENGTH(y)) = y`                      | In filters only, since the target has no booleans     |
+| `x.match_regex(y)`        | `REGEXP_LIKE(x, y, 'c')`                            | In filters only, since the target has no booleans     |
+| `x.length_bytes()`        | `LENGTH(x)`                                         |                                                       |
+| `x.length_chars()`        | `CHAR_LENGTH(x)`                                    |                                                       |
+| `x.to_lower()`            | `LOWER(x)`                                          |                                                       |
+| `x.to_upper()`            | `UPPER(x)`                                          |                                                       |
+| `x.capitalize()`          | `CONCAT(UPPER(LEFT(x, 1)), LOWER(SUBSTRING(x, 2)))` |                                                       |
+| `x.trim()`                | `TRIM(x)`                                           |                                                       |
+| `x.trim_start()`          | `LTRIM(x)`                                          |                                                       |
+| `x.trim_end()`            | `RTRIM(x)`                                          |                                                       |
+| `x.replace(y, z)`         | `REPLACE(x, y, z)`                                  |                                                       |
+| `x.is_empty()`            | `CHAR_LENGTH(x) = 0`                                | In filters only, since the target has no booleans     |
+| `x.slice(begin=b, end=e)` | `SUBSTRING(x, b + 1, GREATEST(e - b, 0))`           | With constant `begin` and `end` that are not negative |
+| `x.hash_md5()`            | `MD5(x)`                                            |                                                       |
+| `x.hash_sha1()`           | `SHA1(x)`                                           |                                                       |
+| `x.hash_sha256()`         | `SHA2(x, 256)`                                      |                                                       |
+| `x.abs()`                 | `ABS(x)`                                            |                                                       |
+| `x.ceil()`                | `CAST(CEIL(x) AS SIGNED)`                           |                                                       |
+| `x.floor()`               | `CAST(FLOOR(x) AS SIGNED)`                          |                                                       |
+| `x.round()`               | `CAST(ROUND(x) AS SIGNED)`                          |                                                       |
+| `x.sqrt()`                | `SQRT(x)`                                           |                                                       |
+| `x.exp()`                 | `EXP(x)`                                            |                                                       |
+| `x.log()`, `x.log(base)`  | `LN(x)`, `LOG(base, x)`                             |                                                       |
+| `x.year()`                | `YEAR(x)`                                           |                                                       |
+| `x.month()`               | `MONTH(x)`                                          |                                                       |
+| `x.day()`                 | `DAY(x)`                                            |                                                       |
+| `x.hour()`                | `HOUR(x)`                                           |                                                       |
+| `x.minute()`              | `MINUTE(x)`                                         |                                                       |
+| `x.second()`              | `SECOND(x) + MICROSECOND(x) / 1e6`                  |                                                       |
 
-* Comparisons of a column with a literal of matching kind: numbers against integer and `DOUBLE` columns, and strings against `CHAR`, `VARCHAR`, and `TEXT` columns in the `utf8mb4`, `utf8mb3`, or `ascii` character set.
-* Null checks with `== null` and `!= null`.
-* Membership tests with `in` and a list of such literals.
-* Comparisons between two columns of the same kind.
-* The string functions `starts_with`, `ends_with`, and `length_bytes`, and substring search with `"needle" in haystack`. With `ignore_case=true`, `starts_with` and `ends_with` translate approximately: MySQL lowercases one character at a time, as described in [Results stay the same](../optimizations.md#results-stay-the-same).
-* Expressions that consist of literals only, such as `1024 * 1024`, which are computed ahead of time.
-* The boolean operators `and`, `or`, and `not`.
-* An `ip` literal compared with a text column, which compares as the canonical text of the address.
+MySQL has no durations, so `x.since_epoch()` runs in Tenzir.
 
-## Text comparisons
+The same functions compute group keys and aggregate arguments, except for the predicates that the table marks, since MySQL has no booleans and would return them as integers. The time functions read `DATETIME` and `DATE` values as UTC.
 
-MySQL compares text under the collation of the column, and the default collations ignore case, accents, and sometimes trailing spaces, so that `'alice' = 'Alice'` holds in MySQL but not in TQL. The operator therefore reads text columns as binary strings, such as `CAST(name AS BINARY)`, which compare their bytes, as TQL does. A binary string holds the bytes of the column’s own character set, which is why only UTF-8 columns translate. MySQL cannot use an index on such a column for the comparison, but it still saves transferring the rows that the predicate drops.
+MySQL has no booleans, so a bare `TINYINT` column is no predicate: `where flag` runs in Tenzir, while `where flag == true` compares with `TRUE`, which is 1. Other functions, named arguments such as `ignore_case`, nested fields, subnets, durations, other kinds of literals, strings with a backslash or a NUL byte, arithmetic with a time literal such as `ts - 2024-01-01`, and optional fields such as `x?` run in Tenzir. Whether MySQL reads a backslash as an escape depends on the session’s SQL mode, which is why such strings run in Tenzir.
 
-## Filters that stay in Tenzir
+## MySQL semantics
 
-Everything else runs in Tenzir, with the same result. This includes:
+The operators that MySQL takes over run as MySQL runs them, which can differ from TQL:
 
-* Comparisons on `FLOAT` and `DECIMAL` columns. MySQL sends `FLOAT` values with six significant digits, so Tenzir sees `3.14` where MySQL compares `3.1400001`, and it compares `DECIMAL` values exactly, while Tenzir sees the nearest `double`. The same applies to `DOUBLE` columns with a display precision, such as `DOUBLE(10,2)`.
-* Columns that arrive as strings although MySQL compares their values, such as `DATE`, `DATETIME`, `TIMESTAMP`, `JSON`, `ENUM`, and `SET` columns, and `BIT`, `YEAR`, and binary string columns (see [Types](../operators/from_mysql.md#types)).
-* Text columns in other character sets, such as `latin1`.
-* Invisible columns, which `SELECT *` leaves out, so that Tenzir never sees them.
-* Arithmetic. MySQL divides integers as `DECIMAL`, and it aborts the query when a `BIGINT UNSIGNED` result is negative or a `DOUBLE` result overflows.
-* Regular expressions, which MySQL matches with ICU instead of RE2.
-* Subnet membership tests on text columns, such as `src in 10.0.0.0/8`.
-* All other functions.
+* Comparisons with `NULL` yield `NULL`, so `name != "alpha"` does not keep rows where `name` is `NULL`.
+* Text compares, groups, and sorts under the collation of its column. The default collation of MySQL 8, `utf8mb4_0900_ai_ci`, ignores case and accents, so `name == "alice"` matches `Alice`, and `a`, `A`, and `ä` form one group. A collation with the `PAD SPACE` attribute, such as the older `utf8mb4_general_ci`, also ignores trailing spaces. In turn, MySQL can use its indexes for such comparisons.
+* MySQL sorts `NULL` first in ascending order, sorts text by a prefix of `max_sort_length` bytes, and returns groups that tie in a sort in any order.
+* MySQL compares the stored value of a column, such as the exact value of a `DECIMAL` or the single-precision value of a `FLOAT`, which Tenzir reads as a `double`.
+* MySQL computes arithmetic in the types of its operands: it divides integers as `DECIMAL`, and fails the query when a `BIGINT UNSIGNED` result is negative.
+* A time becomes a string in UTC, such as `'2024-01-01 00:00:00.000000'`, which MySQL reads as the type of the column. A table read sets the session’s time zone to UTC, so `TIMESTAMP` columns compare in UTC and also arrive in UTC.
+* An IP address becomes its text, such as `'10.0.0.1'`, which compares as text.
+* The `match_regex` function becomes `REGEXP_LIKE`, which matches with ICU rather than RE2.
+* A [`select`](../operators/select.md) of a column that the table lacks fails the query, where Tenzir would warn and fill in `null`.
+* A query that MySQL rejects fails the pipeline with the error of MySQL, as the overview’s [diagnostics](../optimizations.md#diagnostics) describe.
 
-## Selected columns
+## Verify an optimization
 
-Column names must match exactly, including their case: MySQL finds a column regardless of case, but names the result column as the query spells it. When a predicate that runs in Tenzir calls a function, or the pipeline reads `this`, the operator selects every column. When the pipeline needs no column at all, it selects the first one, so that every row arrives.
+To see which operators MySQL takes over in a pipeline, print the optimized pipeline, as the overview’s section on [verifying an optimization](../optimizations.md#verify-an-optimization) shows.

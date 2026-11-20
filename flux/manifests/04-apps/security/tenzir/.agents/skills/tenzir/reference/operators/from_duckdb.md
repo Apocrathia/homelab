@@ -13,14 +13,15 @@ Reads events from a DuckDB database.
 
 ```tql
 from_duckdb uri:string, [token=secret], [tls=bool|record],
-            [table=string], [sql=string], [live=bool], [tracking_column=string]
+            [table=string], [sql=string], [live=bool], [tracking_column=string],
+            [pushdown=bool]
 ```
 
 ## Description
 
 The `from_duckdb` operator reads data from a [DuckDB](https://duckdb.org) database. Use a local file, an in-memory database, or a remote DuckDB server over Quack. Local databases run embedded inside Tenzir.
 
-Our [DuckDB integration](../../integrations/duckdb.md#extensions) describes the bundled extensions available to local queries.
+Our [DuckDB integration](https://tenzir.com/product/integrations/duckdb#extensions) describes the bundled extensions available to local queries.
 
 The operator supports two query modes:
 
@@ -73,7 +74,7 @@ Enables continuous polling for new rows. The operator first emits every row in t
 
 Live mode assumes that rows commit in tracking order. A row that commits after a row with a larger tracking value was already emitted is skipped, for example when two writers pick keys concurrently and the larger one commits first.
 
-For local databases, live mode opens the database for writing so that it can share the database with [`to_duckdb`](https://tenzir.com/docs/reference/operators/to_duckdb.md) operators in the same node and see what they append. For Quack databases, it polls the server. See [Concurrency](from_duckdb.md#concurrency) for the local-file restrictions.
+For local databases, live mode opens the database for writing so that it can share the database with [`to_duckdb`](to_duckdb.md) operators in the same node and see what they append. For Quack databases, it polls the server. See [Concurrency](from_duckdb.md#concurrency) for the local-file restrictions.
 
 Requires `table`. Defaults to `false`.
 
@@ -86,6 +87,12 @@ When omitted, the operator uses the table’s single-column integer primary key,
 The column name is case-insensitive, like all identifiers in DuckDB.
 
 Requires `live=true`.
+
+### `pushdown = bool (optional)`
+
+Whether DuckDB takes over the operators that follow the operator in table mode. With `pushdown=false`, they stay in the pipeline and run with TQL semantics, and the operator still reads only the columns that the pipeline uses. See [Optimizations](from_duckdb.md#optimizations).
+
+Defaults to `true`.
 
 ## Types
 
@@ -115,20 +122,22 @@ A `time` covers the years 1678 to 2261 with nanosecond precision. Timestamps and
 
 ## Optimizations
 
-When the operator reads a table, it lets DuckDB do the work of the [`where`](https://tenzir.com/docs/reference/operators/where.md), [`select`](https://tenzir.com/docs/reference/operators/select.md), [`head`](https://tenzir.com/docs/reference/operators/head.md), and [`summarize`](https://tenzir.com/docs/reference/operators/summarize.md) operators that follow it, so that DuckDB returns only the rows, columns, and summaries that the pipeline needs. The page on [DuckDB optimizations](../optimizations/duckdb.md) describes which filters DuckDB evaluates, and the [optimizations overview](../optimizations.md) explains how Tenzir optimizes pipelines in general.
+When the operator reads a table, it hands DuckDB the [`where`](where.md), [`select`](select.md), [`drop`](drop.md), [`summarize`](summarize.md), [`sort`](sort.md), and [`head`](head.md) operators that follow it, as far as DuckDB can spell them, so that DuckDB returns only what the pipeline keeps. Those operators leave the pipeline and run with DuckDB’s semantics, which can differ from TQL: for example, `name != "alpha"` does not keep rows where `name` is `null`, and text compares under the collation of its column. A live read hands DuckDB its filters only. Use `pushdown=false` to keep every operator in the pipeline.
+
+The page on [DuckDB optimizations](../optimizations/duckdb.md) describes which operators DuckDB takes over and how its semantics differ, and the [optimizations overview](../optimizations.md) explains how Tenzir optimizes pipelines in general.
 
 ## Remote databases
 
 Each operator keeps its credentials and TLS settings isolated from other operators. Local-file locking rules do not apply to remote connections.
 
-Quack is a beta protocol. Our [DuckDB integration](../../integrations/duckdb.md#quack) describes the tested client and server versions.
+Remote connections require a DuckDB 2.0 server; DuckDB 1.x servers are not supported. Our [DuckDB integration](https://tenzir.com/product/integrations/duckdb#quack) describes the tested client and server versions.
 
 ## Concurrency
 
 DuckDB enforces one rule for database files: a process opens a file either for reading or for writing. Within a Tenzir node, this has two consequences:
 
-* `from_duckdb` without `live` opens the file read-only, unless another pipeline already has it open for writing, in which case it shares that database and still only reads. While it reads, a [`to_duckdb`](https://tenzir.com/docs/reference/operators/to_duckdb.md) or a live `from_duckdb` on the same file cannot start.
-* `from_duckdb` with `live=true` opens the file for writing. It shares the database with every [`to_duckdb`](https://tenzir.com/docs/reference/operators/to_duckdb.md) and every other reader of the same file and sees what the writers append.
+* `from_duckdb` without `live` opens the file read-only, unless another pipeline already has it open for writing, in which case it shares that database and still only reads. While it reads, a [`to_duckdb`](to_duckdb.md) or a live `from_duckdb` on the same file cannot start.
+* `from_duckdb` with `live=true` opens the file for writing. It shares the database with every [`to_duckdb`](to_duckdb.md) and every other reader of the same file and sees what the writers append.
 
 Across processes, a file that any process has open for writing cannot be opened by another process at all. Read-only processes can share a file.
 
@@ -192,7 +201,7 @@ from_duckdb "events.duckdb",
 
 ### Read only the columns a pipeline uses
 
-The `select` reaches the query, so DuckDB decodes only `id` and `message`:
+DuckDB takes over the `select`, so it decodes only `id` and `message`:
 
 ```tql
 from_duckdb "events.duckdb", table="alerts"
@@ -201,7 +210,7 @@ select id, message
 
 ### Filter rows in DuckDB
 
-The `where` and `head` reach the query, so DuckDB returns at most 10 matching rows:
+DuckDB takes over the `where` and the `head`, so it returns at most 10 matching rows:
 
 ```tql
 from_duckdb "events.duckdb", table="alerts"
@@ -211,12 +220,33 @@ head 10
 
 ### Summarize rows in DuckDB
 
-The `where` and the `summarize` reach the query, so DuckDB returns one row per source address:
+DuckDB takes over the `where` and the `summarize`, so it returns one row per source address:
 
 ```tql
 from_duckdb "events.duckdb", table="alerts"
 where severity >= 3
 summarize src_ip, alerts=count(), first=min(ts)
+```
+
+### Keep the top groups from DuckDB
+
+DuckDB also takes over the `where`, `sort`, and `head` after the `summarize`, so it returns only the 20 largest groups, with its own sorting rules:
+
+```tql
+from_duckdb "events.duckdb", table="alerts"
+summarize src_ip, alerts=count()
+where alerts >= 10
+sort -alerts, src_ip
+head 20
+```
+
+### Keep operators in Tenzir
+
+With `pushdown=false`, the `where` runs in Tenzir with TQL semantics and keeps rows where `name` is `null`:
+
+```tql
+from_duckdb "events.duckdb", table="alerts", pushdown=false
+where name != "alpha"
 ```
 
 ### Stream new rows from a table
@@ -234,7 +264,7 @@ from_duckdb "events.duckdb", table="alerts", live=true, tracking_column="seq"
 ## See Also
 
 * [Read from data stores](../../guides/collect/read-from-data-stores.md)
-* [`to_duckdb`](https://tenzir.com/docs/reference/operators/to_duckdb.md)
-* [`from_clickhouse`](https://tenzir.com/docs/reference/operators/from_clickhouse.md)
-* [`from_mysql`](https://tenzir.com/docs/reference/operators/from_mysql.md)
-* [DuckDB](../../integrations/duckdb.md)
+* [`to_duckdb`](to_duckdb.md)
+* [`from_clickhouse`](from_clickhouse.md)
+* [`from_mysql`](from_mysql.md)
+* [Duckdb](https://tenzir.com/product/integrations/duckdb)

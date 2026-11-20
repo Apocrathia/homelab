@@ -15,7 +15,7 @@ The TQL examples in this guide use nested records that serialize to ECS field pa
 
 ## Use the ECS skill
 
-Install the `tenzir-ecs` skill when you want an agent to help with ECS schema decisions. See [Use agent skills](../ai-workbench/use-agent-skills.md#use-the-ecs-skill) for installation and usage examples.
+Install the `tenzir-ecs` skill when you want an agent to help with ECS schema decisions. See [Set up your agent](../set-up-your-agent.md#use-the-ecs-skill) for installation and usage examples.
 
 Ask the agent to choose `event.kind`, `event.category`, and `event.type` values before it maps fieldsets. ECS treats `event.category` and `event.type` as lists, and values such as `allowed` or `denied` belong in `event.type` or `event.action`, not automatically in `event.outcome`.
 
@@ -66,20 +66,20 @@ to_elasticsearch "https://elasticsearch.example.com:9200",
   index="ecs-events"
 ```
 
-Use [`to_opensearch`](https://tenzir.com/docs/reference/operators/to_opensearch.md) instead when the destination is OpenSearch.
+Use [`to_opensearch`](../../reference/operators/to_opensearch.md) instead when the destination is OpenSearch.
 
 ## See Also
 
-* [`to_elasticsearch`](https://tenzir.com/docs/reference/operators/to_elasticsearch.md)
-* [`to_opensearch`](https://tenzir.com/docs/reference/operators/to_opensearch.md)
+* [`to_elasticsearch`](../../reference/operators/to_elasticsearch.md)
+* [`to_opensearch`](../../reference/operators/to_opensearch.md)
 * [Clean up values](../parse/clean-up-values.md)
-* [Use agent skills](../ai-workbench/use-agent-skills.md#use-the-ecs-skill)
+* [Set up your agent](../set-up-your-agent.md#use-the-ecs-skill)
 * [Map to ASIM](map-to-asim.md)
 * [Map to CIM](map-to-cim.md)
 * [Map to OCSF](map-to-ocsf.md)
 * [Map to UDM](map-to-udm.md)
-* [Create a package](../packages/create-a-package.md)
-* [Write tests](../testing/write-tests.md)
-* [Elasticsearch](../../integrations/elasticsearch.md)
-* [OpenSearch](../../integrations/opensearch.md)
+* [Manage packages](../manage-packages.md)
+* [Write tests](../write-tests.md)
+* [Elasticsearch](https://tenzir.com/product/integrations/elasticsearch)
+* [Opensearch](https://tenzir.com/product/integrations/opensearch)
 * [Onboard a data source](../../tutorials/onboard-a-data-source.md)

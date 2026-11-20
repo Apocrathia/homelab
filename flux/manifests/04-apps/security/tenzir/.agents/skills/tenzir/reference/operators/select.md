@@ -27,6 +27,10 @@ The field to keep. If it does not exist, it’s given the value `null` and a war
 
 An assignment of the form `<field>=<expr>`. Use brackets to compute a path segment at runtime, as in `result[key] = value`. The index expression must return a string. Otherwise, Tenzir emits a warning and skips the assignment for that event.
 
+## Optimizations
+
+A remote source, such as [`from_clickhouse`](from_clickhouse.md) or [`from_splunk`](from_splunk.md), may take over a `select` that follows it, so that its target returns only the selected fields, and runs it with the target’s semantics. For example, a database fails the query for a column that the table lacks, where Tenzir would warn and fill in `null`. Our [optimizations reference](../optimizations.md#results-follow-the-targets-semantics) lists the sources and how their targets differ. With `pushdown=false` on the source, the selection runs in Tenzir.
+
 ## Examples
 
 ### Select and create columns
@@ -83,7 +87,7 @@ select metrics[key] = value
 
 ## See Also
 
-* [`drop`](https://tenzir.com/docs/reference/operators/drop.md)
-* [`where`](https://tenzir.com/docs/reference/operators/where.md)
+* [`drop`](drop.md)
+* [`where`](where.md)
 * [Filter and select data](../../guides/optimize/filter-and-select-data.md)
 * [Learn idiomatic TQL](../../tutorials/learn-idiomatic-tql.md)

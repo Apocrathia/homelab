@@ -171,6 +171,6 @@ from_amazon_kinesis "security-events",
 
 ## See Also
 
-* [`to_amazon_kinesis`](https://tenzir.com/docs/reference/operators/to_amazon_kinesis.md)
+* [`to_amazon_kinesis`](to_amazon_kinesis.md)
 * [Read from message brokers](../../guides/collect/read-from-message-brokers.md)
-* [Amazon Kinesis](../../integrations/amazon/kinesis.md)
+* [Kinesis](https://tenzir.com/product/integrations/amazon/kinesis)

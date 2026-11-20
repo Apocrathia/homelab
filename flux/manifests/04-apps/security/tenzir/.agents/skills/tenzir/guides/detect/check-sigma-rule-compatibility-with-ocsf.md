@@ -12,11 +12,11 @@ section: "Docs"
 
 This guide shows you how to check whether your existing Sigma rules can run unchanged on OCSF events. Your pipeline now produces normalized events, but the rules still reference source fields such as `Image` and `CommandLine`. You need to verify both rule support and whether normalization preserved the required evidence.
 
-The [`sigma`](https://tenzir.com/docs/reference/operators/sigma.md) operator translates supported rule predicates to OCSF lookups without changing the rule or event. It cannot recover information lost during normalization. Use the catalog to find your rule’s logsource and field mappings, then follow the worked example to check those fields in an actual normalized event, verify a match, and diagnose missing evidence.
+The [`sigma`](../../reference/operators/sigma.md) operator translates supported rule predicates to OCSF lookups without changing the rule or event. It cannot recover information lost during normalization. Use the catalog to find your rule’s logsource and field mappings, then follow the worked example to check those fields in an actual normalized event, verify a match, and diagnose missing evidence.
 
 ## Mapping catalog
 
-Use this catalog to look up a rule’s `logsource` selector, compatible OCSF class, event guard, and field projections. It starts with **All** products. Select a product to narrow the diagram. Each family shows its selector; select the family to open its field projections. On a narrow screen, expand the family’s row.
+Use this catalog to look up a rule’s `logsource` selector, compatible OCSF class, event guard, and field projections. It starts with **All** products. Select a product to narrow the diagram. Sigma’s generic categories, such as `proxy`, `webserver`, and `dns`, name no product and appear under **Generic**. They match conformant events of their OCSF class from any producer. Each family shows its selector; select the family to open its field projections. On a narrow screen, expand the family’s row.
 
 | Sigma logsource family                                | Source details                                                                 | OCSF class                | Target details     |
 | ----------------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------- | ------------------ |
@@ -28,6 +28,9 @@ Use this catalog to look up a rule’s `logsource` selector, compatible OCSF cla
 | Entra ID Protection risk detections                   | product: azure, service: riskdetection                                         | Detection Finding         | class\_uid: 2004   |
 | Entra ID sign-ins                                     | product: azure, service: signinlogs                                            | Authentication            | class\_uid: 3002   |
 | GCP Cloud Audit Logs                                  | product: gcp, service: gcp.audit                                               | API Activity              | class\_uid: 6003   |
+| DNS                                                   | category: dns                                                                  | DNS Activity              | class\_uid: 4003   |
+| Web proxy                                             | category: proxy                                                                | HTTP Activity             | class\_uid: 4002   |
+| Web server access log                                 | category: webserver                                                            | HTTP Activity             | class\_uid: 4002   |
 | Linux file creation                                   | product: linux, category: file\_event                                          | File System Activity      | class\_uid: 1001   |
 | Linux network connection                              | product: linux, category: network\_connection                                  | Network Activity          | class\_uid: 4001   |
 | Linux process creation                                | product: linux, category: process\_creation                                    | Process Activity          | class\_uid: 1007   |
@@ -83,6 +86,8 @@ Use this catalog to look up a rule’s `logsource` selector, compatible OCSF cla
 | Zeek HTTP                                             | product: zeek, service: http                                                   | HTTP Activity             | class\_uid: 4002   |
 | Zeek SMB files                                        | product: zeek, service: smb\_files                                             | SMB Activity              | class\_uid: 4006   |
 
+<a id="sigma-aws-cloudtrail"></a>
+
 ### AWS CloudTrail
 
 product: aws, service: cloudtrail
@@ -133,6 +138,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | `additionalEventData.MFAUsed`                               | Console sign-in details land in the Authentication class, not in API Activity.   |
 | `status`                                                    | The API Activity mapping translates the status into the OCSF status enumeration. |
 
+<a id="sigma-azure-activitylogs"></a>
+
 ### Azure activity log
 
 product: azure, service: activitylogs
@@ -165,6 +172,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | --------------- | --------------------------------------------------------------------- |
 | `CategoryValue` | The API Activity mapping does not preserve the activity log category. |
 | `Category`      | The API Activity mapping does not preserve the activity log category. |
+
+<a id="sigma-azure-auditlogs-account-change"></a>
 
 ### Entra ID audit user management
 
@@ -217,6 +226,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | `ConsentContext.IsAdminConsent`                  | The audit mapping does not preserve consent context.                              |
 | `additionalDetails.additionalInfo`               | The audit mapping does not preserve additional details.                           |
 
+<a id="sigma-azure-auditlogs-entity-management"></a>
+
 ### Entra ID audit directory management
 
 product: azure, service: auditlogs
@@ -267,6 +278,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | `failure_status_reason`                          | The audit mapping stores the failure reason as status\_detail under ResultReason. |
 | `ConsentContext.IsAdminConsent`                  | The audit mapping does not preserve consent context.                              |
 | `additionalDetails.additionalInfo`               | The audit mapping does not preserve additional details.                           |
+
+<a id="sigma-azure-auditlogs-group-management"></a>
 
 ### Entra ID audit group management
 
@@ -319,6 +332,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | `ConsentContext.IsAdminConsent`                  | The audit mapping does not preserve consent context.                              |
 | `additionalDetails.additionalInfo`               | The audit mapping does not preserve additional details.                           |
 
+<a id="sigma-azure-riskdetection"></a>
+
 ### Entra ID Protection risk detections
 
 product: azure, service: riskdetection
@@ -347,6 +362,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | ------------------- | ------------------------------------------------------------------------ |
 | `userPrincipalName` | The Detection Finding mapping stores the user under evidences.           |
 | `ipAddress`         | The Detection Finding mapping stores the source address under evidences. |
+
+<a id="sigma-azure-signinlogs"></a>
 
 ### Entra ID sign-ins
 
@@ -394,6 +411,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | `ActivityDetails`           | The Authentication mapping does not preserve activity details.                            |
 | `properties.message`        | Sign-in events carry no activity message.                                                 |
 
+<a id="sigma-gcp-audit"></a>
+
 ### GCP Cloud Audit Logs
 
 product: gcp, service: gcp.audit
@@ -429,6 +448,122 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | `data.protoPayload.authorizationInfo.permission` | Authorization decisions have no OCSF attribute in API Activity.            |
 | `data.protoPayload.logName`                      | The audit log name selects the source, not an OCSF attribute of the event. |
 
+<a id="sigma-generic-dns"></a>
+
+### DNS
+
+category: dns
+
+* category: dns
+
+#### Event guard
+
+Matches DNS Activity (`class_uid: 4003`) with `activity_id` `1`, `2`, `6`. Absent, Unknown, and Other activities stay eligible.
+
+#### Field projections
+
+| Sigma field   | OCSF lookup and interpretation                                                             |
+| ------------- | ------------------------------------------------------------------------------------------ |
+| `query`       | Reads `query.hostname`.                                                                    |
+| `answer`      | Reads `rdata` from every entry of `answers`. A rule value matches when any answer matches. |
+| `record_type` | Reads `query.type`.                                                                        |
+
+#### Unmapped source fields
+
+These fields are not preserved by the source-to-OCSF mapping. A rule requiring one must find an explicit representation in the input schema or it is skipped, not weakened.
+
+| Sigma field           | Reason                                                                |
+| --------------------- | --------------------------------------------------------------------- |
+| `parent_domain`       | DNS Activity has no attribute for the parent domain of the query.     |
+| `query_etld_plus_one` | DNS Activity has no attribute for the registered domain of the query. |
+| `query_length`        | DNS Activity has no attribute for the length of the query.            |
+
+<a id="sigma-generic-proxy"></a>
+
+### Web proxy
+
+category: proxy
+
+* category: proxy
+
+#### Event guard
+
+Matches HTTP Activity (`class_uid: 4002`) with `activity_id` `1`, `2`, `3`, `4`, `5`, `6`, `7`, `8`, `9`, `10`, `11`, `12`, `13`, `14`, `15`, `16`, `17`, `18`, `19`, `20`, `21`, `22`, `23`, `24`, `25`, `26`, `27`, `28`, `29`, `30`, `31`, `32`, `33`, `34`, `35`, `36`, `37`, `38`, `39`, `40`. Absent, Unknown, and Other activities stay eligible.
+
+#### Field projections
+
+| Sigma field   | OCSF lookup and interpretation                                                                                                                                            |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `c-uri`       | Reads `http_request.url.url_string`. Reads the complete URL, including scheme and host.                                                                                   |
+| `c-uri-stem`  | Reads `http_request.url.path`.                                                                                                                                            |
+| `cs-uri-stem` | Reads `http_request.url.path`.                                                                                                                                            |
+| `c-uri-query` | Reads `http_request.url.query_string`.                                                                                                                                    |
+| `c-useragent` | Reads `http_request.user_agent`.                                                                                                                                          |
+| `cs-host`     | Reads `http_request.url.hostname`.                                                                                                                                        |
+| `r-dns`       | Reads `http_request.url.hostname`, falling back to `dst_endpoint.hostname` when absent or empty. Falls back to the hostname of the remote endpoint when the URL has none. |
+| `cs-method`   | Reads `http_request.http_method`.                                                                                                                                         |
+| `cs-referrer` | Reads `http_request.referrer`.                                                                                                                                            |
+| `cs-version`  | Reads `http_request.version`.                                                                                                                                             |
+| `sc-status`   | Reads `http_response.code`.                                                                                                                                               |
+| `cs-bytes`    | Reads `traffic.bytes_out`. Reads the bytes the client sent.                                                                                                               |
+| `sc-bytes`    | Reads `traffic.bytes_in`. Reads the bytes the client received.                                                                                                            |
+| `c-ip`        | Reads `src_endpoint.ip`.                                                                                                                                                  |
+| `src_ip`      | Reads `src_endpoint.ip`.                                                                                                                                                  |
+| `dst_ip`      | Reads `dst_endpoint.ip`.                                                                                                                                                  |
+
+#### Unmapped source fields
+
+These fields are not preserved by the source-to-OCSF mapping. A rule requiring one must find an explicit representation in the input schema or it is skipped, not weakened.
+
+| Sigma field       | Reason                                                                             |
+| ----------------- | ---------------------------------------------------------------------------------- |
+| `c-uri-extension` | The OCSF URL object has no file extension attribute.                               |
+| `cs-uri`          | No OCSF attribute carries the request URI without scheme and host.                 |
+| `cs-cookie`       | HTTP Activity splits cookies into objects; the raw Cookie header does not survive. |
+
+<a id="sigma-generic-webserver"></a>
+
+### Web server access log
+
+category: webserver
+
+* category: webserver
+
+#### Event guard
+
+Matches HTTP Activity (`class_uid: 4002`) with `activity_id` `1`, `2`, `3`, `4`, `5`, `6`, `7`, `8`, `9`, `10`, `11`, `12`, `13`, `14`, `15`, `16`, `17`, `18`, `19`, `20`, `21`, `22`, `23`, `24`, `25`, `26`, `27`, `28`, `29`, `30`, `31`, `32`, `33`, `34`, `35`, `36`, `37`, `38`, `39`, `40`. Absent, Unknown, and Other activities stay eligible.
+
+#### Field projections
+
+| Sigma field     | OCSF lookup and interpretation                                                                                                                         |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `cs-uri-stem`   | Reads `http_request.url.path`.                                                                                                                         |
+| `cs-uri-query`  | Reads `http_request.url.query_string`. Reads only the query component, as the W3C field defines; a rule value that spells out the path does not match. |
+| `cs-method`     | Reads `http_request.http_method`.                                                                                                                      |
+| `cs-user-agent` | Reads `http_request.user_agent`.                                                                                                                       |
+| `cs-referer`    | Reads `http_request.referrer`.                                                                                                                         |
+| `cs-host`       | Reads `http_request.url.hostname`.                                                                                                                     |
+| `cs-version`    | Reads `http_request.version`.                                                                                                                          |
+| `sc-status`     | Reads `http_response.code`.                                                                                                                            |
+| `cs-bytes`      | Reads `traffic.bytes_out`. Reads the bytes the client sent.                                                                                            |
+| `sc-bytes`      | Reads `traffic.bytes_in`. Reads the bytes the client received.                                                                                         |
+| `c-ip`          | Reads `src_endpoint.ip`.                                                                                                                               |
+| `s-ip`          | Reads `dst_endpoint.ip`.                                                                                                                               |
+| `s-port`        | Reads `dst_endpoint.port`.                                                                                                                             |
+
+#### Unmapped source fields
+
+These fields are not preserved by the source-to-OCSF mapping. A rule requiring one must find an explicit representation in the input schema or it is skipped, not weakened.
+
+| Sigma field       | Reason                                                                             |
+| ----------------- | ---------------------------------------------------------------------------------- |
+| `cs-cookie`       | HTTP Activity splits cookies into objects; the raw Cookie header does not survive. |
+| `cs-content-type` | The OCSF HTTP request has no content type attribute.                               |
+| `sc-win32-status` | HTTP Activity has no attribute for the Windows status code.                        |
+| `s-sitename`      | HTTP Activity has no attribute for the IIS site name.                              |
+
+<a id="sigma-linux-file-event"></a>
+
 ### Linux file creation
 
 product: linux, category: file\_event
@@ -462,6 +597,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | Sigma field       | Reason                                                                                                       |
 | ----------------- | ------------------------------------------------------------------------------------------------------------ |
 | `CreationUtcTime` | The File System Activity mapping stores the creation time as a timestamp, not as the Sysmon-rendered string. |
+
+<a id="sigma-linux-network-connection"></a>
 
 ### Linux network connection
 
@@ -507,6 +644,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | `SourcePortName`      | The Network Activity mapping resolves the service name from a table, not from the source string. |
 | `DestinationPortName` | The Network Activity mapping resolves the service name from a table, not from the source string. |
 
+<a id="sigma-linux-process-creation"></a>
+
 ### Linux process creation
 
 product: linux, category: process\_creation
@@ -548,6 +687,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | `IntegrityLevel` | Integrity levels are a Windows concept.                                             |
 | `LogonId`        | The Process Activity mapping does not preserve the Sysmon logon session identifier. |
 
+<a id="sigma-macos-process-creation"></a>
+
 ### macOS process creation
 
 product: macos, category: process\_creation
@@ -588,6 +729,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | `EventID`        | Sysmon for Linux and macOS event IDs are not part of the OCSF process mapping.      |
 | `IntegrityLevel` | Integrity levels are a Windows concept.                                             |
 | `LogonId`        | The Process Activity mapping does not preserve the Sysmon logon session identifier. |
+
+<a id="sigma-okta-account-change"></a>
 
 ### Okta account change
 
@@ -631,6 +774,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | `target.displayName`                         | Targets become class-specific user, group, or entity objects.             |
 | `target.alternateId`                         | Targets become class-specific user, group, or entity objects.             |
 
+<a id="sigma-okta-api-activity"></a>
+
 ### Okta API token and OAuth activity
 
 product: okta, service: okta
@@ -672,6 +817,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | `debugContext.debugData.logOnlySecurityData` | The Okta mapping does not preserve the log-only security data.            |
 | `target.displayName`                         | Targets become class-specific user, group, or entity objects.             |
 | `target.alternateId`                         | Targets become class-specific user, group, or entity objects.             |
+
+<a id="sigma-okta-authentication"></a>
 
 ### Okta authentication
 
@@ -715,6 +862,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | `target.displayName`                         | Targets become class-specific user, group, or entity objects.             |
 | `target.alternateId`                         | Targets become class-specific user, group, or entity objects.             |
 
+<a id="sigma-okta-detection-finding"></a>
+
 ### Okta threat detections
 
 product: okta, service: okta
@@ -756,6 +905,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | `debugContext.debugData.logOnlySecurityData` | The Okta mapping does not preserve the log-only security data.            |
 | `target.displayName`                         | Targets become class-specific user, group, or entity objects.             |
 | `target.alternateId`                         | Targets become class-specific user, group, or entity objects.             |
+
+<a id="sigma-okta-entity-management"></a>
 
 ### Okta policy, application, zone, and device management
 
@@ -799,6 +950,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | `target.displayName`                         | Targets become class-specific user, group, or entity objects.             |
 | `target.alternateId`                         | Targets become class-specific user, group, or entity objects.             |
 
+<a id="sigma-okta-group-management"></a>
+
 ### Okta group management
 
 product: okta, service: okta
@@ -841,6 +994,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | `target.displayName`                         | Targets become class-specific user, group, or entity objects.             |
 | `target.alternateId`                         | Targets become class-specific user, group, or entity objects.             |
 
+<a id="sigma-windows-appxdeployment-server"></a>
+
 ### Windows AppX package deployments
 
 product: windows, service: appxdeployment-server
@@ -871,6 +1026,8 @@ For provenance-scoped fields, rejects `metadata.log_name` or `metadata.product.n
 | `HasFullTrust`        | Reads `application.data.has_full_trust`. Requires consistent producer provenance because the value lives in a source-specific namespace.                          |
 | `Flags`               | Reads `application.data.flags`. Requires consistent producer provenance because the value lives in a source-specific namespace.                                   |
 
+<a id="sigma-windows-bits-client"></a>
+
 ### Windows BITS transfer jobs
 
 product: windows, service: bits-client
@@ -895,6 +1052,8 @@ For provenance-scoped fields, rejects `metadata.log_name` or `metadata.product.n
 | `LocalName`   | Reads `file.path`.                                                                                                                                                |
 | `processPath` | Reads `actor.process.path`, falling back to `actor.process.file.path` when absent or empty. The process that created the job.                                     |
 | `processId`   | Reads `actor.process.pid`, comparing numbers and strings alike.                                                                                                   |
+
+<a id="sigma-windows-codeintegrity-operational"></a>
 
 ### Windows App Control blocks and audits
 
@@ -933,6 +1092,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | ------------------- | ------------------------------------------------------------ |
 | `FileNameLength`    | Buffer lengths describe the event encoding, not the file.    |
 | `ProcessNameLength` | Buffer lengths describe the event encoding, not the process. |
+
+<a id="sigma-windows-create-remote-thread"></a>
 
 ### Windows remote thread creation
 
@@ -978,6 +1139,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | `SourceParentImage` | The Process Activity mapping does not carry the acting process's parent.     |
 | `SourceCommandLine` | The Process Activity mapping does not carry the acting process command line. |
 
+<a id="sigma-windows-create-stream-hash"></a>
+
 ### Windows alternate data stream creation
 
 product: windows, category: create\_stream\_hash, service: sysmon (optional)
@@ -1015,6 +1178,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | `Contents`        | The File System Activity mapping does not preserve stream contents.                                          |
 | `CreationUtcTime` | The File System Activity mapping stores the creation time as a timestamp, not as the Sysmon-rendered string. |
 
+<a id="sigma-windows-dns-client"></a>
+
 ### Windows DNS client queries
 
 product: windows, service: dns-client
@@ -1048,6 +1213,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | `QueryType`    | The DNS Activity mapping stores the record type by name, not by number. |
 | `QueryOptions` | The DNS Activity mapping does not preserve the query option flags.      |
 
+<a id="sigma-windows-dns-query"></a>
+
 ### Windows DNS query
 
 product: windows, category: dns\_query, service: sysmon (optional)
@@ -1077,6 +1244,8 @@ For provenance-scoped fields, rejects `metadata.log_name` or `metadata.product.n
 | `User`         | Rebuilds `DOMAIN\name` from `actor.user.domain` and `actor.user.name`. Uses the acting user, not the affected user.                                               |
 | `ProcessId`    | Reads `actor.process.pid`, comparing numbers and strings alike.                                                                                                   |
 | `ProcessGuid`  | Reads `actor.process.uid`.                                                                                                                                        |
+
+<a id="sigma-windows-driver-load"></a>
 
 ### Windows driver load
 
@@ -1111,6 +1280,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | Sigma field | Reason                                                                       |
 | ----------- | ---------------------------------------------------------------------------- |
 | `Signed`    | OCSF encodes signing as the presence of the signature object, not as a flag. |
+
+<a id="sigma-windows-file-delete"></a>
 
 ### Windows file deletion
 
@@ -1150,6 +1321,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | `IsExecutable` | The File System Activity mapping folds the flag into the file type. |
 | `Archived`     | The Sysmon archive flag has no OCSF attribute.                      |
 
+<a id="sigma-windows-file-event"></a>
+
 ### Windows file creation
 
 product: windows, category: file\_event, service: sysmon (optional)
@@ -1187,6 +1360,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | Sigma field       | Reason                                                                                                       |
 | ----------------- | ------------------------------------------------------------------------------------------------------------ |
 | `CreationUtcTime` | The File System Activity mapping stores the creation time as a timestamp, not as the Sysmon-rendered string. |
+
+<a id="sigma-windows-firewall-as"></a>
 
 ### Windows Firewall rule changes
 
@@ -1232,6 +1407,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | `EdgeTraversal` | The Entity Management mapping stores the flag as a boolean. |
 | `Origin`        | Stock rules never target the rule origin.                   |
 
+<a id="sigma-windows-image-load"></a>
+
 ### Windows image load
 
 product: windows, category: image\_load, service: sysmon (optional)
@@ -1275,6 +1452,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | Sigma field | Reason                                                                       |
 | ----------- | ---------------------------------------------------------------------------- |
 | `Signed`    | OCSF encodes signing as the presence of the signature object, not as a flag. |
+
+<a id="sigma-windows-network-connection"></a>
 
 ### Windows network connection
 
@@ -1324,6 +1503,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | `SourcePortName`      | The Network Activity mapping resolves the service name from a table, not from the source string. |
 | `DestinationPortName` | The Network Activity mapping resolves the service name from a table, not from the source string. |
 
+<a id="sigma-windows-pipe-created"></a>
+
 ### Windows named pipe creation
 
 product: windows, category: pipe\_created, service: sysmon (optional)
@@ -1358,6 +1539,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | Sigma field | Reason                                                                                    |
 | ----------- | ----------------------------------------------------------------------------------------- |
 | `EventType` | The Windows Resource Activity mapping does not distinguish pipe creation from connection. |
+
+<a id="sigma-windows-process-access"></a>
 
 ### Windows process access
 
@@ -1398,6 +1581,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | ----------- | ------------------------------------- |
 | `CallTrace` | The call stack has no OCSF attribute. |
 
+<a id="sigma-windows-process-creation"></a>
+
 ### Windows process creation
 
 product: windows, category: process\_creation, service: sysmon (optional)
@@ -1434,6 +1619,8 @@ For provenance-scoped fields, rejects `metadata.log_name` or `metadata.product.n
 | `FileVersion`       | Reads `process.file.version`.                                                                                                                                                                                                                                                                                                                                                            |
 | `Hashes`            | Rebuilds the `ALGORITHM=value` list from `process.file.hashes`. Never pairs an algorithm with another fingerprint's value.                                                                                                                                                                                                                                                               |
 
+<a id="sigma-windows-ps-module"></a>
+
 ### Windows PowerShell module logging
 
 product: windows, category: ps\_module, service: powershell (optional)
@@ -1464,6 +1651,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | Sigma field   | Reason                                                                 |
 | ------------- | ---------------------------------------------------------------------- |
 | `ContextInfo` | The Script Activity mapping does not carry the module logging context. |
+
+<a id="sigma-windows-ps-script"></a>
 
 ### Windows PowerShell script block
 
@@ -1499,6 +1688,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | `MessageNumber` | Script block fragments are not preserved by the Script Activity mapping. |
 | `MessageTotal`  | Script block fragments are not preserved by the Script Activity mapping. |
 
+<a id="sigma-windows-registry-add"></a>
+
 ### Windows registry key creation
 
 product: windows, category: registry\_add, service: sysmon (optional)
@@ -1526,6 +1717,8 @@ For provenance-scoped fields, rejects `metadata.log_name` or `metadata.product.n
 | `User`         | Rebuilds `DOMAIN\name` from `actor.user.domain` and `actor.user.name`. Uses the acting user, not the affected user.                                               |
 | `ProcessId`    | Reads `actor.process.pid`, comparing numbers and strings alike.                                                                                                   |
 | `ProcessGuid`  | Reads `actor.process.uid`.                                                                                                                                        |
+
+<a id="sigma-windows-registry-delete-key"></a>
 
 ### Windows registry key deletion
 
@@ -1563,6 +1756,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | ----------- | ---------------------------------- |
 | `Details`   | Registry keys carry no value data. |
 
+<a id="sigma-windows-registry-delete-value"></a>
+
 ### Windows registry value deletion
 
 product: windows, category: registry\_delete, service: sysmon (optional)
@@ -1598,6 +1793,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | Sigma field | Reason                        |
 | ----------- | ----------------------------- |
 | `Details`   | Deleted values carry no data. |
+
+<a id="sigma-windows-registry-event-key"></a>
 
 ### Windows registry key event
 
@@ -1636,6 +1833,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | ----------- | ---------------------------------- |
 | `Details`   | Registry keys carry no value data. |
 
+<a id="sigma-windows-registry-event-value"></a>
+
 ### Windows registry value event
 
 product: windows, category: registry\_event, service: sysmon (optional)
@@ -1673,6 +1872,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | ----------- | ------------------------------------------ |
 | `NewName`   | Registry values are not renamed as values. |
 
+<a id="sigma-windows-registry-set"></a>
+
 ### Windows registry value set
 
 product: windows, category: registry\_set, service: sysmon (optional)
@@ -1698,6 +1899,8 @@ For provenance-scoped fields, rejects `metadata.log_name` or `metadata.product.n
 | `Details`      | Reads `reg_value.data`. Reads the value data the normalizer stored, whatever its type.                                                                            |
 | `Image`        | Reads `actor.process.path`, falling back to `actor.process.file.path` when absent or empty. Uses the acting process.                                              |
 | `User`         | Rebuilds `DOMAIN\name` from `actor.user.domain` and `actor.user.name`. Uses the acting user, not the affected user.                                               |
+
+<a id="sigma-windows-security-account-change"></a>
 
 ### Windows Security account change
 
@@ -1737,6 +1940,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | ---------------- | ------------------------------------------------------------------------------------------------------------ |
 | `SamAccountName` | Account attribute changes (4738) land in the OCSF user management class, which this document does not cover. |
 | `PrivilegeList`  | The Account Change mapping does not preserve the privilege list.                                             |
+
+<a id="sigma-windows-security-authentication"></a>
 
 ### Windows Security authentication
 
@@ -1795,6 +2000,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | `ElevatedToken`        | The Authentication mapping does not preserve the elevation flag.                                               |
 | `ImpersonationLevel`   | The Authentication mapping does not preserve the impersonation level.                                          |
 
+<a id="sigma-windows-security-authorize-session"></a>
+
 ### Windows Security special privilege assignment
 
 product: windows, service: security
@@ -1822,6 +2029,8 @@ For provenance-scoped fields, expected log channel: `Security`. Explicitly confl
 | `SubjectUserSid`    | Reads `user.uid`.                                                                                                                                                 |
 | `SubjectLogonId`    | Reads `session.uid_alt`.                                                                                                                                          |
 | `PrivilegeList`     | Reads `privileges`. A rule value matches when any assigned privilege matches.                                                                                     |
+
+<a id="sigma-windows-security-entity"></a>
 
 ### Windows Security directory and object management
 
@@ -1872,6 +2081,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | `AccessMask` | The source renders the access mask in hexadecimal; OCSF stores an integer.                                               |
 | `ObjectGUID` | The Entity Management mapping stores the GUID as the entity identifier but rules compare it against distinguished names. |
 
+<a id="sigma-windows-security-event-log"></a>
+
 ### Windows Security log clearing
 
 product: windows, service: security
@@ -1898,6 +2109,8 @@ For provenance-scoped fields, expected log channel: `Security`. Explicitly confl
 | `SubjectDomainName` | Reads `actor.user.domain`.                                                                                                                                        |
 | `SubjectUserSid`    | Reads `actor.user.uid`.                                                                                                                                           |
 | `SubjectLogonId`    | Reads `actor.session.uid_alt`.                                                                                                                                    |
+
+<a id="sigma-windows-security-file"></a>
 
 ### Windows Security file access
 
@@ -1940,6 +2153,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | `HandleId`   | Handles are not part of the OCSF object access mapping.                      |
 | `ProcessId`  | The source renders process identifiers in hexadecimal; OCSF stores integers. |
 
+<a id="sigma-windows-security-group-management"></a>
+
 ### Windows Security group management
 
 product: windows, service: security
@@ -1979,6 +2194,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | Sigma field     | Reason                                                             |
 | --------------- | ------------------------------------------------------------------ |
 | `PrivilegeList` | The Group Management mapping does not preserve the privilege list. |
+
+<a id="sigma-windows-security-process"></a>
 
 ### Windows Security process creation
 
@@ -2024,6 +2241,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | `ProcessId`          | The source renders process identifiers in hexadecimal; OCSF stores integers. |
 | `TokenElevationType` | The Security process mapping does not preserve the token elevation type.     |
 
+<a id="sigma-windows-security-registry-key"></a>
+
 ### Windows Security registry key access
 
 product: windows, service: security
@@ -2064,6 +2283,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | `AccessList` | The object access mapping does not preserve the rendered access list.        |
 | `HandleId`   | Handles are not part of the OCSF object access mapping.                      |
 | `ProcessId`  | The source renders process identifiers in hexadecimal; OCSF stores integers. |
+
+<a id="sigma-windows-security-registry-value"></a>
 
 ### Windows Security registry value change
 
@@ -2107,6 +2328,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | `OperationType` | The Registry Value Activity mapping folds the operation into the activity.   |
 | `ProcessId`     | The source renders process identifiers in hexadecimal; OCSF stores integers. |
 
+<a id="sigma-windows-security-scheduled-job"></a>
+
 ### Windows Security scheduled task change
 
 product: windows, service: security
@@ -2142,6 +2365,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | Sigma field   | Reason                                                             |
 | ------------- | ------------------------------------------------------------------ |
 | `TaskContent` | The Scheduled Job Activity mapping does not preserve the task XML. |
+
+<a id="sigma-windows-security-service"></a>
 
 ### Windows Security service installation
 
@@ -2181,6 +2406,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | ------------------ | -------------------------------------------------------------------------------------------------------- |
 | `ServiceType`      | The Windows Service Activity mapping translates the type into enumerations, not the rendered code.       |
 | `ServiceStartType` | The Windows Service Activity mapping translates the start type into enumerations, not the rendered code. |
+
+<a id="sigma-windows-security-smb"></a>
 
 ### Windows Security network share access
 
@@ -2224,6 +2451,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | `ShareLocalPath` | The SMB Activity mapping does not preserve the local share path.           |
 | `ObjectType`     | Share access events always concern files.                                  |
 
+<a id="sigma-windows-security-user-management"></a>
+
 ### Windows Security user management
 
 product: windows, service: security
@@ -2264,6 +2493,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | ---------------- | ----------------------------------------------------------------------------- |
 | `SamAccountName` | The User Management mapping does not preserve the SAM account name attribute. |
 
+<a id="sigma-windows-system-event-log"></a>
+
 ### Windows System log event log clearing
 
 product: windows, service: system
@@ -2291,6 +2522,8 @@ For provenance-scoped fields, expected log channel: `System`. Explicitly conflic
 | `SubjectUserName`   | Reads `actor.user.name`.                                                                                                                                                         |
 | `SubjectDomainName` | Reads `actor.user.domain`.                                                                                                                                                       |
 | `BackupPath`        | Reads `file.path`.                                                                                                                                                               |
+
+<a id="sigma-windows-system-service"></a>
 
 ### Windows System log service activity
 
@@ -2332,6 +2565,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | `StartType`   | The Windows Service Activity mapping translates the start type into enumerations, not the rendered code. |
 | `Computer`    | The host name lives in device.hostname, which no stock rule targets through this field.                  |
 
+<a id="sigma-windows-windefend"></a>
+
 ### Windows Defender detections
 
 product: windows, service: windefend
@@ -2371,6 +2606,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | `Feature_Name` | The Detection Finding mapping does not preserve the feature name.                   |
 | `Action`       | The Detection Finding mapping translates the action into a disposition enumeration. |
 
+<a id="sigma-zeek-dns"></a>
+
 ### Zeek DNS
 
 product: zeek, service: dns
@@ -2406,6 +2643,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | `TC`        | The DNS Activity mapping does not preserve DNS header flags.            |
 | `RD`        | The DNS Activity mapping does not preserve DNS header flags.            |
 | `RA`        | The DNS Activity mapping does not preserve DNS header flags.            |
+
+<a id="sigma-zeek-http"></a>
 
 ### Zeek HTTP
 
@@ -2447,6 +2686,8 @@ These fields are not preserved by the source-to-OCSF mapping. A rule requiring o
 | `c-useragent`       | Web proxy taxonomy fields do not apply to Zeek HTTP records.       |
 | `request_body_len`  | The HTTP Activity mapping does not preserve request body lengths.  |
 | `response_body_len` | The HTTP Activity mapping does not preserve response body lengths. |
+
+<a id="sigma-zeek-smb-files"></a>
 
 ### Zeek SMB files
 
@@ -2515,6 +2756,18 @@ class\_uid: 3002
 
 * class\_uid: 3002
 
+### DNS Activity
+
+class\_uid: 4003
+
+* class\_uid: 4003
+
+### HTTP Activity
+
+class\_uid: 4002
+
+* class\_uid: 4002
+
 ### File System Activity
 
 class\_uid: 1001
@@ -2538,18 +2791,6 @@ class\_uid: 1007
 class\_uid: 6002
 
 * class\_uid: 6002
-
-### HTTP Activity
-
-class\_uid: 4002
-
-* class\_uid: 4002
-
-### DNS Activity
-
-class\_uid: 4003
-
-* class\_uid: 4003
 
 ### Kernel Extension Activity
 

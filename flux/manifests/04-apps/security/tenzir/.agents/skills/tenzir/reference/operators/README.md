@@ -5,7 +5,7 @@ parsers, serializers, pipeline control, and sinks. The index at
 `../operators-index.md` groups them by purpose.
 
 Vendored from [tenzir/skills](https://github.com/tenzir/skills) @
-`a47ab4c6bd0518bf132be3751d95ae7e61468c29` (2026-10-16), Apache-2.0 — never
+`568c838d6d32bfc734e0dd09967768f7eb54be9f` (2026-11-20), Apache-2.0 — never
 hand-edit.
 
 > **Navigation**: [← Back to reference README](../README.md)

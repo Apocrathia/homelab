@@ -33,4 +33,5 @@ from {x: type_id(1 + 3.2)}
 
 ## See Also
 
-* [`type_of`](https://tenzir.com/docs/reference/functions/type_of.md)
+* [`type_kind`](type_kind.md)
+* [`type_of`](type_of.md)

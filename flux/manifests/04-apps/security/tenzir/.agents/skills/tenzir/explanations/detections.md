@@ -89,7 +89,7 @@ Package matching and result modeling together when they form one reusable detect
 
 Topics decouple producers from consumers. A stage can publish every finding without knowing which combinators consume it, while each combinator owns its correlation and suppression policy. This keeps stage evidence available for counting, sequencing, and future compositions.
 
-Treat detections as versioned content: give analytics stable identities, test them against representative example data and historical events, and package related operators, pipelines, contexts, and tests together. Our guide on [adding operators to a package](../guides/packages/add-operators.md) explains how to expose reusable detection logic as a user-defined operator. Our [`tenzir` package](https://github.com/tenzir/library/tree/main/tenzir) applies this model and ships streaming network detectors under the `tenzir::detect::network` namespace.
+Treat detections as versioned content: give analytics stable identities, test them against representative example data and historical events, and package related operators, pipelines, contexts, and tests together. Our guide on [adding operators to a package](../guides/manage-packages.md) explains how to expose reusable detection logic as a user-defined operator. Our [`tenzir` package](https://github.com/tenzir/library/tree/main/tenzir) applies this model and ships streaming network detectors under the `tenzir::detect::network` namespace.
 
 ## See also
 
@@ -102,4 +102,4 @@ Treat detections as versioned content: give analytics stable identities, test th
 * [Create multi-stage detectors](../guides/detect/create-multi-stage-detectors.md)
 * [Execute Sigma rules](../guides/detect/execute-sigma-rules.md)
 * [Scan bytes with YARA](../guides/detect/scan-bytes-with-yara.md)
-* [Add operators](../guides/packages/add-operators.md)
+* [Manage packages](../guides/manage-packages.md)

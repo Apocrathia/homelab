@@ -17,16 +17,16 @@ TQL provides `to_*` operators for sending events to various destinations. Messag
 
 ### Message brokers
 
-Send events to message brokers like [Kafka](../../integrations/kafka.md), [Amazon Kinesis Data Streams](../../integrations/amazon/kinesis.md), and [NATS](../../integrations/nats.md).
+Send events to message brokers like [Kafka](https://tenzir.com/product/integrations/kafka), [Amazon Kinesis Data Streams](https://tenzir.com/product/integrations/amazon/kinesis), [NATS](https://tenzir.com/product/integrations/nats), and [Redis](https://tenzir.com/product/integrations/redis).
 
-Send to Kafka with [`to_kafka`](https://tenzir.com/docs/reference/operators/to_kafka.md) and automatic JSON formatting:
+Send to Kafka with [`to_kafka`](../../reference/operators/to_kafka.md) and automatic JSON formatting:
 
 ```tql
 from {time: 2026-01-01T00:00:00Z, message: "login succeeded"}
 to_kafka "events"
 ```
 
-Specify explicit serialization with [`print_json`](https://tenzir.com/docs/reference/functions/print_json.md) in the `message` parameter:
+Specify explicit serialization with [`print_json`](../../reference/functions/print_json.md) in the `message` parameter:
 
 ```tql
 from {time: 2026-01-01T00:00:00Z, message: "login succeeded"}
@@ -35,7 +35,7 @@ to_kafka "events", message=this.print_json()
 
 The `message` parameter accepts any expression that evaluates to a string or blob.
 
-Send to NATS JetStream with [`to_nats`](https://tenzir.com/docs/reference/operators/to_nats.md):
+Send to NATS JetStream with [`to_nats`](../../reference/operators/to_nats.md):
 
 ```tql
 from {severity: "high", message: "credential access detected"}
@@ -44,7 +44,16 @@ to_nats "alerts"
 
 The NATS server must have a JetStream stream that captures the destination subject.
 
-Send to Kinesis with [`to_amazon_kinesis`](https://tenzir.com/docs/reference/operators/to_amazon_kinesis.md) and the default NDJSON serialization:
+Push to a Redis list with [`to_redis`](../../reference/operators/to_redis.md), which another pipeline consumes in order with [`from_redis`](../../reference/operators/from_redis.md):
+
+```tql
+from {severity: "high", message: "credential access detected"}
+to_redis "alerts"
+```
+
+Set `command="publish"` to publish to a Redis pub/sub channel instead.
+
+Send to Kinesis with [`to_amazon_kinesis`](../../reference/operators/to_amazon_kinesis.md) and the default NDJSON serialization:
 
 ```tql
 from {time: 2026-01-01T00:00:00Z, message: "endpoint connected"}
@@ -53,23 +62,23 @@ to_amazon_kinesis "security-events"
 
 ### Data stores
 
-Send events to data stores like [ClickHouse](../../integrations/clickhouse.md), [DuckDB](../../integrations/duckdb.md), [Hydrolix](../../integrations/hydrolix.md), [Apache Iceberg](../../integrations/iceberg.md), and [Snowflake](../../integrations/snowflake.md).
+Send events to data stores like [Clickhouse](https://tenzir.com/product/integrations/clickhouse), [Duckdb](https://tenzir.com/product/integrations/duckdb), [Hydrolix](https://tenzir.com/product/integrations/hydrolix), [Iceberg](https://tenzir.com/product/integrations/iceberg), and [Snowflake](https://tenzir.com/product/integrations/snowflake).
 
-Send structured events to ClickHouse with [`to_clickhouse`](https://tenzir.com/docs/reference/operators/to_clickhouse.md):
+Send structured events to an existing ClickHouse table with [`to_clickhouse`](../../reference/operators/to_clickhouse.md):
 
 ```tql
 from {time: 2026-01-01T00:00:00Z, severity: "high", message: "scan detected"}
-to_clickhouse table="alerts", primary=time, mode="create_append", tls=false
+to_clickhouse table="alerts", tls=false
 ```
 
-Write events into a local DuckDB database file with [`to_duckdb`](https://tenzir.com/docs/reference/operators/to_duckdb.md), which embeds DuckDB and needs no server:
+Write events into a local DuckDB database file with [`to_duckdb`](../../reference/operators/to_duckdb.md), which embeds DuckDB and needs no server:
 
 ```tql
 from {time: 2026-01-01T00:00:00Z, severity: "high", message: "scan detected"}
 to_duckdb "alerts.duckdb", table="alerts"
 ```
 
-Stream events into a Hydrolix table with [`to_hydrolix`](https://tenzir.com/docs/reference/operators/to_hydrolix.md). Because the example omits `transform`, the table needs a default transform that maps the events to its columns. Otherwise, name the transform with `transform`:
+Stream events into a Hydrolix table with [`to_hydrolix`](../../reference/operators/to_hydrolix.md). Because the example omits `transform`, the table needs a default transform that maps the events to its columns. Otherwise, name the transform with `transform`:
 
 ```tql
 from {time: 2026-01-01T00:00:00Z, severity: "high", message: "scan detected"}
@@ -78,7 +87,7 @@ to_hydrolix "https://acme.hydrolix.live",
   table="security.alerts"
 ```
 
-Write to an Apache Iceberg lakehouse table through a REST catalog with [`to_iceberg`](https://tenzir.com/docs/reference/operators/to_iceberg.md):
+Write to an Apache Iceberg lakehouse table through a REST catalog with [`to_iceberg`](../../reference/operators/to_iceberg.md):
 
 ```tql
 from {time: 2026-01-01T00:00:00Z, severity: "high", message: "scan detected"}
@@ -87,7 +96,7 @@ to_iceberg "security.events",
   partition_by=[day(time)]
 ```
 
-Write batches to Snowflake with [`to_snowflake`](https://tenzir.com/docs/reference/operators/to_snowflake.md) and bulk ingestion:
+Write batches to Snowflake with [`to_snowflake`](../../reference/operators/to_snowflake.md) and bulk ingestion:
 
 ```tql
 from {time: 2026-01-01T00:00:00Z, severity: "high", message: "scan detected"}
@@ -104,9 +113,9 @@ These operators preserve event structure instead of requiring a `message` expres
 
 ### Analytics platforms
 
-Send data to platforms like [Splunk](../../integrations/splunk.md), [OpenSearch](../../integrations/opensearch.md), and [Elasticsearch](../../integrations/elasticsearch.md).
+Send data to platforms like [Splunk](https://tenzir.com/product/integrations/splunk), [OpenSearch](https://tenzir.com/product/integrations/opensearch), [Elasticsearch](https://tenzir.com/product/integrations/elasticsearch), and [VictoriaLogs](https://tenzir.com/product/integrations/victorialogs), which accepts the same bulk API as OpenSearch.
 
-Send to a Splunk HEC endpoint with [`to_splunk`](https://tenzir.com/docs/reference/operators/to_splunk.md):
+Send to a Splunk HEC endpoint with [`to_splunk`](../../reference/operators/to_splunk.md):
 
 ```tql
 from {time: 2026-01-01T00:00:00Z, message: "authentication failed"}
@@ -114,7 +123,7 @@ to_splunk "https://splunk.example.com:8088",
   hec_token=secret("SPLUNK_HEC_TOKEN")
 ```
 
-Send to OpenSearch with [`to_opensearch`](https://tenzir.com/docs/reference/operators/to_opensearch.md) and index routing:
+Send to OpenSearch with [`to_opensearch`](../../reference/operators/to_opensearch.md) and index routing:
 
 ```tql
 from {time: 2026-01-01T00:00:00Z, message: "authentication failed"}
@@ -125,16 +134,16 @@ to_opensearch "https://opensearch.example.com:9200",
 
 ### Cloud services
 
-Route events to cloud destinations like [Amazon SQS](../../integrations/amazon/sqs.md) and [Google Cloud Pub/Sub](../../integrations/google/cloud-pubsub.md).
+Route events to cloud destinations like [Amazon SQS](https://tenzir.com/product/integrations/amazon/sqs) and [Google Cloud Pub/Sub](https://tenzir.com/product/integrations/google/cloud-pubsub).
 
-Send to SQS with [`to_amazon_sqs`](https://tenzir.com/docs/reference/operators/to_amazon_sqs.md):
+Send to SQS with [`to_amazon_sqs`](../../reference/operators/to_amazon_sqs.md):
 
 ```tql
 from {severity: "high", message: "credential access detected"}
 to_amazon_sqs "sqs://notifications", message=this.print_json()
 ```
 
-Send to Pub/Sub with [`to_google_cloud_pubsub`](https://tenzir.com/docs/reference/operators/to_google_cloud_pubsub.md):
+Send to Pub/Sub with [`to_google_cloud_pubsub`](../../reference/operators/to_google_cloud_pubsub.md):
 
 ```tql
 from {time: 2026-01-01T00:00:00Z, message: "endpoint connected"}
@@ -145,9 +154,9 @@ to_google_cloud_pubsub project_id="my-project",
 
 ## File output
 
-For writing to local files, use [`to_file`](https://tenzir.com/docs/reference/operators/to_file.md) with a printing subpipeline. This pattern separates serialization from storage.
+For writing to local files, use [`to_file`](../../reference/operators/to_file.md) with a printing subpipeline. This pattern separates serialization from storage.
 
-Write JSON to a local file with [`write_json`](https://tenzir.com/docs/reference/operators/write_json.md):
+Write JSON to a local file with [`write_json`](../../reference/operators/write_json.md):
 
 ```tql
 from {time: 2026-01-01T00:00:00Z, message: "authentication failed"}
@@ -156,7 +165,7 @@ to_file "output.json" {
 }
 ```
 
-Write Parquet with [`write_parquet`](https://tenzir.com/docs/reference/operators/write_parquet.md) and Zstandard compression:
+Write Parquet with [`write_parquet`](../../reference/operators/write_parquet.md) and Zstandard compression:
 
 ```tql
 from {time: 2026-01-01T00:00:00Z, message: "authentication failed"}
@@ -167,7 +176,7 @@ to_file "archive.parquet" {
 
 Our guide on [Write partitioned files](../store/write-partitioned-files.md) explains how to partition files and rotate them by size or time, including how buffering operators such as `sort` affect rotation.
 
-Serialize events with [`write_ndjson`](https://tenzir.com/docs/reference/operators/write_ndjson.md) and write them to [Amazon S3](../../integrations/amazon/s3.md) with [`to_s3`](https://tenzir.com/docs/reference/operators/to_s3.md):
+Serialize events with [`write_ndjson`](../../reference/operators/write_ndjson.md) and write them to [S3](https://tenzir.com/product/integrations/amazon/s3) with [`to_s3`](../../reference/operators/to_s3.md):
 
 ```tql
 from {time: 2026-01-01T00:00:00Z, message: "authentication failed"}
@@ -180,7 +189,7 @@ to_s3 "s3://bucket/logs/events.jsonl" {
 
 Socket and protocol destinations accept a subpipeline that transforms events into a byte stream. This lets you choose the serialization and framing expected by the receiver.
 
-Send NDJSON as the body of an HTTP request with [`to_http`](https://tenzir.com/docs/reference/operators/to_http.md):
+Send NDJSON as the body of an HTTP request with [`to_http`](../../reference/operators/to_http.md):
 
 ```tql
 from {time: 2026-01-01T00:00:00Z, message: "authentication failed"}
@@ -189,7 +198,7 @@ to_http "https://example.com/ingest" {
 }
 ```
 
-Send newline-delimited JSON over [TCP](../../integrations/tcp.md) with [`to_tcp`](https://tenzir.com/docs/reference/operators/to_tcp.md):
+Send newline-delimited JSON over [Tcp](https://tenzir.com/product/integrations/tcp) with [`to_tcp`](../../reference/operators/to_tcp.md):
 
 ```tql
 from {time: 2026-01-01T00:00:00Z, message: "authentication failed"}
@@ -198,7 +207,7 @@ to_tcp "collector.example.com:5044" {
 }
 ```
 
-For protocols that expect a delimiter after every message, print the event with [`print_ndjson`](https://tenzir.com/docs/reference/functions/print_ndjson.md) and use [`write_delimited`](https://tenzir.com/docs/reference/operators/write_delimited.md) for the byte-stream framing:
+For protocols that expect a delimiter after every message, print the event with [`print_ndjson`](../../reference/functions/print_ndjson.md) and use [`write_delimited`](../../reference/operators/write_delimited.md) for the byte-stream framing:
 
 ```tql
 from {time: 2026-01-01T00:00:00Z, message: "authentication failed"}
@@ -207,7 +216,7 @@ to_tcp "collector.example.com:12201" {
 }
 ```
 
-Send NDJSON to a local Unix domain socket with [`to_unix_socket`](https://tenzir.com/docs/reference/operators/to_unix_socket.md):
+Send NDJSON to a local Unix domain socket with [`to_unix_socket`](../../reference/operators/to_unix_socket.md):
 
 ```tql
 from {time: 2026-01-01T00:00:00Z, message: "authentication failed"}
@@ -218,7 +227,7 @@ to_unix_socket "/run/collector.sock" {
 
 ## Expression-based serialization for message destinations
 
-Message-oriented destination operators such as [`to_kafka`](https://tenzir.com/docs/reference/operators/to_kafka.md) use expressions for flexible message formatting:
+Message-oriented destination operators such as [`to_kafka`](../../reference/operators/to_kafka.md) use expressions for flexible message formatting:
 
 ### Serialize the entire event
 

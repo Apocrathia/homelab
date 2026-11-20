@@ -46,8 +46,6 @@ The `client_ca` and `require_client_cert` options are only valid for operators t
 
 Any value not specified in the record will either be picked up from the configuration or if not configured will not be used by the operator.
 
-See the [Node TLS Setup guide](../../guides/node-setup/configure-tls.md) for more details.
-
 ### `max_retry_count = int (optional)`
 
 Maximum number of reconnect attempts after a failed connection. After this many consecutive failures, the operator emits an error and stops.
@@ -76,9 +74,9 @@ to_tcp "collector.example.com:5044", tls={} { write_json }
 
 ## See Also
 
-* [`from_tcp`](https://tenzir.com/docs/reference/operators/from_tcp.md)
-* [`serve_tcp`](https://tenzir.com/docs/reference/operators/serve_tcp.md)
-* [`accept_tcp`](https://tenzir.com/docs/reference/operators/accept_tcp.md)
-* [`to_unix_socket`](https://tenzir.com/docs/reference/operators/to_unix_socket.md)
-* [`write_delimited`](https://tenzir.com/docs/reference/operators/write_delimited.md)
-* [TCP](../../integrations/tcp.md)
+* [`from_tcp`](from_tcp.md)
+* [`serve_tcp`](serve_tcp.md)
+* [`accept_tcp`](accept_tcp.md)
+* [`to_unix_socket`](to_unix_socket.md)
+* [`write_delimited`](write_delimited.md)
+* [Tcp](https://tenzir.com/product/integrations/tcp)

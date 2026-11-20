@@ -125,7 +125,7 @@ Defaults to `false`.
 
 ## Parallelism
 
-In a [parallel pipeline](../../guides/node-setup/tune-performance.md#parallelism), `from_amqp` can attach several consumers to the same classic or quorum queue. The broker can distribute messages among these consumers.
+In a [parallel pipeline](../../explanations/executor.md#parallel-execution), `from_amqp` can attach several consumers to the same classic or quorum queue. The broker can distribute messages among these consumers.
 
 The operator runs multiple instances only when all of these conditions hold:
 
@@ -177,8 +177,8 @@ from_amqp "amqp://broker/vhost",
 
 ## See Also
 
-* [`to_amqp`](https://tenzir.com/docs/reference/operators/to_amqp.md)
+* [`to_amqp`](to_amqp.md)
 * [Read from message brokers](../../guides/collect/read-from-message-brokers.md)
-* [AMQP](../../integrations/amqp.md)
+* [Amqp](https://tenzir.com/product/integrations/amqp)
 
 Parallelizable: a parallel pipeline may run this operator on several cores at once.

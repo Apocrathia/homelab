@@ -25,7 +25,7 @@ to_google_cloud_monitoring [project=string, service_credentials=string,
 
 The `to_google_cloud_monitoring` operator writes metric events as [user-defined metrics](https://cloud.google.com/monitoring/custom-metrics) to [Google Cloud Monitoring](https://cloud.google.com/monitoring) through the Cloud Monitoring API.
 
-The operator accepts the same input shape as [`to_prometheus`](https://tenzir.com/docs/reference/operators/to_prometheus.md), so you can send the output of `metrics shape="prometheus"` without reshaping it:
+The operator accepts the same input shape as [`to_prometheus`](to_prometheus.md), so the same events work for both:
 
 ```tql
 {
@@ -62,7 +62,7 @@ Cumulative metrics require a `start_timestamp` before `timestamp`. Keep the star
 
 ### Histograms
 
-Histograms use one event per histogram point in the layout of OpenTelemetry, which [`accept_otlp`](https://tenzir.com/docs/reference/operators/accept_otlp.md) produces:
+Histograms use one event per histogram point in the layout of OpenTelemetry, which [`accept_otlp`](accept_otlp.md) produces:
 
 ```tql
 {
@@ -244,10 +244,15 @@ Defaults to `5`.
 
 ## Examples
 
-### Send node metrics
+### Send a metric
 
 ```tql
-metrics live=true, shape="prometheus"
+from {
+  metric: "http_requests_total",
+  value: 42,
+  timestamp: now(),
+  labels: {method: "GET"},
+}
 to_google_cloud_monitoring project="my-project",
   metric_prefix="custom.googleapis.com/tenzir/"
 ```
@@ -255,7 +260,7 @@ to_google_cloud_monitoring project="my-project",
 ### Send metrics from outside of Google Cloud
 
 ```tql
-metrics live=true, shape="prometheus"
+subscribe "metrics"
 to_google_cloud_monitoring project="my-project",
   service_credentials=secret("gcp-monitoring-credentials"),
   resource_type="generic_node",
@@ -286,7 +291,5 @@ to_google_cloud_monitoring project="my-project",
 
 ## See Also
 
-* [`metrics`](https://tenzir.com/docs/reference/operators/metrics.md)
-* [`to_prometheus`](https://tenzir.com/docs/reference/operators/to_prometheus.md)
-* [Collect metrics](../../guides/observability/collect-metrics.md)
-* [Google Cloud Monitoring](../../integrations/google/cloud-monitoring.md)
+* [`to_prometheus`](to_prometheus.md)
+* [Cloud monitoring](https://tenzir.com/product/integrations/google/cloud-monitoring)

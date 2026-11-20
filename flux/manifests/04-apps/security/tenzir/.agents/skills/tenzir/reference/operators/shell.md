@@ -29,7 +29,7 @@ Try using raw string literals: `r#"echo "i can use quotes""#`.
 
 ## Parallelism
 
-The `shell` operator stays on a single instance in a [parallel pipeline](../../guides/node-setup/tune-performance.md#parallelism). One subprocess consumes the complete input byte stream. Splitting the stream among several commands would change command state, side effects, and output.
+The `shell` operator stays on a single instance in a [parallel pipeline](../../explanations/executor.md#parallel-execution). One subprocess consumes the complete input byte stream. Splitting the stream among several commands would change command state, side effects, and output.
 
 ## Secrets
 
@@ -46,4 +46,4 @@ read_json
 
 ## See Also
 
-* [`python`](https://tenzir.com/docs/reference/operators/python.md)
+* [`python`](python.md)

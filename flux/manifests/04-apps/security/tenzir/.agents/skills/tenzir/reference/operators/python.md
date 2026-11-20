@@ -48,7 +48,7 @@ The string is passed verbatim to `pip install`. To add multiple dependencies, se
 
 ## Parallelism
 
-In a [parallel pipeline](../../guides/node-setup/tune-performance.md#parallelism), each instance of `python` runs its own Python subprocess. Events can therefore reach separate interpreter sessions and finish in a different order.
+In a [parallel pipeline](../../explanations/executor.md#parallel-execution), each instance of `python` runs its own Python subprocess. Events can therefore reach separate interpreter sessions and finish in a different order.
 
 Every subprocess maintains independent interpreter and module state. External side effects from the instances can overlap and interleave. Use a pipeline degree of one when your Python program requires one continuous interpreter session or ordered side effects.
 
@@ -101,6 +101,6 @@ python r#"
 
 ## See Also
 
-* [`shell`](https://tenzir.com/docs/reference/operators/shell.md)
+* [`shell`](shell.md)
 
 Parallelizable: a parallel pipeline may run this operator on several cores at once.

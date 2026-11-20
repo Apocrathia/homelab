@@ -46,8 +46,6 @@ The `client_ca` and `require_client_cert` options are only valid for operators t
 
 Any value not specified in the record will either be picked up from the configuration or if not configured will not be used by the operator.
 
-See the [Node TLS Setup guide](../../guides/node-setup/configure-tls.md) for more details.
-
 ### `{ … } (optional)`
 
 The pipeline to run for the TCP connection. Use this to parse the incoming byte stream into events, for instance `{ read_json }`.
@@ -87,8 +85,8 @@ from_tcp "example.org:4443", tls={cacert: "ca.pem"} {
 
 ## See Also
 
-* [`to_tcp`](https://tenzir.com/docs/reference/operators/to_tcp.md)
-* [`accept_tcp`](https://tenzir.com/docs/reference/operators/accept_tcp.md)
-* [`serve_tcp`](https://tenzir.com/docs/reference/operators/serve_tcp.md)
-* [`from_unix_socket`](https://tenzir.com/docs/reference/operators/from_unix_socket.md)
-* [TCP](../../integrations/tcp.md)
+* [`to_tcp`](to_tcp.md)
+* [`accept_tcp`](accept_tcp.md)
+* [`serve_tcp`](serve_tcp.md)
+* [`from_unix_socket`](from_unix_socket.md)
+* [Tcp](https://tenzir.com/product/integrations/tcp)

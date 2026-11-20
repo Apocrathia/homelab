@@ -178,7 +178,7 @@ Defaults to `8`. Must be at least `1`.
 
 ### Parallelism
 
-When you enable [parallelism](../../guides/node-setup/tune-performance.md#parallelism), Tenzir can run `to_google_secops` on several cores at once. Because `parallel` bounds the requests in flight within one instance, the pipeline-wide bound is `parallel` times the number of instances.
+When you enable [parallelism](../../explanations/executor.md#parallel-execution), Tenzir can run `to_google_secops` on several cores at once. Because `parallel` bounds the requests in flight within one instance, the pipeline-wide bound is `parallel` times the number of instances.
 
 ## Examples
 
@@ -313,8 +313,8 @@ to_google_secops \
 
 ## See Also
 
-* [`to_google_cloud_logging`](https://tenzir.com/docs/reference/operators/to_google_cloud_logging.md)
+* [`to_google_cloud_logging`](to_google_cloud_logging.md)
 * [Map to UDM](../../guides/normalize/map-to-udm.md)
-* [Google SecOps](../../integrations/google/secops.md)
+* [Secops](https://tenzir.com/product/integrations/google/secops)
 
 Parallelizable: a parallel pipeline may run this operator on several cores at once.

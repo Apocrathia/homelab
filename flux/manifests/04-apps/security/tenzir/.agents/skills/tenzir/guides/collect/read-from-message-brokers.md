@@ -7,13 +7,13 @@ section: "Docs"
 
 # Read from message brokers
 
-> This guide shows you how to receive events from message brokers using TQL. You’ll learn to subscribe to topics and queues from Apache Kafka (including Amazon MSK), Amazon Kinesis Data Streams, NATS JetStream, AMQP-based brokers (like RabbitMQ), Amazon SQS, and Google Cloud Pub/Sub.
+> This guide shows you how to receive events from message brokers using TQL. You’ll learn to subscribe to topics and queues from Apache Kafka (including Amazon MSK), Amazon Kinesis Data Streams, NATS JetStream, AMQP-based brokers (like RabbitMQ), Redis, Amazon SQS, and Google Cloud Pub/Sub.
 
-This guide shows you how to receive events from message brokers using TQL. You’ll learn to subscribe to topics and queues from Apache Kafka (including Amazon MSK), Amazon Kinesis Data Streams, NATS JetStream, AMQP-based brokers (like RabbitMQ), Amazon SQS, and Google Cloud Pub/Sub.
+This guide shows you how to receive events from message brokers using TQL. You’ll learn to subscribe to topics and queues from Apache Kafka (including Amazon MSK), Amazon Kinesis Data Streams, NATS JetStream, AMQP-based brokers (like RabbitMQ), Redis, Amazon SQS, and Google Cloud Pub/Sub.
 
 ## Apache Kafka
 
-[Apache Kafka](../../integrations/kafka.md) is a distributed message broker commonly used for high-throughput event streaming. Use `from_kafka` to subscribe to topics.
+[Apache Kafka](https://tenzir.com/product/integrations/kafka) is a distributed message broker commonly used for high-throughput event streaming. Use `from_kafka` to subscribe to topics.
 
 ### Subscribe to a topic
 
@@ -37,11 +37,11 @@ from_kafka "security-events",
   schema_registry="https://registry.example.com"
 ```
 
-The operator fetches the writer schema identified by each message. Configure `schema_registry_headers` and `schema_registry_tls` for registry authentication and TLS; the [`from_kafka`](https://tenzir.com/docs/reference/operators/from_kafka.md) reference describes these options.
+The operator fetches the writer schema identified by each message. Configure `schema_registry_headers` and `schema_registry_tls` for registry authentication and TLS; the [`from_kafka`](../../reference/operators/from_kafka.md) reference describes these options.
 
-When each message contains a bare Avro datum without registry framing, decode the `message` string with [`parse_avro`](https://tenzir.com/docs/reference/functions/parse_avro.md) and the writer schema. Its reference includes a complete example.
+When each message contains a bare Avro datum without registry framing, decode the `message` string with [`parse_avro`](../../reference/functions/parse_avro.md) and the writer schema. Its reference includes a complete example.
 
-Our [Apache Avro](../../integrations/avro.md) integration explains the difference between binary datums and Avro Object Container Files and how to decode each format.
+Our [Avro](https://tenzir.com/product/integrations/avro) integration explains the difference between binary datums and Avro Object Container Files and how to decode each format.
 
 ### Control the read offset
 
@@ -69,7 +69,7 @@ from_kafka "events", group_id="tenzir-ingest"
 
 ### Connect to Amazon MSK
 
-[Amazon MSK](../../integrations/amazon/msk.md) is a managed Kafka service. Use the `aws_iam` option for IAM authentication:
+[Amazon MSK](https://tenzir.com/product/integrations/amazon/msk) is a managed Kafka service. Use the `aws_iam` option for IAM authentication:
 
 ```tql
 from_kafka "security-logs",
@@ -79,7 +79,7 @@ from_kafka "security-logs",
 
 ## Amazon Kinesis
 
-[Amazon Kinesis Data Streams](../../integrations/amazon/kinesis.md) is a managed streaming service on AWS. Use `from_amazon_kinesis` to receive records from a stream.
+[Amazon Kinesis Data Streams](https://tenzir.com/product/integrations/amazon/kinesis) is a managed streaming service on AWS. Use `from_amazon_kinesis` to receive records from a stream.
 
 ### Receive from a stream
 
@@ -92,7 +92,7 @@ The operator emits one event per Kinesis record. The raw payload is stored in th
 
 ## NATS JetStream
 
-[NATS](../../integrations/nats.md) is a messaging system for services, edge deployments, and cloud-native applications. Use `from_nats` to consume messages from JetStream subjects.
+[NATS](https://tenzir.com/product/integrations/nats) is a messaging system for services, edge deployments, and cloud-native applications. Use `from_nats` to consume messages from JetStream subjects.
 
 ### Consume from a subject
 
@@ -117,7 +117,7 @@ nats_sequence = nats.stream_sequence
 
 ## AMQP (RabbitMQ)
 
-[AMQP](../../integrations/amqp.md) is supported by brokers such as RabbitMQ. Use `from_amqp` directly with AMQP URLs.
+[AMQP](https://tenzir.com/product/integrations/amqp) is supported by brokers such as RabbitMQ. Use `from_amqp` directly with AMQP URLs.
 
 ### Receive from a queue
 
@@ -128,9 +128,31 @@ this = string(message).parse_json()
 
 The URL structure is `amqp://user:password@host:port/vhost`. Configure additional options like `exchange`, `routing_key`, and `queue` in the operator parameters. The operator emits each AMQP payload in the `message` field.
 
+## Redis
+
+[Redis](https://tenzir.com/product/integrations/redis) serves lists as work queues and offers pub/sub channels. Use `from_redis` to consume both.
+
+### Consume a list
+
+```tql
+from_redis "events"
+this = string(message).parse_json()
+```
+
+The operator pops items from the right end of the list, which yields them in FIFO order when producers push to the left end. Popping removes an item from the list, so each item goes to only one consumer.
+
+### Subscribe to channels
+
+Set `command="subscribe"` for channels or `command="psubscribe"` for channel patterns, and use `metadata_field` to keep the channel:
+
+```tql
+from_redis "alerts.*", command="psubscribe", metadata_field=redis
+this = {...string(message).parse_json(), channel: redis.channel}
+```
+
 ## Amazon SQS
 
-[Amazon SQS](../../integrations/amazon/sqs.md) is a managed message queue. Use `from_amazon_sqs` to receive events from SQS queues.
+[Amazon SQS](https://tenzir.com/product/integrations/amazon/sqs) is a managed message queue. Use `from_amazon_sqs` to receive events from SQS queues.
 
 ### Receive from a queue
 
@@ -155,7 +177,7 @@ from_amazon_sqs "sqs://my-queue", keep_messages=true, visibility_timeout=30s
 
 ## Google Cloud Pub/Sub
 
-[Google Cloud Pub/Sub](../../integrations/google/cloud-pubsub.md) provides managed messaging for Google Cloud. Use `from_google_cloud_pubsub` to subscribe.
+[Google Cloud Pub/Sub](https://tenzir.com/product/integrations/google/cloud-pubsub) provides managed messaging for Google Cloud. Use `from_google_cloud_pubsub` to subscribe.
 
 ### Receive from a subscription
 
@@ -169,17 +191,18 @@ The operator produces events with a `message` field containing the raw message c
 
 ## Fetch data referenced in messages
 
-A broker message may contain a reference to data stored elsewhere instead of carrying the data itself. After parsing the message, use [`each`](https://tenzir.com/docs/reference/operators/each.md) to start a source subpipeline that fetches the referenced data.
+A broker message may contain a reference to data stored elsewhere instead of carrying the data itself. After parsing the message, use [`each`](../../reference/operators/each.md) to start a source subpipeline that fetches the referenced data.
 
 See [Collect](../collect.md#fetch-data-referenced-in-events) for the general collection pattern.
 
 ## See also
 
 * [Parse string fields](../parse/parse-string-fields.md)
-* [Apache Avro](../../integrations/avro.md)
-* [Kafka](../../integrations/kafka.md)
-* [NATS](../../integrations/nats.md)
-* [AMQP](../../integrations/amqp.md)
-* [Amazon Kinesis](../../integrations/amazon/kinesis.md)
-* [Amazon SQS](../../integrations/amazon/sqs.md)
-* [Google Cloud Pub/Sub](../../integrations/google/cloud-pubsub.md)
+* [Avro](https://tenzir.com/product/integrations/avro)
+* [Kafka](https://tenzir.com/product/integrations/kafka)
+* [Nats](https://tenzir.com/product/integrations/nats)
+* [Amqp](https://tenzir.com/product/integrations/amqp)
+* [Redis](https://tenzir.com/product/integrations/redis)
+* [Kinesis](https://tenzir.com/product/integrations/amazon/kinesis)
+* [Sqs](https://tenzir.com/product/integrations/amazon/sqs)
+* [Cloud pubsub](https://tenzir.com/product/integrations/google/cloud-pubsub)

@@ -46,8 +46,6 @@ The `client_ca` and `require_client_cert` options are only valid for operators t
 
 Any value not specified in the record will either be picked up from the configuration or if not configured will not be used by the operator.
 
-See the [Node TLS Setup guide](../../guides/node-setup/configure-tls.md) for more details.
-
 ### `max_connections = int (optional)`
 
 The maximum number of simultaneous client connections to accept. Additional connections beyond this limit are rejected.
@@ -84,7 +82,7 @@ serve_tcp "0.0.0.0:8443", tls={certfile: "cert.pem", keyfile: "key.pem"} {
 
 ## See Also
 
-* [`accept_tcp`](https://tenzir.com/docs/reference/operators/accept_tcp.md)
-* [`from_tcp`](https://tenzir.com/docs/reference/operators/from_tcp.md)
-* [`to_tcp`](https://tenzir.com/docs/reference/operators/to_tcp.md)
-* [TCP](../../integrations/tcp.md)
+* [`accept_tcp`](accept_tcp.md)
+* [`from_tcp`](from_tcp.md)
+* [`to_tcp`](to_tcp.md)
+* [Tcp](https://tenzir.com/product/integrations/tcp)

@@ -45,8 +45,6 @@ The `client_ca` and `require_client_cert` options are only valid for operators t
 
 Any value not specified in the record will either be picked up from the configuration or if not configured will not be used by the operator.
 
-See the [Node TLS Setup guide](../../guides/node-setup/configure-tls.md) for more details.
-
 ### `auto_detect_tls = bool (optional)`
 
 Accept plaintext and TLS clients on the same endpoint.
@@ -130,8 +128,8 @@ Use this mode when you migrate clients from plaintext TCP to TLS and need to kee
 
 ## See Also
 
-* [`from_tcp`](https://tenzir.com/docs/reference/operators/from_tcp.md)
-* [`to_tcp`](https://tenzir.com/docs/reference/operators/to_tcp.md)
-* [`serve_tcp`](https://tenzir.com/docs/reference/operators/serve_tcp.md)
-* [`accept_unix_socket`](https://tenzir.com/docs/reference/operators/accept_unix_socket.md)
-* [TCP](../../integrations/tcp.md)
+* [`from_tcp`](from_tcp.md)
+* [`to_tcp`](to_tcp.md)
+* [`serve_tcp`](serve_tcp.md)
+* [`accept_unix_socket`](accept_unix_socket.md)
+* [Tcp](https://tenzir.com/product/integrations/tcp)

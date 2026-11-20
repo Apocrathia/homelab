@@ -36,7 +36,7 @@ The parsed value represents one absolute point in time. Tenzir displays time val
 
 ## Parse common timestamp strings
 
-Use [`time`](https://tenzir.com/docs/reference/functions/time.md) when the source uses ISO 8601, a Unix timestamp prefixed with `@`, or another supported standard form:
+Use [`time`](../../reference/functions/time.md) when the source uses ISO 8601, a Unix timestamp prefixed with `@`, or another supported standard form:
 
 ```tql
 from {
@@ -61,7 +61,7 @@ Use this form when the source format can vary between the supported forms. An un
 
 ## Parse a known custom format
 
-Use [`parse_time`](https://tenzir.com/docs/reference/functions/parse_time.md) when the source has one known layout. An explicit format prevents ambiguous values such as `10/11/2024` from changing meaning between producers:
+Use [`parse_time`](../../reference/functions/parse_time.md) when the source has one known layout. An explicit format prevents ambiguous values such as `10/11/2024` from changing meaning between producers:
 
 ```tql
 from {timestamp: "15/01/2024 10:30:45 +0200"}
@@ -75,7 +75,19 @@ time = timestamp.parse_time("%d/%m/%Y %H:%M:%S %z")
 }
 ```
 
-Include `%z` when the input carries a UTC offset. If the sender uses local time without an offset, append the known offset before parsing rather than silently assuming that every sender uses UTC.
+Include `%z` when the input carries a UTC offset. If the sender uses local time without an offset, pass its time zone with `timezone` rather than silently assuming that every sender uses UTC. Unlike a fixed offset, a time zone such as `Europe/Berlin` stays correct across daylight saving switches:
+
+```tql
+from {timestamp: "15/07/2024 10:30:45"}
+time = timestamp.parse_time("%d/%m/%Y %H:%M:%S", timezone="Europe/Berlin")
+```
+
+```tql
+{
+  timestamp: "15/07/2024 10:30:45",
+  time: 2024-07-15T08:30:45Z,
+}
+```
 
 ## Complete timestamps that omit the year
 
@@ -100,7 +112,7 @@ Use `reference=now()` for live ingestion. Use a timestamp from the archived batc
 
 ## Convert numeric Unix epochs
 
-A numeric epoch does not carry its unit. Apply the source unit as a duration, then use [`from_epoch`](https://tenzir.com/docs/reference/functions/from_epoch.md):
+A numeric epoch does not carry its unit. Apply the source unit as a duration, then use [`from_epoch`](../../reference/functions/from_epoch.md):
 
 ```tql
 from {
@@ -134,7 +146,7 @@ time = parsed_time
 drop parsed_time
 ```
 
-The `where` removes events whose timestamp could not be parsed. Omit it when a null timestamp is acceptable downstream. Operators that require time values, such as [`format_time`](https://tenzir.com/docs/reference/functions/format_time.md) and event-time windows, otherwise need their own null handling.
+The `where` removes events whose timestamp could not be parsed. Omit it when a null timestamp is acceptable downstream. Operators that require time values, such as [`format_time`](../../reference/functions/format_time.md) and event-time windows, otherwise need their own null handling.
 
 ## Format timestamps only at an output boundary
 

@@ -12,7 +12,7 @@ section: "Docs"
 Parses a string as a Syslog message.
 
 ```tql
-parse_syslog [octet_counting=bool, raw=bool, schema=string, selector=string,
+parse_syslog [accept_pri_only=bool, octet_counting=bool, raw=bool, schema=string, selector=string,
               schema_only=bool, unflatten_separator=string]
 ```
 
@@ -22,9 +22,45 @@ Parses a string as a [Syslog](https://en.wikipedia.org/wiki/Syslog) message.
 
 Tenzir supports reading syslog messages in both the standardized “Syslog Protocol” format ([RFC 5424](https://tools.ietf.org/html/rfc5424)), and the older “BSD syslog Protocol” format ([RFC 3164](https://tools.ietf.org/html/rfc3164)).
 
+The function also accepts Cisco headers, including ASA timestamps and headers with a hostname before the timestamp. A Cisco prefix such as `%ASA-6-302014:` becomes `app_name: "ASA-6-302014"`, and `content` contains the remaining description. The `facility` and `severity` fields come from the syslog PRI value. See [`read_syslog`](../operators/read_syslog.md) for input and output examples.
+
+Input without a recognized header produces a warning and null by default.
+
 ### `input: string`
 
 The string to parse as a syslog message.
+
+### `accept_pri_only = bool (optional)`
+
+Defaults to `false`. When enabled, the function tries recognized RFC and Cisco headers first, then accepts a priority prefix from `<0>` through `<191>` and preserves everything after `>` in `content`:
+
+```tql
+parsed = message.parse_syslog(accept_pri_only=true)
+```
+
+Use this option when a source intentionally sends PRI-prefixed plain text. Leave it disabled when malformed syslog should produce a warning and null.
+
+The priority must have no sign or leading zeros. Missing `timestamp`, `hostname`, `app_name`, and `process_id` fields are null. This fallback also accepts malformed headers with a valid PRI as text, without a parsing warning. Input without a recognized header or valid PRI still produces a warning and null.
+
+For example, this message lacks the separator between structured data and the message body:
+
+```text
+<34>1 2003-10-11T22:14:15.003Z host app - - [sd@1 a="1"]missing separator
+```
+
+The default call returns null with a warning. With `accept_pri_only=true`, it instead returns the following record without a warning:
+
+```json
+{
+  "facility": 4,
+  "severity": 2,
+  "timestamp": null,
+  "hostname": null,
+  "app_name": null,
+  "process_id": null,
+  "content": "1 2003-10-11T22:14:15.003Z host app - - [sd@1 a=\"1\"]missing separator"
+}
+```
 
 ### `octet_counting = bool (optional)`
 
@@ -289,11 +325,11 @@ If the leading brackets don’t contain valid structured data, the parser leaves
 
 ### Parse an RFC 3164 timestamp
 
-RFC 3164/BSD syslog timestamps don’t include a year or timezone, so `parse_syslog` keeps the timestamp as a string. Use [`parse_time`](https://tenzir.com/docs/reference/functions/parse_time.md) with a `reference` timestamp to convert it after parsing the syslog message. See [`parse_time`](https://tenzir.com/docs/reference/functions/parse_time.md) for examples with `now()`, fixed references, and timezone offsets.
+RFC 3164/BSD syslog timestamps don’t include a year or timezone, so `parse_syslog` keeps the timestamp as a string. Use [`parse_time`](parse_time.md) with a `reference` timestamp to convert it after parsing the syslog message. See [`parse_time`](parse_time.md) for examples with `now()`, fixed references, and timezone offsets.
 
 ## See Also
 
-* [`parse_time`](https://tenzir.com/docs/reference/functions/parse_time.md)
-* [`read_syslog`](https://tenzir.com/docs/reference/operators/read_syslog.md)
-* [`write_syslog`](https://tenzir.com/docs/reference/operators/write_syslog.md)
-* [Syslog](../../integrations/syslog.md)
+* [`parse_time`](parse_time.md)
+* [`read_syslog`](../operators/read_syslog.md)
+* [`write_syslog`](../operators/write_syslog.md)
+* [Syslog](https://tenzir.com/product/integrations/syslog)

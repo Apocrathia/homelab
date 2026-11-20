@@ -3,10 +3,11 @@
 The homelab stack, node by node and plane by plane. This module is the
 local wiring; the node READMEs are the wiring manifests' narrative.
 Vendored docs for the general shapes: node
-[configuration](../skills/tenzir/reference/node/configuration.md), OCSF
+[configuration](../skills/tenzir/explanations/configuration.md), OCSF
 [mapping](../skills/tenzir/guides/normalize/map-to-ocsf.md),
 [sigma](../skills/tenzir/guides/detect/execute-sigma-rules.md), pipeline
-[troubleshooting](../skills/tenzir/guides/troubleshooting/).
+troubleshooting (the vendored troubleshooting guides dropped upstream at
+the 568c838d refresh; delete-on-ship'd, git history is the archive).
 
 ## Nodes
 

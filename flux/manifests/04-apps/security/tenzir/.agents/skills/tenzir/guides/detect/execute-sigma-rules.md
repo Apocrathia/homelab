@@ -10,7 +10,7 @@ section: "Docs"
 
 > Run Sigma v2.1 rules on structured events and emit OCSF Detection Findings with causal match evidence
 
-This guide shows you how to execute [Sigma](https://sigmahq.io/) detection rules with the [`sigma`](https://tenzir.com/docs/reference/operators/sigma.md) operator. Sigma is a bring-your-own-content integration for structured events: you can run rules from the SigmaHQ corpus, a content vendor, or your own detection team inside a TQL pipeline.
+This guide shows you how to execute [Sigma](https://sigmahq.io/) detection rules with the [`sigma`](../../reference/operators/sigma.md) operator. Sigma is a bring-your-own-content integration for structured events: you can run rules from the SigmaHQ corpus, a content vendor, or your own detection team inside a TQL pipeline.
 
 Tenzir evaluates Sigma v2.1 detection rules and global filters. Every match becomes an OCSF Detection Finding by default, so Sigma output can share the same routing, storage, and triage path as findings from YARA-X and native TQL.
 
@@ -35,7 +35,7 @@ publish "detections.sigma"
 
 Directories are searched recursively in lexical order and include `.yaml` and `.yml` files. An explicitly named rule file can use another extension. Overlapping entries are deduplicated. A file can contain several `---`-separated YAML documents, which lets you keep detection rules and their global filters together.
 
-Filesystem rules refresh without restarting the pipeline. A broken change does not replace a valid active rule: Tenzir keeps that document’s last valid version, reports the new error once, and still updates unrelated rules. Removing a source file from a successfully inspected directory removes its rules.
+Filesystem rules refresh without restarting the pipeline. A broken change does not replace a valid active rule: Tenzir keeps that document’s last valid version, reports the new error once, and still updates unrelated rules. To clear all rules and filters from a file, empty it or replace its contents with only whitespace and comments. The next refresh removes them without treating the empty file as an error. Removing a source file from a successfully inspected directory also removes its rules.
 
 ### Embed one or more rules
 
@@ -121,7 +121,7 @@ The standard v2.1 modifiers are supported except `expand`, which requires an ext
 * Comparisons: `lt`, `lte`, `gt`, `gte`, `neq`, `cidr`, and `fieldref`.
 * Structure and time: `exists`, `all`, `minute`, `hour`, `day`, `week`, `month`, and `year`.
 
-Modifier order and value types matter. The operator rejects unknown modifiers, invalid chains, unresolved `expand` placeholders, and custom taxonomies with a diagnostic tied to the affected document. It never drops a modifier silently. The complete compatibility table lives in the [`sigma`](https://tenzir.com/docs/reference/operators/sigma.md) reference.
+Modifier order and value types matter. The operator rejects unknown modifiers, invalid chains, unresolved `expand` placeholders, and custom taxonomies with a diagnostic tied to the affected document. It never drops a modifier silently. The complete compatibility table lives in the [`sigma`](../../reference/operators/sigma.md) reference.
 
 Use `windash` when a rule must recognize both Windows argument prefixes:
 
@@ -178,7 +178,7 @@ Sigma v3
 
 An omitted `sigma-version` resolves to major 2. Declaring major 2 explicitly is also accepted. A different major is rejected instead of being interpreted with v2 semantics. Provisional Sigma v3 array selectors such as `[any]`, `[all]`, `[none]`, `[all_or_empty]`, and positional indices are therefore not part of the current operator contract.
 
-Sigma correlation documents are also rejected. Express temporal and aggregate correlations with [`window`](https://tenzir.com/docs/reference/operators/window.md), [`group`](https://tenzir.com/docs/reference/operators/group.md), and [`summarize`](https://tenzir.com/docs/reference/operators/summarize.md), as our guide on [creating multi-stage detectors](create-multi-stage-detectors.md) shows.
+Sigma correlation documents are also rejected. Express temporal and aggregate correlations with [`window`](../../reference/operators/window.md), [`group`](../../reference/operators/group.md), and [`summarize`](../../reference/operators/summarize.md), as our guide on [creating multi-stage detectors](create-multi-stage-detectors.md) shows.
 
 ## Consume the OCSF finding
 
@@ -232,6 +232,6 @@ this = {
 * [Match events with TQL](match-events-with-tql.md)
 * [Model detections in OCSF](model-detections-in-ocsf.md)
 * [Create multi-stage detectors](create-multi-stage-detectors.md)
-* [Add operators](../packages/add-operators.md)
+* [Manage packages](../manage-packages.md)
 * [Map to OCSF](../normalize/map-to-ocsf.md)
-* [Microsoft Windows Event Logs](../../integrations/microsoft/windows-event-logs.md)
+* [Windows event logs](https://tenzir.com/product/integrations/microsoft/windows-event-logs)

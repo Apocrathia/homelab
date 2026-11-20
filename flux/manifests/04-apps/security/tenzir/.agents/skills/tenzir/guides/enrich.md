@@ -12,4 +12,4 @@ section: "Docs"
 
 Enrichment adds context such as asset ownership, threat intelligence, and model-generated labels to events as they pass through a pipeline.
 
-Use [lookup tables](https://docs.tenzir.com/guides/use-lookup-tables), [asset inventory](https://docs.tenzir.com/guides/enrich-with-asset-inventory), [threat intelligence](https://docs.tenzir.com/guides/enrich-with-threat-intel), or [AI enrichment](https://docs.tenzir.com/guides/enrich-events-with-ai) to supply the context your downstream systems need.
+Use [lookup tables](enrich/use-lookup-tables.md), [asset inventory](enrich/enrich-with-asset-inventory.md), [threat intelligence](enrich/enrich-with-threat-intel.md), or [AI enrichment](enrich/enrich-events-with-ai.md) to supply the context your downstream systems need. Lookup tables and other stateful sources live in contexts, which you [declare in your deployment’s configuration](enrich/declare-contexts.md).

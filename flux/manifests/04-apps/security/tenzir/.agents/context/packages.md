@@ -4,13 +4,14 @@ Anatomy of [`packages/homelab/`](../../packages/homelab/README.md), the
 TQL package three of the seven nodes mount read-only at
 `/etc/tenzir/packages`
 (rendered as ConfigMaps by the root
-[`kustomization.yaml`](../../kustomization.yaml)). Vendored docs:
-package [guides](../skills/tenzir/guides/packages/) (create / install /
-test / publish),
-[`package_add`](../skills/tenzir/reference/operators/package_add.md) and
-[`package_list`](../skills/tenzir/reference/operators/package_list.md)
-(installing and listing packages), package test
-[guide](../skills/tenzir/guides/packages/test-packages.md).
+[`kustomization.yaml`](../../kustomization.yaml)). Vendored docs: the
+package [guide](../skills/tenzir/guides/manage-packages.md) (create /
+install / test / publish),
+[`tenzir package add`](../skills/tenzir/reference/cli.md#tenzir-package-add)
+and [`tenzir package list`](../skills/tenzir/reference/cli.md#tenzir-package-list)
+(installing and listing packages; formerly the `package_add` /
+`package_list` operators), package testing in the guide's
+[test section](../skills/tenzir/guides/manage-packages.md#test-a-package).
 
 ## Anatomy
 

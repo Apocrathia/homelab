@@ -28,7 +28,7 @@ The operator handles Amazon Security Lake’s partitioning, Parquet, sorting, an
 
 It sorts each object by `time`. Sorting buffers all events for the open partition before producing bytes, so `timeout`, the end of input, or a graceful stop determines when the object closes. The operator does not enforce a maximum object size, and the final size depends on the data accumulated during that interval. Our guide on [Write partitioned files](../../guides/store/write-partitioned-files.md) explains how buffering affects file rotation.
 
-The operator does not validate the OCSF schema of the events. Consider [`ocsf_cast`](https://tenzir.com/docs/reference/operators/ocsf_cast.md) in your pipeline to ensure schema compliance. For a list of OCSF event classes supported by Amazon Security Lake, see the [AWS documentation](https://docs.aws.amazon.com/security-lake/latest/userguide/adding-custom-sources.html#ocsf-eventclass).
+The operator does not validate the OCSF schema of the events. Consider [`ocsf_cast`](../functions/ocsf_cast.md) in your pipeline to ensure schema compliance. For a list of OCSF event classes supported by Amazon Security Lake, see the [AWS documentation](https://docs.aws.amazon.com/security-lake/latest/userguide/adding-custom-sources.html#ocsf-eventclass).
 
 ### `s3_uri: string`
 
@@ -107,7 +107,7 @@ let $s3_uri = "s3://aws-security-data-lake-eu-west-2-lake-abcdefghijklmnopqrstuv
 
 subscribe "ocsf"
 where @name == "ocsf.network_activity"
-ocsf_cast
+this = ocsf_cast(this)
 to_amazon_security_lake $s3_uri,
   region="eu-west-2",
   account_id="123456789012"
@@ -115,7 +115,7 @@ to_amazon_security_lake $s3_uri,
 
 ## See Also
 
-* [`ocsf_cast`](https://tenzir.com/docs/reference/operators/ocsf_cast.md)
-* [`to_s3`](https://tenzir.com/docs/reference/operators/to_s3.md)
+* [`ocsf_cast`](../functions/ocsf_cast.md)
+* [`to_s3`](to_s3.md)
 * [Write partitioned files](../../guides/store/write-partitioned-files.md)
-* [Amazon Security Lake](../../integrations/amazon/security-lake.md)
+* [Security lake](https://tenzir.com/product/integrations/amazon/security-lake)

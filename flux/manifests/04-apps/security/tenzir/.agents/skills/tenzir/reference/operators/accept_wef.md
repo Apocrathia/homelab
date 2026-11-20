@@ -9,7 +9,7 @@ section: "Docs"
 
 > Receives Windows events through Windows Event Forwarding (WEF).
 
-Receives Windows events through [Windows Event Forwarding (WEF)](../../integrations/microsoft/windows-event-forwarding.md).
+Receives Windows events through [Windows Event Forwarding (WEF)](https://tenzir.com/product/integrations/microsoft/windows-event-forwarding).
 
 ```tql
 accept_wef [endpoint:string], subscriptions=list<record>, [kerberos=record,
@@ -19,11 +19,11 @@ accept_wef [endpoint:string], subscriptions=list<record>, [kerberos=record,
 
 ## Description
 
-Acts as a Windows Event Collector (WEC) for source-initiated subscriptions. Windows hosts connect to the operator, retrieve the configured subscriptions, and then forward heartbeats and batches of events. The operator emits one event per Windows event with the event XML in `data`. Use [`parse_winlog`](https://tenzir.com/docs/reference/functions/parse_winlog.md) to parse it.
+Acts as a Windows Event Collector (WEC) for source-initiated subscriptions. Windows hosts connect to the operator, retrieve the configured subscriptions, and then forward heartbeats and batches of events. The operator emits one event per Windows event with the event XML in `data`. Use [`parse_winlog`](../functions/parse_winlog.md) to parse it.
 
-For direct collection, the operator takes the place of a Windows Event Collector server and its shipping agent. The Windows hosts need no agent, only a Group Policy setting that points them to the operator. Our [Microsoft Windows Event Forwarding](../../integrations/microsoft/windows-event-forwarding.md) integration describes the setup.
+For direct collection, the operator takes the place of a Windows Event Collector server and its shipping agent. The Windows hosts need no agent, only a Group Policy setting that points them to the operator. Our [Windows event forwarding](https://tenzir.com/product/integrations/microsoft/windows-event-forwarding) integration describes the setup.
 
-Tenzir can also receive events from an existing WEC through the shipping agent of your choice. That architecture uses the input appropriate for the agent, rather than this operator. Our [Microsoft Windows Event Collector](../../integrations/microsoft/windows-event-collector.md) integration describes it.
+Tenzir can also receive events from an existing WEC through the shipping agent of your choice. That architecture uses the input appropriate for the agent, rather than this operator. Our [Windows event collector](https://tenzir.com/product/integrations/microsoft/windows-event-collector) integration describes it.
 
 Clients authenticate with Kerberos or with client certificates. Kerberos suits hosts in an Active Directory domain: it authenticates the computer account of a host, such as `WIN10$@EXAMPLE.ORG`, and encrypts every message, so hosts connect over HTTP. Client certificates suit hosts outside of a domain: they connect over HTTPS, and the subject common name of a certificate is the client’s identity. A pipeline accepts one of the two. Windows also sends the name it believes it has, which the operator records as `wef.machine_id` but never uses for authorization.
 
@@ -67,7 +67,7 @@ Authenticate clients with certificates. Set these fields:
 * `client_ca`: The root CAs of the client certificates. Only these CAs vouch for clients, not the CA certificates that Tenzir trusts otherwise, such as the CA bundle of the system. The operator tells each client the thumbprint of the CA that issued its certificate, which may be an intermediate CA that the client sends along.
 * `require_client_cert`: Must be `true`.
 
-For more TLS configuration options, see our [Configure TLS](../../guides/node-setup/configure-tls.md) guide.
+The record takes the other TLS fields as well, such as `min_version` and `ciphers`, which the [`tls` option of `accept_tcp`](accept_tcp.md#tls--record-optional) lists.
 
 Use either `tls` or `kerberos`. To accept both, run a pipeline for each on different ports.
 
@@ -218,7 +218,7 @@ publish "windows"
 
 ## See Also
 
-* [`parse_winlog`](https://tenzir.com/docs/reference/functions/parse_winlog.md)
-* [Microsoft Windows Event Forwarding](../../integrations/microsoft/windows-event-forwarding.md)
-* [Microsoft Windows Event Collector](../../integrations/microsoft/windows-event-collector.md)
-* [Microsoft Windows Event Logs](../../integrations/microsoft/windows-event-logs.md)
+* [`parse_winlog`](../functions/parse_winlog.md)
+* [Windows event forwarding](https://tenzir.com/product/integrations/microsoft/windows-event-forwarding)
+* [Windows event collector](https://tenzir.com/product/integrations/microsoft/windows-event-collector)
+* [Windows event logs](https://tenzir.com/product/integrations/microsoft/windows-event-logs)

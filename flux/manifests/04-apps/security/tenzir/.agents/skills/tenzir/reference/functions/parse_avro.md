@@ -17,7 +17,7 @@ parse_avro(input: blob|string, schema=record) -> any
 
 ## Description
 
-The `parse_avro` function parses one [Apache Avro](https://avro.apache.org/docs/current/specification/) binary datum from each input value according to a writer schema. It accepts a `blob` or a `string` containing the encoded bytes and uses the same type mapping as [`read_avro`](https://tenzir.com/docs/reference/operators/read_avro.md).
+The `parse_avro` function parses one [Apache Avro](https://avro.apache.org/docs/current/specification/) binary datum from each input value according to a writer schema. It accepts a `blob` or a `string` containing the encoded bytes and uses the same type mapping as [`read_avro`](../operators/read_avro.md).
 
 The function returns null and emits a warning when the input is malformed or truncated. If bytes remain after the first complete datum, it returns that datum and warns that it discarded trailing data.
 
@@ -55,7 +55,7 @@ this = data.decode_hex().parse_avro(schema={
 
 ### Parse bare Avro messages from Kafka
 
-Use this example when each message contains one bare Avro datum without registry framing. For messages carrying Confluent-compatible schema identifiers, set `schema_registry` on [`from_kafka`](https://tenzir.com/docs/reference/operators/from_kafka.md) to resolve the writer schema and decode the value directly.
+Use this example when each message contains one bare Avro datum without registry framing. For messages carrying Confluent-compatible schema identifiers, set `schema_registry` on [`from_kafka`](../operators/from_kafka.md) to resolve the writer schema and decode the value directly.
 
 ```tql
 from_kafka "events"
@@ -71,8 +71,8 @@ this = message.parse_avro(schema={
 
 ## See Also
 
-* [Apache Avro](../../integrations/avro.md)
-* [`print_avro`](https://tenzir.com/docs/reference/functions/print_avro.md)
-* [`read_avro`](https://tenzir.com/docs/reference/operators/read_avro.md)
-* [`decode_hex`](https://tenzir.com/docs/reference/functions/decode_hex.md)
-* [`from_kafka`](https://tenzir.com/docs/reference/operators/from_kafka.md)
+* [Avro](https://tenzir.com/product/integrations/avro)
+* [`print_avro`](print_avro.md)
+* [`read_avro`](../operators/read_avro.md)
+* [`decode_hex`](decode_hex.md)
+* [`from_kafka`](../operators/from_kafka.md)
