@@ -99,43 +99,43 @@ mcp_servers:
 # Docs: https://hermes-agent.nousresearch.com/docs/user-guide/messaging/a2a
 a2a_agents:
   homelab-agent:
-    url: "http://kagent-controller.kagent.svc.cluster.local:8083/api/a2a/kagent/homelab-agent"
+    url: "http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/homelab-agent"
     timeout: 120
   git-agent:
-    url: "http://kagent-controller.kagent.svc.cluster.local:8083/api/a2a/kagent/git-agent"
+    url: "http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/git-agent"
     timeout: 120
   home-agent:
-    url: "http://kagent-controller.kagent.svc.cluster.local:8083/api/a2a/kagent/home-agent"
+    url: "http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/home-agent"
     timeout: 120
   infrastructure-agent:
-    url: "http://kagent-controller.kagent.svc.cluster.local:8083/api/a2a/kagent/infrastructure-agent"
+    url: "http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/infrastructure-agent"
     timeout: 120
   investigator-agent:
-    url: "http://kagent-controller.kagent.svc.cluster.local:8083/api/a2a/kagent/investigator-agent"
+    url: "http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/investigator-agent"
     timeout: 120
   knowledge-agent:
-    url: "http://kagent-controller.kagent.svc.cluster.local:8083/api/a2a/kagent/knowledge-agent"
+    url: "http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/knowledge-agent"
     timeout: 120
   media-agent:
-    url: "http://kagent-controller.kagent.svc.cluster.local:8083/api/a2a/kagent/media-agent"
+    url: "http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/media-agent"
     timeout: 120
   search-agent:
-    url: "http://kagent-controller.kagent.svc.cluster.local:8083/api/a2a/kagent/search-agent"
+    url: "http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/search-agent"
     timeout: 120
   k8s-agent:
-    url: "http://kagent-controller.kagent.svc.cluster.local:8083/api/a2a/kagent/k8s-agent"
+    url: "http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/k8s-agent"
     timeout: 120
   helm-agent:
-    url: "http://kagent-controller.kagent.svc.cluster.local:8083/api/a2a/kagent/helm-agent"
+    url: "http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/helm-agent"
     timeout: 120
   cilium-policy-agent:
-    url: "http://kagent-controller.kagent.svc.cluster.local:8083/api/a2a/kagent/cilium-policy-agent"
+    url: "http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/cilium-policy-agent"
     timeout: 120
   cilium-manager-agent:
-    url: "http://kagent-controller.kagent.svc.cluster.local:8083/api/a2a/kagent/cilium-manager-agent"
+    url: "http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/cilium-manager-agent"
     timeout: 120
   observability-agent:
-    url: "http://kagent-controller.kagent.svc.cluster.local:8083/api/a2a/kagent/observability-agent"
+    url: "http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/observability-agent"
     timeout: 120
 
 # ── Inbound A2A ───────────────────────────────────────────────────

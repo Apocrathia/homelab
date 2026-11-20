@@ -89,7 +89,7 @@ spec:
             - name: PORT
               value: "8080"
             - name: A2A_URL
-              value: http://kagent-controller.kagent.svc.cluster.local:8083/api/a2a/kagent/homelab-agent/
+              value: http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/homelab-agent/
           livenessProbe:
             httpGet:
               path: /healthz
