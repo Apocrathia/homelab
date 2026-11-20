@@ -83,7 +83,7 @@ Code-level questions beyond the vendored docs:
 ## Pointers
 
 - [Vendored tenzir docs](../skills/tenzir/SKILL.md) — TQL, operators,
-  functions, integrations, deployment
+  functions, deployment; integrations on tenzir.com
 - [Vendored OCSF reference](../skills/tenzir-ocsf/SKILL.md) — classes,
   objects, profiles, versions
 - [Upstream docs](https://tenzir.com/docs/)

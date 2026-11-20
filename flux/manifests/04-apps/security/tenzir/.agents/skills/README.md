@@ -6,10 +6,10 @@ Two documentation skills vendored from
 Both are generated upstream (synced from tenzir.com docs): never
 hand-edit; re-copy on refresh.
 
-| Skill                                     | Covers                                                                                    |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------- |
-| [`tenzir/`](./tenzir/README.md)           | Tenzir product docs — TQL syntax, operators, functions, integrations, deployment          |
-| [`tenzir-ocsf/`](./tenzir-ocsf/README.md) | OCSF schema reference — classes, objects, attributes, profiles, extensions, normalization |
+| Skill                                     | Covers                                                                                         |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| [`tenzir/`](./tenzir/README.md)           | Tenzir product docs — TQL syntax, operators, functions, deployment; integrations on tenzir.com |
+| [`tenzir-ocsf/`](./tenzir-ocsf/README.md) | OCSF schema reference — classes, objects, attributes, profiles, extensions, normalization      |
 
 ## Refresh
 
