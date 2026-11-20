@@ -63,8 +63,9 @@ Durable guidance: before writing any new TQL operator, OCSF mapping, or
 detection package in this homelab, check
 [github.com/tenzir/library](https://github.com/tenzir/library) first —
 leverage its packages wherever possible instead of inventing our own.
-Vendored pointers: [package guides](../skills/tenzir/guides/packages/)
-and [`package_add`](../skills/tenzir/reference/operators/package_add.md)
+Vendored pointers: the package
+[guide](../skills/tenzir/guides/manage-packages.md) and
+[`tenzir package add`](../skills/tenzir/reference/cli.md#tenzir-package-add)
 (installing packages); detail and the netflow precedent in
 [`packages.md`](./packages.md).
 

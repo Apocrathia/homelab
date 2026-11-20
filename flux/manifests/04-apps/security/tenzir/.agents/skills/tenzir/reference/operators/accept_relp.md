@@ -9,7 +9,7 @@ section: "Docs"
 
 > Receives Syslog messages over the Reliable Event Logging Protocol (RELP).
 
-Receives Syslog messages over the [Reliable Event Logging Protocol (RELP)](../../integrations/relp.md).
+Receives Syslog messages over the [Reliable Event Logging Protocol (RELP)](https://tenzir.com/product/integrations/relp).
 
 ```tql
 accept_relp endpoint:string, [max_message_size=int, max_connections=int,
@@ -25,7 +25,7 @@ RELP payloads can contain newlines and don’t require a trailing newline. The o
 
 The payload must contain valid UTF-8. Tenzir drops an invalid payload, emits a warning, and acknowledges it so that one malformed message doesn’t block later messages from the sender.
 
-Use [`accept_tcp`](https://tenzir.com/docs/reference/operators/accept_tcp.md) with [`read_syslog`](https://tenzir.com/docs/reference/operators/read_syslog.md) for Syslog over plain TCP, or [`accept_udp`](https://tenzir.com/docs/reference/operators/accept_udp.md) for Syslog datagrams.
+Use [`accept_tcp`](accept_tcp.md) with [`read_syslog`](read_syslog.md) for Syslog over plain TCP, or [`accept_udp`](accept_udp.md) for Syslog datagrams.
 
 ### Acknowledgement behavior
 
@@ -76,8 +76,6 @@ The `client_ca` and `require_client_cert` options are only valid for operators t
 
 Any value not specified in the record will either be picked up from the configuration or if not configured will not be used by the operator.
 
-See the [Node TLS Setup guide](../../guides/node-setup/configure-tls.md) for more details.
-
 ### `auto_detect_tls = bool (optional)`
 
 Accept plaintext and TLS RELP clients on the same endpoint. Connections that start with a TLS ClientHello use the configured TLS settings. Other connections continue as plaintext.
@@ -113,7 +111,7 @@ accept_relp "0.0.0.0:2514"
 syslog = data.parse_syslog()
 ```
 
-[`accept_relp`](https://tenzir.com/docs/reference/operators/accept_relp.md) preserves each RELP message boundary. The default [`parse_syslog`](https://tenzir.com/docs/reference/functions/parse_syslog.md) mode accepts ordinary Syslog payloads and payloads that retain an RFC 6587 length prefix. Assigning the result to `syslog` preserves the original payload, peer information, and RELP transaction ID.
+[`accept_relp`](accept_relp.md) preserves each RELP message boundary. The default [`parse_syslog`](../functions/parse_syslog.md) mode accepts ordinary Syslog payloads and payloads that retain an RFC 6587 length prefix. Assigning the result to `syslog` preserves the original payload, peer information, and RELP transaction ID.
 
 ### Require client certificates
 
@@ -126,4 +124,4 @@ accept_relp "0.0.0.0:2514", tls={
 }
 ```
 
-For more TLS configuration options, see our [Configure TLS](../../guides/node-setup/configure-tls.md) guide.
+The [`tls` option](accept_relp.md#tls--record-optional) lists the other TLS fields, such as `min_version` and `ciphers`.

@@ -13,13 +13,13 @@ This guide shows you how to map events to Google SecOps Unified Data Model (UDM)
 
 Send structured UDM records
 
-Tenzir’s [`to_google_secops`](https://tenzir.com/docs/reference/operators/to_google_secops.md) operator can send structured UDM records to Google SecOps. Use `mode="udm_event"` for UDM event rows, or `mode="udm_entity"` for UDM entity rows.
+Tenzir’s [`to_google_secops`](../../reference/operators/to_google_secops.md) operator can send structured UDM records to Google SecOps. Use `mode="udm_event"` for UDM event rows, or `mode="udm_entity"` for UDM entity rows.
 
 The TQL examples in this guide build API-facing UDM records, so they use lowerCamelCase ingestion object field names such as `metadata.eventType` and `network.ipProtocol`.
 
 ## Use the UDM skill
 
-Install the `tenzir-udm` skill when you want an agent to help with UDM schema decisions. See [Use agent skills](../ai-workbench/use-agent-skills.md#use-the-udm-skill) for installation and usage examples.
+Install the `tenzir-udm` skill when you want an agent to help with UDM schema decisions. See [Set up your agent](../set-up-your-agent.md#use-the-udm-skill) for installation and usage examples.
 
 Ask the agent to use ingestion object field names when it maps logs into UDM event or entity objects for Google SecOps UDM API ingestion. When generated UDM field headings show two forms, choose the right-side lowerCamelCase ingestion object form. For example, use `metadata.eventType` and `network.ipProtocol` in the TQL output. If a heading has one name, use that spelling.
 
@@ -47,13 +47,13 @@ These rules are specific to UDM:
 
 ## See Also
 
-* [`to_google_secops`](https://tenzir.com/docs/reference/operators/to_google_secops.md)
+* [`to_google_secops`](../../reference/operators/to_google_secops.md)
 * [Clean up values](../parse/clean-up-values.md)
-* [Use agent skills](../ai-workbench/use-agent-skills.md#use-the-udm-skill)
+* [Set up your agent](../set-up-your-agent.md#use-the-udm-skill)
 * [Map to ASIM](map-to-asim.md)
 * [Map to CIM](map-to-cim.md)
 * [Map to ECS](map-to-ecs.md)
 * [Map to OCSF](map-to-ocsf.md)
-* [Create a package](../packages/create-a-package.md)
-* [Write tests](../testing/write-tests.md)
+* [Manage packages](../manage-packages.md)
+* [Write tests](../write-tests.md)
 * [Onboard a data source](../../tutorials/onboard-a-data-source.md)

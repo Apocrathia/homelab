@@ -15,7 +15,7 @@ CIM is organized around data models and datasets rather than a single event reco
 
 ## Use the CIM skill
 
-Install the `tenzir-cim` skill when you want an agent to help with CIM schema decisions. See [Use agent skills](../ai-workbench/use-agent-skills.md#use-the-cim-skill) for installation and usage examples.
+Install the `tenzir-cim` skill when you want an agent to help with CIM schema decisions. See [Set up your agent](../set-up-your-agent.md#use-the-cim-skill) for installation and usage examples.
 
 Ask the agent to choose the data model and dataset before it maps fields. The skill can inspect tags, constraints, recommended fields, calculated fields, and lookup-backed values for the selected dataset.
 
@@ -48,7 +48,7 @@ These rules are specific to CIM:
 
 ## Send CIM events to Splunk
 
-When you send CIM-shaped events to Splunk HEC, pass Splunk metadata through the dedicated [`to_splunk`](https://tenzir.com/docs/reference/operators/to_splunk.md) options:
+When you send CIM-shaped events to Splunk HEC, pass Splunk metadata through the dedicated [`to_splunk`](../../reference/operators/to_splunk.md) options:
 
 ```tql
 splunk::cim::map ocsf, cim
@@ -79,14 +79,14 @@ Use the `index` option when the destination index differs per event.
 
 ## See Also
 
-* [`to_splunk`](https://tenzir.com/docs/reference/operators/to_splunk.md)
+* [`to_splunk`](../../reference/operators/to_splunk.md)
 * [Clean up values](../parse/clean-up-values.md)
-* [Use agent skills](../ai-workbench/use-agent-skills.md#use-the-cim-skill)
+* [Set up your agent](../set-up-your-agent.md#use-the-cim-skill)
 * [Map to ASIM](map-to-asim.md)
 * [Map to ECS](map-to-ecs.md)
 * [Map to OCSF](map-to-ocsf.md)
 * [Map to UDM](map-to-udm.md)
-* [Create a package](../packages/create-a-package.md)
-* [Write tests](../testing/write-tests.md)
-* [Splunk](../../integrations/splunk.md)
+* [Manage packages](../manage-packages.md)
+* [Write tests](../write-tests.md)
+* [Splunk](https://tenzir.com/product/integrations/splunk)
 * [Onboard a data source](../../tutorials/onboard-a-data-source.md)

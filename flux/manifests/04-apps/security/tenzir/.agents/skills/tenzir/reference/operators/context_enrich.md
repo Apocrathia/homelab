@@ -13,12 +13,18 @@ Enriches events with data from a context.
 
 ```tql
 context_enrich name:string, key=any,
-               [into=field, mode=string, format=string]
+               [into=field, mode=string, format=string, await_context=bool]
 ```
 
 ## Description
 
-The `context_enrich` operator enriches events with data from a context.
+The `context_enrich` operator enriches every event with what a context holds for the event’s key. The deployment’s configuration declares the context, as the reference for [context files](../contexts.md) describes.
+
+What the enrichment adds depends on the type of context:
+
+* A lookup table adds the value stored under the key, or `null`. A subnet key in the table also matches the IP addresses and subnets it contains.
+* A Bloom filter adds `true` for a key it may hold, and `null` otherwise.
+* A GeoIP context adds a record of what its database holds for an IP address, or `null`. The first enrichment waits until the database has loaded.
 
 ### `name: string`
 
@@ -26,7 +32,7 @@ The name of the context to enrich with.
 
 ### `key = any`
 
-The field to use for the context lookup.
+The field that holds the enrichment key.
 
 ### `into = field (optional)`
 
@@ -52,18 +58,33 @@ The style of the enriched value:
 
 Defaults to `plain`.
 
+### `await_context = bool (optional)`
+
+Waits for a context to be created and populated before enriching events. A new context becomes ready when its `context_update` operator finishes processing its input. Contexts populated at creation and persisted contexts are ready immediately.
+
+This option requires `--nova=true`. It defaults to `false`.
+
+For example, use it when a separate pipeline creates and populates a context at startup:
+
+```tql
+from {x: 1}
+context_enrich "ctx", key=x, await_context=true
+```
+
 ## Parallelism
 
-In a [parallel pipeline](../../guides/node-setup/tune-performance.md#parallelism), multiple instances of `context_enrich` issue lookups concurrently. Every lookup is an atomic read from the shared context. Context updates can take effect between lookups, as they can with a single instance.
+In a [parallel pipeline](../../explanations/executor.md#parallel-execution), multiple instances of `context_enrich` enrich concurrently. Every enrichment is an atomic read from the shared context. Context updates can take effect between enrichments, as they can with a single instance.
 
 ## Examples
 
 ### Enrich with a lookup table
 
-Create a lookup table:
+Declare a lookup table in the configuration:
 
-```tql
-context_create_lookup_table "ctx"
+contexts/ctx.yaml
+
+```yaml
+type: lookup-table
 ```
 
 Add data to the lookup table:
@@ -132,17 +153,9 @@ context_enrich "ctx", key=x, into=enrichments, mode="append"
 
 ## See Also
 
-* [`context_create_bloom_filter`](https://tenzir.com/docs/reference/operators/context_create_bloom_filter.md)
-* [`context_create_geoip`](https://tenzir.com/docs/reference/operators/context_create_geoip.md)
-* [`context_create_lookup_table`](https://tenzir.com/docs/reference/operators/context_create_lookup_table.md)
-* [`context_erase`](https://tenzir.com/docs/reference/operators/context_erase.md)
-* [`context_inspect`](https://tenzir.com/docs/reference/operators/context_inspect.md)
-* [`context_list`](https://tenzir.com/docs/reference/operators/context_list.md)
-* [`context_load`](https://tenzir.com/docs/reference/operators/context_load.md)
-* [`context_remove`](https://tenzir.com/docs/reference/operators/context_remove.md)
-* [`context_reset`](https://tenzir.com/docs/reference/operators/context_reset.md)
-* [`context_save`](https://tenzir.com/docs/reference/operators/context_save.md)
-* [`context_update`](https://tenzir.com/docs/reference/operators/context_update.md)
+* [`context_update`](context_update.md)
+* [Contexts](../contexts.md)
+* [Declare contexts](../../guides/enrich/declare-contexts.md)
 * [Use lookup tables](../../guides/enrich/use-lookup-tables.md)
 * [Enrich with threat intel](../../guides/enrich/enrich-with-threat-intel.md)
 * [Enrich with asset inventory](../../guides/enrich/enrich-with-asset-inventory.md)

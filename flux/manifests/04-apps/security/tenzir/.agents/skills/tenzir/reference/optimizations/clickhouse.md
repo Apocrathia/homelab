@@ -7,135 +7,175 @@ section: "Docs"
 
 # ClickHouse
 
-> When fromclickhouse reads a table, it lets ClickHouse filter the rows, pick the columns, stop after enough rows, and compute summaries, so that ClickHouse reads and sends only what the pipeline needs instead of the whole table. This page describes when that happens, which filters ClickHouse evaluates, and why the others stay in Tenzir. The optimizations overview explains how Tenzir optimizes pipelines in general and compares the databases.
+> When fromclickhouse reads a table, ClickHouse takes over the operators that follow it, so that it sends only what the pipeline keeps instead of the whole table. Those operators leave the pipeline and run in ClickHouse, with ClickHouse’s semantics, and the rest of the pipeline runs in Tenzir. This page describes which operators ClickHouse takes over, which functions it computes, and how its results can differ from Tenzir’s. Our optimizations overview compares the targets and describes the rules that all sources share.
 
-When [`from_clickhouse`](https://tenzir.com/docs/reference/operators/from_clickhouse.md) reads a table, it lets ClickHouse filter the rows, pick the columns, stop after enough rows, and compute summaries, so that ClickHouse reads and sends only what the pipeline needs instead of the whole table. This page describes when that happens, which filters ClickHouse evaluates, and why the others stay in Tenzir. The [optimizations overview](../optimizations.md) explains how Tenzir optimizes pipelines in general and compares the databases.
+When [`from_clickhouse`](../operators/from_clickhouse.md) reads a table, ClickHouse takes over the operators that follow it, so that it sends only what the pipeline keeps instead of the whole table. Those operators leave the pipeline and run in ClickHouse, with ClickHouse’s semantics, and the rest of the pipeline runs in Tenzir. This page describes which operators ClickHouse takes over, which functions it computes, and how its results can differ from Tenzir’s. Our [optimizations overview](../optimizations.md) compares the targets and describes the rules that all sources share.
 
 ## When it applies
 
-The operator reads in one of these modes, and only table mode optimizes:
+The operator reads in one of these modes:
 
-* **Table mode** reads a table that you name with `table`, as in `from_clickhouse table="logs.events"`. The operator writes the query itself and adds the work of the operators that follow it. The rest of this page describes this mode.
-* **SQL mode** sends the query that you write with `sql` exactly as written, and Tenzir applies the rest of the pipeline to its result. To have ClickHouse filter, write the filter into your query.
+* **Table mode** reads a table that you name with `table`, as in `from_clickhouse table="logs.events"`. The operator writes the query itself, and ClickHouse takes over the operators that follow it. The rest of this page describes this mode.
+* **SQL mode** sends the query that you write with `sql` exactly as written, and the rest of the pipeline runs in Tenzir. Use it for what the operators cannot express, such as joins or casts.
 
-## How the query changes
+With `pushdown=false`, every operator runs in Tenzir with TQL semantics. The operator still reads only the columns that the pipeline uses.
 
-The operator turns the operators that follow it into parts of its `SELECT`:
+[`from_hydrolix`](../operators/from_hydrolix.md) follows the same rules on Hydrolix’s ClickHouse engine. Its [reference](../operators/from_hydrolix.md#optimizations) describes what is specific to Hydrolix, such as the time range on the primary timestamp.
 
-* [`where`](https://tenzir.com/docs/reference/operators/where.md) becomes a `WHERE` clause, as far as ClickHouse evaluates the filter exactly like Tenzir.
-* [`select`](https://tenzir.com/docs/reference/operators/select.md) narrows the selected columns to the fields that the pipeline reads, down to the elements of named tuples.
-* [`head`](https://tenzir.com/docs/reference/operators/head.md) becomes a `LIMIT`, if every filter before it went into the query.
+## Operators that ClickHouse takes over
+
+ClickHouse takes over the [longest run of operators](../optimizations.md#the-run-of-operators-after-the-source) directly after the source that it can spell:
+
+* [`where`](../operators/where.md), as the [filters and functions](clickhouse.md#filters-and-functions) section describes.
+* [`select`](../operators/select.md) of fields, including renames and elements of named tuples, such as `select ip=src_ip, meta.level`.
+* [`drop`](../operators/drop.md) of top-level fields, which becomes `* EXCEPT (…)`.
+* [`summarize`](../operators/summarize.md) with group keys and the functions that the [summaries](clickhouse.md#summaries) section lists. The summary may follow [`select`](../operators/select.md), [`drop`](../operators/drop.md), and assignments, as [Aggregations in the source](../optimizations.md#aggregations-in-the-source) describes.
+* [`sort`](../operators/sort.md) by fields.
+* [`head`](../operators/head.md), and [`top`](../operators/top.md) or [`rare`](../operators/rare.md) followed by [`head`](../operators/head.md).
 
 For example, the pipeline
 
 ```tql
 from_clickhouse table="logs.events"
-where ts > 2024-01-01 and src_ip in 10.0.0.0/8 and code in [401, 403]
-select id, message, meta.level
-head 100
+where x > 0
+summarize Y, n=count()
+where n >= 2
+sort -n
+head 3
 ```
 
-sends a query equivalent to
+sends this query:
 
 ```sql
-SELECT id, message, CAST(tuple(meta.level), 'Tuple(level Int64)') AS meta,
-       ts, src_ip, code
-FROM logs.events
-WHERE ts > toDateTime('2024-01-01 00:00:00', 'UTC')
-  AND src_ip BETWEEN toIPv4('10.0.0.0') AND toIPv4('10.255.255.255')
-  AND code IN (401, 403)
-LIMIT 100
+SELECT *
+FROM (
+  SELECT `Y` AS `__tenzir_column_0`, toInt64(count()) AS `__tenzir_column_1`
+  FROM logs.events
+  WHERE (`x` > 0)
+  GROUP BY `Y`
+) AS `__tenzir_level_2`
+WHERE (`__tenzir_column_1` >= 2)
+ORDER BY `__tenzir_column_1` DESC
+LIMIT 3
 ```
 
-The [`where`](https://tenzir.com/docs/reference/operators/where.md), [`select`](https://tenzir.com/docs/reference/operators/select.md), and [`head`](https://tenzir.com/docs/reference/operators/head.md) operators still run in Tenzir on the rows that ClickHouse returns, so the result is the same whether ClickHouse evaluated a filter or not. The exception is a pipeline in which ClickHouse computes a summary, as [Aggregations](clickhouse.md#aggregations) describes.
+The operator nests derived tables where SQL’s clause order requires it, and keeps the order of a [`sort`](../operators/sort.md) across them. Tenzir arranges the result columns into the fields of the pipeline, such as `Y` and `n`.
 
-## Aggregations
+## Summaries
 
-When a [`summarize`](https://tenzir.com/docs/reference/operators/summarize.md) follows the operator, after the filters that went into the query, ClickHouse computes the summary with `GROUP BY` and returns one row per group instead of every matching row. This also applies to [`top`](https://tenzir.com/docs/reference/operators/top.md) and [`rare`](https://tenzir.com/docs/reference/operators/rare.md), which count with `summarize`. For example, the pipeline
+ClickHouse and Hydrolix compute these aggregation functions of a [`summarize`](../operators/summarize.md):
+
+| TQL                   | ClickHouse                    | Notes                        |
+| --------------------- | ----------------------------- | ---------------------------- |
+| `count()`             | `toInt64(count())`            |                              |
+| `count(x)`            | `toInt64(count(x))`           |                              |
+| `min(x)`              | `minOrNull(x)`                | Yields `null` without values |
+| `max(x)`              | `maxOrNull(x)`                | Yields `null` without values |
+| `count_if(x, v => p)` | `toInt64(countIf(x, p))`      | Skips `null` values          |
+| `count_distinct(x)`   | `toInt64(uniqExact(x))`       |                              |
+| `sum(x)`              | `sumOrNull(x)`                |                              |
+| `mean(x)`             | `avgOrNull(x)`                |                              |
+| `stddev(x)`           | `stddevPopOrNull(x)`          |                              |
+| `variance(x)`         | `varPopOrNull(x)`             |                              |
+| `all(x)`              | `ifNull(minOrNull(x), true)`  | Skips `null` values          |
+| `any(x)`              | `ifNull(maxOrNull(x), false)` | Skips `null` values          |
+
+The `OrNull` functions yield `NULL` without values, as TQL does, instead of the default value of the type. Without values, `all` holds and `any` does not, as in TQL, but both skip `null` values, where TQL’s `all(true, null)` is `null`. A summary keeps a group for `null` keys.
+
+Group keys and aggregate arguments can be computed values, such as `level` in
 
 ```tql
-from_clickhouse table="logs.events"
-where code >= 400
-summarize meta.source, events=count(), last.seen=max(ts)
-where events >= 10
+level = severity * 2
+summarize src_ip, worst=max(level)
 ```
 
-sends a query equivalent to
+ClickHouse computes an assignment that the summary reads with its own semantics, including calls of the functions that the [filters and functions](clickhouse.md#filters-and-functions) section lists. An assignment that the summary doesn’t read must be infallible, as the rules for [computed keys and arguments](../optimizations.md#computed-keys-and-arguments) explain.
 
-```sql
-SELECT meta.source, toInt64(count()), maxOrNull(ts)
-FROM logs.events
-WHERE code >= 400
-GROUP BY meta.source
-```
+A time bucket, such as `hour = floor(time, 1h)` before a `summarize hour, events=count()`, runs in ClickHouse for these widths:
 
-Tenzir then arranges the result columns into the fields of the summary, such as `meta.source` and `last.seen`.
+| Width                                  | ClickHouse                                                           |
+| -------------------------------------- | -------------------------------------------------------------------- |
+| Whole seconds, such as `1h`            | Runs as flooring division of `toUnixTimestamp64Nano(x)` by the width |
+| Fractions of a second, such as `250ms` | Runs as flooring division of `toUnixTimestamp64Nano(x)` by the width |
+| Multiples of a week or a month         | Runs in Tenzir, since TQL aligns them to the calendar                |
 
-The summary may also follow [`select`](https://tenzir.com/docs/reference/operators/select.md), [`drop`](https://tenzir.com/docs/reference/operators/drop.md), [`set`](https://tenzir.com/docs/reference/operators/set.md), and assignments that keep or copy the fields that it reads, as [Aggregations in the source](../optimizations.md#aggregations-in-the-source) describes. ClickHouse then reads the original columns, and the result keeps the new names. For example, `select source=meta.source` followed by `summarize source, n=count()` groups by `meta.source` and returns the field `source`. A computed value for a field that the summary reads, such as `level = severity * 2` before `max(level)`, keeps the summary in Tenzir.
+## Filters and functions
 
-ClickHouse takes over the [`where`](https://tenzir.com/docs/reference/operators/where.md) before the summary together with the summary itself, and returns only the group keys and the aggregates. In the example, the `code` column never reaches Tenzir. The [`where`](https://tenzir.com/docs/reference/operators/where.md) after the summary runs in Tenzir. ClickHouse computes these parts of a summary:
+ClickHouse takes over a [`where`](../operators/where.md) whose predicate consists of:
 
-* Group keys on `Bool`, integer, `String`, `FixedString`, `Enum`, `UUID`, `IPv4`, `IPv6`, and temporal columns, including `Nullable` and `LowCardinality` ones and elements of named tuples.
-* `count()`, and `count(x)` on such columns and on floating-point columns, counted as `Int64`, which Tenzir reads as `int` like the result of `count`.
-* `min(x)` and `max(x)` on integer and temporal columns, as `minOrNull` and `maxOrNull`, so that a summary without group keys over no rows yields `null` like Tenzir instead of the type’s default value.
+* Fields, including elements of named tuples, such as `meta.level`, which becomes `tupleElement(meta, 'level')`, and columns with a dot in their name, such as `this["a.b"]`.
+* Literals: numbers, strings, booleans, `null`, times, which become `fromUnixTimestamp64Nano(…, 'UTC')`, and IP addresses, which become `toIPv4(…)` or `toIPv6(…)`.
+* Comparisons, `in` with a list of literals, arithmetic, and the boolean operators `and`, `or`, and `not`.
+* The functions in the following table.
 
-Values that Tenzir cannot represent, such as a `Date32` past the year 2262, group, count, and compare as `null`, as they do in Tenzir. Like Tenzir, ClickHouse returns one row for an empty table when the summary has no group keys, and no rows when it has some. The rows arrive in the order in which ClickHouse returns the groups. Since a table has no defined row order, this is as valid as the first-seen order in which [`summarize`](https://tenzir.com/docs/reference/operators/summarize.md) emits groups. Use [`sort`](https://tenzir.com/docs/reference/operators/sort.md) when you need a particular order.
+| TQL                       | ClickHouse                                                          | Notes                                                         |
+| ------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `x.starts_with(y)`        | `startsWith(x, y)`                                                  |                                                               |
+| `x.ends_with(y)`          | `endsWith(x, y)`                                                    |                                                               |
+| `x.match_regex(y)`        | `match(x, y)`                                                       | ClickHouse's RE2                                              |
+| `x.length_bytes()`        | `length(x)`                                                         |                                                               |
+| `x.length_chars()`        | `lengthUTF8(x)`                                                     |                                                               |
+| `x.to_lower()`            | `lowerUTF8(x)`                                                      |                                                               |
+| `x.to_upper()`            | `upperUTF8(x)`                                                      |                                                               |
+| `x.capitalize()`          | `concat(upperUTF8(leftUTF8(x, 1)), lowerUTF8(substringUTF8(x, 2)))` |                                                               |
+| `x.trim()`                | `trimBoth(x)`                                                       |                                                               |
+| `x.trim_start()`          | `trimLeft(x)`                                                       |                                                               |
+| `x.trim_end()`            | `trimRight(x)`                                                      |                                                               |
+| `x.replace(y, z)`         | `replaceAll(x, y, z)`                                               |                                                               |
+| `x.is_empty()`            | `toBool(empty(x))`                                                  |                                                               |
+| `x.slice(begin=b, end=e)` | `substringUTF8(x, b + 1, greatest(e - b, 0))`                       | With constant `begin` and `end` that are not negative         |
+| `x.hash_md5()`            | `lower(hex(MD5(x)))`                                                | Rejects arguments that are no strings                         |
+| `x.hash_sha1()`           | `lower(hex(SHA1(x)))`                                               | Rejects arguments that are no strings                         |
+| `x.hash_sha256()`         | `lower(hex(SHA256(x)))`                                             | Rejects arguments that are no strings                         |
+| `x.abs()`                 | `abs(x)`                                                            |                                                               |
+| `x.ceil()`                | `toInt64(ceil(x))`                                                  |                                                               |
+| `x.floor()`               | `toInt64(floor(x))`                                                 |                                                               |
+| `x.round()`               | `toInt64(round(x))`                                                 | Rounds halves to even                                         |
+| `x.sqrt()`                | `if(x >= 0, sqrt(x), NULL)`                                         |                                                               |
+| `x.exp()`                 | `exp(x)`                                                            |                                                               |
+| `x.log()`, `x.log(base)`  | `if(x > 0, log(x), NULL)`, `if(x > 0, log(x) / log(base), NULL)`    |                                                               |
+| `x.year()`                | `toYear(x, 'UTC')`                                                  |                                                               |
+| `x.month()`               | `toMonth(x, 'UTC')`                                                 |                                                               |
+| `x.day()`                 | `toDayOfMonth(x, 'UTC')`                                            |                                                               |
+| `x.hour()`                | `toHour(x, 'UTC')`                                                  |                                                               |
+| `x.minute()`              | `toMinute(x, 'UTC')`                                                |                                                               |
+| `x.second()`              | `toSecond(x, 'UTC')`                                                | Plus the fraction of the second, from `toUnixTimestamp64Nano` |
 
-Everything else runs in Tenzir with the same result. The operator then reads the rows as usual and summarizes them itself, still selecting only the columns that the summary reads:
+The same functions compute group keys and aggregate arguments. The time functions count in UTC, whatever the time zone of the column. Durations, subnets, non-finite numbers, other functions, named arguments such as `ignore_case`, and optional fields such as `x?` run in Tenzir.
 
-* A summary with another function, such as `sum`, an option such as `emit`, or a group key or argument that is not a field.
-* A summary after a [`head`](https://tenzir.com/docs/reference/operators/head.md), after a predicate that stays in Tenzir, or behind an operator that computes a field that the summary reads.
-* Group keys and extremes of floating-point columns, since `GROUP BY` considers `NaN` equal to itself and `-0.0` equal to `0.0`, and Tenzir’s result for `NaN` depends on the order of the rows.
-* Columns without an exact counterpart in Tenzir, such as `Decimal` columns, and generated columns.
-* Tables with a catch-all column, where the operator also reads every column, as [Catch-all tables](clickhouse.md#catch-all-tables) describes.
+## ClickHouse semantics
 
-When ClickHouse computes a summary, Tenzir does not see the individual rows, so it does not warn about values that it reads as `null`, such as a `Date32` past the year 2262.
+The operators that ClickHouse takes over run as ClickHouse runs them, which can differ from TQL:
 
-## Catch-all tables
+* ClickHouse is statically typed. Comparing an `Int64` column with a string, or a string column with an IP address, fails the query. A comparison with a path of a `JSON` column works only while every row holds the same type there, and fails otherwise. A path that holds an object matches no comparison with a value, but counts as present in `!= null`. An empty object counts as missing.
+* Comparisons with `NULL` yield `NULL`, so `name != "alpha"` does not keep rows where `name` is `NULL`.
+* A time compares in UTC at nanosecond precision. A `Date32` column holds no dates before 1900.
+* ClickHouse sorts `NULL` last in ascending order and returns rows that tie in a sort in any order.
+* A query that ClickHouse rejects fails the pipeline with the error of ClickHouse, as the overview’s [diagnostics](../optimizations.md#diagnostics) describe.
 
-A table with a [catch-all column](../../integrations/clickhouse.md#catch-all-columns) returns reconstructed events: the fields of the catch-all move to the top level, and dotted columns become nested fields. A filter goes into the query only if it refers to a column whose name has no dots and whose type is not `JSON`, because only those columns keep their name and value in the event. All other filters run in Tenzir. A [`select`](https://tenzir.com/docs/reference/operators/select.md) does not narrow the columns, because a field can be split between a column and the catch-all, so the query reads every column. For the same reason, a [`summarize`](https://tenzir.com/docs/reference/operators/summarize.md) always runs in Tenzir on the reconstructed events. A [`head`](https://tenzir.com/docs/reference/operators/head.md) still becomes a `LIMIT` if every filter went into the query.
+### Limits and cancellation
 
-## Filters that ClickHouse evaluates
+A table read asks ClickHouse to fail rather than return a partial result when it hits one of its limits, such as a `max_result_rows` setting of your user’s profile. When the pipeline stops, the operator also stops a query that ClickHouse is still running, such as a sort or a summary that has not returned its first rows yet.
 
-The operator puts a filter into the query only if ClickHouse evaluates it exactly like Tenzir. These filters qualify:
+### Binding fields
 
-* Comparisons of a column with a literal of matching kind: numbers against integer and floating-point columns, strings against `String` columns, `time` values against `Date`, `Date32`, `DateTime`, and `DateTime64` columns, and `ip` values against `IPv4` and `IPv6` columns. Booleans, enum names, UUIDs, and `FixedString` values compare for equality only.
-* Null checks with `== null` and `!= null`.
-* `in` with a list of such literals, and `ip in subnet`.
-* Comparisons between two columns of the same kind. Temporal columns must share their exact type, such as two `DateTime64(3)` columns.
-* The string functions `starts_with`, `ends_with`, and `length_bytes`, and substring search with `"needle" in haystack`. With `ignore_case=true`, `starts_with` and `ends_with` translate approximately, as explained in [Case-insensitive matching](clickhouse.md#case-insensitive-matching), and so does `match_regex`, as explained in [Regular expressions](clickhouse.md#regular-expressions).
-* Arithmetic that cannot overflow: `+`, `-`, and `*` on integer columns of at most 32 bits with a literal whose magnitude is below 2^31, and any `+`, `-`, `*`, or `/` that yields a floating-point number, except division by zero.
-* Expressions that consist of literals only, such as `1024 * 1024` or `2024-01-01 + 1d`, which are computed ahead of time.
-* `and`, `or`, and `not`.
-* Bare boolean columns.
+The operator decides which operators to take over from the pipeline alone. When the pipeline runs, it reads the table’s columns and binds every field that those operators use to a column: a top-level column, an element of a named tuple, a column with a dot in its name, a key of a `Map` column with string keys, such as `labels['env']` for `labels.env`, or a path below a `JSON` column. A missing map key yields the default of the map’s value type, such as `""` or `0`, and `null` only for `Nullable` values.
 
-Literals are rendered in the column’s own ClickHouse type, so the comparison never depends on the session time zone and never converts the column. A `time` literal that falls between two values of a coarser column, such as `2024-01-01T12:00:00` against a `Date` column, resolves to the neighboring value for orderings and to `false` for equality. Values that Tenzir cannot represent, such as a `Date32` past the year 2262, compare as `null` in both places.
+If a field cannot be bound, the read fails before ClickHouse runs a query, with the error `ClickHouse cannot compute the stages that the operator took over`, the reason as a note, and a hint to use `pushdown=false`. This happens for a path below a column that is not a named tuple, a `Map` with string keys, or `JSON`, for a tuple element that does not exist, for a generated `ALIAS`, `MATERIALIZED`, or `EPHEMERAL` column, which `SELECT *` may leave out, and for a [`sort`](../operators/sort.md) by a path below a `JSON` column whose order a later operator needs, such as in `sort j.k | head 10 | sort id`. A top-level field that the table lacks fails the query in ClickHouse.
 
-Nested fields address elements of named tuples, so `meta.level > 2` translates when `meta` is a `Tuple(source String, level Int64)` column, and selecting `meta.level` transfers only that element. A tuple with an element of an [unsupported type](../operators/from_clickhouse.md#types) is absent from the result as a whole, so its elements are neither compared in SQL nor narrowed by a projection. Pushed predicates produce the same rows as TQL, including for `null` values, so `not (x == 1)` keeps rows where `x` is `null` either way.
+### Catch-all tables
 
-## Case-insensitive matching
+A table with a [catch-all column](https://tenzir.com/product/integrations/clickhouse#catch-all-columns) returns reconstructed events, in which the fields of the catch-all move to the top level and dotted columns become nested fields. ClickHouse takes over [`where`](../operators/where.md), [`sort`](../operators/sort.md), and [`head`](../operators/head.md) on such a table, binding each field to the single column that holds it: a typed column, or a path of the catch-all or another `JSON` column.
 
-A predicate such as `msg.starts_with("error", ignore_case=true)` goes into the query as `startsWith(lowerUTF8(msg), lowerUTF8('error'))`. This is a deliberate exception to the rule that pushdown never changes results, made so that a common filter reaches the database. ClickHouse lowercases one character at a time, which agrees with TQL for ASCII and most other text. TQL applies full Unicode case folding instead, which differs for a few characters: it folds `ß` to `ss`, so `"Straße".starts_with("strass", ignore_case=true)` is `true` in TQL but matches no row in ClickHouse.
+The read fails before it runs a query, with the error `ClickHouse cannot compute the stages that the operator took over`, the reason as a note, and a hint to use `pushdown=false`, if:
 
-## Regular expressions
+* ClickHouse takes over a [`select`](../operators/select.md), [`drop`](../operators/drop.md), or [`summarize`](../operators/summarize.md), which need the reconstructed events.
+* A field has no single origin, such as a record that a dotted column merges into, or a field that overlaps a generated column.
+* A column shadows the field, such as a column `event.category` next to the catch-all `event` for the field `category`, since ClickHouse resolves the path to that column. Our integration guide explains how to [name the catch-all column](https://tenzir.com/product/integrations/clickhouse#name-the-catch-all-column) to avoid this.
+* A field holds a whole `JSON` value, such as the catch-all column itself.
 
-A predicate such as `msg.match_regex("^ERROR [0-9]+")` goes into the query as `match(msg, '(?-s)^ERROR [0-9]+')`. Both TQL and ClickHouse use the RE2 library. ClickHouse lets `.` match a newline, and the `(?-s)` prefix turns that off again, so that the pattern matches the same text as in TQL. Like case-insensitive matching, this is a deliberate exception to the rule that pushdown never changes results: ClickHouse bundles its own release of RE2, which may disagree with TQL’s on rarely used syntax, and its behavior is undefined for `String` values that are not valid UTF-8. A pattern that contains a NUL byte runs in Tenzir.
+Use `pushdown=false` to compute these operators in Tenzir on the reconstructed events.
 
-## IP addresses in string columns
+## Verify an optimization
 
-Many ClickHouse tables store IP addresses as `String`. In TQL, a string never equals an `ip` value, so a predicate such as `src == 1.1.1.1` against such a column would match no rows. This is another deliberate exception to the rule that pushdown never changes results: in table mode, the operator resolves such a predicate by the column’s type. An `ip` literal that is compared for equality with a `String` column, or listed in an `in` test against one, becomes its canonical text. The predicate `src == 1.1.1.1` then reads `src == "1.1.1.1"` and is pushed as `src = '1.1.1.1'`, which also lets ClickHouse use an index on the column. The canonical text is the dotted form for IPv4 and the lowercase compressed form for IPv6, so `2001:DB8::1` in TQL matches the text `2001:db8::1` but not `2001:0db8::1`.
-
-Membership in a subnet has no textual form. The operator rewrites `src in 10.0.0.0/8` to `src.ip() in 10.0.0.0/8`, which parses the column in Tenzir, and pushes a *prefilter* that lets ClickHouse drop rows it can rule out with its own parser while keeping every row it cannot parse:
-
-```sql
-WHERE (toIPv6OrNull(src) IS NULL
-       OR toIPv6OrNull(src) BETWEEN toIPv6('10.0.0.0') AND toIPv6('10.255.255.255'))
-```
-
-The rewritten predicate stays in the pipeline and decides the result, so the outcome only depends on the two parsers agreeing on the strings that both of them accept. Writing `src.ip() == 1.1.1.1` or `src.ip() in [...]` yourself gets the same prefilter. Ordering comparisons such as `src < 1.1.1.1` are not adapted, since the textual order of addresses is not their numeric order, and `src.ip() != 1.1.1.1` gets no prefilter, because it is `true` for strings that Tenzir cannot parse.
-
-This adaptation applies to the predicates that the optimizer hands to the operator in table mode. In SQL mode, and for a `where` that the optimizer cannot move to the operator, TQL’s own semantics apply and you need to write `src == "1.1.1.1"` or `src.ip() in 10.0.0.0/8` explicitly.
-
-## Filters that stay in Tenzir
-
-Everything else runs in Tenzir, with the same result. This includes other functions, ordering comparisons on `Enum`, `UUID`, and `FixedString` columns, arithmetic on 64-bit integer columns or between two columns, `Decimal` and 128-bit integer columns, and comparisons against `duration` values.
+To see which operators ClickHouse takes over in a pipeline, print the optimized pipeline, as the overview’s section on [verifying an optimization](../optimizations.md#verify-an-optimization) shows. ClickHouse’s `system.query_log` table shows the query that the operator sent.

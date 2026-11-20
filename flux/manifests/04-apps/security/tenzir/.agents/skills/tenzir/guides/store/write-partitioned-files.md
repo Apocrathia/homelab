@@ -13,7 +13,7 @@ Partitioned files organize an event stream into separate files or objects based 
 
 ## Partition events
 
-Use [`to_file`](https://tenzir.com/docs/reference/operators/to_file.md) for a local filesystem or [`to_s3`](https://tenzir.com/docs/reference/operators/to_s3.md) for Amazon S3. Place `**` in the output path where the operator should insert Hive-style partition directories, and list the partition fields in `partition_by`:
+Use [`to_file`](../../reference/operators/to_file.md) for a local filesystem or [`to_s3`](../../reference/operators/to_s3.md) for Amazon S3. Place `**` in the output path where the operator should insert Hive-style partition directories, and list the partition fields in `partition_by`:
 
 ```tql
 from {region: "us", message: "login"},
@@ -66,6 +66,45 @@ to_s3 "s3://my-bucket/events/**/events_{uuid}.parquet",
 
 Each partition rotates independently. The operator checks `max_size` after it receives an output chunk from the writer, so the resulting file can exceed the threshold by that chunk and by final format metadata. Treat `max_size` as a rotation threshold, not a strict upper bound.
 
+## Encrypt archived files
+
+Encrypt Parquet files before uploading them when the storage provider should not have the decryption key. Configure AWS authentication as described in our [Amazon S3 integration](https://tenzir.com/product/integrations/amazon/s3), and use a Tenzir node with access to your secret store for both writing and reading.
+
+1. Generate 32 random bytes, a 256-bit AES key, in standard base64 format:
+
+   ```sh
+   openssl rand -base64 32
+   ```
+
+2. Store the output as a [Tenzir secret](../../explanations/secrets.md) named `PARQUET_KEY`. Keep the base64 text unchanged, including any trailing `=` padding. The `encryption_key` argument expects raw bytes, so decode this text with `decode_base64` when passing it to an operator.
+
+3. Write each partition with [`write_parquet`](../../reference/operators/write_parquet.md) and the decoded secret:
+
+   ```tql
+   from {region: "eu", message: "login"},
+        {region: "us", message: "scan"}
+   to_s3 "s3://my-bucket/encrypted-events/**/events_{uuid}.parquet",
+     partition_by=[region] {
+     write_parquet encryption_key=decode_base64(secret("PARQUET_KEY"))
+   }
+   ```
+
+   Each file’s columns and footer are encrypted with the same key using `AES_GCM_V1`. Partitioning and rotation work as for unencrypted output.
+
+4. Read the files with an explicit [`read_parquet`](../../reference/operators/read_parquet.md) subpipeline and the same secret:
+
+   ```tql
+   from_s3 "s3://my-bucket/encrypted-events/**/events_*.parquet" {
+     read_parquet encryption_key=decode_base64(secret("PARQUET_KEY"))
+   }
+   ```
+
+   The Tenzir node decrypts the data as it reads. Automatic format detection cannot supply the key, so keep the explicit reader. The `decode_base64` function rejects invalid base64. The reader fails if the key is missing, its decoded length is unsupported, or authentication fails. Our [`read_parquet`](../../reference/operators/read_parquet.md) reference describes reader behavior and compatibility limits.
+
+Keep the original key available for as long as you retain the files. Replacing `PARQUET_KEY` does not re-encrypt existing files; older files still need their original key.
+
+File encryption protects the contents of the Parquet file. Object names, partition paths, and object sizes remain visible to the storage provider, so keep sensitive values out of partition fields and filenames. Control access to the Tenzir node and secret store separately, because a reader that can retrieve the key can decrypt the archive.
+
 ## Account for buffering operators
 
 Size-based rotation depends on the writer subpipeline producing bytes while it receives events. A streaming pipeline such as `write_parquet` emits data as batches arrive, which lets the destination observe the growing file.
@@ -95,7 +134,7 @@ The current composition cannot guarantee both global ordering and a maximum file
 
 Use `partition_by` when each key only needs a separate output path. The destination operator already creates a writer subpipeline for each partition and manages its rotation.
 
-Use [`group`](https://tenzir.com/docs/reference/operators/group.md) when each key needs a complete keyed subpipeline, such as a different destination, independent stateful processing, or additional routing logic. For example, aggregate each tenant independently before writing one summary per tenant:
+Use [`group`](../../reference/operators/group.md) when each key needs a complete keyed subpipeline, such as a different destination, independent stateful processing, or additional routing logic. For example, aggregate each tenant independently before writing one summary per tenant:
 
 ```tql
 group tenant {
@@ -111,17 +150,17 @@ Here, each group owns an independent `summarize` instance. If you instead want t
 
 ## Use table-aware destinations
 
-Partitioned Parquet files are not automatically a table. Use [`to_iceberg`](https://tenzir.com/docs/reference/operators/to_iceberg.md) when readers need an Apache Iceberg table with hidden partition transforms, schema evolution, manifests, snapshots, and atomic commits. Its `max_size`, `buffer_size`, and `timeout` parameters control a separate table-aware buffering and commit model.
+Partitioned Parquet files are not automatically a table. Use [`to_iceberg`](../../reference/operators/to_iceberg.md) when readers need an Apache Iceberg table with hidden partition transforms, schema evolution, manifests, snapshots, and atomic commits. Its `max_size`, `buffer_size`, and `timeout` parameters control a separate table-aware buffering and commit model.
 
-Use [`to_amazon_security_lake`](https://tenzir.com/docs/reference/operators/to_amazon_security_lake.md) when writing OCSF events to [Amazon Security Lake](../../integrations/amazon/security-lake.md). It supplies the required S3 path, event-day partitioning, Parquet settings, ordering, and AWS role conventions. Because it sorts each file by `time`, its timeout closes files and their final size depends on the data accumulated during that interval.
+Use [`to_amazon_security_lake`](../../reference/operators/to_amazon_security_lake.md) when writing OCSF events to [Security lake](https://tenzir.com/product/integrations/amazon/security-lake). It supplies the required S3 path, event-day partitioning, Parquet settings, ordering, and AWS role conventions. Because it sorts each file by `time`, its timeout closes files and their final size depends on the data accumulated during that interval.
 
 ## See also
 
-* [`to_file`](https://tenzir.com/docs/reference/operators/to_file.md)
-* [`to_s3`](https://tenzir.com/docs/reference/operators/to_s3.md)
-* [`write_parquet`](https://tenzir.com/docs/reference/operators/write_parquet.md)
-* [`group`](https://tenzir.com/docs/reference/operators/group.md)
-* [`to_amazon_security_lake`](https://tenzir.com/docs/reference/operators/to_amazon_security_lake.md)
-* [`to_iceberg`](https://tenzir.com/docs/reference/operators/to_iceberg.md)
-* [Amazon S3](../../integrations/amazon/s3.md)
-* [Apache Iceberg](../../integrations/iceberg.md)
+* [`to_file`](../../reference/operators/to_file.md)
+* [`to_s3`](../../reference/operators/to_s3.md)
+* [`write_parquet`](../../reference/operators/write_parquet.md)
+* [`group`](../../reference/operators/group.md)
+* [`to_amazon_security_lake`](../../reference/operators/to_amazon_security_lake.md)
+* [`to_iceberg`](../../reference/operators/to_iceberg.md)
+* [S3](https://tenzir.com/product/integrations/amazon/s3)
+* [Iceberg](https://tenzir.com/product/integrations/iceberg)

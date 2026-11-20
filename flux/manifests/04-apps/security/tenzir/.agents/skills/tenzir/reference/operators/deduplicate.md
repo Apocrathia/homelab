@@ -62,7 +62,7 @@ When specified, adds a field to each output event containing the number of event
 
 ### Parallelism
 
-When you enable [parallelism](../../guides/node-setup/tune-performance.md#parallelism), Tenzir can run `deduplicate` on several cores at once. It partitions the input by `keys`, or by the entire event when you omit them, which caps the number of instances at `limit_partitions`, four by default.
+When you enable [parallelism](../../explanations/executor.md#parallel-execution), Tenzir can run `deduplicate` on several cores at once. It partitions the input by `keys`, or by the entire event when you omit them, which caps the number of instances at `limit_partitions`, four by default.
 
 Setting `distance` keeps `deduplicate` on a single instance, because the distance counts events in arrival order.
 
@@ -194,7 +194,7 @@ The first event has a count of `0`. When the next event with `x: 1` is emitted a
 
 ## See Also
 
-* [`sample`](https://tenzir.com/docs/reference/operators/sample.md)
+* [`sample`](sample.md)
 * [Detect over time windows](../../guides/detect/detect-over-time-windows.md)
 * [Deduplicate events](../../guides/optimize/deduplicate-events.md)
 

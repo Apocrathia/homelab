@@ -66,7 +66,7 @@ If an individual lookup fails or times out, the result field will be `null`. If 
 
 ## Parallelism
 
-In a [parallel pipeline](../../guides/node-setup/tune-performance.md#parallelism), each instance of `dns_lookup` resolves its input independently and maintains its own DNS cache. Separate instances can therefore request the same name more than once. The operator doesn’t impose a lookup concurrency limit.
+In a [parallel pipeline](../../explanations/executor.md#parallel-execution), each instance of `dns_lookup` resolves its input independently and maintains its own DNS cache. Separate instances can therefore request the same name more than once. The operator doesn’t impose a lookup concurrency limit.
 
 ## Examples
 
@@ -154,6 +154,6 @@ dns_lookup destination, result=dest_ips
 
 ## See Also
 
-* [`set`](https://tenzir.com/docs/reference/operators/set.md)
+* [`set`](set.md)
 
 Parallelizable: a parallel pipeline may run this operator on several cores at once.

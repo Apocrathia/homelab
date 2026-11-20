@@ -70,10 +70,15 @@ repos:
     hooks:
       - id: yamllint
         args: [--strict]
+        # Vendored OCSF schema YAML (tenzir-ocsf skill) is upstream bytes
+        # re-copied from the pinned upstream commit; the schema
+        # generator's style fails three rules under --strict. Same
+        # upstream-bytes discipline as the .yamllint per-rule ignores.
         exclude: |
           (?x)^(
-            helm/.*/templates/.*\.yaml
-          )$
+            helm/.*/templates/.*\.yaml|
+            flux/manifests/04-apps/security/tenzir/\.agents/skills/tenzir-ocsf/
+          )
 
   - repo: https://github.com/stackrox/kube-linter
     rev: v0.8.3

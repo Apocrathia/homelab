@@ -19,6 +19,9 @@ rules:
       # description block exceeds the 256-char limit.
       flux/manifests/04-apps/security/tenzir/detections/sigma/sigmahq/**
       flux/manifests/04-apps/security/tenzir/detections/yara/signature-base/**
+      # Vendored OCSF schema files (`tenzir-ocsf` skill): upstream bytes;
+      # their regex / description lines exceed the 256-char limit.
+      flux/manifests/04-apps/security/tenzir/.agents/skills/tenzir-ocsf/**
 
   braces:
     level: warning
@@ -33,6 +36,10 @@ rules:
       # column 1, one level left of our style.
       flux/manifests/04-apps/security/tenzir/packages/stix/**
       flux/manifests/04-apps/security/tenzir/packages/tenzir/**
+      # Vendored OCSF schema files (`tenzir-ocsf` skill): upstream bytes;
+      # the schema generator emits sequences flush with their parent
+      # key, one level left of our style.
+      flux/manifests/04-apps/security/tenzir/.agents/skills/tenzir-ocsf/**
 
   empty-lines:
     ignore: |
@@ -61,6 +68,9 @@ rules:
       # document marker.
       flux/manifests/04-apps/security/tenzir/packages/stix/**
       flux/manifests/04-apps/security/tenzir/packages/tenzir/**
+      # Vendored OCSF schema files (`tenzir-ocsf` skill): upstream bytes;
+      # the schema generator emits no document marker.
+      flux/manifests/04-apps/security/tenzir/.agents/skills/tenzir-ocsf/**
   document-end: disable
   truthy:
     check-keys: false

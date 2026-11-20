@@ -22,7 +22,7 @@ to_elasticsearch url:string, action=string, [index=string, id=string, doc=record
 
 The `to_elasticsearch` operator sends events to a [Bulk API compatible with Elasticsearch](https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-bulk.html). The same implementation also works with Bulk API endpoints compatible with OpenSearch.
 
-You can also use [`to_opensearch`](https://tenzir.com/docs/reference/operators/to_opensearch.md) as an alias.
+You can also use [`to_opensearch`](to_opensearch.md) as an alias.
 
 The operator appends `/_bulk` to the URL if the path doesn’t already end with `/_bulk`. It accumulates multiple events before sending them as a single request. You can control the maximum request size with `max_content_length` and the timeout before sending accumulated events with `buffer_timeout`.
 
@@ -89,8 +89,6 @@ The `client_ca` and `require_client_cert` options are only valid for operators t
 
 Any value not specified in the record will either be picked up from the configuration or if not configured will not be used by the operator.
 
-See the [Node TLS Setup guide](../../guides/node-setup/configure-tls.md) for more details.
-
 ### `include_nulls = bool (optional)`
 
 Include fields with null values in the transmitted event data. By default, the operator drops all null values to save space.
@@ -123,7 +121,7 @@ Defaults to `true`.
 
 ## Parallelism
 
-In a [parallel pipeline](../../guides/node-setup/tune-performance.md#parallelism), each instance of `to_elasticsearch` accumulates its own events and sends them over its own connection. Because `parallel` bounds the requests in flight within one instance, the pipeline-wide bound is `parallel` times the number of instances.
+In a [parallel pipeline](../../explanations/executor.md#parallel-execution), each instance of `to_elasticsearch` accumulates its own events and sends them over its own connection. Because `parallel` bounds the requests in flight within one instance, the pipeline-wide bound is `parallel` times the number of instances.
 
 The Bulk API applies every request on its own and gives no ordering guarantee across requests. Documents that repeatedly update the same `id` may therefore end up in a different final state than the pipeline order suggests, both with `parallel` greater than `1` and with parallelism enabled.
 
@@ -138,10 +136,11 @@ to_elasticsearch "localhost:9200", action="create", index="main"
 
 ## See Also
 
-* [`accept_elasticsearch`](https://tenzir.com/docs/reference/operators/accept_elasticsearch.md)
-* [`to_opensearch`](https://tenzir.com/docs/reference/operators/to_opensearch.md)
+* [`accept_elasticsearch`](accept_elasticsearch.md)
+* [`to_opensearch`](to_opensearch.md)
 * [Map to ECS](../../guides/normalize/map-to-ecs.md)
-* [Elasticsearch](../../integrations/elasticsearch.md)
-* [OpenSearch](../../integrations/opensearch.md)
+* [Elasticsearch](https://tenzir.com/product/integrations/elasticsearch)
+* [Opensearch](https://tenzir.com/product/integrations/opensearch)
+* [Victorialogs](https://tenzir.com/product/integrations/victorialogs)
 
 Parallelizable: a parallel pipeline may run this operator on several cores at once.

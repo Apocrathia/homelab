@@ -92,10 +92,11 @@ column or a new lane re-audits its arm.
 **The design fork, pinned by `tetragon-verify-roundtrip-fork`:**
 Tenzir's own serializer, not ClickHouse, omits null object fields and
 null list elements recursively when writing JSON columns and the
-catch-all (the vendored
-[`integrations/clickhouse.md`](../../../../.agents/skills/tenzir/integrations/clickhouse.md):
-"Tenzir omits null object fields and null list elements recursively
-when serializing records"), irrecoverably, a pre-INSERT record with
+catch-all (the vendored `integrations/clickhouse.md` page, dropped
+upstream at the 568c838d refresh — delete-on-ship'd, git history is
+the archive — read: "Tenzir omits null object fields and null list
+elements recursively when serializing records"), irrecoverably, a
+pre-INSERT record with
 JSON-borne null fields (the tetragon maps' unmapped literals, the
 netflow vendor map's fields, the trivy vulnerability lists,
 findings/stamp's subject nulls where they do not lift to columns)

@@ -16,7 +16,7 @@ TQL sits between the execution engine and the reusable integrations and packages
 
 Four layers from bottom to top: a streaming execution engine with a DAG executor and custom data model; TQL operators and functions; native integrations; and packages for deployable use cases.
 
-The [streaming executor](executor.md) plans a directed acyclic graph (DAG) and processes typed events in columnar batches. TQL supplies the operators, functions, and expressions that describe the work. Our [integrations](https://tenzir.com/product/integrations.md) connect those pipelines to systems such as Syslog, Kafka, S3, Google Cloud, and Azure. Our [packages](packages.md) bundle reusable components for data sources, threat intelligence, and OCSF mappings into deployable use cases.
+The [streaming executor](executor.md) plans a directed acyclic graph (DAG) and processes typed events in columnar batches. TQL supplies the operators, functions, and expressions that describe the work. Our [integrations](https://tenzir.com/product/integrations) connect those pipelines to systems such as Syslog, Kafka, S3, Google Cloud, and Azure. Our [packages](packages.md) bundle reusable components for data sources, threat intelligence, and OCSF mappings into deployable use cases.
 
 A sequence of operators in the source does not imply one thread per operator. The executor decides how to group operators, where to create parallel instances, and how data moves between them. Operators in a fused group hand batches directly to each other; bounded channels connect jobs across unfused boundaries. These execution choices are separate from the language constructs you use to express a pipeline.
 
@@ -29,7 +29,7 @@ Its pipeline composition is familiar if you’ve used Unix pipes, Splunk SPL, or
 The pipeline model supports several ways to develop and maintain that work:
 
 * Build a pipeline incrementally, adding a transformation after checking its input.
-* Inspect intermediate results by removing or commenting out downstream operators, as our guide on [debugging field values](../guides/troubleshooting/debug-field-values.md#inspect-the-pipeline-step-by-step) demonstrates.
+* Inspect intermediate results by removing or commenting out downstream operators.
 * Reuse transformations in user-defined operators and packages instead of repeating them across pipelines.
 
 SQL remains useful for querying tables. TQL focuses on composing dataflows that can collect bytes, parse events, enrich records, and deliver results in one program. This is a difference in focus, not a requirement to give up the SQL systems that produce or consume your data.
@@ -47,7 +47,7 @@ from_file "s3://bucket/logs/2026-01/*.parquet" { read_parquet }
 where timestamp >= 2026-01-15T00:00:00Z
 ```
 
-The [`from_kafka`](https://tenzir.com/docs/reference/operators/from_kafka.md) source instead produces a `message` string by default. For JSON messages, parse the payload and convert its timestamp string before applying the same filter:
+The [`from_kafka`](../reference/operators/from_kafka.md) source instead produces a `message` string by default. For JSON messages, parse the payload and convert its timestamp string before applying the same filter:
 
 ```tql
 from_kafka "logs"
@@ -56,7 +56,7 @@ timestamp = timestamp.time()
 where timestamp >= 2026-01-15T00:00:00Z
 ```
 
-A finite source ends when it exhausts its input; a live source can wait for future events. Streaming input does not make every operation incremental. For example, [`sort`](https://tenzir.com/docs/reference/operators/sort.md) buffers its input and needs it to end before it can emit a globally sorted result.
+A finite source ends when it exhausts its input; a live source can wait for future events. Streaming input does not make every operation incremental. For example, [`sort`](../reference/operators/sort.md) buffers its input and needs it to end before it can emit a globally sorted result.
 
 ### Multi-schema philosophy
 

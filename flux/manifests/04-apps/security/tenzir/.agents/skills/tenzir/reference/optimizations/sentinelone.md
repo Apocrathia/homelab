@@ -7,203 +7,134 @@ section: "Docs"
 
 # SentinelOne
 
-> When you omit query, fromsentinelonedatalake uses the operators that follow it to narrow the search window, send safe prefilters, and choose how to retrieve events. You express the result you want in TQL; there is no retrieval mode flag or separate schema-discovery step.
+> The SentinelOne source fromsentinelonedatalake hands SentinelOne the operators that follow it by spelling them in PowerQuery, the pipe language of the Singularity Data Lake, so that SentinelOne returns only what the pipeline keeps. SentinelOne takes over those operators, which leave the pipeline and run in SentinelOne with SentinelOne’s semantics, and the rest of the pipeline runs in Tenzir. This page describes which operators SentinelOne takes over, which functions it computes, and how its results can differ from Tenzir’s. Our optimizations overview compares the targets and describes the rules that all sources share.
 
-When you omit `query`, [`from_sentinelone_data_lake`](https://tenzir.com/docs/reference/operators/from_sentinelone_data_lake.md) uses the operators that follow it to narrow the search window, send safe prefilters, and choose how to retrieve events. You express the result you want in TQL; there is no retrieval mode flag or separate schema-discovery step.
-
-Our [optimizations overview](../optimizations.md) explains how Tenzir optimizes pipelines in general.
+The SentinelOne source [`from_sentinelone_data_lake`](../operators/from_sentinelone_data_lake.md) hands SentinelOne the operators that follow it by spelling them in PowerQuery, the pipe language of the Singularity Data Lake, so that SentinelOne returns only what the pipeline keeps. SentinelOne takes over those operators, which leave the pipeline and run in SentinelOne with SentinelOne’s semantics, and the rest of the pipeline runs in Tenzir. This page describes which operators SentinelOne takes over, which functions it computes, and how its results can differ from Tenzir’s. Our [optimizations overview](../optimizations.md) compares the targets and describes the rules that all sources share.
 
 ## When it applies
 
-* **TQL mode** applies when you omit `query`. The operator chooses between complete-event log search (LOG) and projected PowerQuery (PQ).
-* **PowerQuery mode** applies when you provide `query`. Your query and its time window stay unchanged. Tenzir applies downstream operators to the native result, without switching to LOG or paginating it. Rewriting a native query could move filtering before its result cap and select different rows.
+The operator reads in one of two ways:
 
-In TQL mode, at least one supported prefilter, inferred time bound, pushable limit, or explicit `start` or `end` must constrain the request. Otherwise the operator reports an error before contacting SentinelOne. For example, a bare source or a local-only `match_regex` filter followed by [`head`](https://tenzir.com/docs/reference/operators/head.md) cannot supply such a constraint. Add a time window for local-only searches.
+* **Without `query`**, Tenzir writes the whole request from the operators that follow.
+* **With `query`**, the operator runs your PowerQuery and appends the operators that follow as further stages. The appended stages apply to the result of your query, so they also work after commands such as `group`.
 
-## Complete events or selected columns
+The operator takes over no operator if your query does not end where stages may follow, such as a query that ends in `|`, has an unterminated string or comment, or ends in a `//` comment. It also takes over nothing with `pushdown=false`, which runs every operator in Tenzir with TQL semantics.
 
-A filter does not restrict the output schema. Neither do timestamp bounds nor [`head`](https://tenzir.com/docs/reference/operators/head.md). This exploratory pipeline retrieves complete parsed events, including fields that it never names:
+## Operators that SentinelOne takes over
 
-```tql
-from_sentinelone_data_lake "https://<tenant>.sentinelone.net",
-  token=secret("sentinelone-console-token")
-where timestamp >= 2024-01-01 and timestamp < 2024-01-02
-where event.type == "DNS Resolved"
-head 100
-```
+SentinelOne takes over the [longest run of operators](../optimizations.md#the-run-of-operators-after-the-source) directly after the source that PowerQuery can spell:
 
-The operator uses LOG, returns the attributes in each match’s `values` object, and adds the match’s `timestamp`, `severity`, and `threadId` metadata. Dotted attribute names become nested records. Fields such as `event.dns.request` and `event.dns.response` remain available without an explicit `select`. Pagination cursors are transport metadata, not output fields.
+* [`where`](../operators/where.md), as the [filters and functions](sentinelone.md#filters-and-functions) section describes.
+* [`select`](../operators/select.md) of fields, including renames and nested fields, which becomes `columns`.
+* [`summarize`](../operators/summarize.md) with the group keys and functions that the [summaries](sentinelone.md#summaries) section lists, which becomes `group … by`. This includes [`top`](../operators/top.md) and [`rare`](../operators/rare.md). The summary may follow [`select`](../operators/select.md) and assignments that copy fields, as [Aggregations in the source](../optimizations.md#aggregations-in-the-source) describes.
+* [`sort`](../operators/sort.md) by fields after a [`select`](../operators/select.md) or [`summarize`](../operators/summarize.md), which becomes `sort`. PowerQuery returns only `timestamp` and `message` of whole events, so a [`sort`](../operators/sort.md) of whole events runs in Tenzir.
+* [`head`](../operators/head.md), which becomes `limit`, with at most 1,600,000 rows.
 
-A restrictive projection can use PQ to transfer fewer fields. For example:
-
-```tql
-from_sentinelone_data_lake "https://<tenant>.sentinelone.net",
-  token=secret("sentinelone-console-token")
-where timestamp >= 2024-01-01 and timestamp < 2024-01-02
-where event.type == "DNS Resolved" and src.ip.match_regex("^10\\.")
-select event.type, account.id
-```
-
-The initial PQ request is:
-
-```text
-| filter ((event.type) == ("DNS Resolved"))
-| columns timestamp, event.type, src.ip, account.id
-```
-
-The regular expression stays local. Its field is requested along with the selected fields so Tenzir can evaluate it. The `columns` stage always requests `timestamp`; without an explicit column list, PQ normally returns only `timestamp` and `message`.
-
-The operator uses LOG instead when it cannot enumerate a complete, valid column list. Examples include:
-
-* Whole-event inspection, such as `"event_id" in this.keys()`.
-* Dynamic indexing, such as `this[key] == 1`.
-* A whole record and one of its children, such as `where event.type == "DNS Resolved" | select event`.
-* Field names that cannot be rendered safely in PQ, or a column list that reaches the query-size budget.
-
-A finite path alone does not prove that a field is a scalar. SentinelOne stores children under dotted names: `columns event` does not fetch `event.type`. If a projected PQ response contains null or structured cells, the operator discards that response and retries the same window through LOG before emitting events. This also handles `select event` without a predicate naming its children. Legitimately absent or nullable fields can therefore cost an additional request. Select known scalar leaf fields when you want the most efficient projected read.
-
-Both retrieval paths preserve the `raw` setting. It disables string inference, not dotted-name reconstruction or timestamp-metadata conversion.
-
-## Aggregations
-
-When a [`summarize`](https://tenzir.com/docs/reference/operators/summarize.md) follows the operator and no [`where`](https://tenzir.com/docs/reference/operators/where.md) restricts the events, SentinelOne computes the summary in a PowerQuery `group` stage and returns one row per group instead of every event of the time window. This also applies to [`top`](https://tenzir.com/docs/reference/operators/top.md) and [`rare`](https://tenzir.com/docs/reference/operators/rare.md), which count with `summarize`. For example, the pipeline
+A [`drop`](../operators/drop.md), which PowerQuery has no form for, also ends the run. For example, the pipeline
 
 ```tql
 from_sentinelone_data_lake "https://<tenant>.sentinelone.net",
   token=secret("sentinelone-console-token"),
   start=2024-01-01, end=2024-01-02
-summarize event.type, n=count()
+select event.kind=event.type, t=timestamp
+where event.kind == "DNS Resolved"
+sort -t
+head 2
 ```
 
-sends the PowerQuery
+sends this PowerQuery:
 
 ```text
-| group __tenzir_aggregate_1 = count(), __tenzir_aggregate_2 = count() by __tenzir_aggregate_0 = event.type | limit 100000
+| filter (event.type == "DNS Resolved") | columns __tenzir_column_0 = event.type, __tenzir_column_1 = timestamp | sort -__tenzir_column_1 | limit 2
 ```
 
-Tenzir then arranges the result columns into the fields of the summary. The last count is the number of events per group, which Tenzir needs to check the result. SentinelOne computes these parts of a summary:
+Tenzir arranges the result columns into the fields of the pipeline, such as `event.kind` and `t`. A column that holds SentinelOne’s `timestamp`, also under another name or as a group key, becomes a time. Counts become integers, also with `raw=true`.
 
-* Group keys on fields, except `timestamp`.
-* `count()`.
+## Summaries
 
-The summary may also follow [`select`](https://tenzir.com/docs/reference/operators/select.md), [`drop`](https://tenzir.com/docs/reference/operators/drop.md), [`set`](https://tenzir.com/docs/reference/operators/set.md), and assignments that keep or copy the fields that it reads, as [Aggregations in the source](../optimizations.md#aggregations-in-the-source) describes. SentinelOne then reads the original fields, and the result keeps the new names. For example, `select kind=event.type` followed by `summarize kind, n=count()` groups by `event.type` and returns the field `kind`. A computed value for a field that the summary reads, such as `kind = event.type.to_lower()` before `summarize kind`, keeps the summary in Tenzir.
+SentinelOne computes these aggregation functions of a [`summarize`](../operators/summarize.md), of fields:
 
-Every other summary runs in Tenzir, which reads the events as described in [aggregation input columns](sentinelone.md#aggregation-input-columns):
+| TQL                 | PowerQuery             | Notes                                                     |
+| ------------------- | ---------------------- | --------------------------------------------------------- |
+| `count()`           | `count()`              |                                                           |
+| `count(x)`          | `count(x)`             | Counts the events where `x` has a value                   |
+| `count_distinct(x)` | `estimate_distinct(x)` | Approximate, since PowerQuery has no exact distinct count |
 
-* A summary with another function, including `count(x)`, `min`, and `max`. A field that is missing in SentinelOne can be a record in Tenzir, whose fields exist, and the numeric result types of PowerQuery are unverified.
-* A summary after a [`where`](https://tenzir.com/docs/reference/operators/where.md), because [filters are prefilters](sentinelone.md#filters-are-prefilters) that may let extra events through. This includes a [`where`](https://tenzir.com/docs/reference/operators/where.md) on `timestamp`: use `start` and `end` to choose the window instead.
-* A summary of an explicit `query`, whose result stays opaque.
-* A summary behind an operator that computes a field that the summary reads or that changes the events, such as [`head`](https://tenzir.com/docs/reference/operators/head.md).
+A summary with `min`, `max`, `count_if`, `sum`, `mean`, or other functions runs in Tenzir, since PowerQuery computes `min`, `max`, `sum`, and `mean` only for numbers and returns a timestamp’s minimum as a floating-point number. The `group` stage puts events without a group key into the group `null`.
 
-PowerQuery groups events without the group key as `null`. For a single group key, Tenzir then reads just these events, with the initial filter `!(event.type = *)` for the example above, and accepts the result only if they add up to the `null` group and Tenzir reads their key as `null` too. Tenzir sees a record instead where an event has fields below the key, such as `endpoint.name` for the key `endpoint`, which PowerQuery has no field for.
-
-Since PowerQuery does not group exactly like Tenzir, Tenzir checks every result before it emits it. It reads the events and summarizes them itself, with the same result, if:
-
-* The groups do not contain every event of the window, according to the `matchCount` of the response. A result that hits the row limit or SentinelOne’s memory limit for groups misses events.
-* The events without the group key have a value in Tenzir, do not add up to the `null` group, or exceed 10,000 events. With several group keys, any `null` key falls back as well.
-* A group key is a floating-point number or not a single value, since `NaN` and `-0.0` need not group as in Tenzir.
-* Type inference makes two group keys equal, such as the text `"true"` and the boolean `true`, which PowerQuery groups apart. With `raw=true`, they stay apart in Tenzir as well.
-* SentinelOne rejects the query or reports omitted events.
-
-PowerQuery groups text by its characters, so `Critical` and `CRITICAL` form two groups, as in Tenzir. Without group keys, the summary has one row, also for an empty window. The groups arrive in the order in which SentinelOne returns them. Use [`sort`](https://tenzir.com/docs/reference/operators/sort.md) when you need a particular order. Operators after the summary, such as [`sort`](https://tenzir.com/docs/reference/operators/sort.md) and [`head`](https://tenzir.com/docs/reference/operators/head.md), run in Tenzir.
-
-## Aggregation input columns
-
-When Tenzir computes the summary, [`summarize`](https://tenzir.com/docs/reference/operators/summarize.md) requests a finite set of input fields without an explicit [`select`](https://tenzir.com/docs/reference/operators/select.md):
+Group keys are fields or time buckets. A summary of other computed keys or arguments, such as values that a [`set`](../operators/set.md) assigns, runs in Tenzir. A time bucket, such as in
 
 ```tql
 from_sentinelone_data_lake "https://<tenant>.sentinelone.net",
-  token=secret("sentinelone-console-token"),
-  account_ids=["<account-id>"],
-  start=2024-01-01, end=2024-01-02
-where dataSource.name == "SentinelOne"
-summarize event.type, n=count()
-head 10
+  token=secret("sentinelone-token"),
+  start=2026-11-16T00:00:00Z,
+  end=2026-11-17T00:00:00Z
+bucket = floor(timestamp, 7h)
+summarize bucket, events=count()
 ```
 
-The initial PQ request is:
+runs in SentinelOne as `timebucket(timestamp, "25200s")` for these widths:
 
-```text
-| filter ((dataSource.name) == ("SentinelOne")) | columns timestamp, dataSource.name, event.type
-```
+| Width                                  | SentinelOne                                                         |
+| -------------------------------------- | ------------------------------------------------------------------- |
+| Whole seconds, such as `1h`            | Runs as `timebucket(x, "<w>s")` of a field, which arrives as a time |
+| Fractions of a second, such as `250ms` | Runs in Tenzir                                                      |
+| Multiples of a week or a month         | Runs in Tenzir, since TQL aligns them to the calendar               |
 
-The count and grouping run in Tenzir. The query contains no `limit` stage: [`head`](https://tenzir.com/docs/reference/operators/head.md) limits summary rows, not contributing events.
+The buckets count from the epoch in UTC, as in TQL.
 
-The [result-cap fallback and LOG continuation](sentinelone.md#limits-and-the-result-cap) still retrieve the complete input, even when you request only a few summary rows. Whole-event or dynamic aggregate arguments require complete events instead. Our [shared aggregation projection rules](../optimizations.md#aggregation-input-projections) describe the other dependencies and barriers; [`top`](https://tenzir.com/docs/reference/operators/top.md) and [`rare`](https://tenzir.com/docs/reference/operators/rare.md) inherit these rules. Explicit native `query` requests remain unchanged.
+## Filters and functions
 
-## Filters are prefilters
+Filters become `filter` stages of PowerQuery or the filter of a LOG query. They consist of fields, literals (strings, numbers up to 2^53, booleans, and times compared with `timestamp`), comparisons, `in` with a list, `and`, `or`, `not`, and `== null` and `!= null`:
 
-Remote predicates must retain every possible TQL match, but may return extra candidates. For example, SentinelOne may coerce the string `"42"` to match the number `42`. Tenzir evaluates every original [`where`](https://tenzir.com/docs/reference/operators/where.md) predicate locally, including the predicates sent remotely.
+| TQL                       | PowerQuery                           |
+| ------------------------- | ------------------------------------ |
+| `x == "a"`                | `(x == "a")`                         |
+| `x != 1`                  | `(x != 1)`                           |
+| `x in ["a", 1]`           | `(x in ("a", 1))`                    |
+| `not (x in ["a"])`        | `!((x in ("a")))`                    |
+| `x == null`, `x != null`  | `!(x = *)`, `(x = *)`                |
+| `timestamp >= 2024-01-01` | `(timestamp >= 1704067200000000000)` |
 
-A predicate splits at `and`: supported parts run remotely, and the rest run only in Tenzir. An `or` runs remotely only if all its operands translate safely. For example, `where (severity > 3 or msg.match_regex("x")) and source == "fw"` sends `((source) == ("fw"))` as a LOG initial-search filter or a PQ `filter` stage. Unsupported predicates never cause their required fields to disappear.
+Filters can also call these functions:
 
-### Filters that SentinelOne evaluates
+| TQL                | PowerQuery                  | Notes                                                       |
+| ------------------ | --------------------------- | ----------------------------------------------------------- |
+| `x.starts_with(y)` | `x starts_with:matchcase y` | In filters only, on a field with a string that is not empty |
+| `x.ends_with(y)`   | `x ends_with:matchcase y`   | In filters only, on a field with a string that is not empty |
 
-* Equality with string, boolean, and numeric literals.
-* Membership with `in` and a non-empty list of those literals without `null`.
-* Ordering comparisons with numbers or ASCII string bounds.
-* `starts_with`, `ends_with`, and substring search with `"needle" in haystack`, using non-empty string literals and without `ignore_case=true`.
-* The boolean operators `and` and `or`.
+SentinelOne has no durations, so `x.since_epoch()` runs in Tenzir.
 
-### Filters that stay in Tenzir
+Regular expressions, IP addresses and subnets, durations, arithmetic, other functions, named arguments such as `ignore_case`, bare fields such as `where flag`, the literal `null` outside a comparison, strings with control characters, and optional fields such as `x?` run in Tenzir. A time compares only with SentinelOne’s own `timestamp`, not with a field that holds a time as text, nor with `timestamp` after a [`select`](../operators/select.md) that renames it or after a `query` with `|`.
 
-* Negation, inequality, and null checks.
-* Regular expressions, IP and subnet comparisons.
-* Arithmetic, conditionals, and other functions.
-* Comparisons between two fields.
-* String literals containing control characters and integers beyond ±2^53.
-* Whole-event inspection and dynamic indexing.
+## SentinelOne semantics
 
-Presence checks stay local because `event != null` can refer to a record reconstructed from `event.type`. A remote flat-field check such as `event = *` would incorrectly exclude that event.
+The operators that SentinelOne takes over run as SentinelOne runs them, which can differ from TQL:
 
-## Predicate spelling
+* The filters `x != "a"` and `not (x in […])` also match events without `x`.
+* Numbers are doubles. A time compares as nanoseconds since the epoch, exact to a few hundred nanoseconds.
+* SentinelOne keeps nested fields as flat fields with dotted names, such as `event.type`. A [`select`](../operators/select.md) of a record, such as `select event`, returns `null`. Select its fields instead.
+* PowerQuery’s `sort` puts `null` first in ascending and last in descending order.
+* A query that SentinelOne rejects fails the pipeline with the error of SentinelOne, as the overview’s [diagnostics](../optimizations.md#diagnostics) describe. The diagnostic shows SentinelOne’s response.
 
-LOG initial-search filters and PQ `filter` stages use the same tested predicate spellings:
+### Retrieval and row limits
 
-| TQL                  | Remote predicate                       | Reason                                             |
-| -------------------- | -------------------------------------- | -------------------------------------------------- |
-| `x == "a"`           | `(x) == ("a")`                         | Parentheses avoid precedence surprises.            |
-| `x.starts_with("a")` | `(x) starts_with:matchcase("a")`       | Explicit case-sensitive matching.                  |
-| `x.ends_with("a")`   | `(x) ends_with:matchcase("a")`         | Explicit case-sensitive matching.                  |
-| `"a" in x`           | `(x) contains:matchcase("a")`          | Explicit case-sensitive matching.                  |
-| `x == true`, or `x`  | `((x) == (true)) or ((x) == ("true"))` | Tenzir can infer the string `"true"` as a boolean. |
-| `x in [1, true]`     | `(x) in (1, true, "true")`             | Include the inferred boolean representation.       |
-| `a and b`, `a or b`  | `(a) and (b)`, `(a) or (b)`            | Preserve grouping.                                 |
+The operators that SentinelOne takes over decide how the operator reads:
 
-A bare field name searches full text instead of testing a boolean. Remote string ordering uses UTF-16 code units instead of TQL’s UTF-8 bytes, so only ASCII bounds are pushed. LOG uses an empty search filter when the time window alone constrains the request; it does not accept PQ’s constant-true filter.
+* **Whole events.** Without `query`, when SentinelOne takes over only [`where`](../operators/where.md) and a final [`head`](../operators/head.md), the operator reads with a LOG query, which returns complete events, including the fields that the pipeline never names, and pages through them without a cap. The operator applies the [`head`](../operators/head.md) itself and sends no request for `head 0`.
+* **PowerQuery.** Every other read is a PowerQuery. Unless it ends in a [`head`](../operators/head.md), Tenzir appends `| limit 1600000`, the largest limit that SentinelOne accepts, since PowerQuery otherwise returns at most 1,000 rows. A result with 1,600,000 rows may therefore be incomplete, and the operator warns about it.
+* **Your query.** With `query` and no operator that SentinelOne takes over, the operator sends your query unchanged, so SentinelOne’s default cap of 1,000 rows applies unless your query has a `limit`.
 
-## Time window
+Without `query`, `start`, and `end`, SentinelOne must take over a [`where`](../operators/where.md), [`head`](../operators/head.md), or [`summarize`](../operators/summarize.md). Otherwise the operator reports an error before contacting SentinelOne. The generated query adds at most 10,000 bytes to the request.
 
-Comparisons of `timestamp` with time literals or bound `let` values supply missing request bounds, including historical windows outside the default past 24 hours. Bind relative times with `let`, as in `let $end = now()`.
+### Time window
 
-Inferred bounds round outward to whole milliseconds and never widen explicit `start` or `end` arguments. An `or` of time ranges searches their enclosing range. Local evaluation preserves exact precision and inclusivity. A narrowed window that cannot contain an event completes without sending a request.
+Without `query`, comparisons of `timestamp` with times in the filters before any summary, limit, or sort also narrow the time window of the request, rounded outward to whole milliseconds plus one more on each side, since SentinelOne compares times as floating-point numbers. An `or` of time ranges selects their enclosing range. When you omit `start` or `end`, these comparisons supply them, so a historical search needs no explicit bounds; otherwise, they narrow the bounds that you set and never widen them. The comparisons stay in the query in every case. A narrowed window that cannot contain an event, such as for a strict comparison beyond the range of a time, completes the read without a request, unless a summary still yields a row for it. With `query`, the window stays as you set it.
 
-## Limits and the result cap
+### Warnings
 
-A [`head`](https://tenzir.com/docs/reference/operators/head.md) counts events **after local filtering**. LOG continues fetching candidate pages until the limit is satisfied or the search is exhausted; a page with no local matches does not end the read.
-
-LOG requests at most 1,000 candidates per page. A full page continues by launching a new query with the last match’s cursor in `log.cursor`. Continuation includes the boundary match: the operator verifies and removes that one duplicate. It does not advance by timestamp, so distinct events with identical timestamps are retained. A short page ends the read; `estimatedMatchCount` is not used as an exact count.
-
-PQ normally caps ungrouped results at 1,000 rows. A generated PQ response at that cap switches to LOG before emitting anything, unless an unfiltered pushed `head` intentionally requested no more than the cap. An unfiltered `head` can also become a PQ `limit` stage. These rules avoid silently stopping a TQL-generated read at PQ’s default candidate cap.
-
-Explicit `query` requests retain native capped-result semantics. They do not use this continuation or fallback.
-
-The total `timeout` covers all requests, including a PQ-to-LOG fallback, LOG pages, and retries. Earlier LOG pages may already have been emitted when a later page fails or times out. Treat that run as incomplete. Result ordering is not guaranteed; different retrieval paths can return different orders. Pages are separate queries, not a snapshot of a changing data lake.
-
-For generated reads, explicit API omission counters or time-limit indicators also trigger a PQ-to-LOG fallback. If a LOG response reports those omissions, the read fails instead of presenting that page as complete. Unreported API-side omissions cannot be detected. Explicit native queries retain their existing behavior for these indicators.
-
-## Query size
-
-Generated query text is limited to 10,000 bytes. For PQ, required columns take precedence over prefilters. Oversized predicates stay local, while later, smaller predicates can still contribute. An oversized required column list selects LOG instead of dropping fields.
-
-If SentinelOne rejects a generated query, the operator fails. It does not recover from a parser error by launching an unrestricted scan. Only a rejected aggregate query falls back to reading the events of its window, which Tenzir then summarizes.
+SentinelOne’s warnings, such as the default cap of 1,000 rows, become warnings of the pipeline, as do results that SentinelOne reports as partial, with omitted events, or with discarded array items. The results still arrive.
 
 ## Verify an optimization
 
-Print the optimized pipeline to inspect the hints received by the source:
-
-```sh
-tenzir --dump-opt-ir 'from_sentinelone_data_lake "https://<tenant>.sentinelone.net", token=secret("s1") | where event.type == "DNS Resolved" | head 10'
-```
-
-The source shows predicates as `filter`, the limit as `limit`, field requirements as `projection`, and a summary that SentinelOne computes as `aggregation`. Startup planning chooses LOG or PQ, and Tenzir rechecks the complete filter chain.
+To see which operators SentinelOne takes over in a pipeline, print the optimized pipeline, as the overview’s section on [verifying an optimization](../optimizations.md#verify-an-optimization) shows.

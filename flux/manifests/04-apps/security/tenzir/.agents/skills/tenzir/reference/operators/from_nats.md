@@ -95,8 +95,6 @@ The `client_ca` and `require_client_cert` options are only valid for operators t
 
 Any value not specified in the record will either be picked up from the configuration or if not configured will not be used by the operator.
 
-See the [Node TLS Setup guide](../../guides/node-setup/configure-tls.md) for more details.
-
 NATS uses the standard Tenzir `tls` record. The nats.c library doesn’t expose a minimum TLS version setting, so `tls.min_version` is accepted for record compatibility but ignored with a warning.
 
 ### `_batch_size = int (optional)`
@@ -147,6 +145,6 @@ this = string(message).parse_json()
 
 ## See Also
 
-* [`to_nats`](https://tenzir.com/docs/reference/operators/to_nats.md)
+* [`to_nats`](to_nats.md)
 * [Read from message brokers](../../guides/collect/read-from-message-brokers.md)
-* [NATS](../../integrations/nats.md)
+* [Nats](https://tenzir.com/product/integrations/nats)

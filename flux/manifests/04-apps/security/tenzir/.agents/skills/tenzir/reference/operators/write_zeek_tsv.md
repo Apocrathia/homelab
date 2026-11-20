@@ -25,7 +25,7 @@ The `write_zeek_tsv` operator (re)generates the TSV metadata based on Tenzir’s
 
 Specifies the set separator.
 
-Defaults to `\x09`.
+Defaults to `,`.
 
 ### `empty_field = str (optional)`
 
@@ -59,6 +59,6 @@ to_file "filtered_conn.log" {
 
 ## See Also
 
-* [`read_zeek_json`](https://tenzir.com/docs/reference/operators/read_zeek_json.md)
-* [`read_zeek_tsv`](https://tenzir.com/docs/reference/operators/read_zeek_tsv.md)
-* [Zeek](../../integrations/zeek.md)
+* [`read_zeek_json`](read_zeek_json.md)
+* [`read_zeek_tsv`](read_zeek_tsv.md)
+* [Zeek](https://tenzir.com/product/integrations/zeek)

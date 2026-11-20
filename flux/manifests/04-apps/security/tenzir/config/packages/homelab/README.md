@@ -1,6 +1,6 @@
 # homelab package
 
-> **Navigation**: [← Packages](../README.md)
+> **Navigation**: [← Packages](../../../packages/README.md)
 
 The `homelab` TQL package: parse, OCSF mapping, and findings operators
 for the feeds this repo ingests. The package layout follows the tenzir

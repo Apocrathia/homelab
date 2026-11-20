@@ -302,7 +302,7 @@ from {
 context_update "users", key=name
 ```
 
-Enrich the actor user by keeping the source username in `unmapped` and writing the lookup result directly to `actor.user`:
+Enrich the actor user by keeping the source username in `unmapped` and writing the enrichment result directly to `actor.user`:
 
 ```tql
 from {

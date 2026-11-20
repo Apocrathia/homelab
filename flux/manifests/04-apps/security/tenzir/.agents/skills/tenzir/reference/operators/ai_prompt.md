@@ -28,6 +28,8 @@ The operator uses `http://127.0.0.1:11434/v1` as its default endpoint, which mat
 
 The operator preserves input order, even when `concurrency` is greater than `1`. If a request fails, Tenzir emits a warning, keeps the input event, and writes `null` to the result field for that event.
 
+The operator sends no requests for events that a later [`where`](where.md) drops when the filter doesn’t read the result field, because the filter then runs before the operator. This applies to each condition of a filter that combines conditions with `and`: in `where severity == "high" and ai.prompt.text != null`, only the second condition stays after the operator. A filter moves only if every operator between it and `ai_prompt` lets it pass. For example, a filter after [`head`](head.md) or [`tail`](tail.md) stays where it is. Likewise, a [`head`](head.md) after the operator lets sources that support limits stop reading early, unless a filter stays between them.
+
 The result field is a record with the following structure:
 
 ```tql
@@ -142,7 +144,7 @@ select summary=enrichment.ai.text,
 
 ## See Also
 
-* [`ai_decide`](https://tenzir.com/docs/reference/operators/ai_decide.md)
-* [`from_http`](https://tenzir.com/docs/reference/operators/from_http.md)
-* [`to_http`](https://tenzir.com/docs/reference/operators/to_http.md)
+* [`ai_decide`](ai_decide.md)
+* [`from_http`](from_http.md)
+* [`to_http`](to_http.md)
 * [Enrich events with AI](../../guides/enrich/enrich-events-with-ai.md)

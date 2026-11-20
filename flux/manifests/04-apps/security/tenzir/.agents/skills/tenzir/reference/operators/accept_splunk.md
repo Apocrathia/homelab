@@ -104,8 +104,6 @@ The `client_ca` and `require_client_cert` options are only valid for operators t
 
 Any value not specified in the record will either be picked up from the configuration or if not configured will not be used by the operator.
 
-See the [Node TLS Setup guide](../../guides/node-setup/configure-tls.md) for more details.
-
 ## Output
 
 Event requests emit one `splunk.hec.event` event for each HEC envelope. The `time` field accepts a numeric epoch or an epoch in a string. The operator preserves the envelope, including unknown top-level metadata, and adds the client address and optional HEC channel under `receiver`:
@@ -183,4 +181,4 @@ publish "splunk"
 
 ## See also
 
-* [Splunk](../../integrations/splunk.md)
+* [Splunk](https://tenzir.com/product/integrations/splunk)

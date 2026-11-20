@@ -179,6 +179,6 @@ from_amazon_sqs "my-queue", aws_iam={
 
 ## See Also
 
-* [`to_amazon_sqs`](https://tenzir.com/docs/reference/operators/to_amazon_sqs.md)
+* [`to_amazon_sqs`](to_amazon_sqs.md)
 * [Read from message brokers](../../guides/collect/read-from-message-brokers.md)
-* [Amazon SQS](../../integrations/amazon/sqs.md)
+* [Sqs](https://tenzir.com/product/integrations/amazon/sqs)

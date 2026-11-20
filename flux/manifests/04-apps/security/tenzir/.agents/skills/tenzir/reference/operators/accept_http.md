@@ -77,8 +77,6 @@ The `client_ca` and `require_client_cert` options are only valid for operators t
 
 Any value not specified in the record will either be picked up from the configuration or if not configured will not be used by the operator.
 
-See the [Node TLS Setup guide](../../guides/node-setup/configure-tls.md) for more details.
-
 ### `{ … }`
 
 The pipeline to run for each incoming HTTP request. Inside the pipeline, the `$request` variable is available as a record with the following fields:
@@ -163,8 +161,8 @@ accept_http "0.0.0.0:8443" {
 
 ## See Also
 
-* [`from_http`](https://tenzir.com/docs/reference/operators/from_http.md)
-* [`to_http`](https://tenzir.com/docs/reference/operators/to_http.md)
-* [`serve_http`](https://tenzir.com/docs/reference/operators/serve_http.md)
+* [`from_http`](from_http.md)
+* [`to_http`](to_http.md)
+* [`serve_http`](serve_http.md)
 * [Fetch via HTTP and APIs](../../guides/collect/fetch-via-http-and-apis.md)
-* [HTTP](../../integrations/http.md)
+* [Http](https://tenzir.com/product/integrations/http)

@@ -20,7 +20,7 @@ accept_opensearch [url:string, keep_actions=bool, max_request_size=int,
 
 The `accept_opensearch` operator starts an HTTP server that accepts OpenSearch-compatible bulk ingestion requests on `/_bulk` and `/{index}/_bulk`. Elasticsearch clients can use the same endpoint.
 
-You can also use [`accept_elasticsearch`](https://tenzir.com/docs/reference/operators/accept_elasticsearch.md) as an alias.
+You can also use [`accept_elasticsearch`](accept_elasticsearch.md) as an alias.
 
 For each bulk request, the operator buffers the request body in memory, up to `max_request_size`, optionally decompresses it based on the HTTP `Content-Encoding` header, parses the NDJSON payload, and emits the resulting records as events.
 
@@ -71,8 +71,6 @@ The `client_ca` and `require_client_cert` options are only valid for operators t
 
 Any value not specified in the record will either be picked up from the configuration or if not configured will not be used by the operator.
 
-See the [Node TLS Setup guide](../../guides/node-setup/configure-tls.md) for more details.
-
 ## Examples
 
 ### Listen on port 8080
@@ -99,7 +97,7 @@ accept_opensearch "0.0.0.0:8443",
 
 ## See Also
 
-* [`to_opensearch`](https://tenzir.com/docs/reference/operators/to_opensearch.md)
-* [`accept_elasticsearch`](https://tenzir.com/docs/reference/operators/accept_elasticsearch.md)
-* [OpenSearch](../../integrations/opensearch.md)
-* [Elasticsearch](../../integrations/elasticsearch.md)
+* [`to_opensearch`](to_opensearch.md)
+* [`accept_elasticsearch`](accept_elasticsearch.md)
+* [Opensearch](https://tenzir.com/product/integrations/opensearch)
+* [Elasticsearch](https://tenzir.com/product/integrations/elasticsearch)

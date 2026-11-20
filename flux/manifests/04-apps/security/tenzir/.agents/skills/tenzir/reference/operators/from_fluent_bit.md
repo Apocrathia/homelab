@@ -35,7 +35,7 @@ from_fluent_bit "plugin", options={key1: value1, key2: value2, …}
 
 Output to Fluent Bit
 
-You can output events to Fluent Bit using the [`to_fluent_bit`](https://tenzir.com/docs/reference/operators/to_fluent_bit.md) operator.
+You can output events to Fluent Bit using the [`to_fluent_bit`](to_fluent_bit.md) operator.
 
 ### `plugin: string`
 
@@ -185,8 +185,6 @@ The `client_ca` and `require_client_cert` options are only valid for operators t
 
 Any value not specified in the record will either be picked up from the configuration or if not configured will not be used by the operator.
 
-See the [Node TLS Setup guide](../../guides/node-setup/configure-tls.md) for more details.
-
 ## Direct operator usage
 
 Use `from_fluent_bit` directly to receive events from Fluent Bit:
@@ -222,4 +220,4 @@ The input emits the MQTT topic and stores the JSON message under `payload`.
 
 ## See also
 
-* [Fluent Bit](../../integrations/fluent-bit.md)
+* [Fluent bit](https://tenzir.com/product/integrations/fluent-bit)

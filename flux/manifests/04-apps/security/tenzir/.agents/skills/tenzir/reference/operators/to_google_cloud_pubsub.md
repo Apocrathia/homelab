@@ -37,7 +37,7 @@ A string to publish as the message.
 
 ## Parallelism
 
-In a [parallel pipeline](../../guides/node-setup/tune-performance.md#parallelism), each instance of `to_google_cloud_pubsub` publishes through its own connection. The operator sets no ordering keys, so Pub/Sub delivers messages without an ordering guarantee either way, and replicating the operator changes nothing for subscribers.
+In a [parallel pipeline](../../explanations/executor.md#parallel-execution), each instance of `to_google_cloud_pubsub` publishes through its own connection. The operator sets no ordering keys, so Pub/Sub delivers messages without an ordering guarantee either way, and replicating the operator changes nothing for subscribers.
 
 ## Examples
 
@@ -53,7 +53,7 @@ to_google_cloud_pubsub project_id="amazing-project-123456", topic_id="alerts-top
 
 ## See Also
 
-* [`from_google_cloud_pubsub`](https://tenzir.com/docs/reference/operators/from_google_cloud_pubsub.md)
-* [Google Cloud Pub/Sub](../../integrations/google/cloud-pubsub.md)
+* [`from_google_cloud_pubsub`](from_google_cloud_pubsub.md)
+* [Cloud pubsub](https://tenzir.com/product/integrations/google/cloud-pubsub)
 
 Parallelizable: a parallel pipeline may run this operator on several cores at once.

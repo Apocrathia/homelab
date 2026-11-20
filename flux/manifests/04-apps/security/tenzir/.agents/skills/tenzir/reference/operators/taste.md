@@ -45,6 +45,4 @@ taste 1
 
 ## See Also
 
-* [`export`](https://tenzir.com/docs/reference/operators/export.md)
-* [`head`](https://tenzir.com/docs/reference/operators/head.md)
-* [Quickstart](../../guides/quickstart.md)
+* [`head`](head.md)

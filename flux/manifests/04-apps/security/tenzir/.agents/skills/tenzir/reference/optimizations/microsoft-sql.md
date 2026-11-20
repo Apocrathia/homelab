@@ -7,125 +7,160 @@ section: "Docs"
 
 # Microsoft SQL Server
 
-> When frommicrosoftsql reads a table, it lets SQL Server filter the rows, pick the columns, stop after enough rows, and compute summaries, so that SQL Server sends only what the pipeline needs instead of the whole table. This page describes when that happens, which filters SQL Server evaluates, and why the others stay in Tenzir. The optimizations overview explains how Tenzir optimizes pipelines in general and compares the databases.
+> When frommicrosoftsql reads a table, SQL Server takes over the operators that follow it, so that it sends only what the pipeline keeps instead of the whole table. Those operators leave the pipeline and run in SQL Server, with its semantics, and the rest of the pipeline runs in Tenzir. This page describes which operators SQL Server takes over, which functions it computes, and how its results can differ from Tenzir’s. Our optimizations overview compares the targets and describes the rules that all sources share.
 
-When [`from_microsoft_sql`](https://tenzir.com/docs/reference/operators/from_microsoft_sql.md) reads a table, it lets SQL Server filter the rows, pick the columns, stop after enough rows, and compute summaries, so that SQL Server sends only what the pipeline needs instead of the whole table. This page describes when that happens, which filters SQL Server evaluates, and why the others stay in Tenzir. The [optimizations overview](../optimizations.md) explains how Tenzir optimizes pipelines in general and compares the databases.
+When [`from_microsoft_sql`](../operators/from_microsoft_sql.md) reads a table, SQL Server takes over the operators that follow it, so that it sends only what the pipeline keeps instead of the whole table. Those operators leave the pipeline and run in SQL Server, with its semantics, and the rest of the pipeline runs in Tenzir. This page describes which operators SQL Server takes over, which functions it computes, and how its results can differ from Tenzir’s. Our [optimizations overview](../optimizations.md) compares the targets and describes the rules that all sources share.
 
 ## When it applies
 
-The operator reads in one of these modes, and only table mode optimizes:
+The operator reads in one of these modes:
 
-* **Table mode** reads a table that you name with `table`, as in `from_microsoft_sql table="dbo.alerts"`. The operator writes the query itself and adds the work of the operators that follow it. The rest of this page describes this mode.
-* **SQL mode** sends the query that you write with `sql` or `query` exactly as written, and Tenzir applies the rest of the pipeline to its result. To have SQL Server filter, write the filter into your query.
-* **Live mode**, with `live=true`, polls a table for new rows. Every poll carries the filters and the columns of table mode, but neither the limit, since the limit counts rows across polls, nor a summary, since the input of a live read never ends.
+* **Table mode** reads a table that you name with `table`, as in `from_microsoft_sql table="dbo.alerts"`. The operator writes the query itself, and SQL Server takes over the operators that follow it. The rest of this page describes this mode.
+* **SQL mode** sends the query that you write with `sql` or `query` exactly as written, and the rest of the pipeline runs in Tenzir. So does **show mode** with `show`. Use SQL mode for what the operators cannot express, such as joins or casts.
+* **Live mode**, with `live=true`, polls a table for new rows. Every poll carries the [`where`](../operators/where.md) operators that directly follow the operator. All other operators run in Tenzir, since a [`head`](../operators/head.md) counts events across polls and a live read never ends.
 
-## How the query changes
+With `pushdown=false`, every operator runs in Tenzir with TQL semantics. The operator still reads only the columns that the pipeline uses.
 
-The operator turns the operators that follow it into parts of its `SELECT`:
+## Operators that SQL Server takes over
 
-* [`where`](https://tenzir.com/docs/reference/operators/where.md) becomes a `WHERE` clause, as far as SQL Server evaluates the filter exactly like Tenzir.
-* [`select`](https://tenzir.com/docs/reference/operators/select.md) narrows the selected columns to those that the pipeline reads.
-* [`head`](https://tenzir.com/docs/reference/operators/head.md) becomes a `TOP`, if every filter before it went into the query.
+SQL Server takes over the [longest run of operators](../optimizations.md#the-run-of-operators-after-the-source) directly after the source that T-SQL can spell:
+
+* [`where`](../operators/where.md), as the [filters and functions](microsoft-sql.md#filters-and-functions) section describes.
+* [`select`](../operators/select.md) of top-level fields, including renames, such as `select ip=src_ip, ts`.
+* [`drop`](../operators/drop.md) after a [`select`](../operators/select.md) or a [`summarize`](../operators/summarize.md) that SQL Server took over, which names the fields that remain. T-SQL has no way to select every column but some, so a [`drop`](../operators/drop.md) of table columns runs in Tenzir.
+* [`summarize`](../operators/summarize.md) with group keys and the functions that the [summaries](microsoft-sql.md#summaries) section lists. The summary may follow [`select`](../operators/select.md), [`drop`](../operators/drop.md), and assignments, as [Aggregations in the source](../optimizations.md#aggregations-in-the-source) describes.
+* [`sort`](../operators/sort.md) by fields.
+* [`head`](../operators/head.md) as `TOP`, and [`top`](../operators/top.md) or [`rare`](../operators/rare.md) followed by [`head`](../operators/head.md).
+
+For example, SQL Server runs every step of
+
+```tql
+from_microsoft_sql table="dbo.alerts", host="db.example.com", database="soc"
+where severity >= 3
+summarize src_ip, events=count()
+where events >= 10
+sort -events
+head 20
+```
+
+and returns at most 20 groups. The operator nests derived tables where SQL’s clause order requires it, and keeps the order of a [`sort`](../operators/sort.md) across them where a `TOP` decides which rows a derived table keeps.
+
+## Summaries
+
+SQL Server computes these aggregation functions of a [`summarize`](../operators/summarize.md), with counts as `bigint`:
+
+| TQL                   | SQL Server                          | Notes                                       |
+| --------------------- | ----------------------------------- | ------------------------------------------- |
+| `count()`             | `COUNT_BIG(*)`                      |                                             |
+| `count(x)`            | `COUNT_BIG(x)`                      |                                             |
+| `min(x)`              | `MIN(x)`                            | Also takes text                             |
+| `max(x)`              | `MAX(x)`                            | Also takes text                             |
+| `count_if(x, v => p)` | `COUNT_BIG(CASE WHEN p THEN x END)` | Skips `NULL` values                         |
+| `count_distinct(x)`   | `COUNT_BIG(DISTINCT x)`             |                                             |
+| `sum(x)`              | `SUM(x)`                            |                                             |
+| `mean(x)`             | `AVG(CAST(x AS float))`             | Casts first, since `AVG` truncates integers |
+| `stddev(x)`           | `STDEVP(x)`                         |                                             |
+| `variance(x)`         | `VARP(x)`                           |                                             |
+
+SQL Server has no booleans, so `all(x)` and `any(x)` run in Tenzir.
 
 For example, the pipeline
 
 ```tql
-from_microsoft_sql table="dbo.alerts", host="db.example.com", database="soc"
-where severity >= 3 and rule.starts_with("ET ")
-select id, message
-head 100
+from_microsoft_sql table="events",
+                   host="db",
+                   user="u",
+                   password=secret("p"),
+                   database="d"
+summarize big=count_if(n, v => v > 0),
+          kinds=count_distinct(n),
+          total=sum(id),
+          avg=mean(id)
 ```
 
-sends a query equivalent to
+computes the aggregations as:
 
 ```sql
-SELECT TOP (100) [id], [message], [severity], [rule]
-FROM [dbo].[alerts]
-WHERE [severity] >= 3
-  AND LEFT(<hex of rule>, LEN('455420')) = '455420'
+SELECT
+  COUNT_BIG(CASE WHEN (([n] IS NOT NULL) AND ([n] > 0)) THEN [n] END),
+  COUNT_BIG(DISTINCT [n]),
+  SUM([id]),
+  AVG(CAST([id] AS float))
+FROM [events]
 ```
 
-Here, `<hex of rule>` stands for the bytes of the `rule` column in hexadecimal, which the [text comparisons](microsoft-sql.md#text-comparisons) section explains. The [`where`](https://tenzir.com/docs/reference/operators/where.md), [`select`](https://tenzir.com/docs/reference/operators/select.md), and [`head`](https://tenzir.com/docs/reference/operators/head.md) operators still run in Tenzir on the rows that SQL Server returns, so the result is the same whether SQL Server evaluated a filter or not. The exception is a pipeline in which SQL Server computes a summary, as [Aggregations](microsoft-sql.md#aggregations) describes.
-
-## Aggregations
-
-When a [`summarize`](https://tenzir.com/docs/reference/operators/summarize.md) follows the operator, after the filters that went into the query, SQL Server computes the summary with `GROUP BY` and returns one row per group instead of every matching row. This also applies to [`top`](https://tenzir.com/docs/reference/operators/top.md) and [`rare`](https://tenzir.com/docs/reference/operators/rare.md), which count with `summarize`. For example, the pipeline
+Group keys and aggregate arguments can be computed values, such as `level` in
 
 ```tql
-from_microsoft_sql table="alerts", host="db.example.com", database="soc"
-where severity >= 3
-summarize rule, alerts=count(), last.seen=max(ts)
-where alerts >= 10
+level = severity * 2
+summarize src_ip, worst=max(level)
 ```
 
-sends a query equivalent to
+SQL Server computes an assignment that the summary reads with its own semantics, including calls of the functions that the [filters and functions](microsoft-sql.md#filters-and-functions) section lists. An assignment that the summary doesn’t read must be infallible, as the rules for [computed keys and arguments](../optimizations.md#computed-keys-and-arguments) explain.
 
-```sql
-SELECT MIN([rule]), COUNT_BIG(*), MAX([ts])
-FROM [alerts]
-WHERE [severity] >= 3
-GROUP BY <hex of rule>
-```
+A time bucket, such as `day = floor(ts, 1d)` before a `summarize day, rows=count()`, runs in SQL Server for these widths:
 
-Tenzir then arranges the result columns into the fields of the summary, such as `last.seen`. SQL Server takes over the [`where`](https://tenzir.com/docs/reference/operators/where.md) before the summary together with the summary itself, and returns only the group keys and the aggregates. In the example, the `severity` column never reaches Tenzir. The [`where`](https://tenzir.com/docs/reference/operators/where.md) after the summary runs in Tenzir. SQL Server computes these parts of a summary:
+| Width                                  | SQL Server                                                                                                                                         |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Whole seconds, such as `1h`            | Runs as `DATE_BUCKET(second, w, x, CAST('1970-01-01' AS datetime2(7)))`. Needs SQL Server 2022 or later; use `pushdown=false` with earlier servers |
+| Fractions of a second, such as `250ms` | Runs in Tenzir                                                                                                                                     |
+| Multiples of a week or a month         | Runs in Tenzir, since TQL aligns them to the calendar                                                                                              |
 
-The summary may also follow [`select`](https://tenzir.com/docs/reference/operators/select.md), [`drop`](https://tenzir.com/docs/reference/operators/drop.md), [`set`](https://tenzir.com/docs/reference/operators/set.md), and assignments that keep or copy the fields that it reads, as [Aggregations in the source](../optimizations.md#aggregations-in-the-source) describes. SQL Server then reads the original columns, and the result keeps the new names. For example, `select ip=src_ip` followed by `summarize ip, n=count()` groups by the `src_ip` column and returns the field `ip`. A computed value for a field that the summary reads, such as `level = severity * 2` before `max(level)`, keeps the summary in Tenzir.
+## Filters and functions
 
-* Group keys on `bit`, integer, temporal, `uniqueidentifier`, and text columns. A text key groups by the hexadecimal spelling of its bytes, as the [text comparisons](microsoft-sql.md#text-comparisons) section describes, so `a`, `A`, and `a `form three groups like in Tenzir. Collations and padding would merge them into one. A `datetimeoffset` key groups by its instant, which Tenzir reads in UTC.
-* `count()`, and `count(x)` on such columns and on floating-point columns, as `COUNT_BIG`, which does not overflow at 2^31 like `COUNT`.
-* `min(x)` and `max(x)` on integer and temporal columns.
+SQL Server takes over a [`where`](../operators/where.md) whose predicate consists of:
 
-Like Tenzir, SQL Server returns one row for an empty table when the summary has no group keys, with `0` for `count()` and `null` for `min` and `max`, and no rows when it has some. The rows arrive in the order in which SQL Server returns the groups. Since a table has no defined row order, this is as valid as the first-seen order in which [`summarize`](https://tenzir.com/docs/reference/operators/summarize.md) emits groups. Use [`sort`](https://tenzir.com/docs/reference/operators/sort.md) when you need a particular order.
+* Top-level fields.
+* Literals: numbers, strings, booleans, `null`, times with at most 100 nanosecond precision, and IP addresses.
+* Comparisons, `in` with a list of literals, arithmetic with `+`, `-`, `*`, and `/`, and the boolean operators `and`, `or`, and `not`.
+* The functions in the following table.
 
-Everything else runs in Tenzir with the same result. The operator then reads the rows as usual and summarizes them itself, still selecting only the columns that the summary reads:
+| TQL                       | SQL Server                                                                 | Notes                                                 |
+| ------------------------- | -------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `x.starts_with(y)`        | `LEFT(x, LEN(CAST(y AS nvarchar(max)) + N'.') - 1) = y`                    | In filters only, since the target has no booleans     |
+| `x.ends_with(y)`          | `RIGHT(x, LEN(CAST(y AS nvarchar(max)) + N'.') - 1) = y`                   | In filters only, since the target has no booleans     |
+| `x.length_chars()`        | `LEN(CAST(x AS nvarchar(max)) + N'.') - 1`                                 | Counts trailing spaces, which `LEN` alone leaves out  |
+| `x.to_lower()`            | `LOWER(x)`                                                                 |                                                       |
+| `x.to_upper()`            | `UPPER(x)`                                                                 |                                                       |
+| `x.capitalize()`          | `UPPER(LEFT(x, 1)) + LOWER(SUBSTRING(x, 2, 2147483647))`                   |                                                       |
+| `x.trim()`                | `LTRIM(RTRIM(x))`                                                          |                                                       |
+| `x.trim_start()`          | `LTRIM(x)`                                                                 |                                                       |
+| `x.trim_end()`            | `RTRIM(x)`                                                                 |                                                       |
+| `x.replace(y, z)`         | `REPLACE(CAST(x AS nvarchar(max)), y, z)`                                  |                                                       |
+| `x.is_empty()`            | `DATALENGTH(x) = 0`                                                        | In filters only, since the target has no booleans     |
+| `x.slice(begin=b, end=e)` | `SUBSTRING(x, b + 1, CASE WHEN e > b THEN e - b ELSE 0 END)`               | With constant `begin` and `end` that are not negative |
+| `x.abs()`                 | `ABS(x)`                                                                   |                                                       |
+| `x.ceil()`                | `CAST(CEILING(x) AS bigint)`                                               |                                                       |
+| `x.floor()`               | `CAST(FLOOR(x) AS bigint)`                                                 |                                                       |
+| `x.round()`               | `CAST(ROUND(x, 0) AS bigint)`                                              |                                                       |
+| `x.sqrt()`                | `CASE WHEN x >= 0 THEN SQRT(x) END`                                        |                                                       |
+| `x.exp()`                 | `EXP(x)`                                                                   |                                                       |
+| `x.log()`, `x.log(base)`  | `CASE WHEN x > 0 THEN LOG(x) END`, `CASE WHEN x > 0 THEN LOG(x, base) END` |                                                       |
+| `x.year()`                | `DATEPART(year, x)`                                                        |                                                       |
+| `x.month()`               | `DATEPART(month, x)`                                                       |                                                       |
+| `x.day()`                 | `DATEPART(day, x)`                                                         |                                                       |
+| `x.hour()`                | `DATEPART(hour, x)`                                                        |                                                       |
+| `x.minute()`              | `DATEPART(minute, x)`                                                      |                                                       |
+| `x.second()`              | `DATEPART(second, x) + DATEPART(nanosecond, x) / 1e9`                      |                                                       |
 
-* A summary with another function, such as `sum`, an option such as `emit`, or a group key or argument that is not a field.
-* A summary after a [`head`](https://tenzir.com/docs/reference/operators/head.md), after a predicate that stays in Tenzir, or behind an operator that computes a field that the summary reads.
-* Group keys and extremes of `float` and `real` columns, since `GROUP BY` considers `-0.0` equal to `0.0`, and extremes of text.
-* Columns that Tenzir reads differently from SQL Server, such as `decimal`, `money`, and `datetime`, and `nchar` and `nvarchar` on servers without UTF-8 collations.
+SQL Server has no durations, so `x.since_epoch()` runs in Tenzir.
 
-When SQL Server computes a summary, Tenzir does not see the individual rows. A temporal value that Tenzir cannot represent, such as a `datetime2` in the year 9999, fails a read that returns it, so a summary that SQL Server computes can succeed where reading the rows would fail.
+The same functions compute group keys and aggregate arguments, except for the predicates that the table marks. The functions yield `null` where TQL does, such as `sqrt` and `log` for negative numbers, where SQL Server would fail the query.
 
-## Filters that SQL Server evaluates
+T-SQL has no boolean values, so a bare `bit` column is no predicate: `where flag` runs in Tenzir, while `where flag == true` compares with `1`. Other functions, including `length_bytes`, `match_regex`, and the hashes, which SQL Server computes over UTF-16 for `nvarchar`, named arguments such as `ignore_case`, nested fields, subnets, durations, other kinds of literals, strings with a NUL byte, arithmetic with a time literal such as `ts - 2024-01-01`, and optional fields such as `x?` run in Tenzir.
 
-The operator puts a filter into the query only if SQL Server evaluates it exactly like Tenzir. These filters qualify:
+## SQL Server semantics
 
-* Comparisons of a column with a literal of matching kind: numbers against `tinyint`, `smallint`, `int`, `bigint`, `real`, and `float` columns, strings against `char`, `varchar`, `nchar`, `nvarchar`, and `uniqueidentifier` columns, and `time` values against `date`, `datetime2`, `datetimeoffset`, and `smalldatetime` columns. Booleans compare with `bit` columns for equality only.
-* Null checks with `== null` and `!= null`.
-* Membership tests with `in` and a list of such literals.
-* Comparisons between two columns of the same kind. Temporal columns must share their exact type, such as two `datetime2(3)` columns.
-* Bare `bit` columns, such as `where active`, which go into the query as `[active] = 1`, since T-SQL has no boolean values.
-* The string functions `starts_with`, `ends_with`, and `length_bytes`, and substring search with `"needle" in haystack`.
-* Arithmetic that cannot overflow: `+`, `-`, and `*` on integer columns of at most 32 bits with a literal whose magnitude is below 2^31, and any `+`, `-`, `*`, or `/` that yields a floating-point number, except division by zero. SQL Server computes in the types of the operands, so the query widens the column first: `n + 1 > 5` becomes `CAST(n AS bigint) + 1 > 5`.
-* Expressions that consist of literals only, such as `2024-01-01 + 1d`, which are computed ahead of time.
-* The boolean operators `and`, `or`, and `not`.
-* An `ip` literal compared with a text column, which compares as the canonical text of the address.
+The operators that SQL Server takes over run as SQL Server runs them, which can differ from TQL:
 
-Time literals take the column’s own type and are spelled in ISO 8601, so a comparison does not depend on the session’s language or date format, and a `datetimeoffset` compares as an instant, whatever its offset. A `time` literal that falls between two values of a coarser column, such as `2024-01-01T12:00:00` against a `date` column, resolves to the neighboring value for orderings and to `false` for equality.
+* Comparisons with `NULL` yield `NULL`, so `name != "alpha"` does not keep rows where `name` is `NULL`.
+* Text compares, groups, and sorts under the collation of its column. The default collations ignore case and trailing spaces, so `name == "alice"` matches `Alice`, and `a`, `A`, and `a `form one group. In turn, SQL Server can use its indexes for such comparisons.
+* SQL Server sorts `NULL` first in ascending order, and returns groups that tie in a sort in any order.
+* SQL Server compares the stored value of a column, such as the exact value of a `decimal` or `money`, which Tenzir reads as a `double`, and computes arithmetic in the types of its operands.
+* A time becomes a `datetimeoffset(7)` in UTC, such as `CAST('2024-01-01T00:00:00.0000000+00:00' AS datetimeoffset(7))`, which SQL Server compares with `date`, `datetime`, `smalldatetime`, `datetime2`, and `datetimeoffset` columns as an instant, reading the types without an offset as UTC.
+* An IP address becomes its text, such as `N'10.0.0.1'`, which compares as text.
+* The operator takes over operators before it knows the types of the columns, so a query that SQL Server rejects fails the pipeline: for example, a stage that reads a column that the table lacks, where Tenzir would warn and read `null`, `max` of a `bit` column, a comparison, count, group, or sort of a legacy `text`, `ntext`, or `image` column, or a time bucket on a server earlier than SQL Server 2022. The error carries the note and the hint that the overview’s [diagnostics](../optimizations.md#diagnostics) describe, and `pushdown=false` runs such pipelines in Tenzir.
 
-A limit goes into the query as `TOP (n)` up to 9,223,372,036,854,775,807, the largest `bigint`. A larger limit is enforced in Tenzir.
+## Verify an optimization
 
-## Text comparisons
-
-SQL Server compares text under the collation of the column, and the default collations ignore case and accents. In addition, every comparison pads the shorter operand, even under a binary collation: `N'a' = N'a '` holds, and so does `N'a' + NCHAR(9) < N'a'`, which sorts a tab after the padding space. Binary values pad with zero bytes, so `0x61 = 0x6100` holds, too.
-
-The operator therefore compares text by the hexadecimal spelling of the bytes that Tenzir sees: the stored bytes of `char` and `varchar`, the UTF-8 encoding of `nchar` and `nvarchar`, and the lowercase text of a `uniqueidentifier`. Every hexadecimal digit sorts after the padding space, so comparisons of these spellings, `IN`, `LEFT`, and `RIGHT` compare bytes exactly like TQL. SQL Server cannot use an index on such a column for the comparison, but it still saves transferring the rows that the predicate drops.
-
-Converting `nchar` and `nvarchar` to UTF-8 needs the UTF-8 collations of SQL Server 2019 and Azure SQL. On older servers, predicates on these columns run in Tenzir.
-
-## Filters that stay in Tenzir
-
-Everything else runs in Tenzir, with the same result. This includes:
-
-* Comparisons on `decimal`, `numeric`, `money`, and `smallmoney` columns, which SQL Server compares exactly, while Tenzir sees the nearest `double`.
-* Comparisons on `datetime` columns, whose ticks of 1/300 second Tenzir rounds to milliseconds, and on `time` columns, which Tenzir reads as `duration`.
-* `text`, `ntext`, `xml`, `binary`, `varbinary`, and `image` columns.
-* Hidden columns, which `SELECT *` leaves out, so that Tenzir never sees them.
-* Case-insensitive matching with `ignore_case=true`, and regular expressions, which T-SQL does not have.
-* Arithmetic on `bigint` columns or between two columns.
-* Subnet membership tests on text columns, such as `src in 10.0.0.0/8`.
-* All other functions.
-
-## Selected columns
-
-Column names must match exactly, including their case: SQL Server finds a column regardless of case, but names the result column as the query spells it. When a predicate that runs in Tenzir calls a function, or the pipeline reads `this`, the operator selects every column. When the pipeline needs no column at all, it selects the first one, so that every row arrives. In live mode, the tracking column is always selected.
+To see which operators SQL Server takes over in a pipeline, print the optimized pipeline, as the overview’s section on [verifying an optimization](../optimizations.md#verify-an-optimization) shows.

@@ -1,8 +1,9 @@
 # Tenzir traps
 
 Known gotchas in this subtree, mined from the node, detection, and package
-docs — nothing invented. Vendored debugging docs:
-[troubleshooting guides](../skills/tenzir/guides/troubleshooting/).
+docs — nothing invented. The vendored troubleshooting guides are gone
+(dropped upstream at the 568c838d refresh — delete-on-ship'd, git
+history is the archive).
 
 - **Engine-version test pinning.** The tenzir-test runner must match the
   deployed engine version — read the tag from the node HelmRelease
