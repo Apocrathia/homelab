@@ -79,28 +79,48 @@ API with `podman system service --time=0 tcp://0.0.0.0:2375`. The pod
 stays unprivileged:
 
 - `privileged: false`, no `runAsUser: 0`, capabilities dropped except
-  `SETGID`/`SETUID` — the bounding set `newuidmap`/`newgidmap` need to
-  apply their `cap_setuid`/`cap_setgid` file capabilities (verified in
-  the image layers; `rpm --setcaps shadow-utils` restores them)
-- `seccompProfile: Unconfined` — containerd's RuntimeDefault profile
-  (read from its source) allows `clone` only with no `CLONE_NEW*` flags
-  and gates `unshare`/`clone3` behind `CAP_SYS_ADMIN`, so the nested
-  user namespace is blocked there. Unconfined restores the same
-  unprivileged syscall surface any plain host user has; DAC and the
-  empty capability set still apply
+  `SETGID`/`SETUID` (the bounding set `newuidmap`/`newgidmap` need to
+  apply their `cap_setuid`/`cap_setgid` file capabilities, verified in
+  the image layers) and `SYS_ADMIN` — unheld by the uid 1000 process,
+  present only so containerd's `RuntimeDefault` seccomp profile takes
+  its `CAP_SYS_ADMIN` branch, which is what admits the
+  `clone`/`unshare`/`mount` calls the nested user namespace needs (the
+  profile keys that branch off the container's bounding set). Same
+  shape as the pentagi podman hotfix (!6162); the namespace therefore
+  carries no PSA exception — cluster-default baseline admits this pod
 - read-only rootfs with tmpfs `/run` + `/tmp`; the podman store
   (graphroot under `/home/podman/.local/share/containers`) is the
   Longhorn-backed `strix-podman` claim
 - `podman-config.yaml` (a ConfigMap over the image's user-level config)
   resets the image's host-namespace tuning to isolated sandbox
-  namespaces and switches storage from fuse-overlayfs (`/dev/fuse` is
-  not passable to unprivileged pods) to native `overlay` with
-  `userxattr` — if the store errors on first boot, fall back to
-  `driver = "vfs"` in that ConfigMap
+  namespaces (`userns = ""` — the rootless auto-mapping default; the
+  first version's `userns = "private"` means "no mappings" and broke
+  every container run), clears the vendor `default_sysctls`
+  (`ping_group_range` is unwritable on the read-only `/proc/sys` of an
+  unprivileged pod), and switches storage from fuse-overlayfs
+  (`/dev/fuse` is not passable to unprivileged pods) to native
+  `overlay` with `userxattr` — if the store errors on first boot, fall
+  back to `driver = "vfs"` in that ConfigMap
 
 Sandbox containers get `NET_ADMIN`/`NET_RAW` (nmap -sS and friends)
 inside their own nested namespace and a generated testing CA for the
 built-in Caido MITM proxy — upstream design for a pentest sandbox.
+
+**Known platform limit (verified live): sandbox containers cannot get
+real networking in this unprivileged shape.** With isolated network
+namespaces, rootless podman's pasta (and slirp4netns) needs
+`/dev/net/tun`, which unprivileged pods cannot have — the device node
+is not in the runtime's allowlist, `CAP_MKNOD` cannot create it, and the
+device cgroup would deny opening it. Sharing the pod's network
+namespace instead fails earlier: crun cannot mount a fresh `/proc` for
+a container in a nested user namespace that shares the pod netns
+(`mount proc: Operation not permitted`, all userns variants, including
+the image's own host-ns demo shape). Container runs proceed through
+userns, storage, and start, and stop at pasta's tap setup. Until the
+operator picks a path (revert this deployment to the docker:dind shape
+from git history, or a runtime class like sysbox that allows nested
+containers without privilege), scans cannot run through the rootless
+daemon.
 
 The strix client speaks to the service over plain TCP
 (`DOCKER_HOST=tcp://strix-podman.strix.svc.cluster.local:2375`,

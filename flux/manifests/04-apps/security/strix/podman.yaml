@@ -6,13 +6,17 @@
 # `podman system service` exposes on 2375.
 #
 # Why the generic-app chart cannot host this: it hardwires
-# seccompProfile RuntimeDefault (pod-level and per container), and that
-# profile — containerd's default — allows clone(2) only with NO
-# CLONE_NEW* flags and gates unshare/clone3 behind CAP_SYS_ADMIN, so the
-# nested user namespace rootless podman needs is blocked. This raw
-# Deployment therefore runs seccomp Unconfined; the pod stays otherwise
-# unprivileged (non-root uid 1000, no privileged flag, capabilities
-# dropped except the two the uid-map helpers need).
+# seccompProfile RuntimeDefault at the pod level AND per container with
+# no override hook, and the chart has no way to add the bounding-set
+# capabilities the nested user namespace needs. The profile itself is
+# fine here: containerd's default takes its CAP_SYS_ADMIN branch (which
+# allows clone/clone3/unshare/setns/mount) from the bounding set, so
+# SYS_ADMIN in the (unheld) bounding set unlocks the nested user
+# namespace while keeping RuntimeDefault filtering — the shape the
+# pentagi podman hotfix (!6162) converged on. The pod stays otherwise
+# unprivileged: non-root uid 1000, no privileged flag, capabilities
+# dropped except SYS_ADMIN (unheld, seccomp-profile key only) and the
+# two the uid-map helpers need.
 #
 # Rootless mechanics (grounded against the v5.4 image layers):
 # - the image's `podman` user is uid/gid 1000 with /etc/subuid + /etc/subgid
@@ -106,19 +110,23 @@ spec:
             capabilities:
               drop:
                 - ALL
-              # Bounding set for the file-capped uid-map helpers; sandbox
-              # containers get their own (namespaced) caps from podman
+              # SYS_ADMIN: unheld by the uid 1000 process (a non-root
+              # process cannot gain bounding-set caps it has no file-caps
+              # or setuid path to) — it exists only so containerd's
+              # RuntimeDefault seccomp profile takes its CAP_SYS_ADMIN
+              # branch, which is what allows clone/clone3/unshare/setns/
+              # mount for the nested user namespace (contrib/seccomp/
+              # seccomp_default.go keys the branch off the bounding set).
+              # SETGID/SETUID: the bounding set the file-capped
+              # newuidmap/newgidmap helpers need. Same shape as the
+              # pentagi podman hotfix (!6162); the repo-wide AVD-KSV-0005
+              # "podman.yaml" trivy waiver covers the caps.
               add:
                 - SETGID
                 - SETUID
-            # containerd's RuntimeDefault profile blocks clone/unshare
-            # with CLONE_NEWUSER for non-CAP_SYS_ADMIN containers (it
-            # allows clone only with no CLONE_NEW* flags); rootless
-            # podman cannot create its nested user namespace under it.
-            # Unconfined restores the plain-host unprivileged syscall
-            # surface; DAC/caps still apply (uid 1000, no privileges)
+                - SYS_ADMIN
             seccompProfile:
-              type: Unconfined
+              type: RuntimeDefault
           resources:
             requests:
               cpu: 250m
