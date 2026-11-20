@@ -11,4 +11,5 @@ resources:
   - remotemcpserver.yaml
   - agenttemplate.yaml
   - agent.yaml
+  - summary-agenttemplate.yaml
   - summary-agent.yaml
