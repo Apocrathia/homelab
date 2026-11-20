@@ -264,9 +264,10 @@ spec:
     httproute:
       enabled: false
 
+    # group omitted -> defaults to app.name; alert names render
+    # namespace/release style (strix/strix), house convention
     gatus:
       enabled: true
-      group: security
       path: /
 
     # No database: runs are files under strix_runs/ (run.json + events.jsonl)
