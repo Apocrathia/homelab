@@ -53,6 +53,16 @@ spec:
               # Also fetch any favicon or other root-level assets
               curl -fsSL -o "$DST/favicon.ico" "$BASE/favicon.ico" || true
               curl -fsSL -o "$DST/favicon.png" "$BASE/favicon.png" || true
+
+              # Wasm modules are fetched at runtime by the JS bundle
+              # (WebAssembly.instantiateStreaming(fetch("/playground.wasm"))),
+              # never referenced in the HTML — parse the fetched JS for
+              # .wasm paths and mirror them too, or the WAF engine 404s
+              grep -ohE '[A-Za-z0-9_./-]+\.wasm' "$DST"/assets/*.js "$DST"/wasm_exec.js 2>/dev/null | sort -u | while read -r path; do
+                case "$path" in /*) ;; *) path="/$path" ;; esac
+                mkdir -p "$(dirname "$DST$path")"
+                curl -fsSL -o "$DST$path" "$BASE$path"
+              done
           env: []
           volumeMounts:
             - name: data
