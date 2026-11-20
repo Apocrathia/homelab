@@ -371,7 +371,6 @@ spec:
 
     gatus:
       enabled: true
-      group: security
       path: /api/health
 
     postgres:
