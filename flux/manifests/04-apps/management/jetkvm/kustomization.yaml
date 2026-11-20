@@ -8,9 +8,7 @@ metadata:
 resources:
   - namespace.yaml
   - secret.yaml
-  - backup-secret.yaml
   - postgres.yaml
-  - scheduled-backup.yaml
   - podmonitor.yaml
   - api-helmrelease.yaml
   - app-helmrelease.yaml
@@ -59,3 +57,35 @@ configMapGenerator:
     namespace: jetkvm
     files:
       - authentik.tf
+
+components:
+  - ../../../components/cnpg-backup
+
+patches:
+  # cnpg-backup component wiring: exact-name preservation (zero live churn).
+  - target:
+      kind: ScheduledBackup
+      name: cnpg-backup
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: jetkvm-postgres-backup
+  - target:
+      kind: OnePasswordItem
+      name: cnpg-backup-secrets
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: jetkvm-postgres-backup-secrets
+  - target:
+      kind: Cluster
+    patch: |-
+      - op: add
+        path: /spec/backup/barmanObjectStore/destinationPath
+        value: s3://cnpg/jetkvm
+      - op: add
+        path: /spec/backup/barmanObjectStore/s3Credentials/accessKeyId/name
+        value: jetkvm-postgres-backup-secrets
+      - op: add
+        path: /spec/backup/barmanObjectStore/s3Credentials/secretAccessKey/name
+        value: jetkvm-postgres-backup-secrets

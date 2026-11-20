@@ -8,9 +8,7 @@ metadata:
 
 resources:
   - namespace.yaml
-  - backup-secret.yaml
   - postgres.yaml
-  - scheduled-backup.yaml
   - helmrelease.yaml
   - rbac.yaml
   - cronjob.yaml
@@ -36,3 +34,35 @@ configMapGenerator:
       - src/import-segments.py
     options:
       disableNameSuffixHash: true
+
+components:
+  - ../../../components/cnpg-backup
+
+patches:
+  # cnpg-backup component wiring: exact-name preservation (zero live churn).
+  - target:
+      kind: ScheduledBackup
+      name: cnpg-backup
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: romm-postgres-backup
+  - target:
+      kind: OnePasswordItem
+      name: cnpg-backup-secrets
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: romm-postgres-backup-secrets
+  - target:
+      kind: Cluster
+    patch: |-
+      - op: add
+        path: /spec/backup/barmanObjectStore/destinationPath
+        value: s3://cnpg/romm
+      - op: add
+        path: /spec/backup/barmanObjectStore/s3Credentials/accessKeyId/name
+        value: romm-postgres-backup-secrets
+      - op: add
+        path: /spec/backup/barmanObjectStore/s3Credentials/secretAccessKey/name
+        value: romm-postgres-backup-secrets
