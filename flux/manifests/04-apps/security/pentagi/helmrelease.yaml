@@ -168,6 +168,22 @@ spec:
       volumeMounts:
         - name: data
           mountPath: /opt/pentagi/data
+      # The entrypoint writes an ollama signing key to
+      # /root/.ollama/id_ed25519; the image chmod-777s the dir but /root
+      # itself is 0700 root-owned, so uid 100 cannot traverse into it
+      # (live boot warning: "Saving key ... Permission denied"). Two
+      # nested emptyDirs (the chart auto-mounts these paths): /root so
+      # uid 100 can traverse (fsGroup 101 group access), /root/.ollama
+      # so ssh-keygen has its parent dir. The key is only consumed by
+      # local-ollama serving, which this deployment does not use, so
+      # per-pod regeneration is fine.
+      volumes:
+        emptyDir:
+          - name: root-home
+            mountPath: /root
+          - name: ollama-key
+            mountPath: /root/.ollama
+
       podAntiAffinity:
         enabled: false # Single replica, no need for anti-affinity
 
@@ -199,9 +215,11 @@ spec:
     httproute:
       enabled: false
 
+    # No gatus group: omitting it defaults to app.name, so the alert
+    # renders namespace/release style like openaev/openaev (house
+    # convention).
     gatus:
       enabled: true
-      group: security
       path: /api/v1/info
 
     # Kopia snapshots of the durable app volume; the podman image cache
