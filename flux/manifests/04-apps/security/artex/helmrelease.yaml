@@ -79,8 +79,13 @@ spec:
               set -euo pipefail
               # renovate: datasource=github-releases depName=BaaRai/ARTEX
               ARTEX_VERSION=v0.6.0
-              [ "$(cat /rt/.stamps/artex 2>/dev/null || true)" = "$ARTEX_VERSION" ] && exit 0
-              echo "[fetch-artex] installing $ARTEX_VERSION"
+              # dalfox is Rust since v3.x (no Go package at the module root);
+              # install from the release binary like upstream Dockerfile does
+              # renovate: datasource=github-releases depName=hahwul/dalfox
+              DALFOX_VERSION=v3.2.4
+              STAMP="artex=$ARTEX_VERSION dalfox=$DALFOX_VERSION"
+              [ "$(cat /rt/.stamps/artex 2>/dev/null || true)" = "$STAMP" ] && exit 0
+              echo "[fetch-artex] installing $STAMP"
               apt-get update
               apt-get install -y --no-install-recommends ca-certificates curl unzip
               gh_release="https://github.com/BaaRai/ARTEX/releases/download/$ARTEX_VERSION"
@@ -96,7 +101,15 @@ spec:
               mv /tmp/pkg/artex-*-linux-amd64 /rt/app
               chmod +x /rt/app/artex
               mkdir -p /rt/bin /rt/.stamps
-              echo "$ARTEX_VERSION" > /rt/.stamps/artex
+              dasset="dalfox-${DALFOX_VERSION}-linux-x86_64-musl.tar.gz"
+              curl -fsSL -o "/tmp/$dasset" "https://github.com/hahwul/dalfox/releases/download/$DALFOX_VERSION/$dasset"
+              curl -fsSL -o "/tmp/$dasset.sha256" "https://github.com/hahwul/dalfox/releases/download/$DALFOX_VERSION/$dasset.sha256"
+              dwant="$(awk '{ print $1 }' /tmp/$dasset.sha256)"
+              dgot="$(sha256sum "/tmp/$dasset" | cut -d' ' -f1)"
+              [ -n "$dwant" ] && [ "$dwant" = "$dgot" ] || { echo "checksum mismatch for $dasset" >&2; exit 1; }
+              tar -xzf "/tmp/$dasset" -C /tmp
+              install -m 0755 /tmp/dalfox /rt/bin/dalfox
+              echo "$STAMP" > /rt/.stamps/artex
               echo "[fetch-artex] done"
           volumeMounts:
             - name: runtime
@@ -130,10 +143,8 @@ spec:
               KATANA_VERSION=v1.8.0
               # renovate: datasource=go depName=github.com/ffuf/ffuf/v2
               FFUF_VERSION=v2.3.0
-              # renovate: datasource=go depName=github.com/hahwul/dalfox
-              DALFOX_VERSION=v3.2.4
               STAMP="nuclei=$NUCLEI_VERSION httpx=$HTTPX_VERSION subfinder=$SUBFINDER_VERSION"
-              STAMP="$STAMP katana=$KATANA_VERSION ffuf=$FFUF_VERSION dalfox=$DALFOX_VERSION"
+              STAMP="$STAMP katana=$KATANA_VERSION ffuf=$FFUF_VERSION"
               [ "$(cat /rt/.stamps/go-tools 2>/dev/null || true)" = "$STAMP" ] && exit 0
               echo "[go-tools] installing $STAMP"
               mkdir -p /rt/bin /rt/.stamps
@@ -144,7 +155,6 @@ spec:
               go install github.com/projectdiscovery/subfinder/v2/cmd/subfinder@"$SUBFINDER_VERSION"
               go install github.com/projectdiscovery/katana/cmd/katana@"$KATANA_VERSION"
               go install github.com/ffuf/ffuf/v2@"$FFUF_VERSION"
-              go install github.com/hahwul/dalfox@"$DALFOX_VERSION"
               echo "$STAMP" > /rt/.stamps/go-tools
               echo "[go-tools] done"
           volumeMounts:
