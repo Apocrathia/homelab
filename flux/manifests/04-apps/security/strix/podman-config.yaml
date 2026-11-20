@@ -10,7 +10,11 @@
 #    loopback, NET_ADMIN scoped to the sandbox netns), so this file
 #    resets them to podman's defaults. It also drops the image's
 #    /proc:/proc container volume (leaks pod process info into
-#    sandboxes).
+#    sandboxes). Two of those resets were wrong at first and are now
+#    grounded against live behavior (see the userns and default_sysctls
+#    comments below): "private" is not the rootless default for userns,
+#    and the vendor default_sysctls cannot be written on a read-only
+#    /proc/sys.
 # 2. The image's /etc/containers/storage.conf sets
 #    mount_program=/usr/bin/fuse-overlayfs and mountopt "nodev,fsync=0"
 #    (fuse-only options). /dev/fuse cannot be passed to unprivileged
@@ -31,12 +35,27 @@ data:
     [containers]
     # Override the image's host-namespace tuning: sandboxes are isolated
     netns = "private"
-    userns = "private"
+    # "" is the rootless default: auto-map the invoking user's subordinate
+    # ranges (container 0 -> uid 1000, 1..65535 -> the subuid blocks).
+    # "private" — what this shipped first — is a DIFFERENT mode: a private
+    # user namespace with NO mappings, which fails every container run with
+    # "must provide at least one UID or GID mapping" (specgen
+    # privateUserNamespace, pkg/specgen/namespaces.go).
+    userns = ""
     ipcns = "private"
     utsns = "private"
     # No cgroup delegation inside the pod; keep the image's engine settings
     cgroupns = "host"
     cgroups = "disabled"
+    # The vendor default (/usr/share/containers/containers.conf in the
+    # image) sets net.ipv4.ping_group_range=0 0 as a default sysctl for
+    # every container. /proc/sys is read-only in unprivileged pods
+    # (containerd's default readonlyPaths), so crun cannot write it and
+    # container runs fail with "crun: open /proc/sys/net/ipv4/
+    # ping_group_range: Read-only file system". Drop it; strix sandboxes
+    # get NET_RAW, so ICMP tooling works via raw sockets without the
+    # unprivileged-ping sysctl.
+    default_sysctls = []
     log_driver = "k8s-file"
 
     [engine]

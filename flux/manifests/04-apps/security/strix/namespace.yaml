@@ -16,14 +16,3 @@ metadata:
     # admission — without it the chart-rendered SnapshotPolicy is rejected,
     # which is why only the schedule existed on-cluster)
     backup.apocrathia.com/repo: nas-rustfs
-    # The rootless podman sandbox daemon (podman.yaml) needs seccomp
-    # Unconfined plus SETUID/SETGID in its bounding set for the nested user
-    # namespace containerd's RuntimeDefault profile blocks — both beyond the
-    # cluster-default PSA baseline, so the namespace enforces privileged
-    # (pentagi dind / speedtest / kagent pattern; this also retroactively
-    # unblocks the pod, which PSA baseline had rejected since the first
-    # deploy). The app pod itself stays unprivileged: uid 1000, caps
-    # dropped, RuntimeDefault.
-    pod-security.kubernetes.io/enforce: privileged
-    pod-security.kubernetes.io/audit: privileged
-    pod-security.kubernetes.io/warn: privileged
