@@ -90,10 +90,14 @@ matching aliases on the LiteLLM side. Anthropic/Gemini direct keys
   agent-spawned services needs a follow-up (NodePort or `DOCKER_NETWORK`
   tuning)
 - The podman daemon keeps `seccompProfile: RuntimeDefault` and grants its
-  uid-1000 process exactly one capability (SYS_ADMIN): containerd's default
-  seccomp profile only allows the user-namespace syscalls
-  (clone/clone3/unshare/setns/mount) for containers with CAP_SYS_ADMIN in
-  their bounding set, and rootless podman needs those to nest. If
+  uid-1000 process three capabilities (SYS_ADMIN + SETUID + SETGID,
+  everything else dropped): containerd's default seccomp profile only
+  allows the user-namespace syscalls (clone/clone3/unshare/setns/mount)
+  for containers with CAP_SYS_ADMIN in their bounding set, and the
+  multi-line userns mapping (the image's two subuid ranges around uid 1000) additionally requires the file-capped newuidmap/newgidmap
+  helpers — `allowPrivilegeEscalation: true` lets their file caps work
+  (NO_NEW_PRIVS neutralizes file caps; caught live on the first merge).
+  Still no privileged mode, no host paths, no devices. If
   `podman run --rm alpine true` inside the daemon pod fails after merge,
   see the MR test plan (fallback: revert to the dind shape)
 - The optional scraper service (`vxcontrol/scraper`) is not deployed; the

@@ -111,10 +111,13 @@ spec:
     spec:
       automountServiceAccountToken: false
       securityContext:
-        # The image's podman user (uid/gid 1000) with its contiguous
-        # subuid/subgid block; runAsNonRoot + no privilege escalation.
-        # newuidmap is never needed (single-block mapping), so
-        # NO_NEW_PRIVS does not break the userns setup.
+        # The image's podman user (uid/gid 1000). Its subuid/subgid entry
+        # is TWO ranges (1:999 and 1001:64535) around the uid, so the
+        # nested userns mapping is three lines (0->1000, 1->1..999,
+        # 1000->1001..65535) - caught live after the first merge: podman
+        # must exec the file-capped newuidmap/newgidmap helpers for any
+        # multi-line mapping (an unprivileged process can only write a
+        # single-line uid_map itself).
         runAsUser: 1000
         runAsGroup: 1000
         runAsNonRoot: true
@@ -142,16 +145,27 @@ spec:
             # RuntimeDefault seccomp only allows clone/clone3/unshare/setns/
             # mount with CAP_SYS_ADMIN in the bounding set (containerd
             # contrib/seccomp/seccomp_default.go) - rootless podman's nested
-            # user namespace needs exactly those. The cap is held by the
-            # unprivileged uid 1000 inside the pod's private mount/pid/net
-            # namespaces: no privileged mode, no host paths, no devices.
-            allowPrivilegeEscalation: false
+            # user namespace needs exactly those.
+            #
+            # allowPrivilegeEscalation must be true and SETUID/SETGID must
+            # be in the bounding set (alongside SYS_ADMIN, everything else
+            # dropped): the multi-line userns mapping above requires
+            # newuidmap/newgidmap, which carry cap_setuid/cap_setgid FILE
+            # capabilities - NO_NEW_PRIVS neutralizes file caps (live
+            # crash-loop: "fork/exec /usr/bin/newuidmap: operation not
+            # permitted"), and file caps can only grant capabilities the
+            # bounding set still contains. Still no privileged mode, no
+            # host paths, no devices; uid 1000 in the pod's private
+            # mount/pid/net namespaces.
+            allowPrivilegeEscalation: true
             readOnlyRootFilesystem: true
             capabilities:
               drop:
                 - ALL
               add:
                 - SYS_ADMIN
+                - SETUID
+                - SETGID
           ports:
             - name: docker
               containerPort: 2375
