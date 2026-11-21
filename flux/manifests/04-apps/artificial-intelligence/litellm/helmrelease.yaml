@@ -125,6 +125,16 @@ spec:
     service:
       type: ClusterIP
       port: 4000
+      # Gatus uptime probe (gatus-sidecar Service annotation discovery).
+      # Liveness route: /health/readiness flaps under DB load while the
+      # proxy keeps serving (see probes below), which would false-page.
+      annotations:
+        gatus.home-operations.com/enabled: "true"
+        gatus.home-operations.com/endpoint: |
+          group: litellm
+          url: http://litellm.litellm.svc:4000/health/liveliness
+          conditions:
+            - "[STATUS] == 200"
 
     # Ingress disabled - using Gateway API (HTTPRoute direct to service)
     ingress:

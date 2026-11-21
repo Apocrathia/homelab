@@ -109,3 +109,32 @@ spec:
       limits:
         cpu: 500m
         memory: 512Mi
+
+  # Chart 6.9.0 renders the Service with no annotations support and keeps
+  # the probes port (8083, /healthz + /readyz) off the Service. Stamp the
+  # gatus discovery annotations and expose the readiness port in-cluster.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              version: v1
+              kind: Service
+              name: renovate-operator
+            patch: |-
+              apiVersion: v1
+              kind: Service
+              metadata:
+                name: renovate-operator
+                annotations:
+                  gatus.home-operations.com/enabled: "true"
+                  gatus.home-operations.com/endpoint: |
+                    group: renovate-operator
+                    url: http://renovate-operator.renovate-operator.svc:8083/readyz
+                    conditions:
+                      - "[STATUS] == 200"
+              spec:
+                ports:
+                  - name: probes
+                    port: 8083
+                    targetPort: probes
+                    protocol: TCP
