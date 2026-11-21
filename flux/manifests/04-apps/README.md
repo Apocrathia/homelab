@@ -42,7 +42,7 @@ Companion, Mealie, Meshtastic, Terminus, and Uptime Kuma.
 
 ### [Management](management/README.md)
 
-JetKVM, kuber-ios, UnPoller, LibreSpeed, the CDN, Fleet device management, and operational scripts.
+JetKVM, UnPoller, LibreSpeed, the CDN, Fleet device management, and operational scripts.
 
 ### [Media](media/README.md)
 

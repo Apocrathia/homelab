@@ -9,7 +9,7 @@ resources:
   - cdn
   - fleet
   - jetkvm
-  - kuber-ios
+
   - scripts/unifi
   - speedtest
   - unpoller

@@ -58,7 +58,7 @@ The following patterns should be flagged as potential secrets:
    secret handling that does so
 8. **Secret sync between Kubernetes and 1Password uses plain ESO PushSecret
    manifests only**, never custom script-in-ConfigMap CronJob glue, not even
-   diff-gated variants. Canonical shapes: kuber-ios, chaos-mesh, and the
+   diff-gated variants. Canonical shapes: chaos-mesh and the
    Grafana pair (`push-secret-mcp.yaml` / `push-secret-gcx.yaml`) under
    `flux/manifests/`. Tune sync behavior via `refreshInterval`, not scripting
    layers.
