@@ -1,0 +1,79 @@
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: kagent-tools-escalation-guard
+  annotations:
+    policies.kyverno.io/title: Fence kagent-tools wildcard escalation paths
+    policies.kyverno.io/category: Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: ServiceAccount, Role, ClusterRole, Secret
+    policies.kyverno.io/description: >-
+      The kagent-tools ServiceAccount (ns kagent) carries the cluster's only
+      full-wildcard ClusterRole (kagent-tools-cluster-admin-role, chart 1.0.1
+      default, kept deliberately so agents keep broad powers). This policy
+      fences the escalation paths out of that wildcard for this one identity:
+      no writes to RBAC objects, no TokenRequests for arbitrary service
+      accounts, and no secret writes in the namespaces that hold cluster
+      credentials (kube-system, flux-system, authentik, kagent,
+      external-secrets-system). Admission only sees mutating requests; read
+      verbs (get/list/watch) stay governed by RBAC alone.
+spec:
+  validationActions:
+    - Deny
+  # Identity-scoped guard: only meaningful at admission. Background scans
+  # synthesize a sentinel requester, so the identity match below can never
+  # reproduce there — scans are disabled rather than left to no-op.
+  evaluation:
+    background:
+      enabled: false
+  matchConditions:
+    - name: kagent-tools-identity
+      expression: 'request.userInfo.username == "system:serviceaccount:kagent:kagent-tools"'
+  matchConstraints:
+    resourceRules:
+      - apiGroups:
+          - rbac.authorization.k8s.io
+        apiVersions:
+          - v1
+        operations:
+          - CREATE
+          - UPDATE
+          - DELETE
+        resources:
+          - clusterroles
+          - clusterrolebindings
+          - roles
+          - rolebindings
+      - apiGroups:
+          - ""
+        apiVersions:
+          - v1
+        operations:
+          - CREATE
+        resources:
+          - serviceaccounts/token
+      # The secrets rule matches cluster-wide; the protected-namespace gate
+      # lives in the validation below because a namespaceSelector here would
+      # also constrain the cluster-scoped RBAC rules above.
+      - apiGroups:
+          - ""
+        apiVersions:
+          - v1
+        operations:
+          - CREATE
+          - UPDATE
+          - DELETE
+        resources:
+          - secrets
+  # Expressions read allow-if-true: each is vacuously true outside its own
+  # surface, so only the rule that matches the request denies.
+  validations:
+    - expression: 'request.resource.group != "rbac.authorization.k8s.io"'
+      message: "kagent-tools must not modify RBAC objects (roles, rolebindings, clusterroles, clusterrolebindings)."
+    - expression: 'request.resource.resource != "serviceaccounts" || request.subResource != "token"'
+      message: "kagent-tools must not request service account tokens."
+    - expression: >-
+        request.resource.resource != "secrets" ||
+        !(request.namespace in ["kube-system", "flux-system", "authentik", "kagent", "external-secrets-system"])
+      message: "kagent-tools must not modify secrets in protected namespaces (kube-system, flux-system, authentik, kagent, external-secrets-system)."
