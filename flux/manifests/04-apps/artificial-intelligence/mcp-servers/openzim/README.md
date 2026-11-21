@@ -9,7 +9,7 @@ Offline knowledge base queries against ZIM archives.
 This deployment includes:
 
 - OpenZIM MCP server for querying ZIM knowledge bases
-- kmcp MCPServer (`openzim`) with agentgateway HTTP adapter
+- kmcp MCPServer (`openzim`) with the app's native streamable-http listener
 - Internal access only via LiteLLM proxy
 
 **Endpoint:** `http://openzim.mcp-openzim.svc.cluster.local:8080/mcp`
@@ -18,7 +18,7 @@ This deployment includes:
 
 ### Transport
 
-`transportType: stdio`, agentgateway wraps the MCP process and exposes streamable HTTP on `/mcp` (port 8080).
+`transportType: http` with the app's native streamable-http listener on `/mcp` (port 8080). The app runs as the container's main process, so the per-session process respawn that applies to `stdio` targets does not apply here.
 
 ### Storage
 
@@ -28,14 +28,34 @@ OnePasswordItem there supplies SMB credentials to the CSI driver.
 
 ### Environment Variables
 
-| Variable                | Value      | Description                                 |
-| ----------------------- | ---------- | ------------------------------------------- |
-| `OPENZIM_MCP_TOOL_MODE` | `advanced` | Tool mode: `simple` (default) or `advanced` |
+| Variable                 | Value       | Description                                                  |
+| ------------------------ | ----------- | ------------------------------------------------------------ |
+| `OPENZIM_MCP_TOOL_MODE`  | `advanced`  | Tool mode: `simple` (default) or `advanced`                  |
+| `OPENZIM_MCP_TRANSPORT`  | `http`      | Native streamable-http mode                                  |
+| `OPENZIM_MCP_HOST`       | `0.0.0.0`   | Listener bind host (default `127.0.0.1`)                     |
+| `OPENZIM_MCP_PORT`       | `8080`      | Listener port (default `8000`)                               |
+| `OPENZIM_MCP_AUTH_TOKEN` | from secret | Bearer token; required for the non-loopback bind (see below) |
 
-### Security
+### 1Password Secrets
+
+`vaults/Secrets/items/openzim-mcp-secrets`:
+
+| Field           | Description                                                 |
+| --------------- | ----------------------------------------------------------- |
+| `auth-token`    | Bare token; exported to `OPENZIM_MCP_AUTH_TOKEN` at startup |
+| `authorization` | Full `Bearer <token>` header value for consumers            |
+
+Create this 1Password item **before merging** (operator action): the vault
+item must exist when Flux reconciles, or the server pod cannot mount its
+secret volume, litellm's `valuesFrom` is blocked, and kagent's
+`headersFrom` has no source — openzim stays down until it exists.
+
+The MCPServer mounts the Secret read-only and exports the `auth-token` file to `OPENZIM_MCP_AUTH_TOKEN` at startup. Consumers read the same vault item: kagent's `openzim-mcp-client-secrets` (`RemoteMCPServer` `headersFrom`) and litellm's `openzim-mcp-secrets` (`static_headers` via `OPENZIM_AUTHORIZATION`).
+
+## Security
 
 - **Permission Profile**: Network access
-- **Authentication**: None required
+- **Authentication**: Bearer token required. openzim-mcp refuses a non-loopback bind without `OPENZIM_MCP_AUTH_TOKEN`; with no `OPENZIM_MCP_ALLOWED_HOSTS` it disables DNS-rebinding Host validation and the token is the access gate. Health endpoints (`/healthz`, `/readyz`) are exempt.
 
 ## Available MCP Tools
 

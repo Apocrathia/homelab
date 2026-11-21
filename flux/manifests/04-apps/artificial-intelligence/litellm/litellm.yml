@@ -319,6 +319,11 @@ mcp_servers:
     url: "http://openzim.mcp-openzim.svc.cluster.local:8080/mcp"
     transport: "http"
     auth_type: "none"
+    # openzim-mcp native http requires bearer auth on every request. The env
+    # value is the full "Bearer <token>" header value (os.environ substitution
+    # replaces the whole string; same vault item as mcp-openzim).
+    static_headers:
+      Authorization: "os.environ/OPENZIM_AUTHORIZATION"
   proxmox:
     alias: "proxmox"
     url: "http://proxmox.mcp-proxmox.svc.cluster.local:8080/mcp"

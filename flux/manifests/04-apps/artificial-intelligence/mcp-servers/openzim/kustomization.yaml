@@ -7,4 +7,5 @@ metadata:
 resources:
   - namespace.yaml
   - storage.yaml
+  - secret.yaml
   - mcpserver.yaml

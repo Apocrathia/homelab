@@ -30,6 +30,14 @@ spec:
   protocol: STREAMABLE_HTTP
   url: "http://openzim.mcp-openzim.svc.cluster.local:8080/mcp"
   description: "OpenZIM - offline Wikipedia and encyclopedic content"
+  # Native HTTP mode requires Authorization on every request (the server's
+  # config gate refuses a 0.0.0.0 bind without OPENZIM_MCP_AUTH_TOKEN).
+  headersFrom:
+    - name: Authorization
+      valueFrom:
+        type: Secret
+        name: openzim-mcp-client-secrets
+        key: authorization
 ---
 # RemoteMCPServer for DeepWiki GitHub repository documentation
 apiVersion: api.kagent.dev/v1alpha3

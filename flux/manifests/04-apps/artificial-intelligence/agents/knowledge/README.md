@@ -28,6 +28,7 @@ Other agents (like homelab-agent) call it to store and recall knowledge, look up
 ## Configuration
 
 - **Model**: via LiteLLM (pinned in `modelconfig.yaml`)
+- **OpenZIM auth**: the `openzim-mcp` RemoteMCPServer injects the bearer token via `headersFrom` from `openzim-mcp-client-secrets` (same vault item as the mcp-openzim server)
 - **Namespace**: `kagent` (the consolidated agent fleet): behavior in
   `agenttemplate.yaml`, thin `Agent` wrapper in `agent.yaml`. Binds
   `search-agent` as a same-namespace subAgent tool; homelab-agent binds this
