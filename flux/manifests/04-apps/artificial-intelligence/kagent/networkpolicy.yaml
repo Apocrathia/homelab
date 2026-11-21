@@ -1,10 +1,10 @@
 ---
 # Out-of-chart ingress fence for the kagent-tools API (svc kagent-tools
 # :8084) and its metrics port (svc kagent-tools-metrics :8085). The
-# kagent-tools ServiceAccount carries the cluster's only full-wildcard
-# ClusterRole (kagent-tools-cluster-admin-role, chart 1.0.1 default, kept
-# deliberately so agents keep broad powers), which makes the tools API a
-# live escalation surface any pod in the cluster could otherwise reach.
+# kagent-tools ServiceAccount carries a near-wildcard ClusterRole
+# (kagent-tools-read-role: every standard verb on every resource, chart
+# shaped via the kagent HelmRelease), which makes the tools API a live
+# escalation surface any pod in the cluster could otherwise reach.
 # Verified callers of :8084 are exactly two workloads in this namespace:
 # the controller deployment (app.kubernetes.io/component: controller) and
 # the worker-pool harness pods (ate.dev/worker-pool: kagent-default);

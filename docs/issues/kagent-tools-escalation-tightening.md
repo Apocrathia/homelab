@@ -23,22 +23,24 @@ the CRITICAL/HIGH items are fenced or consciously accepted in writing here.
 
 Ranked residuals:
 
-1. CRITICAL impersonation: the wildcard grants `impersonate`;
-   `--as-group=system:masters` bypasses every admission fence because
-   admission only sees the impersonated identity. Only closure is dropping
-   impersonate from the role itself — the chart's rbac.readOnly/additionalRules
-   knobs cannot express wildcard-minus-one, so it needs either a chart rules
-   change or a Flux postRenderers patch on the chart-generated ClusterRole.
-2. HIGH fence self-removal: kagent-tools can delete the guard objects or
+1. HIGH fence self-removal: kagent-tools can delete the guard objects or
    create a PolicyException. Fix: deny that identity's writes on
-   policies.kyverno.io/_ and admissionregistration.k8s.io/_.
-3. HIGH controller laundering: kagent-tools writes Flux CD CRs
-   ([AWS_SECRET_KEY_STANDALONE_REDACTED]
-   controllers (cluster-admin) act on them. Fix: deny that identity's writes
-   on those CR kinds.
-4. MEDIUM remaining wildcard-inherent paths (read-any-secret, exec into
-   privileged pods, privileged/hostPath pod creation, CSR minting,
-   nonResourceURLs /debug/pprof) — accept or close via a scoped-ruleset lap.
+   policies.kyverno.io and admissionregistration.k8s.io objects.
+2. HIGH controller laundering: kagent-tools writes Flux CD CRs
+   (GitRepository, OCIRepository, Bucket, Kustomization, HelmRelease,
+   Receiver) so the Flux controllers (cluster-admin) act on them. Fix:
+   deny that identity's writes on those CR kinds.
+3. MEDIUM remaining near-wildcard paths (read-any-secret cluster-wide,
+   exec into privileged pods, privileged/hostPath pod creation) — accept
+   or close via a scoped-ruleset lap.
+
+Closed 2026-11-20 by the kagent-tools read-role change (branch
+`fix/kagent-tools-impersonation`): impersonate, bind, escalate, approve,
+and sign verbs and all nonResourceURLs are no longer granted — the
+impersonation bypass and the CSR-minting and /debug/pprof residuals went
+with them.
+privileged pods, privileged/hostPath pod creation, CSR minting,
+nonResourceURLs /debug/pprof) — accept or close via a scoped-ruleset lap.
 
 ## Repro
 

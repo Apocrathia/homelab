@@ -142,6 +142,34 @@ spec:
         config:
           baseUrl: "http://litellm.litellm.svc.cluster.local:4000/v1"
 
-    # Built-in tool server (bash/files/etc. for Go ADK agents)
+    # Built-in tool server (bash/files/etc. for Go ADK agents). RBAC shape:
+    # the chart's read-only base plus one near-wildcard additional rule —
+    # every standard verb on every resource, deliberately excluding
+    # impersonate, bind, and escalate (verbs on users/groups/serviceaccounts
+    # and RBAC objects that admission cannot fence; see the Kyverno
+    # kagent-tools-escalation-guard and
+    # docs/issues/kagent-tools-escalation-tightening.md) and excluding
+    # nonResourceURLs (the read-only branch renders none). Chart default
+    # without these knobs is a full *,*,* ClusterRole plus nonResourceURLs *.
+    # The role renames kagent-tools-cluster-admin-role ->
+    # kagent-tools-read-role; Helm prunes the old role on upgrade. The
+    # --read-only CLI flag stays off: agents keep write tools, only the RBAC
+    # shape changes.
     kagent-tools:
       enabled: true
+      rbac:
+        readOnly: true
+        additionalRules:
+          - apiGroups: ["*"]
+            resources: ["*"]
+            verbs:
+              [
+                "get",
+                "list",
+                "watch",
+                "create",
+                "update",
+                "patch",
+                "delete",
+                "deletecollection",
+              ]
