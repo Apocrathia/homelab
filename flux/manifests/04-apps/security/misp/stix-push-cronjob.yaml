@@ -1,0 +1,136 @@
+---
+# MISP -> OpenTAXII STIX push: the MISP lane of
+# docs/issues/opentaxii-feed-sources.md. Every hour, REST-export MISP's
+# published events as STIX 2.1 (restSearch returnFormat=stix2, one request
+# per event so no response ever holds the whole corpus), re-wrap the
+# bundles' objects into TAXII 2.1 envelopes, and POST them anonymously to
+# the public-write stix-feed collection; OpenCTI's taxii2 connector polls
+# that collection hourly, so an event lands in OpenCTI within one polling
+# cycle. Idempotent by design: misp-stix derives STIX ids from MISP uuids,
+# so re-pushed unchanged events are storage no-ops server-side. The
+# double-import question (the direct MISP connector already imports
+# everything into OpenCTI) is the operator's first-push gate: the default
+# scope pushes exactly ONE event pending that verdict - see the MISP_STIX_SCOPE
+# comment below. Mechanism and inline citations in misp_stix_push.py.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: misp-stix-push
+  namespace: misp
+spec:
+  # Hourly, matching the OpenCTI taxii2 connector's poll cadence (push +
+  # poll = worst case ~2h from publish to OpenCTI). Minute 7 sits off the
+  # top-of-hour cron wave (backups, feed pulls). The window scope's 2h
+  # lookback (2x cadence) covers a skipped or failed run, and overlap
+  # re-pushes are server-side no-ops (MISP-uuid-derived STIX ids); Forbid
+  # keeps hourly runs from overlapping a long backfill.
+  schedule: "7 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 3
+      template:
+        spec:
+          restartPolicy: Never
+          # The pusher only talks to the MISP Service and the OpenTAXII
+          # Service; no ServiceAccount, no API access.
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: push
+              # The push script (source: misp_stix_push.py) is mounted at
+              # /app from the misp-stix-push-script ConfigMap, generated
+              # by the configMapGenerator in kustomization.yaml; as a raw
+              # .py file it rides the repo's ruff pre-commit hooks (same
+              # image and layout as the misp-event-prune and
+              # opencanary-stix-push CronJobs: stdlib-only REST client, no
+              # pip installs at runtime).
+              # renovate: datasource=docker depName=docker.io/library/python
+              image: docker.io/library/python:3.15-slim@sha256:65a65fc7b30b06cb6df4930fd4650697cb23f4c2698ab81fc87e4b031bc36928
+              command: ["python", "/app/misp_stix_push.py"]
+              env:
+                # In-cluster Service, same direct-to-Service path as the
+                # sibling misp cronjobs - no gateway hairpin, no TLS
+                # needed. The auth key header rides the pod network.
+                - name: MISP_URL
+                  value: http://misp.misp.svc.cluster.local:80
+                # Read-only MISP auth key (dedicated user, org Apocrathia;
+                # restSearch is a read, so the minimal role suffices). The
+                # operator mints the key and adds the `stix-push-key`
+                # field to the `misp-secrets` 1Password item post-merge
+                # (README); until it syncs, fired jobs wait on the missing
+                # key (CreateContainerConfigError), the same intended
+                # step-0 ordering as the prune-key pattern.
+                - name: MISP_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: misp-secrets
+                      key: stix-push-key
+                # OpenTAXII Service, direct-to-Service like the canary
+                # lane's push - no gateway hairpin, no TLS on the pod
+                # network. The POST is anonymous (the stix-feed collection
+                # has public write), so no OpenTAXII account or secret.
+                - name: TAXII_URL
+                  value: http://opentaxii.opentaxii.svc.cluster.local:9000
+                # Live-bootstrapped TAXII 2.1 ids (opentaxii README, "TAXII
+                # 2.1 bootstrap"). The collection alias is NULL in the
+                # live DB, so the UUID is the only anonymous-write address
+                # without a one-time live mutation.
+                - name: TAXII_API_ROOT
+                  value: "9d2329b4-6a06-4f01-9c94-a2c3e6d1a501"
+                - name: TAXII_COLLECTION
+                  value: "952c801c-e4c8-4316-a565-5f97221e799f"
+                # First-push dedup gate (docs/issues/opentaxii-feed-sources.md):
+                # default `latest` pushes exactly ONE event - the most
+                # recently modified published one - so the operator can
+                # compare OpenCTI's import against the direct MISP
+                # connector before widening. Widen by editing this value:
+                # `window` (events modified within MISP_STIX_WINDOW) is the
+                # steady-state posture after the verdict, `all` the
+                # one-time backfill of every published event, `tag:<name>`
+                # the curated-subset fallback if the two routes do not
+                # dedup cleanly.
+                - name: MISP_STIX_SCOPE
+                  value: latest
+                # Modification lookback for scope=window (2x the hourly
+                # cadence, the canary lane's overlap trick); ignored by
+                # the other scopes.
+                - name: MISP_STIX_WINDOW
+                  value: 2h
+              securityContext:
+                readOnlyRootFilesystem: true
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - ALL
+                seccompProfile:
+                  type: RuntimeDefault
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                # Peak memory is one event's parsed STIX bundle plus its
+                # serialized envelope copies (per-event fetches, script
+                # never holds the whole corpus): the biggest live event is
+                # 12,126 attributes (~10 MB of STIX JSON, live-verified
+                # 2026-11-21), so 512Mi covers a several-times-larger event
+                # with margin - the same sizing rationale as
+                # misp-event-prune. Steady-state hourly runs touch one
+                # event or none.
+                limits:
+                  memory: 512Mi
+              volumeMounts:
+                - name: script
+                  mountPath: /app
+                  readOnly: true
+          volumes:
+            - name: script
+              configMap:
+                name: misp-stix-push-script

@@ -13,6 +13,7 @@ resources:
   - backup-cronjob.yaml
   - prune-cronjob.yaml
   - prune-events-cronjob.yaml
+  - stix-push-cronjob.yaml
   - backup.yaml
   - helmrelease.yaml
   - crossplane.yaml
@@ -38,6 +39,13 @@ configMapGenerator:
     namespace: misp
     files:
       - prune_events.py
+  # Raw .py file (not inline in the CronJob) so the repo's ruff/pre-commit
+  # hooks format and lint the push script; mounted at /app by the
+  # misp-stix-push CronJob.
+  - name: misp-stix-push-script
+    namespace: misp
+    files:
+      - misp_stix_push.py
 
 replacements:
   # Build-time stitch, house pattern from gitlab/runner: copy the generated

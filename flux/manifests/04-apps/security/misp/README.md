@@ -94,6 +94,7 @@ consumers:
 | `ADMIN_PASSWORD`        | postRenderers → `ADMIN_PASSWORD` env (entrypoint resets admin user 1 password on every container start, vault is desired state)                                                                              |
 | `username` / `password` | OIDC client credentials read directly from the `misp-secrets` Secret: `username` = pinned client_id `misp`, `password` = authentik-generated client secret, copied by the operator post-merge (step 1 below) |
 | `prune-key`             | event-prune CronJob → `MISP_KEY` env. Delete-capable auth key for the 90-day event prune (operator-created post-merge; see [Data retention](#data-retention))                                                |
+| `stix-push-key`         | stix-push CronJob → `MISP_KEY` env. Read-only auth key for the STIX push to OpenTAXII (operator-created post-merge; see [STIX push to OpenTAXII](#stix-push-to-opentaxii-misp-stix-push))                    |
 
 How the chart expects credentials:
 
@@ -342,6 +343,78 @@ nightly dumps for up to two weeks after the prune (the 23:30 event prune
 runs a full hour after the 22:30 dump starts, so each night's dump
 captures the pre-prune state).
 
+## STIX push to OpenTAXII (`misp-stix-push`)
+
+CronJob `misp-stix-push` (`stix-push-cronjob.yaml`, script
+`misp_stix_push.py` mounted from a ConfigMap) is the MISP lane of the
+OpenTAXII feed-sources
+[issue](../../../../../docs/issues/opentaxii-feed-sources.md): every hour
+it REST-exports MISP's published events as STIX 2.1 (`restSearch` with
+`returnFormat: stix2`, one request per event so no response ever holds the
+whole corpus), re-wraps each bundle's objects into TAXII 2.1 envelopes, and
+POSTs them anonymously to the public-write `stix-feed` collection on
+OpenTAXII; OpenCTI's taxii2 connector polls that collection hourly, so an
+event reaches OpenCTI within one polling cycle.
+
+- **Scope gate (the double-import question)**: the direct MISP connector
+  already imports everything MISP holds into OpenCTI every 5 min, and
+  whether the taxii2 route lands the same entities cleanly is unverified -
+  so the first push is scope-gated and widening stays an operator decision.
+  Default `MISP_STIX_SCOPE=latest` pushes exactly ONE event (the most
+  recently modified published one, window-less so the first manual run is
+  deterministic). After the verdict, widen the env in
+  `stix-push-cronjob.yaml`: `window` (events modified within
+  `MISP_STIX_WINDOW`, default 2h = 2x the hourly cadence) is the
+  steady-state posture, `all` the one-time backfill of every published
+  event, `tag:<name>` the curated-subset fallback if the two routes do not
+  dedup cleanly (the script takes the same values as a `--scope` flag).
+- **Idempotent by MISP-derived ids**: misp-stix derives STIX ids from MISP
+  uuids (`report--<event uuid>`, `indicator--<attribute uuid>`, ...), so an
+  unchanged event re-POSTs the same ids: OpenTAXII skips the insert when
+  (stix id, collection, version) already exists, and OpenCTI dedups by
+  stix id on import as the second net. No PVC, no checkpoint, no state.
+- **Response chunking**: one `restSearch` per event bounds each parsed
+  response at the biggest single event (live: 12,126 attributes), and each
+  TAXII envelope is byte-capped at 16 MiB, well under the api root's
+  200 MB `max_content_length`.
+- **Auth split**: the read-only MISP key rides only the MISP requests; the
+  TAXII POST is anonymous headerless (public-write collection), so there is
+  no OpenTAXII account and no second secret.
+- **Failure contract**: per-event count-and-continue (fetch errors, dirty
+  202 jobs, timeouts); the job exits non-zero on any failed or skipped
+  event, and the next run's window overlap (or a manual re-trigger) retries
+  the event.
+
+Operator post-merge steps (the `stix-push-key` vault-field pattern, same
+as `prune-key` - one new field on the existing `misp-secrets` item, no new
+1PasswordItem CR):
+
+1. Create a dedicated read-only MISP user (org `Apocrathia`; the default
+   read-only role suffices: `perm_auth` gates the API and `restSearch` is
+   a read under the user's event ACL - unlike MISP's own native TAXII 2.1
+   push, whose REST trigger is site-admin-only in 2.5.44).
+2. Mint an auth key on that user and copy it into the
+   `vaults/Secrets/items/misp-secrets` field `stix-push-key`.
+
+Until the field syncs, fired `misp-stix-push` pods wait on the missing key
+(`CreateContainerConfigError`) - the intended step-0 ordering. Then trigger
+the first push and settle the double-import verdict before widening:
+
+```bash
+# First run (default scope: exactly one event, the most recent)
+kubectl -n misp create job --from=cronjob/misp-stix-push misp-stix-push-first
+kubectl -n misp logs job/misp-stix-push-first -f
+
+# OpenCTI side: compare the pushed event's entities against the direct
+# MISP connector's import (duplicate reports/indicators = ids diverge;
+# clean-up would be an OpenCTI delete-by-source task). OpenTAXII side:
+
+kubectl exec -n opentaxii opentaxii-postgres-1 -- psql -U postgres -d opentaxii   -t -c "select count(*) from opentaxii_stixobject"
+
+# Behavior test (no cluster access needed): fake MISP + fake TAXII
+python3 flux/manifests/04-apps/security/misp/tests/test_misp_stix_push.py
+```
+
 ## Known chart quirks (chart + misp-docker)
 
 - The chart's configmap emits env names the current misp-docker image does
@@ -418,6 +491,13 @@ misp get snapshotpolicy,snapshotschedule` and the first `Snapshot` after
     (`kubectl -n misp create job --from=cronjob/misp-event-prune misp-event-prune-first`)
     and watch the sweep of the expired backfill. First run can take hours;
     the job logs matched/deleted/failed counts.
+12. **STIX push key** (OpenTAXII lane): create the dedicated read-only
+    MISP user + auth key and copy it into the `misp-secrets` item field
+    `stix-push-key` (see
+    [STIX push to OpenTAXII](#stix-push-to-opentaxii-misp-stix-push)); until
+    it syncs the `misp-stix-push` CronJob pods wait on the missing key.
+    Then trigger the first push (default scope: one event) and settle the
+    double-import verdict before widening `MISP_STIX_SCOPE`.
 
 ## Troubleshooting
 

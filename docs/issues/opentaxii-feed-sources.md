@@ -39,12 +39,15 @@ verified findings are inlined below) verified:
 Desired state: real content flows into the `stix-feed` collection via a
 GitOps-managed mechanism:
 
-1. **MISP → OpenTAXII push**: MISP's TAXII 2.1 client push (url, base64
-   auth, api root, collection config; misp-project.org TAXII push blog).
-   Community data can enter via MISP's own free MISP-format feeds (CIRCL
-   feed-osint) first. Note the existing MISP → OpenCTI direct connector
-   (REST) already covers MISP→OpenCTI; this path adds the staging-hub route
-   and would need a deliberate scoping decision to avoid double-import.
+1. **MISP → OpenTAXII push**: **Shipped via the MISP STIX push lane**:
+   CronJob `misp-stix-push` under `flux/manifests/04-apps/security/misp/`
+   (restSearch `returnFormat: stix2`, one request per event, byte-capped
+   TAXII 2.1 envelopes → anonymous POST to `stix-feed`; scope-gated first
+   push, mechanism and verify commands in the misp README). The existing
+   MISP → OpenCTI direct connector (REST) already covers MISP→OpenCTI; the
+   lane's double-import question stays an operator decision via the
+   `MISP_STIX_SCOPE` knob (default: one event; widen to `window` / `all` /
+   `tag:` after the verdict).
 2. **OpenCanary triage → STIX push**: the security README's aspirational
    path; a triage script/scripted job reading canary alerts (Loki-side
    today), building STIX 2.1 indicator bundles, POSTing to the collection.
@@ -69,7 +72,8 @@ GitOps-managed mechanism:
       connector is live and polls hourly.
 - [x] The feed mechanism is GitOps-managed (CronJob / MISP sync config /
       scripted push under `flux/manifests/`), not a manual curl - the canary lane
-      is the `opencanary-stix-push` CronJob + ConfigMap script.
+      is the `opencanary-stix-push` CronJob + ConfigMap script, and the MISP
+      lane is the `misp-stix-push` CronJob + ConfigMap script.
 - [ ] OpenCanary alerts ingested end-to-end within one polling cycle of
       generation (for the canary lane). Design satisfies it (15 min push + 60 min
       connector poll, worst case ~75 min); verification pending the demo.
