@@ -21,7 +21,7 @@ spec:
       name: duckdb
       namespace: duckdb
       # renovate: datasource=docker depName=duckdb/duckdb
-      image: duckdb/duckdb:2.0.0@sha256:453caf4f1c445ee8363acaa6cd383751396d2eae0d02f362ada64d87267a4221
+      image: duckdb/duckdb:2.0.1@sha256:bea79f93bb3af272364f74739bf14348d12cc7f998e743258c9bbbd0915b2f95
 
       # The official duckdb image is the CLI binary in a distroless container.
       # We start it with the UI extension loaded and start_ui_server() called.
