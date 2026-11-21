@@ -67,47 +67,51 @@ spec:
       # Groups mapping: authentik 'admins' group -> OpenCTI built-in
       # 'Administrators' group; claims read from the access token (authentik
       # emits the groups claim via the profile scope mapping).
-      # The chart's exec health probe is harsh (failureThreshold 3 / period
-      # 10s / timeout 1s: a 30s kill window with no startup gate), and the
-      # platform's boot-to-health exceeds that at the current graph size, so
-      # liveness killed it mid-boot. The Custom probe objects take precedence
-      # over the chart render: a 200s startup gate + a 90s runtime tolerance.
-      # Same exec form as the chart default - the health key never lands
-      # in the pod spec.
-      livenessProbeCustom:
-        exec:
-          command:
-            - node
-            - -e
-            - require('http').get({host:'127.0.0.1',port:4000,path:'/health?health_access_key='+process.env.APP__HEALTH_ACCESS_KEY},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))
-        failureThreshold: 6
-        periodSeconds: 15
-        successThreshold: 1
-        timeoutSeconds: 10
-      readinessProbeCustom:
-        exec:
-          command:
-            - node
-            - -e
-            - require('http').get({host:'127.0.0.1',port:4000,path:'/health?health_access_key='+process.env.APP__HEALTH_ACCESS_KEY},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))
-        failureThreshold: 6
-        periodSeconds: 15
-        successThreshold: 1
-        timeoutSeconds: 10
-      startupProbeCustom:
-        exec:
-          command:
-            - node
-            - -e
-            - require('http').get({host:'127.0.0.1',port:4000,path:'/health?health_access_key='+process.env.APP__HEALTH_ACCESS_KEY},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))
-        failureThreshold: 20
-        periodSeconds: 10
-        successThreshold: 1
-        timeoutSeconds: 10
-
       PROVIDERS__OPENID__CONFIG__GROUPS_MANAGEMENT__GROUPS_SCOPE: "groups"
       PROVIDERS__OPENID__CONFIG__GROUPS_MANAGEMENT__GROUPS_PATH: '["groups"]'
       PROVIDERS__OPENID__CONFIG__GROUPS_MANAGEMENT__GROUPS_MAPPING: '["admins:Administrators"]'
+
+    # Top-level values keys (siblings of env:, NOT inside it): the chart
+    # template reads .Values.<probe>Custom at the values root; env-nesting
+    # silently no-ops and the bare exec fallback probe rides Kubernetes
+    # default timing (timeout 1s / failureThreshold 3 / period 10s).
+    # The chart's exec health probe is harsh (failureThreshold 3 / period
+    # 10s / timeout 1s: a 30s kill window with no startup gate), and the
+    # platform's boot-to-health exceeds that at the current graph size, so
+    # liveness killed it mid-boot. The Custom probe objects take precedence
+    # over the chart render: a 200s startup gate + a 90s runtime tolerance.
+    # Same exec form as the chart default - the health key never lands
+    # in the pod spec.
+    livenessProbeCustom:
+      exec:
+        command:
+          - node
+          - -e
+          - require('http').get({host:'127.0.0.1',port:4000,path:'/health?health_access_key='+process.env.APP__HEALTH_ACCESS_KEY},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))
+      failureThreshold: 6
+      periodSeconds: 15
+      successThreshold: 1
+      timeoutSeconds: 10
+    readinessProbeCustom:
+      exec:
+        command:
+          - node
+          - -e
+          - require('http').get({host:'127.0.0.1',port:4000,path:'/health?health_access_key='+process.env.APP__HEALTH_ACCESS_KEY},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))
+      failureThreshold: 6
+      periodSeconds: 15
+      successThreshold: 1
+      timeoutSeconds: 10
+    startupProbeCustom:
+      exec:
+        command:
+          - node
+          - -e
+          - require('http').get({host:'127.0.0.1',port:4000,path:'/health?health_access_key='+process.env.APP__HEALTH_ACCESS_KEY},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))
+      failureThreshold: 20
+      periodSeconds: 10
+      successThreshold: 1
+      timeoutSeconds: 10
 
     envFromSecrets:
       # Enterprise Edition license (PEM): the platform reads conf key
