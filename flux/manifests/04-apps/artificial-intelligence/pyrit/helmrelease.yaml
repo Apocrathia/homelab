@@ -7,7 +7,10 @@ metadata:
   namespace: pyrit
 spec:
   interval: 15m
-  timeout: 15m
+  # 0.0.91 installs need ~15m (init-container pip install + 5m startup
+  # probe); 4 consecutive 15m timeouts stalled the HR, the last pod
+  # turning Ready 4s after the timeout fired.
+  timeout: 25m
   chart:
     spec:
       chart: generic-app
