@@ -26,10 +26,21 @@ variable "dns_search_paths" {
   default     = []
 }
 
-variable "dns_split_dns" {
-  description = "Split DNS: map of domain => nameservers"
-  type        = map(list(string))
-  default     = {}
+variable "dns_split_zones" {
+  description = "Split DNS: domains routed to the split resolver device"
+  type        = set(string)
+  default     = []
+
+  validation {
+    condition     = length(var.dns_split_zones) == 0 || var.dns_split_resolver_device != ""
+    error_message = "dns_split_resolver_device is required when dns_split_zones is set."
+  }
+}
+
+variable "dns_split_resolver_device" {
+  description = "Full name of the tailnet device running the split-DNS resolver (e.g. tailnet-dns.<tailnet>.ts.net). Its current IPv4 address becomes the split-zone nameserver, so a recreated device re-points the zones on the next apply."
+  type        = string
+  default     = ""
 }
 
 variable "acls_externally_managed_on" {
