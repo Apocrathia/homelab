@@ -74,25 +74,25 @@ spec:
         - ports:
             - port: "9009"
               protocol: TCP
-    # OIDC hairpin (jupyterhub pattern): in-cluster traffic to the gateway LB IP
-    # is socket-redirected to the node-local Envoy, so the token exchange needs
-    # the reserved:ingress entity…
-    - toEntities:
-        - ingress
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
-    # …and the gateway preserves the pod identity upstream, so the authentik
-    # server pods must be allowed directly.
+    # OIDC hairpin to the gateway LB (10.100.1.99). Since main-gateway moved
+    # to Envoy Gateway (envoy-system, 2026-11-18), in-cluster dials to the LB
+    # IP are service-translated at the source node to the EG proxy pods, and
+    # egress policy is evaluated against the proxy pod identity on listener
+    # port 10443 (svc 443 -> targetPort 10443), not against reserved:ingress
+    # as in the old Cilium Gateway shape. The proxy then reaches authentik
+    # with its own identity, so no direct authentik allow is needed. Verified
+    # live: the platform's SYN to 10.100.1.99:443 was EGRESS DENIED as
+    # openaev -> envoy-system/...-main-gateway-...:10443 (hubble); an
+    # unrestricted pod in this namespace gets 200 on the same URL in ~5ms.
     - toEndpoints:
         - matchLabels:
-            app.kubernetes.io/name: authentik
-            app.kubernetes.io/component: server
-            io.kubernetes.pod.namespace: authentik
+            app.kubernetes.io/name: envoy
+            app.kubernetes.io/component: proxy
+            gateway.envoyproxy.io/owning-gateway-name: main-gateway
+            io.kubernetes.pod.namespace: envoy-system
       toPorts:
         - ports:
-            - port: "9000"
+            - port: "10443"
               protocol: TCP
 ---
 # opensearch runs the security plugin DISABLED (plain HTTP, no auth) per
