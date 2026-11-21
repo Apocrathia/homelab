@@ -8,8 +8,10 @@ fleet produced no alert anywhere.
 
 ## Overview
 
-Every CNPG cluster runs nightly 05:00 UTC barman backups to rustfs S3 with
-continuous WAL archiving. These alerts fire when that cadence breaks.
+Every CNPG cluster runs nightly barman backups to rustfs S3 with
+continuous WAL archiving, staggered across 05:00-05:55 UTC so the NAS
+endpoint never sees the whole fleet at once. These alerts fire when that
+cadence breaks.
 
 Rules live in `alerts.yaml`. The Prometheus instance selects all
 PrometheusRules cluster-wide (`ruleSelectorNilUsesHelmValues: false` in the
@@ -52,16 +54,15 @@ switches while catching persistent breakage.
 
 The alerts only see clusters with a PodMonitor. kagent's Cluster gained
 `monitoring.enablePodMonitor: true` in the same change that added these
-alerts; it was the cluster that failed silently for nine days. Clusters
-still without a PodMonitor (authentik, immich, gatus, chaptarr, endurain,
-invidious, openaev, terminus, wakapi, artex, substrate) are follow-up work
-in the CNPG backup-pattern component
-(`docs/issues/cnpg-backup-pattern-component.md`).
-opentaxii-postgres has no backup wiring at all — no ScheduledBackup, no
-backup stanza, no PodMonitor, 39 days live holding the feed data — the
-same silent-gap class, to be carried into the component slice alongside
-the PodMonitor fleet flip. matrix has a PodMonitor but no ScheduledBackup
-and has never been backed up — a separate gap from the same audit.
+alerts; it was the cluster that failed silently for nine days. The
+reliability lap (schedule stagger + PodMonitor fleet flip, 2026-11-21)
+closed the coverage gap: every backup-carrying cluster now has a
+PodMonitor (raw-CR apps via `monitoring.enablePodMonitor`, chart apps via
+`postgres.monitoring.enabled`), and opentaxii-postgres gained backup
+wiring (previously none at all — 39 days live holding the feed data, the
+same silent-gap class tak had). matrix has a PodMonitor but no
+ScheduledBackup and has never been backed up — a separate gap from the
+same audit, still awaiting an operator decision.
 
 ## Verification
 

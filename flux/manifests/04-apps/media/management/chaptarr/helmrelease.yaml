@@ -141,6 +141,7 @@ spec:
       enabled: true
       backup:
         enabled: true
+        schedule: "0 25 5 * * *"
       # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/postgresql
       imageName: ghcr.io/cloudnative-pg/postgresql:17@sha256:70664ebcfa1100361b5bdc28bbf06fdbe08db2dc4ad7bd14de33c5e05fe8ea8e
       instances: 1
@@ -160,7 +161,7 @@ spec:
         podAntiAffinityType: "preferred"
         topologyKey: "kubernetes.io/hostname"
       monitoring:
-        enabled: false
+        enabled: true
       database: "chaptarr"
       owner: "chaptarr"
 

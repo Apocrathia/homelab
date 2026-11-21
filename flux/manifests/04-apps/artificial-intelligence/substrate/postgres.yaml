@@ -51,3 +51,7 @@ spec:
       owner: substrate
       secret:
         name: substrate-postgres
+
+  # Monitoring
+  monitoring:
+    enablePodMonitor: true

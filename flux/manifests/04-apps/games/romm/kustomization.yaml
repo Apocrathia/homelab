@@ -47,6 +47,9 @@ patches:
       - op: replace
         path: /metadata/name
         value: romm-postgres-backup
+      - op: replace
+        path: /spec/schedule
+        value: "0 10 5 * * *"
   - target:
       kind: OnePasswordItem
       name: cnpg-backup-secrets
