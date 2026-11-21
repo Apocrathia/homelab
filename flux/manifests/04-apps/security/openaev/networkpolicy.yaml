@@ -50,6 +50,10 @@ spec:
         - ports:
             - port: "5672"
               protocol: TCP
+            # Management HTTP API (15672): the platform lists/deletes queues
+            # through it during runtime migrations (e.g. V20260420).
+            - port: "15672"
+              protocol: TCP
     - toEndpoints:
         - matchLabels:
             app: openaev-opensearch
