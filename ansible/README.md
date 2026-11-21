@@ -129,9 +129,10 @@ terminfo work that targets `/usr` is skipped.
    play pulls the day-0 user from `bootstrap_user` in host_vars (a play
    var, so it beats the steady-state `ansible_user: ansible` in
    group_vars):
-   `ansible-playbook playbooks/bootstrap.yml --limit steam-deck -k`
-   (frame: `-k -K`, its sudo needs the dev-mode password). Creates the
-   service account + deploy key, NOPASSWD sudo.
+   `ansible-playbook playbooks/bootstrap.yml --limit steam-deck -k -K`
+   (the stock user's sudo may prompt depending on the SteamOS build;
+   frame: same shape, dev-mode password). Creates the service account +
+   deploy key, NOPASSWD sudo.
 3. **Stage CI's known_hosts** exactly as step 3 above.
 
 ## Secrets
