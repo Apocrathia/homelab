@@ -1,0 +1,291 @@
+---
+# Rootless podman + TLS-fronted Docker-compat API. Composition:
+# roles/hardening (playbook) sets the ufw default-deny policy + SSH allows;
+# this role adds exactly one more allow - the API port from the Kubernetes
+# node range - so 2376 stays unreachable from everywhere else.
+#
+# Compat API version note: Debian trixie podman (5.4.x) advertises Docker
+# API 1.41 on its compat tree (minimum 1.24; pkg/api version.APIVersion).
+# moby clients negotiate down automatically via the /_ping Api-Version
+# header; docker-py 7.x defaults to 1.41 anyway. DOCKER_API_VERSION=1.41 is
+# the pin lever if a client ever misbehaves.
+
+- name: Create the service user
+  ansible.builtin.user:
+    name: "{{ podman_api_service_user }}"
+    home: "{{ podman_api_service_home }}"
+    shell: /usr/sbin/nologin
+    system: true
+    create_home: true
+    state: present
+
+- name: Look up the service user uid
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ podman_api_service_user }}"
+
+- name: Set the service user uid fact
+  ansible.builtin.set_fact:
+    podman_api_service_uid: "{{ ansible_facts['getent_passwd'][podman_api_service_user][1] | int }}"
+
+- name: Grant the service user subordinate ID ranges
+  # useradd/user do not write subuid/subgid on Debian; rootless userns
+  # remap needs explicit ranges (contiguous block, no other subid users).
+  ansible.builtin.lineinfile:
+    path: "{{ item }}"
+    line: "{{ podman_api_service_user }}:{{ podman_api_service_subid_start }}:{{ podman_api_service_subid_count }}"
+    regexp: "^{{ podman_api_service_user }}:"
+    state: present
+    create: true
+    mode: "0644"
+  loop:
+    - /etc/subuid
+    - /etc/subgid
+
+- name: Install podman and the TLS front
+  # Recommends-off repo convention: podman's rootless prereqs are explicit
+  # (see defaults). pasta is the default rootless network command
+  # (containers.conf default_rootless_network_cmd); netavark ships as a
+  # podman Depends.
+  ansible.builtin.apt:
+    name: "{{ podman_api_service_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# -----------------------------------------------------------------------------
+# PKI: own CA, server cert (SANs: inventory hostname + host IP), client cert
+# -----------------------------------------------------------------------------
+- name: Ensure the TLS directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ podman_api_service_user }}"
+    group: "{{ podman_api_service_user }}"
+    mode: "0750"
+  loop:
+    - "{{ podman_api_service_tls_dir }}"
+    - "{{ podman_api_service_client_dir }}"
+
+- name: Generate CA private key
+  community.crypto.openssl_privatekey:
+    path: "{{ podman_api_service_tls_dir }}/ca.key"
+    type: RSA
+    size: 4096
+    owner: "{{ podman_api_service_user }}"
+    mode: "0600"
+
+- name: Generate CA CSR
+  community.crypto.openssl_csr:
+    path: "{{ podman_api_service_tls_dir }}/ca.csr"
+    privatekey_path: "{{ podman_api_service_tls_dir }}/ca.key"
+    subject:
+      CN: "{{ podman_api_service_ca_cn }}"
+      O: homelab
+    basic_constraints:
+      - "CA:TRUE"
+    basic_constraints_critical: true
+    key_usage:
+      - keyCertSign
+      - cRLSign
+    key_usage_critical: true
+    useCommonNameForSAN: false
+    owner: "{{ podman_api_service_user }}"
+
+- name: Generate self-signed CA certificate
+  community.crypto.x509_certificate:
+    path: "{{ podman_api_service_tls_dir }}/ca.pem"
+    csr_path: "{{ podman_api_service_tls_dir }}/ca.csr"
+    privatekey_path: "{{ podman_api_service_tls_dir }}/ca.key"
+    provider: selfsigned
+    selfsigned_digest: sha256
+    selfsigned_not_after: "+{{ podman_api_service_ca_days }}d"
+    owner: "{{ podman_api_service_user }}"
+    mode: "0644"
+
+- name: Generate server private key
+  community.crypto.openssl_privatekey:
+    path: "{{ podman_api_service_tls_dir }}/server-key.pem"
+    type: RSA
+    size: 4096
+    owner: "{{ podman_api_service_user }}"
+    mode: "0600"
+
+- name: Generate server CSR
+  community.crypto.openssl_csr:
+    path: "{{ podman_api_service_tls_dir }}/server.csr"
+    privatekey_path: "{{ podman_api_service_tls_dir }}/server-key.pem"
+    subject:
+      CN: "{{ inventory_hostname }}"
+      O: homelab
+    subject_alt_name:
+      - "DNS:{{ inventory_hostname }}"
+      - "IP:{{ ansible_facts['default_ipv4']['address'] }}"
+    key_usage:
+      - digitalSignature
+      - keyEncipherment
+    extended_key_usage:
+      - serverAuth
+    useCommonNameForSAN: false
+    owner: "{{ podman_api_service_user }}"
+
+- name: Generate server certificate signed by the CA
+  community.crypto.x509_certificate:
+    path: "{{ podman_api_service_tls_dir }}/server-cert.pem"
+    csr_path: "{{ podman_api_service_tls_dir }}/server.csr"
+    ownca_path: "{{ podman_api_service_tls_dir }}/ca.pem"
+    ownca_privatekey_path: "{{ podman_api_service_tls_dir }}/ca.key"
+    provider: ownca
+    ownca_digest: sha256
+    ownca_not_after: "+{{ podman_api_service_leaf_days }}d"
+    owner: "{{ podman_api_service_user }}"
+    mode: "0644"
+  notify: Restart stunnel front
+
+- name: Generate client private key
+  community.crypto.openssl_privatekey:
+    path: "{{ podman_api_service_client_dir }}/key.pem"
+    type: RSA
+    size: 4096
+    mode: "0600"
+
+- name: Generate client CSR
+  community.crypto.openssl_csr:
+    path: "{{ podman_api_service_client_dir }}/client.csr"
+    privatekey_path: "{{ podman_api_service_client_dir }}/key.pem"
+    subject:
+      CN: "{{ podman_api_service_client_cn }}"
+      O: homelab
+    key_usage:
+      - digitalSignature
+      - keyEncipherment
+    extended_key_usage:
+      - clientAuth
+    useCommonNameForSAN: false
+
+- name: Generate client certificate signed by the CA
+  community.crypto.x509_certificate:
+    path: "{{ podman_api_service_client_dir }}/cert.pem"
+    csr_path: "{{ podman_api_service_client_dir }}/client.csr"
+    ownca_path: "{{ podman_api_service_tls_dir }}/ca.pem"
+    ownca_privatekey_path: "{{ podman_api_service_tls_dir }}/ca.key"
+    provider: ownca
+    ownca_digest: sha256
+    ownca_not_after: "+{{ podman_api_service_leaf_days }}d"
+    mode: "0644"
+
+- name: Install the CA certificate for client handoff
+  # ca.pem/cert.pem/key.pem are the filenames docker-py expects under
+  # DOCKER_CERT_PATH; pushing these three into the 1Password item
+  # `docker-client-cert` is the documented handoff.
+  ansible.builtin.copy:
+    src: "{{ podman_api_service_tls_dir }}/ca.pem"
+    dest: "{{ podman_api_service_client_dir }}/ca.pem"
+    remote_src: true
+    mode: "0644"
+
+- name: Restrict the client handoff directory to root
+  # Client material grants root-equivalent control of every container on
+  # this host; only root (ansible via sudo) may read it.
+  ansible.builtin.file:
+    path: "{{ podman_api_service_client_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+# -----------------------------------------------------------------------------
+# Rootless API service: the podman package's user units, socket-activated
+# at $XDG_RUNTIME_DIR/podman/podman.sock. Linger keeps the user manager
+# alive at boot; the drop-in pins --time=0 so idle docker clients (kept-
+# alive connection pools) do not die with the socket-activated service.
+# -----------------------------------------------------------------------------
+- name: Enable lingering for the service user
+  ansible.builtin.command:
+    cmd: loginctl enable-linger {{ podman_api_service_user }}
+    creates: /var/lib/systemd/linger/{{ podman_api_service_user }}
+
+- name: Install the podman service drop-in (--time=0)
+  ansible.builtin.copy:
+    dest: "{{ podman_api_service_home }}/.config/systemd/user/podman.service.d/override.conf"
+    owner: "{{ podman_api_service_user }}"
+    group: "{{ podman_api_service_user }}"
+    mode: "0644"
+    content: |
+      # Managed by ansible (roles/podman_api_service). The packaged user
+      # service exits after 5s idle (socket activation by design); docker
+      # clients that keep connections open must not see the API die.
+      [Service]
+      ExecStart=
+      ExecStart=/usr/bin/podman --log-level=info system service --time=0
+
+- name: Enable the podman API socket (user service)
+  ansible.builtin.systemd_service:
+    name: podman.socket
+    scope: user
+    enabled: true
+    state: started
+    daemon_reload: true
+  become: true
+  become_user: "{{ podman_api_service_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ podman_api_service_uid }}"
+    DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ podman_api_service_uid }}/bus"
+
+# -----------------------------------------------------------------------------
+# TLS front: stunnel as a per-config user service
+# (stunnel@podman-api.service reads ~/.config/stunnel/podman-api.conf).
+# mTLS: server cert presented, client certificate required and verified
+# against the CA (verifyChain + CAfile - the --tlsverify equivalent).
+# -----------------------------------------------------------------------------
+- name: Install the stunnel front configuration
+  ansible.builtin.copy:
+    dest: "{{ podman_api_service_home }}/.config/stunnel/{{ podman_api_service_stunnel_instance }}.conf"
+    owner: "{{ podman_api_service_user }}"
+    group: "{{ podman_api_service_user }}"
+    mode: "0600"
+    content: |
+      ; Managed by ansible (roles/podman_api_service).
+      ; Debian trixie podman (5.4.x) has no TLS flags on
+      ; `podman system service` (upstream added --tls-cert/--tls-key/
+      ; --tls-client-ca in 6.0), so stunnel terminates mTLS and proxies to
+      ; the rootless unix socket.
+      foreground = yes
+
+      [podman-api]
+      accept = 0.0.0.0:{{ podman_api_service_port }}
+      connect = /run/user/{{ podman_api_service_uid }}/podman/podman.sock
+      cert = {{ podman_api_service_tls_dir }}/server-cert.pem
+      key = {{ podman_api_service_tls_dir }}/server-key.pem
+      CAfile = {{ podman_api_service_tls_dir }}/ca.pem
+      verifyChain = yes
+      sslVersionMin = TLSv1.2
+  notify: Restart stunnel front
+
+- name: Enable the stunnel front (user service)
+  ansible.builtin.systemd_service:
+    name: "stunnel@{{ podman_api_service_stunnel_instance }}.service"
+    scope: user
+    enabled: true
+    state: started
+    daemon_reload: true
+  become: true
+  become_user: "{{ podman_api_service_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ podman_api_service_uid }}"
+    DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ podman_api_service_uid }}/bus"
+
+# -----------------------------------------------------------------------------
+# Firewall: one allow for the API port, node sources only. ufw itself
+# (install, default-deny, SSH) belongs to roles/hardening.
+# -----------------------------------------------------------------------------
+- name: Allow the API port from trusted node sources only
+  community.general.ufw:
+    rule: allow
+    direction: in
+    from_ip: "{{ item }}"
+    to_port: "{{ podman_api_service_port }}"
+    proto: tcp
+    comment: podman Docker-compat API (k8s nodes, mTLS)
+  loop: "{{ podman_api_service_allow_from }}"
+  when: podman_api_service_firewall_manage | bool

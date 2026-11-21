@@ -1,0 +1,32 @@
+---
+# Podman sandbox host: the out-of-cluster rootless-podman Docker-compat API
+# (mTLS tcp/2376) for the strix/pentagi sandboxes. Terraform
+# (proxmox/podman-sandbox unit) creates the bare VM with a day-0 ansible
+# account; roles are composed game.yml style: common baseline, then devsec
+# hardening with the ufw default-deny, then the API service + PKI + its one
+# firewall allow.
+#
+# The terraform apply in the same merge may still be building the VM when
+# this playbook first runs, so the pre_tasks probe it: an unreachable host
+# ends the play (ignore_unreachable keeps the run green; common.yml skips
+# the terraform_managed group and this play applies role: common itself).
+# Nightly ansible-drift converges the config once the VM is up (or re-run
+# ansible-apply after the apply job).
+- name: Configure the podman sandbox host
+  hosts: podman-sandbox
+  gather_facts: true
+  become: true
+  ignore_unreachable: true
+  pre_tasks:
+    - name: Probe the VM before configuring it
+      ansible.builtin.ping:
+      register: podman_sandbox_probe
+
+    - name: End the play while the VM is still building
+      ansible.builtin.meta: end_host
+      when: podman_sandbox_probe.unreachable | default(false)
+
+  roles:
+    - role: common
+    - role: hardening
+    - role: podman_api_service

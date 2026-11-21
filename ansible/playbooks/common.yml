@@ -1,6 +1,9 @@
 ---
+# Terraform-managed hosts are excluded: their VMs may not exist when a run
+# starts (tofu apply rides CI on merge), and their own playbook applies
+# role: common after probing the host (playbooks/podman-sandbox.yml).
 - name: Apply common baseline to all hosts
-  hosts: all
+  hosts: all:!terraform_managed
   gather_facts: true
   become: true
   roles:

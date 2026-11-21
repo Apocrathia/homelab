@@ -1,0 +1,24 @@
+---
+# podman-sandbox: out-of-cluster rootless-podman Docker-compat API host for
+# the strix/pentagi sandbox workloads
+# (terraform/deployments/proxmox/podman-sandbox creates the bare VM; this
+# config owns everything past day-0 bootstrap).
+
+# The VM is created by the tofu apply riding the same merge that ships this
+# config, so the first ansible runs may hit it before it is up. TOFU on the
+# host key until it is pinned in the ansible-secrets known_hosts item
+# (ssh-keyscan 10.100.1.30 after first boot).
+ansible_ssh_common_args: "-o StrictHostKeyChecking=accept-new"
+
+# roles/hardening: opt in to the ufw default-deny inbound policy. Trusted
+# LAN sources (roles/hardening defaults) keep SSH; the API port is added
+# separately by roles/podman_api_service, node sources only.
+hardening_firewall_manage: true
+hardening_firewall_allow_tcp_ports:
+  - "22"
+
+# roles/podman_api_service: k8s nodes only (talos-01..04 = 10.100.1.80-83;
+# pod egress SNATs to the node IPs). Server cert SANs are the inventory
+# hostname + host IP by role default - there is no DNS name for this host.
+podman_api_service_allow_from:
+  - 10.100.1.80/30

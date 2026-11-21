@@ -1,0 +1,12 @@
+---
+galaxy_info:
+  role_name: podman_api_service
+  author: apocrathia
+  description: Rootless podman with a TLS-fronted Docker-compat API on tcp/2376, own-CA PKI, and client cert handoff. Own the service, not the containers.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - trixie
+dependencies: []

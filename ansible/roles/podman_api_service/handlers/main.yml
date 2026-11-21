@@ -1,0 +1,11 @@
+---
+- name: Restart stunnel front
+  ansible.builtin.systemd_service:
+    name: "stunnel@{{ podman_api_service_stunnel_instance }}.service"
+    scope: user
+    state: restarted
+  become: true
+  become_user: "{{ podman_api_service_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ podman_api_service_uid }}"
+    DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ podman_api_service_uid }}/bus"

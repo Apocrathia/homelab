@@ -1,0 +1,56 @@
+---
+# Dedicated unprivileged service user. The whole stack (podman, the API
+# socket, the stunnel TLS front) runs as this user under its lingering
+# systemd user manager; containers get their own subid-mapped user
+# namespaces below it.
+podman_api_service_user: podman
+podman_api_service_home: /var/lib/podman
+
+# Explicit subuid/subgid range for the service user (first standard block;
+# the VM has no other subid users). Rootless containers remap into this.
+podman_api_service_subid_start: 100000
+podman_api_service_subid_count: 65536
+
+# TLS front. Debian trixie podman is 5.4.x: `podman system service` has no
+# TLS flags there (they landed upstream in podman 6.0 as --tls-cert /
+# --tls-key / --tls-client-ca, and Debian carries 5.8 at best), so the
+# API socket is fronted by stunnel4 as a per-config user service
+# (stunnel@podman-api.service, config in ~/.config/stunnel/).
+podman_api_service_port: "2376"
+podman_api_service_stunnel_instance: podman-api
+
+# PKI material lives under the service user's home: server side is read by
+# the user-scoped stunnel, client side is the handoff for the 1Password
+# item `docker-client-cert` (fields ca.pem/cert.pem/key.pem - docker-py's
+# DOCKER_CERT_PATH filenames; DOCKER_HOST stays the Docker-API env var).
+podman_api_service_tls_dir: /var/lib/podman/tls
+podman_api_service_client_dir: /var/lib/podman/client
+
+# PKI identities (RSA 4096 / SHA-256, boring on purpose). Server cert SANs
+# are the inventory hostname + the host IP (no DNS name exists for this
+# host; clients connect by IP).
+podman_api_service_ca_cn: "Apocrathia Podman Sandbox CA"
+podman_api_service_client_cn: docker-client
+podman_api_service_ca_days: 3650
+podman_api_service_leaf_days: 1825
+
+# Host firewall: allow the API port from these sources only. Default is
+# the Kubernetes node range (talos-01..04 = 10.100.1.80-83; pod egress
+# SNATs to node IPs). Pair with roles/hardening's default-deny policy,
+# which owns SSH and the ufw enable.
+podman_api_service_firewall_manage: true
+podman_api_service_allow_from:
+  - 10.100.1.80/30
+
+# Debian trixie packages. roles/common disables apt Recommends and podman's
+# rootless prereqs are Recommends-only (see host_vars/unifi-os.yml for the
+# same trap), so passt/uidmap/catatonit/fuse-overlayfs/dbus-user-session
+# are explicit. stunnel4 is the TLS front.
+podman_api_service_packages:
+  - podman
+  - passt # pasta: default rootless network cmd (containers.conf)
+  - uidmap # newuidmap/newgidmap for userns remap
+  - catatonit # podman's container init (Recommends-only)
+  - fuse-overlayfs # rootless storage fallback
+  - dbus-user-session # systemd --user bus
+  - stunnel4

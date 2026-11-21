@@ -7,6 +7,9 @@
 - name: "Site: kopia backups"
   ansible.builtin.import_playbook: kopia.yml
 
+- name: "Site: podman sandbox host"
+  ansible.builtin.import_playbook: podman-sandbox.yml
+
 - name: "Site: game host"
   ansible.builtin.import_playbook: game.yml
 

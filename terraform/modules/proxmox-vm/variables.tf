@@ -190,6 +190,40 @@ variable "tags" {
 }
 
 # -----------------------------------------------------------------------------
+# Cloud-init
+# -----------------------------------------------------------------------------
+
+variable "cloudinit" {
+  description = "Cloud-init settings for the VM; null disables the cloud-init drive entirely. Machine config beyond day-0 bootstrap belongs to ansible, not here."
+  type = object({
+    ipv4_address = optional(string)
+    ipv4_gateway = optional(string)
+    dns_servers  = optional(list(string))
+    dns_domain   = optional(string)
+    user_name    = optional(string)
+    user_keys    = optional(list(string))
+  })
+  default = null
+}
+
+variable "cloudinit_user_data" {
+  description = "Raw cloud-config user-data string; uploaded as a snippet on the initial node's local storage and wired via cicustom. Keep it to day-0 bootstrap."
+  type        = string
+  default     = null
+}
+
+variable "boot_image" {
+  description = "Cloud image imported as the boot disk at creation (qcow2, checksum-pinned). import is create-only: refreshing the image never rebuilds an existing VM."
+  type = object({
+    url                = string
+    checksum           = string
+    checksum_algorithm = string
+    file_name          = string
+  })
+  default = null
+}
+
+# -----------------------------------------------------------------------------
 # High Availability
 # -----------------------------------------------------------------------------
 
