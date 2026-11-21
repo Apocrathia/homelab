@@ -28,11 +28,11 @@ spec:
       # Docker-compatible API — there is no orchestrator image to pin, so
       # the main container is a plain python base and the init container
       # installs the CLI into a Longhorn-backed venv (artex
-      # runtime-assembly pattern). The API is served by an unprivileged
-      # rootless podman Deployment (podman.yaml) instead of the privileged
-      # docker:dind Daemon this shipped first. Scans are launched by
-      # exec'ing into the pod; the wrapper below serves the built-in web
-      # viewer of the latest run.
+      # runtime-assembly pattern). The API is served by the out-of-cluster
+      # Docker sandbox VM (mTLS on docker.services.apocrathia.com:2376),
+      # replacing the in-cluster dind and rootless-podman daemons this
+      # shipped first. Scans are launched by exec'ing into the pod; the
+      # wrapper below serves the built-in web viewer of the latest run.
       # renovate: datasource=docker registryUrl=https://public.ecr.aws depName=docker/library/python
       image: public.ecr.aws/docker/library/python:3.14-slim-trixie@sha256:9aaa474097d094040649f2162a627c0049b408f52138d980916788d80f04802f
       replicas: 1
@@ -41,12 +41,17 @@ spec:
         port: 8080
         env:
           # Applies to the viewer wrapper AND to scan processes the operator
-          # starts with kubectl exec. The rootless podman service is the
-          # raw Deployment in podman.yaml (plain 2375, gated by
-          # networkpolicy.yaml); strix's connect_docker() honors DOCKER_HOST
-          # and leaves DOCKER_TLS_* unset for the plain-tcp endpoint.
+          # starts with kubectl exec. Sandboxes run on the out-of-cluster
+          # Docker VM (terraform/deployments/proxmox/docker-sandbox,
+          # mTLS 2376); docker-py's from_env reads DOCKER_HOST/
+          # DOCKER_TLS_VERIFY/DOCKER_CERT_PATH natively and requires
+          # ca.pem/cert.pem/key.pem inside DOCKER_CERT_PATH.
           - name: DOCKER_HOST
-            value: tcp://strix-podman.strix.svc.cluster.local:2375
+            value: tcp://docker.services.apocrathia.com:2376
+          - name: DOCKER_TLS_VERIFY
+            value: "1"
+          - name: DOCKER_CERT_PATH
+            value: /docker-certs
           # PostHog/Scarf/OTEL off (STRIX_TELEMETRY=0 is upstream's opt-out);
           # the viewer's email-verification relay to app.strix.ai is simply
           # never used, keeping scans fully local
@@ -54,8 +59,8 @@ spec:
             value: "0"
           # Sandbox image is deliberately NOT pinned here: the pinned
           # strix-agent version carries its own compatible default
-          # (1.3.0 for 1.7.0), and the CLI pulls it into the podman store on first
-          # scan. Override with STRIX_IMAGE if a specific sandbox is needed.
+          # (1.3.0 for 1.7.0), and the CLI pulls it onto the sandbox VM on
+          # first scan. Override with STRIX_IMAGE if a specific sandbox is needed.
           # Model string + provider key live in 1Password so switching
           # providers needs no git change.
           - name: STRIX_LLM
@@ -180,7 +185,8 @@ spec:
           drop:
             - ALL
       resources:
-        # Orchestrator + viewer only; scan tooling runs in the podman pod
+        # Orchestrator + viewer only; scan tooling runs in sandbox
+        # containers on the remote VM
         requests:
           cpu: 150m
           memory: 512Mi
@@ -229,6 +235,15 @@ spec:
           mountPath: /rt
         - name: data
           mountPath: /data
+      volumes:
+        secret:
+          # Client cert for the sandbox VM daemon, materialized by the
+          # docker-client-cert.yaml OnePasswordItem; docker-py reads the
+          # ca/cert/key .pem trio straight from DOCKER_CERT_PATH.
+          - name: docker-client-cert
+            mountPath: /docker-certs
+            readOnly: true
+            secretName: strix-docker-client-cert
 
     storage:
       longhorn:
@@ -273,7 +288,7 @@ spec:
       enabled: false
 
     # Kopia snapshots of the durable volume only; runtime rebuilds from the
-    # pip pin, and the podman image store re-pulls
+    # pip pin; sandbox images live on the remote VM
     backup:
       enabled: true
       volumes:

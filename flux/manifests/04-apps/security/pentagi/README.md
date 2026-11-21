@@ -11,17 +11,17 @@ search, scraper, and knowledge-base tooling wired in.
 
 - One generic-app workload running the official upstream image
   (`vxcontrol/pentagi`, digest-pinned) — no in-pod assembly needed
-- Agent sandboxes run on a dedicated unprivileged rootless podman daemon
-  (`podman.yaml`, Docker-compat API on TCP 2375); the app Fatals without a
-  reachable daemon. A CiliumNetworkPolicy pins the unauthenticated 2375
-  port to the app pod and kubelet probes
+- Agent sandboxes run on the out-of-cluster Docker daemon on the sandbox
+  VM (terraform `terraform/deployments/proxmox/docker-sandbox`, mTLS on
+  `docker.services.apocrathia.com:2376`; ansible hardening planned); the
+  app Fatals without a reachable daemon, and sandboxes never touch the
+  cluster nodes
 - CloudNativePG PostgreSQL 17 (`postgres.yaml`, standalone cluster because
   pgvector must be created by a superuser via `postInitApplicationSQL`;
   the CNPG system image ships the extension files) with nightly barman
   backups to the NAS rustfs bucket
 - Longhorn volume for `data/` (flow data, files, knowledge uploads); kopia
-  snapshots nightly. The podman image cache (25Gi PVC) is deliberately not
-  backed up — it re-pulls
+  snapshots nightly
 - Authentik proxy provider fronts the UI (the open-source version has only
   Google/GitHub OAuth, no generic OIDC, so proxy mode is the fit); the app
   keeps its own local accounts
@@ -85,21 +85,19 @@ matching aliases on the LiteLLM side. Anthropic/Gemini direct keys
 
 ## Limitations / notes
 
-- Published sandbox ports (`DOCKER_PORTS_BASE` 28000+) bind inside the
-  podman pod, not through the gateway; compose-style browser access to
-  agent-spawned services needs a follow-up (NodePort or `DOCKER_NETWORK`
-  tuning)
-- The podman daemon keeps `seccompProfile: RuntimeDefault` and grants its
-  uid-1000 process three capabilities (SYS_ADMIN + SETUID + SETGID,
-  everything else dropped): containerd's default seccomp profile only
-  allows the user-namespace syscalls (clone/clone3/unshare/setns/mount)
-  for containers with CAP_SYS_ADMIN in their bounding set, and the
-  multi-line userns mapping (the image's two subuid ranges around uid 1000) additionally requires the file-capped newuidmap/newgidmap
-  helpers — `allowPrivilegeEscalation: true` lets their file caps work
-  (NO_NEW_PRIVS neutralizes file caps; caught live on the first merge).
-  Still no privileged mode, no host paths, no devices. If
-  `podman run --rm alpine true` inside the daemon pod fails after merge,
-  see the MR test plan (fallback: revert to the dind shape)
+- Published sandbox ports (`DOCKER_PORTS_BASE` 28000+) bind on the sandbox
+  VM, not through the gateway; compose-style browser access to
+  agent-spawned services needs a follow-up (VM port exposure or
+  `DOCKER_NETWORK` tuning)
+- The sandbox VM's client certificate is root-equivalent on that daemon
+  (anyone holding it can spawn containers there); it lives in the shared
+  `vaults/Secrets/items/docker-client-cert` 1Password item, materialized
+  per-app as a Secret mounted read-only at `/docker-certs`
+  (`docker-client-cert.yaml`). Egress from this namespace to the VM is
+  currently unrestricted like the rest of the namespace's egress — an
+  egress CiliumNetworkPolicy (app pod → 10.100.1.30:2376 + DNS + CNPG +
+  LiteLLM + optional direct providers) is a sensible follow-up hardening
+  lap for both sandbox namespaces
 - The optional scraper service (`vxcontrol/scraper`) is not deployed; the
   browser tool self-disables without `SCRAPER_*` URLs
 - Graphiti/Neo4j knowledge graph and Langfuse/OTel observability stacks
@@ -117,12 +115,15 @@ kubectl get pods -n pentagi
 # until keys are set)
 kubectl logs -n pentagi deployment/pentagi -f
 
-# Sandbox daemon (first flow pulls the kali image, minutes on first run)
-kubectl logs -n pentagi deployment/pentagi-podman -f
+# Sandbox daemon reachability from the app pod (mTLS round trip; the
+# /_ping or /v.../info path should return JSON, not a TLS error)
+kubectl exec -n pentagi deploy/pentagi -- \
+  wget -qO- --ca-certificate=/docker-certs/ca.pem \
+  --client-certificate=/docker-certs/cert.pem \
+  --private-key=/docker-certs/key.pem \
+  https://docker.services.apocrathia.com:2376/v1.55/_ping
 
-# Verify the nested user namespace actually works (post-merge check from
-# the MR test plan; prints "alpine" on success)
-kubectl exec -n pentagi deploy/pentagi-podman -c podman -- podman run --rm alpine true
+# First flow pulls the kali image on the VM (minutes on first run)
 
 # Health endpoint
 kubectl exec -n pentagi deploy/pentagi -- wget -qO- http://localhost:8443/api/v1/info

@@ -10,7 +10,5 @@ metadata:
 
 resources:
   - namespace.yaml
-  - podman-config.yaml
-  - podman.yaml
-  - networkpolicy.yaml
+  - docker-client-cert.yaml
   - helmrelease.yaml

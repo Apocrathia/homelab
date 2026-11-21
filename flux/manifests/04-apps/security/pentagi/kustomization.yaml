@@ -10,9 +10,8 @@ metadata:
 
 resources:
   - namespace.yaml
-  - podman.yaml
-  - networkpolicy.yaml
   - postgres.yaml
+  - docker-client-cert.yaml
   - helmrelease.yaml
 
 components:

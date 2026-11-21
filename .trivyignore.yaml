@@ -7,23 +7,6 @@
 # scopes AVD-KSV-0014 to files with those names (not every manifest in the repo).
 
 misconfigurations:
-  - id: AVD-KSV-0005
-    paths:
-      - "podman.yaml"
-    statement: >-
-      The rootless podman sandbox daemon (pentagi-podman Deployment) adds
-      exactly one capability, SYS_ADMIN, held by the unprivileged image
-      user uid 1000: containerd's
-      RuntimeDefault seccomp profile only allows the user-namespace syscalls
-      (clone/clone3/unshare/setns/mount) for containers with CAP_SYS_ADMIN
-      in their bounding set, and rootless podman needs those to create its
-      nested user namespace (verified from containerd
-      contrib/seccomp/seccomp_default.go). The pods are otherwise
-      unprivileged: no privileged mode, no host paths or devices, caps
-      otherwise dropped, seccompProfile stays RuntimeDefault, and a
-      CiliumNetworkPolicy gates the unauthenticated 2375 API to the app pod.
-      Replacing this waiver: a custom node-local seccomp profile or
-      security-profiles-operator (not in this cluster).
   - id: AVD-KSV-0014
     paths:
       - "cronjob.yaml"

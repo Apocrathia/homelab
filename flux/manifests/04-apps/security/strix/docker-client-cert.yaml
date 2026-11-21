@@ -1,0 +1,14 @@
+---
+# Client certificate for the out-of-cluster Docker sandbox VM
+# (docker.services.apocrathia.com:2376, mTLS). The OnePassword item is
+# created after the VM apply - PRE-MERGE DEPENDENCY - and its field names
+# ARE the file names docker-py expects inside DOCKER_CERT_PATH:
+# ca.pem, cert.pem, key.pem. Never inline the values; this CR materializes
+# them as a Secret the app pod mounts read-only at /docker-certs.
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata:
+  name: strix-docker-client-cert
+  namespace: strix
+spec:
+  itemPath: "vaults/Secrets/items/docker-client-cert"

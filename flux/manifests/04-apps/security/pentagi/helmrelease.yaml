@@ -81,12 +81,19 @@ spec:
                 name: pentagi-secrets
                 key: gemini-api-key
                 optional: true
-          # Agent sandboxes: the rootless podman daemon from podman.yaml
-          # (Docker-compat API). The app Fatals without a reachable daemon,
-          # and worker containers stay inside that daemon (podman named
-          # volumes, the documented remote-socket path).
+          # Agent sandboxes: the out-of-cluster Docker daemon on the
+          # sandbox VM (terraform/deployments/proxmox/docker-sandbox),
+          # mTLS on 2376. The app Fatals without a reachable daemon; the
+          # moby SDK's client.FromEnv reads DOCKER_HOST/DOCKER_TLS_VERIFY/
+          # DOCKER_CERT_PATH natively. Worker containers live entirely on
+          # the VM (named-volume workspaces, the documented remote-socket
+          # path), so agent sandboxes never touch the cluster nodes.
           - name: DOCKER_HOST
-            value: tcp://pentagi-podman.pentagi.svc.cluster.local:2375
+            value: tcp://docker.services.apocrathia.com:2376
+          - name: DOCKER_TLS_VERIFY
+            value: "1"
+          - name: DOCKER_CERT_PATH
+            value: /docker-certs
           # Public URL behind the Authentik proxy; used for OAuth callbacks
           # and generated links.
           - name: PUBLIC_URL
@@ -178,6 +185,14 @@ spec:
       # local-ollama serving, which this deployment does not use, so
       # per-pod regeneration is fine.
       volumes:
+        secret:
+          # Client cert for the sandbox VM daemon, materialized by the
+          # docker-client-cert.yaml OnePasswordItem; the Docker SDK reads
+          # the trio (ca/cert/key .pem) straight from DOCKER_CERT_PATH.
+          - name: docker-client-cert
+            mountPath: /docker-certs
+            readOnly: true
+            secretName: pentagi-docker-client-cert
         emptyDir:
           - name: root-home
             mountPath: /root
@@ -222,8 +237,8 @@ spec:
       enabled: true
       path: /api/v1/info
 
-    # Kopia snapshots of the durable app volume; the podman image cache
-    # (podman.yaml PVC) is deliberately excluded, it re-pulls.
+    # Kopia snapshots of the durable app volume only; sandbox images live
+    # on the remote VM, outside any backup set.
     backup:
       enabled: true
       volumes:
