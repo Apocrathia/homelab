@@ -115,9 +115,8 @@ the admin console's policy editor once applied. The tailnet's custom domain
 (`tailnet.apocrathia.com`) is console-managed (no provider/API
 support). Auth is **1Password Connect** → ephemeral item
 `tailscale-terraform-secrets` (API Credential: **username** = OAuth client ID,
-**credential** = client secret). The global DNS resolver is ControlD's legacy
-resolvers (premium profile, source-IP authorized via DDNS), hardcoded
-in-module; the resolver IPs are non-secret.
+**credential** = client secret). DNS is MagicDNS + split zones only (no global
+resolvers); devices keep their own OS resolver for non-homelab names.
 Client scopes and tags: see `terraform/providers/tailscale.hcl` (source of
 truth). Do not export `TAILSCALE_API_KEY` or `TAILSCALE_OAUTH_*`.
 
