@@ -73,6 +73,9 @@ patches:
       - op: replace
         path: /metadata/name
         value: litellm-postgres-backup
+      - op: replace
+        path: /spec/schedule
+        value: "0 5 5 * * *"
   - target:
       kind: OnePasswordItem
       name: cnpg-backup-secrets

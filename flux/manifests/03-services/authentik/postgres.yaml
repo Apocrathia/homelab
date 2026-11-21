@@ -68,3 +68,7 @@ spec:
       owner: authentik
       secret:
         name: authentik-secrets
+
+  # Monitoring
+  monitoring:
+    enablePodMonitor: true

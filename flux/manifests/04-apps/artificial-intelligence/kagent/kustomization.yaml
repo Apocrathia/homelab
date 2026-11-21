@@ -73,6 +73,9 @@ patches:
       - op: replace
         path: /metadata/name
         value: kagent-postgres-backup
+      - op: replace
+        path: /spec/schedule
+        value: "0 15 5 * * *"
   - target:
       kind: OnePasswordItem
       name: cnpg-backup-secrets

@@ -8,9 +8,7 @@ metadata:
 
 resources:
   - namespace.yaml
-  - backup-secret.yaml
   - postgres.yaml
-  - scheduled-backup.yaml
   - helmrelease.yaml
   - networkpolicy.yaml
   - tcproutes.yaml
@@ -78,3 +76,43 @@ replacements:
           name: tak-ldap-authentik
         fieldPaths:
           - spec.forProvider.module
+
+components:
+  - ../../../components/cnpg-backup
+
+patches:
+  # cnpg-backup component wiring: exact-name preservation (zero live churn).
+  - target:
+      kind: ScheduledBackup
+      name: cnpg-backup
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: tak-postgres-backup
+      - op: replace
+        path: /spec/schedule
+        value: "0 50 5 * * *"
+  - target:
+      kind: OnePasswordItem
+      name: cnpg-backup-secrets
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: tak-postgres-backup-secrets
+  - target:
+      kind: Cluster
+    patch: |-
+      - op: add
+        path: /spec/backup/barmanObjectStore/destinationPath
+        value: s3://cnpg/tak
+      - op: add
+        path: /spec/backup/barmanObjectStore/s3Credentials/accessKeyId/name
+        value: tak-postgres-backup-secrets
+      - op: add
+        path: /spec/backup/barmanObjectStore/s3Credentials/secretAccessKey/name
+        value: tak-postgres-backup-secrets
+      # gzip, not the component zstd: the stale postgis:15-3.3 barman-cloud
+      # rejects --zstd (see the imageName pin in postgres.yaml).
+      - op: replace
+        path: /spec/backup/barmanObjectStore/wal/compression
+        value: gzip

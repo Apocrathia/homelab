@@ -16,29 +16,11 @@ spec:
   instances: 1
 
   # Barman backups: rustfs S3 (bucket `cnpg`, policy scoped to bucket+objects).
-  # WAL archiving is continuous; base backups are triggered by the scheduled
-  # Backup resource in scheduled-backup.yaml.
-  backup:
-    retentionPolicy: 14d
-    barmanObjectStore:
-      destinationPath: s3://cnpg/tak
-      endpointURL: http://storage.services.apocrathia.com:9009
-      serverName: tak-postgres
-      s3Credentials:
-        accessKeyId:
-          name: tak-postgres-backup-secrets
-          key: AWS_ACCESS_KEY_ID
-        secretAccessKey:
-          name: tak-postgres-backup-secrets
-          key: AWS_SECRET_ACCESS_KEY
-      wal:
-        # gzip, not zstd: the stale postgis:15-3.3 barman-cloud rejects
-        # --zstd, breaking WAL archiving (see the imageName pin above).
-        compression: gzip
-      data:
-        compression: gzip
-        jobs: 2
-        immediateCheckpoint: true
+  # Rendered by the shared cnpg-backup component
+  # (flux/manifests/components/cnpg-backup); app-specific names and
+  # destinationPath are patched in kustomization.yaml. The wal.compression
+  # gzip override (stale postgis barman-cloud rejects zstd) also lives in
+  # kustomization.yaml.
 
   # Storage configuration
   storage:

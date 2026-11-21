@@ -51,3 +51,7 @@ spec:
       track_functions: "all"
     shared_preload_libraries:
       - "vchord.so"
+
+  # Monitoring
+  monitoring:
+    enablePodMonitor: true
