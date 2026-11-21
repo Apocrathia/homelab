@@ -10,42 +10,45 @@ metadata:
     app.kubernetes.io/part-of: artificial-intelligence
     app.kubernetes.io/managed-by: flux
   annotations:
-    description: "Allow hub pods to reach the Cilium gateway Envoy for the authentik OIDC token exchange"
+    description: "Allow hub pods to reach the Envoy Gateway (main-gateway) proxy for the authentik OIDC token exchange"
 spec:
   description: |
     Additive egress allow so hub pods can reach authentik through the
-    gateway LB IP. In-cluster traffic to the LB IP is socket-redirected
-    to the node-local Cilium Envoy, which enforces the hub's egress
-    policy against the reserved:ingress identity and propagates the
-    hub's identity to the upstream connection. The chart-managed hub
-    NetworkPolicy covers neither, so Envoy answered "403 Access denied"
-    at the gateway, and "503 no healthy upstream" for the backend.
+    gateway LB IP. Since main-gateway moved to Envoy Gateway
+    (envoy-system, 2026-11-18), in-cluster dials to the LB IP are
+    service-translated to the EG proxy pods, and egress policy is
+    evaluated against the proxy pod identity on listener port 10443,
+    not against reserved:ingress as in the old Cilium Gateway shape.
+    The proxy reaches authentik upstream with its own identity, so no
+    direct authentik allow is needed. The chart-managed hub
+    NetworkPolicy allows private CIDRs via ipBlock only, which never
+    matches pod identities, so it covers none of this.
   endpointSelector:
     matchLabels:
       app: jupyterhub
       component: hub
       release: jupyterhub
   egress:
-    # Pass the gateway Envoy's policy check for in-cluster (hairpin) traffic
-    # to the gateway LB IP.
-    - toEntities:
-        - ingress
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
-    # The gateway preserves the hub's identity when connecting upstream, so the
-    # hub must also be allowed to reach the authentik server pods directly;
-    # otherwise Envoy filters all upstream hosts and answers "503 no healthy
-    # upstream".
+    # OIDC hairpin to the gateway LB (10.100.1.99). Since main-gateway moved
+    # to Envoy Gateway (envoy-system, 2026-11-18), in-cluster dials to the LB
+    # IP are service-translated at the source node to the EG proxy pods, and
+    # egress policy is evaluated against the proxy pod identity on listener
+    # port 10443 (svc 443 -> targetPort 10443), not against reserved:ingress
+    # as in the old Cilium Gateway shape. The proxy then reaches authentik
+    # with its own identity, so no direct authentik allow is needed. Verified
+    # live: the hub's SYN to 10.100.1.99:443 was EGRESS DENIED as
+    # jupyterhub/hub -> envoy-system/...-main-gateway-...:10443 (hubble); the
+    # hub's userinfo dial times out (urllib, 8s) while an unrestricted pod
+    # gets 401 on the same URL in ~0.2s.
     - toEndpoints:
         - matchLabels:
-            app.kubernetes.io/name: authentik
-            app.kubernetes.io/component: server
-            io.kubernetes.pod.namespace: authentik
+            app.kubernetes.io/name: envoy
+            app.kubernetes.io/component: proxy
+            gateway.envoyproxy.io/owning-gateway-name: main-gateway
+            io.kubernetes.pod.namespace: envoy-system
       toPorts:
         - ports:
-            - port: "9000"
+            - port: "10443"
               protocol: TCP
     # The hub must reach the Kubernetes API to spawn and watch singleuser
     # pods (KubeSpawner reflector). The API runs on node host networking, so

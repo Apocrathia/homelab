@@ -57,13 +57,13 @@ spec:
 ---
 # App pod ingress: the WebUI (nginx :80) is reachable from the authentik
 # proxy outpost (dials the ClusterIP Service directly), gatus (/health
-# probes), and the gateway Envoy L7 path. CoT streaming (8088/8089), the
-# mTLS Marti API (8443) and certificate enrollment (8446) are plain L4
-# (TCPRoutes bypass Envoy): LAN clients (world, via the main-gateway
-# LoadBalancer) and the tailscale operator proxy (tailscale-system, via
-# tailnet-gateway) reach the pod directly. No rule lists the loopback
-# Flask API (8081) or RabbitMQ (1883): both are pod-internal and stay
-# denied.
+# probes), and node-local tooling. CoT streaming (8088/8089), the mTLS
+# Marti API (8443) and certificate enrollment (gateway-terminated :8446
+# listeners, HTTPRoute backend :80) are gateway-routed on both front doors
+# (LAN via main-gateway, tailnet via tailnet-gateway): the Envoy Gateway
+# proxy pods dial the pod directly with their own identity, so both proxy
+# identities are allowed. No rule lists the loopback Flask API (8081) or
+# RabbitMQ (1883): both are pod-internal and stay denied.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -106,13 +106,55 @@ spec:
         - ports:
             - port: "80"
               protocol: TCP
-    # CoT streaming (8088/8089), mTLS Marti API (8443) and enrollment
-    # (8446) are plain L4 (no Envoy): LAN clients reach the pod directly
-    # through the main-gateway LoadBalancer (world), tailnet members
-    # through the tailscale operator proxy pods in tailscale-system.
-    # kubectl port-forward stays covered by the host entity below.
+    # CoT streaming (8088/8089) and the mTLS Marti API (8443): TCP
+    # passthrough TCPRoutes, dual-parented on main-gateway (LAN) and
+    # tailnet-gateway (tailnet). The EG proxy pods dial the pod directly
+    # with their own identity - the old world/tailscale-system rules never
+    # matched it. Verified live: hubble shows the proxies' SYN to tak:8088
+    # INGRESS DENIED for both gateway identities after the TCP connect to
+    # 10.100.1.99:8088 succeeded at the proxy listener.
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: envoy
+            app.kubernetes.io/component: proxy
+            gateway.envoyproxy.io/owning-gateway-name: main-gateway
+            io.kubernetes.pod.namespace: envoy-system
+        - matchLabels:
+            app.kubernetes.io/name: envoy
+            app.kubernetes.io/component: proxy
+            gateway.envoyproxy.io/owning-gateway-name: tailnet-gateway
+            io.kubernetes.pod.namespace: envoy-system
+      toPorts:
+        - ports:
+            - port: "8088"
+              protocol: TCP
+            - port: "8089"
+              protocol: TCP
+            - port: "8443"
+              protocol: TCP
+    # Certificate enrollment: the tak-8446 listeners TLS-terminate at both
+    # gateways and the HTTPRoute forwards plain HTTP to the webui nginx
+    # vhost on :80, so the enrollment backend also arrives as the EG proxy
+    # pod identity. Verified live: the TLS handshake to 10.100.1.99:8446
+    # accepts then read-times-out - hubble shows the proxy SYN to tak:80
+    # INGRESS DENIED while gatus -> tak:80 stays FORWARDED.
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: envoy
+            app.kubernetes.io/component: proxy
+            gateway.envoyproxy.io/owning-gateway-name: main-gateway
+            io.kubernetes.pod.namespace: envoy-system
+        - matchLabels:
+            app.kubernetes.io/name: envoy
+            app.kubernetes.io/component: proxy
+            gateway.envoyproxy.io/owning-gateway-name: tailnet-gateway
+            io.kubernetes.pod.namespace: envoy-system
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+    # kubectl port-forward + node-local tooling on the L4 ports
     - fromEntities:
-        - world
         - host
       toPorts:
         - ports:
@@ -121,21 +163,6 @@ spec:
             - port: "8089"
               protocol: TCP
             - port: "8443"
-              protocol: TCP
-            - port: "8446"
-              protocol: TCP
-    - fromEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: tailscale-system
-      toPorts:
-        - ports:
-            - port: "8088"
-              protocol: TCP
-            - port: "8089"
-              protocol: TCP
-            - port: "8443"
-              protocol: TCP
-            - port: "8446"
               protocol: TCP
 ---
 # App pod egress: DNS, in-namespace postgres + LDAP outpost, and outbound
@@ -191,10 +218,12 @@ spec:
               protocol: TCP
 ---
 # LDAP outpost egress: the outpost pod talks to the authentik host
-# (https://auth.gateway.services.apocrathia.com). In-cluster traffic to the
-# gateway LB IP is socket-redirected to the node-local Envoy (ingress
-# entity), which preserves the outpost identity to the upstream authentik
-# server pods, so both paths are allowed.
+# (https://auth.gateway.services.apocrathia.com), which resolves in-cluster
+# to the gateway LB IP (10.100.1.99). Since main-gateway moved to Envoy
+# Gateway (envoy-system, 2026-11-18), those dials are service-translated to
+# the EG proxy pods and egress policy is evaluated against the proxy pod
+# identity on listener port 10443; the proxy reaches authentik upstream
+# with its own identity, so no direct authentik allow is needed.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -206,7 +235,7 @@ metadata:
     app.kubernetes.io/part-of: social
     app.kubernetes.io/managed-by: flux
   annotations:
-    description: "LDAP outpost: DNS + authentik (gateway Envoy + server pods)"
+    description: "LDAP outpost: DNS + authentik host via the Envoy Gateway proxy"
 spec:
   endpointSelector:
     matchLabels:
@@ -223,21 +252,21 @@ spec:
               protocol: UDP
             - port: "53"
               protocol: TCP
-    # Gateway Envoy (auth.gateway.services.apocrathia.com resolves to the
-    # gateway LB IP)
-    - toEntities:
-        - ingress
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
-    # authentik server pods (Envoy preserves the client identity upstream)
+    # authentik host via the gateway LB (hairpin): allow the Envoy Gateway
+    # proxy pods, not the reserved:ingress entity of the old Cilium Gateway
+    # shape (svc 443 -> proxy listener 10443; the proxy reaches authentik
+    # with its own identity, so no direct authentik allow is needed).
+    # Verified live: the outpost's config fetch to 10.100.1.99:443 loops on
+    # "connection timed out" (ak-api-controller); hubble shows the SYN
+    # EGRESS DENIED as tak/ak-outpost-... ->
+    # envoy-system/...-main-gateway-...:10443.
     - toEndpoints:
         - matchLabels:
-            app.kubernetes.io/name: authentik
-            app.kubernetes.io/component: server
-            io.kubernetes.pod.namespace: authentik
+            app.kubernetes.io/name: envoy
+            app.kubernetes.io/component: proxy
+            gateway.envoyproxy.io/owning-gateway-name: main-gateway
+            io.kubernetes.pod.namespace: envoy-system
       toPorts:
         - ports:
-            - port: "9000"
+            - port: "10443"
               protocol: TCP
