@@ -230,7 +230,44 @@ class ArrClient(ABC):
             time.sleep(2)
 
         logger.error(f"Command {command_id} timed out after {timeout}s")
+        # The timeout only stops arrsync from waiting; the command stays
+        # queued server-side and would execute hours later, on file IDs
+        # that library churn has since invalidated. Remove it from the queue.
+        if self._cancel_command(command_id):
+            logger.info(f"Command {command_id} removed from the queue after timeout")
+        else:
+            logger.warning(f"Command {command_id} could not be removed; it may still execute later")
         return False
+
+    def _cancel_command(self, command_id: int) -> bool:
+        """
+        Remove a command from the *arr command queue (DELETE /command/{id}).
+
+        Used after a client-side wait timeout: the command may still sit in
+        the server's queue (queued or started). A queued rename left behind
+        executes hours later, after library churn has invalidated the file
+        IDs it carries, and fails server-side. Best effort: a command that
+        already completed cannot be removed and a failed DELETE is logged,
+        not raised; the caller has already counted the item as failed.
+
+        Args:
+            command_id: ID of the command to remove
+
+        Returns:
+            True if the queue accepted the removal, False otherwise
+        """
+        if self.dry_run:
+            return True
+
+        url = f"{self.config.url}/api/{self.config.api_version}/command/{command_id}"
+        logger.debug(f"DELETE {url}")
+        try:
+            response = self.session.delete(url, timeout=30)
+            response.raise_for_status()
+            return True
+        except requests.RequestException as e:
+            logger.warning(f"[{self.config.name}] Failed to cancel command {command_id}: {e}")
+            return False
 
     def _wait_for_idle(self, timeout: int = 60) -> bool:
         """
@@ -294,7 +331,7 @@ class ArrClient(ABC):
         pass
 
     @abstractmethod
-    def rename_item(self, item_id: int) -> bool:
+    def rename_item(self, item_id: int, previews: list[dict[str, Any]]) -> bool:
         """
         Rename files for a single item according to the configured naming scheme.
 
@@ -304,6 +341,9 @@ class ArrClient(ABC):
 
         Args:
             item_id: ID of the item whose files should be renamed
+            previews: Rename preview entries for the item (from get_rename_previews);
+                    services whose rename command needs explicit file IDs take
+                    them from here
 
         Returns:
             True if rename completed successfully, False otherwise
@@ -339,6 +379,18 @@ class ArrClient(ABC):
 
         result = SyncResult(service=self.config.name, total_items=len(items))
 
+        # One bounded wait for the queue to settle before the pass starts.
+        # A busy queue must not skip the pass: overnight background load
+        # (Lidarr RSS syncs, download refreshes, import churn) can keep the
+        # queue busy for hours, and skipping would silently stop renames
+        # for the whole churn window. Proceed loudly; each rename is still
+        # awaited (and cancelled on timeout) individually.
+        if not self._wait_for_idle(timeout=120):
+            logger.warning(
+                f"[{self.config.name}] Command queue still busy after 120s; "
+                "starting the pass anyway (renames may time out and be cancelled)"
+            )
+
         for item in items:
             if result.failure_count >= FAILURE_THRESHOLD:
                 logger.error(
@@ -369,9 +421,7 @@ class ArrClient(ABC):
             # not fail the item. Proceed with a warning; the rename command itself
             # is still awaited via _wait_for_command.
             if not self._wait_for_idle():
-                logger.warning(
-                    f"[{self.config.name}] Command queue not idle; proceeding to rename anyway: {item_name}"
-                )
+                logger.warning(f"[{self.config.name}] Command queue not idle; proceeding to rename anyway: {item_name}")
 
             try:
                 previews = self.get_rename_previews(item_id)
@@ -399,7 +449,7 @@ class ArrClient(ABC):
 
             # Then rename to reflect current state
             try:
-                renamed = self.rename_item(item_id)
+                renamed = self.rename_item(item_id, previews)
             except Exception as e:
                 logger.error(f"[{self.config.name}] Rename error for {item_name}: {e}")
                 renamed = False
@@ -471,13 +521,16 @@ class SonarrClient(ArrClient):
             return self.dry_run  # True if dry-run, False if API error
         return self._wait_for_command(result["id"])
 
-    def rename_item(self, item_id: int) -> bool:
+    def rename_item(self, item_id: int, previews: list[dict[str, Any]]) -> bool:
         """
         Rename all episode files for a series.
 
         Command: RenameSeries
         - Renames all episode files according to configured naming scheme
         - Updates paths if necessary
+
+        Note: previews is unused; RenameSeries takes series IDs and the
+        server renames only the files that need it.
         """
         command = {"name": "RenameSeries", "seriesIds": [item_id]}
         result = self._post_command(command)
@@ -534,13 +587,16 @@ class RadarrClient(ArrClient):
             return self.dry_run  # True if dry-run, False if API error
         return self._wait_for_command(result["id"])
 
-    def rename_item(self, item_id: int) -> bool:
+    def rename_item(self, item_id: int, previews: list[dict[str, Any]]) -> bool:
         """
         Rename all files for a movie.
 
         Command: RenameMovie
         - Renames movie files according to configured naming scheme
         - Updates paths if necessary
+
+        Note: previews is unused; RenameMovie takes movie IDs and the
+        server renames only the files that need it.
         """
         command = {"name": "RenameMovie", "movieIds": [item_id]}
         result = self._post_command(command)
@@ -566,7 +622,8 @@ class LidarrClient(ArrClient):
     - POST /api/v1/command - Execute commands (RefreshArtist, RenameFiles)
 
     Note: Lidarr command format differs - RefreshArtist uses "artistId" (singular),
-    while RenameFiles requires fetching track files first and using "files" parameter.
+    while RenameFiles takes explicit track file IDs ("files"), sourced from the
+    rename preview.
     """
 
     def __init__(self, url: str, api_key: str, dry_run: bool = False):
@@ -602,39 +659,32 @@ class LidarrClient(ArrClient):
             return self.dry_run  # True if dry-run, False if API error
         return self._wait_for_command(result["id"])
 
-    def rename_item(self, item_id: int) -> bool:
+    def rename_item(self, item_id: int, previews: list[dict[str, Any]]) -> bool:
         """
-        Rename all track files for an artist.
+        Rename the track files the rename preview marked as needing it.
 
         Command: RenameFiles
         - Renames track files according to configured naming scheme
         - Updates paths if necessary
 
         Note: Lidarr's RenameFiles command requires both files (track file IDs) and
-        artistId parameters. We get all track files for the artist first.
+        artistId parameters. Only the preview's trackFileIds are submitted, not
+        every track file for the artist: the payload covers exactly the files
+        that need renaming, and the shorter ID list shrinks the window where
+        library churn (imports, disk scans) can invalidate IDs before a starved
+        queued command finally executes.
         """
-        # Get all track files for this artist
-        try:
-            track_files = self._get(f"trackfile?artistId={item_id}")
-            if not track_files:
-                logger.debug(f"[{self.config.name}] No track files found for artist {item_id}, skipping rename")
-                return True  # No files to rename, consider it successful
+        track_file_ids = [preview["trackFileId"] for preview in previews if "trackFileId" in preview]
+        if not track_file_ids:
+            logger.debug(f"[{self.config.name}] No track file IDs in rename preview for artist {item_id}")
+            return True  # Nothing the preview wants renamed, consider it successful
 
-            # Extract track file IDs
-            track_file_ids = [tf["id"] for tf in track_files if "id" in tf]
-            if not track_file_ids:
-                logger.debug(f"[{self.config.name}] No track file IDs found for artist {item_id}, skipping rename")
-                return True
-
-            # RenameFiles command requires both files and artistId parameters
-            command = {"name": "RenameFiles", "files": track_file_ids, "artistId": item_id}
-            result = self._post_command(command)
-            if result is None:
-                return self.dry_run  # True if dry-run, False if API error
-            return self._wait_for_command(result["id"])
-        except Exception as e:
-            logger.error(f"[{self.config.name}] Error getting track files for rename: {e}")
-            return False
+        # RenameFiles command requires both files and artistId parameters
+        command = {"name": "RenameFiles", "files": track_file_ids, "artistId": item_id}
+        result = self._post_command(command)
+        if result is None:
+            return self.dry_run  # True if dry-run, False if API error
+        return self._wait_for_command(result["id"])
 
     def get_rename_previews(self, item_id: int) -> list[dict[str, Any]]:
         """List track files that Lidarr would rename."""
