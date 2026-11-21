@@ -9,10 +9,10 @@ metadata:
     policies.kyverno.io/severity: high
     policies.kyverno.io/subject: ServiceAccount, Role, ClusterRole, Secret
     policies.kyverno.io/description: >-
-      The kagent-tools ServiceAccount (ns kagent) carries the cluster's only
-      full-wildcard ClusterRole (kagent-tools-cluster-admin-role, chart 1.0.1
-      default, kept deliberately so agents keep broad powers). This policy
-      fences the escalation paths out of that wildcard for this one identity:
+      The kagent-tools ServiceAccount (ns kagent) carries a near-wildcard
+      ClusterRole (kagent-tools-read-role: every standard verb on every
+      resource, chart shaped via the kagent HelmRelease). This policy
+      fences the escalation paths out of that role for this one identity:
       no writes to RBAC objects, no TokenRequests for arbitrary service
       accounts, and no secret writes in the namespaces that hold cluster
       credentials (kube-system, flux-system, authentik, kagent,
