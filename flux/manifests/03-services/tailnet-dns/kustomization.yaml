@@ -11,4 +11,5 @@ resources:
   - namespace.yaml
   - etcd.yaml
   - coredns.yaml
+  - proxyclass.yaml
   - helmrelease.yaml
