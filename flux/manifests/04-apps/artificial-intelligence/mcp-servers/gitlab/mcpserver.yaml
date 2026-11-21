@@ -17,7 +17,10 @@ spec:
     path: /mcp
     targetPort: 8080
   deployment:
-    replicas: 3
+    # Single replica: the kmcp controller restores replicas from this CR, and
+    # multi-pod deployments race MCP initialize sessions ("mismatching session
+    # IDs" errors), so sessions are serialized through one pod.
+    replicas: 1
     # renovate: datasource=docker depName=zereight050/gitlab-mcp
     image: docker.io/zereight050/gitlab-mcp:2.3.19@sha256:4fa95eb44c2c3b199355cd7a9bc669fcc9ef294e5fa003b2deed39c19f90599f
     port: 8080
@@ -31,7 +34,7 @@ spec:
       HOST: "0.0.0.0"
       PORT: "8080"
       STREAMABLE_HTTP: "true"
-      # Stateless multi-pod-safe session mode (see README).
+      # Stateless session identity (multi-pod still races; see README).
       OAUTH_STATELESS_MODE: "true"
       # Non-loopback /mcp Host allowlist (kagent cluster DNS).
       MCP_SERVER_URL: "http://gitlab.mcp-gitlab.svc.cluster.local:8080"
