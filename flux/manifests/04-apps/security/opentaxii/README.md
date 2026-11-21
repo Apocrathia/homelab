@@ -12,7 +12,7 @@ This deployment includes:
 - PostgreSQL via CloudNativePG (both persistence and auth tables - no SQLite, no `/data` volume)
 - TAXII 1.x services and one collection preloaded from a `data-configuration.yml` ConfigMap on every boot
 - TAXII 2.1 enabled by default (api roots/collections created via CLI, see below)
-- One live feeder: the `opencanary-stix-push` CronJob pushing STIX 2.1 indicators into the public-write `stix-feed` collection ([Feeders](#feeders))
+- Two live feeders: the `opencanary-stix-push` CronJob and the `misp-stix-push` CronJob pushing STIX 2.1 content into the public-write `stix-feed` collection ([Feeders](#feeders))
 
 ## Image and TAXII support matrix
 
@@ -89,7 +89,7 @@ The OpenCTI taxii2 import connector consumes discovery at `http://opentaxii.open
 ### Feeders
 
 - **`opencanary-stix-push` (shipped)**: CronJob in the [opencanary](../opencanary/README.md) namespace, every 15 minutes - Loki triage of honeypot attacker alerts into one STIX 2.1 indicator per event, POSTed anonymously to `stix-feed` (public write; deterministic `uuid5` ids make lookback-overlap re-POSTs storage no-ops). Mechanism and verify commands: opencanary README.
-- **MISP push (open)**: MISP's native TAXII 2.1 push would re-import events the direct MISP -> OpenCTI connector already covers, so it stays an operator scoping decision (canary-only vs scoped subset; MISP-native scheduled push vs GitOps CronJob): [issue](../../../../../docs/issues/opentaxii-feed-sources.md).
+- **`misp-stix-push` (shipped)**: CronJob in the [misp](../misp/README.md) namespace, hourly - MISP `restSearch` STIX 2.1 export of published events (one request per event, byte-capped envelopes), re-wrapped into TAXII 2.1 and POSTed anonymously to `stix-feed` (public write; misp-stix derives STIX ids from MISP uuids, so re-pushes are storage no-ops). First push is scope-gated to a single event pending the operator's double-import verdict against the direct MISP connector; mechanism, scope knob, and verify commands: MISP README.
 
 Verify collection content:
 

@@ -145,6 +145,7 @@ flowchart LR
 
     MISPFEEDS --> MISP
     MISP -->|"external-import connector (REST, 5m poll)"| OCTI
+    MISP -->|"stix push (hourly, scope-gated)"| OTAXII
     FEEDS --> OTAXII
     CANARY -->|"triage -> STIX push"| OTAXII
     OTAXII -->|"TAXII2 import connector"| OCTI
@@ -163,8 +164,10 @@ nor OpenCTI. OpenCanary alerts feed it live: the `opencanary-stix-push`
 CronJob ([opencanary README](./opencanary/README.md)) triages Loki-side
 attacker alerts every 15 minutes into STIX 2.1 indicators and pushes them to
 the `stix-feed` collection, which the taxii2 connector imports into OpenCTI
-within one hourly polling cycle. A MISP -> OpenTAXII push lane remains an
-open, operator-gated decision
+within one hourly polling cycle. The `misp-stix-push` CronJob
+([misp README](./misp/README.md)) feeds it MISP's published events hourly as
+STIX 2.1; its first push is scope-gated to one event pending the operator's
+double-import verdict against the direct MISP connector
 ([issue](../../../../docs/issues/opentaxii-feed-sources.md)).
 
 ## References
