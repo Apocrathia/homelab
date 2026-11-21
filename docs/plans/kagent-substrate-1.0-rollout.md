@@ -51,7 +51,9 @@ intervention, convergence, and cleanup.
   namespaces delete with their Namespace CRs; `agent-home` and
   `agent-homelab` survive as bridge-only hosts. A2A URLs move to
   `/api/a2a/kagent/<agent>` (litellm, hermes, the CI job, both bridges are
-  rewired in this MR).
+  rewired in this MR) — the 0.10.x route, which kagent 1.0.1 answers
+  200-empty; `938544c5f` later repointed every consumer at
+  `/agents/kagent/<agent>`.
 - **substrate-crds is blocked by `status.storedVersions`.**
   `workerpools.ate.dev` keeps its CRD name across 0.0.6 -> 1.0.1, so the
   upgrade is a spec update that drops `v1alpha1`. Kubernetes rejects a CRD

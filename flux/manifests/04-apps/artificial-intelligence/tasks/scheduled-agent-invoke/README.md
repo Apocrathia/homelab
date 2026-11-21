@@ -18,7 +18,7 @@ CronJob template for scheduled multi-turn A2A agent invocation.
 ### Current path (in use)
 
 - Uses kagent directly:
-  `http://kagent-controller.kagent.svc.cluster.local:8083/api/a2a/kagent/homelab-agent/`
+  `http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/homelab-agent/`
 - This is the known-good path for the current template.
 
 ### Target path (planned)

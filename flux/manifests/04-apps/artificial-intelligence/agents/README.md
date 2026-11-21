@@ -83,7 +83,7 @@ fleet shares `kagent`). Hermes calls the same agents as A2A peers.
    `template.ref`), `ModelConfig`, and 1Password-backed secrets — all in the
    `kagent` namespace; wire them into the dir's `kustomization.yaml`
 3. Register the agent in LiteLLM `agents:` (`agent_card_params.url`) with A2A
-   URL `/api/a2a/kagent/<agent-name>`. Clients call LiteLLM native
+   URL `/agents/kagent/<agent-name>`. Clients call LiteLLM native
    `POST /a2a/{agent_name}` (discover via `GET /v1/agents`).
 4. Add any necessary bridge components for external integrations
 5. Update this README with a link to the new agent

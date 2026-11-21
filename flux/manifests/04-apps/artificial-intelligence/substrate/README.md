@@ -128,7 +128,7 @@ kubectl get cluster -n ate-system substrate-postgres
 # atelet DaemonSet (privileged; needs PSA privileged on the namespace)
 kubectl get ds -n ate-system substrate-atelet
 
-# Platform WorkerPools (one per agent namespace now)
+# Platform WorkerPool (the single kagent-default pool serves everything)
 kubectl get workerpool -A
 ```
 

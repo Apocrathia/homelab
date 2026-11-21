@@ -43,7 +43,7 @@ directory is the loop heartbeat, not a second health check.
 
 ## Endpoint
 
-`http://kagent-controller.kagent.svc.cluster.local:8083/api/a2a/kagent/homelab-agent/`
+`http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/homelab-agent/`
 
 See `src/README.md` for local-dev env vars.
 

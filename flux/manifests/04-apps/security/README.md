@@ -78,7 +78,7 @@ TAXII 2.1 side.
 PentAGI is an open-source autonomous AI penetration-testing platform:
 multi-agent pentester/coder/installer roles that run real tools inside
 docker sandboxes. Runs the official upstream image under generic-app with a
-dedicated privileged docker-in-docker daemon for agent sandboxes,
+dedicated unprivileged rootless podman daemon for agent sandboxes,
 CloudNativePG (pgvector) for flow/knowledge storage, and an Authentik proxy
 in front of the local-account UI.
 
@@ -92,7 +92,7 @@ on Longhorn.
 ### [Strix](./strix/README.md)
 
 Self-hosted autonomous AI pentesting: LLM agents run a Kali-based toolbox in
-sandbox containers spawned through an in-namespace Docker daemon, validate
+sandbox containers spawned through an unprivileged rootless podman daemon, validate
 findings with working PoCs, and serve the results in a web viewer. CLI-first
 (scans launch by exec'ing into the pod); the pip-installed orchestrator and
 its sandbox image stay pinned via Renovate.

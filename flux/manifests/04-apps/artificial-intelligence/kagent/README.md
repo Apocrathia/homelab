@@ -38,7 +38,7 @@ substrate 1.0.1: all Agents run on Substrate via namespace-local Harnesses
 The whole agent fleet runs in this namespace (v1alpha3 agent-tools are
 namespace-local, so delegation requires same-namespace AgentTemplates — the
 `agent-*` namespaces are gone except the two bridge hosts). Delegation and
-A2A use `/api/a2a/{namespace}/{agent-name}`. The namespace carries PSA
+A2A use `/agents/{namespace}/{agent-name}`. The namespace carries PSA
 privileged labels because substrate worker pods run here.
 
 We host in-cluster MCP servers with kmcp (`mcpserver.kagent.dev`) under

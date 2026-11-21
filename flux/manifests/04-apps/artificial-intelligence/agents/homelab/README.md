@@ -53,7 +53,7 @@ Create a 1Password item:
 
 ### Access
 
-- **kagent A2A Endpoint**: `http://kagent-controller.kagent.svc.cluster.local:8083/api/a2a/kagent/homelab-agent`
+- **kagent A2A Endpoint**: `http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/homelab-agent`
 - **kagent UI**: `https://kagent.gateway.services.apocrathia.com`
 
 ## Troubleshooting
@@ -92,7 +92,7 @@ kubectl get modelconfig homelab-agent-model --namespace kagent
 
 # Test A2A endpoint
 kubectl exec --namespace agent-homelab deploy/discord-bridge -- \
-  curl -s http://kagent-controller.kagent.svc.cluster.local:8083/api/a2a/kagent/homelab-agent/.well-known/agent-card.json
+  curl -s http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/homelab-agent/.well-known/agent-card.json
 ```
 
 ## References

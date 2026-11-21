@@ -88,7 +88,7 @@ The hostname `home-agent.gateway.services.apocrathia.com` resolves to the cluste
 - **Bridge URL (HA-facing)**: `https://home-agent.gateway.services.apocrathia.com/`
 - **Bridge URL (cluster-internal)**: `http://home-agent-bridge.agent-home.svc.cluster.local:8080/`
   (the bridge stays in `agent-home`; only the agent moved to `kagent`)
-- **kagent A2A Endpoint**: `http://kagent-controller.kagent.svc.cluster.local:8083/api/a2a/kagent/home-agent`
+- **kagent A2A Endpoint**: `http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/home-agent`
 - **kagent UI**: `https://kagent.gateway.services.apocrathia.com`
 
 ## Smoke test
@@ -133,7 +133,7 @@ If the HA MCP server returns 401, the `homeassistant-token` value in the 1Passwo
 
 ```bash
 kubectl exec --namespace agent-home deploy/home-agent-bridge -- \
-  curl -s http://kagent-controller.kagent.svc.cluster.local:8083/api/a2a/kagent/home-agent/.well-known/agent-card.json
+  curl -s http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/home-agent/.well-known/agent-card.json
 ```
 
 If this 404s, the agent CR didn't reconcile, check the kagent controller logs in the `kagent` namespace.
