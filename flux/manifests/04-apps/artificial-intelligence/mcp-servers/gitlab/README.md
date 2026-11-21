@@ -22,17 +22,20 @@ GitLab API integration via Model Context Protocol (native streamable HTTP).
 `REMOTE_AUTHORIZATION=true`). Prefer this over stdio/agentgateway for
 concurrency; stdio session leaks under Renovate change-summary load.
 
-Sessions are multi-pod safe: with upstream's default per-pod in-memory
+Sessions are stateless: with upstream's default per-pod in-memory
 session state, a request landing on the wrong pod 404s its session.
 `OAUTH_STATELESS_MODE=true` seals session identity into the
-`Mcp-Session-Id` header instead, so any replica can serve any session.
+`Mcp-Session-Id` header instead, but multi-pod deployments still raced
+MCP `initialize` sessions ("mismatching session IDs" errors, observed
+live 2026-11-21 during the kagent 1.0.1 recovery), so
+`spec.deployment.replicas` is pinned to 1.
 
 ### Environment Variables
 
 | Variable                 | Value                                                   | Description                                            |
 | ------------------------ | ------------------------------------------------------- | ------------------------------------------------------ |
 | `STREAMABLE_HTTP`        | `true`                                                  | Enable streamable HTTP                                 |
-| `OAUTH_STATELESS_MODE`   | `true`                                                  | Stateless multi-pod-safe sessions                      |
+| `OAUTH_STATELESS_MODE`   | `true`                                                  | Stateless session identity (multi-pod still races)     |
 | `MCP_SERVER_URL`         | `http://gitlab.mcp-gitlab.svc.cluster.local:8080`       | Allowed `/mcp` Host (cluster DNS; DNS-rebinding guard) |
 | `REMOTE_AUTHORIZATION`   | `true`                                                  | Require per-request GitLab token                       |
 | `GITLAB_API_URL`         | `https://gitlab.com/api/v4`                             | GitLab API base                                        |
