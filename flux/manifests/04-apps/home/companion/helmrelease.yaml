@@ -68,16 +68,16 @@ spec:
         port: 8000
         targetPort: 8000
         portName: http
-        # Also expose satellite ports inside the cluster (optional but useful)
-        extraServicePorts:
-          - name: satellite
-            port: 16622
-            targetPort: 16622
-            protocol: TCP
-          - name: satellite-2
-            port: 16623
-            targetPort: 16623
-            protocol: TCP
+      # Also expose satellite ports inside the cluster (optional but useful)
+      extraServicePorts:
+        - name: satellite
+          port: 16622
+          targetPort: 16622
+          protocol: TCP
+        - name: satellite-2
+          port: 16623
+          targetPort: 16623
+          protocol: TCP
       volumeMounts:
         - name: data
           mountPath: /companion
