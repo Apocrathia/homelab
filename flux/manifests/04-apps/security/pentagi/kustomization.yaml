@@ -13,6 +13,36 @@ resources:
   - podman.yaml
   - networkpolicy.yaml
   - postgres.yaml
-  - scheduled-backup.yaml
-  - backup-secret.yaml
   - helmrelease.yaml
+
+components:
+  - ../../../components/cnpg-backup
+
+patches:
+  # cnpg-backup component wiring: exact-name preservation (zero live churn).
+  - target:
+      kind: ScheduledBackup
+      name: cnpg-backup
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: pentagi-postgres-backup
+  - target:
+      kind: OnePasswordItem
+      name: cnpg-backup-secrets
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: pentagi-postgres-backup-secrets
+  - target:
+      kind: Cluster
+    patch: |-
+      - op: add
+        path: /spec/backup/barmanObjectStore/destinationPath
+        value: s3://cnpg/pentagi
+      - op: add
+        path: /spec/backup/barmanObjectStore/s3Credentials/accessKeyId/name
+        value: pentagi-postgres-backup-secrets
+      - op: add
+        path: /spec/backup/barmanObjectStore/s3Credentials/secretAccessKey/name
+        value: pentagi-postgres-backup-secrets

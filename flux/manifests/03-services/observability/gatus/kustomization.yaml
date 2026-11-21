@@ -9,9 +9,7 @@ metadata:
 resources:
   - namespace.yaml
   - secret.yaml
-  - backup-secret.yaml
   - postgres.yaml
-  - scheduled-backup.yaml
   - configmap.yaml
   - helmrelease.yaml
   - grafana.yaml
@@ -58,3 +56,35 @@ replacements:
           name: gatus-authentik
         fieldPaths:
           - spec.forProvider.module
+
+components:
+  - ../../../components/cnpg-backup
+
+patches:
+  # cnpg-backup component wiring: exact-name preservation (zero live churn).
+  - target:
+      kind: ScheduledBackup
+      name: cnpg-backup
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: gatus-postgres-backup
+  - target:
+      kind: OnePasswordItem
+      name: cnpg-backup-secrets
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: gatus-postgres-backup-secrets
+  - target:
+      kind: Cluster
+    patch: |-
+      - op: add
+        path: /spec/backup/barmanObjectStore/destinationPath
+        value: s3://cnpg/gatus
+      - op: add
+        path: /spec/backup/barmanObjectStore/s3Credentials/accessKeyId/name
+        value: gatus-postgres-backup-secrets
+      - op: add
+        path: /spec/backup/barmanObjectStore/s3Credentials/secretAccessKey/name
+        value: gatus-postgres-backup-secrets

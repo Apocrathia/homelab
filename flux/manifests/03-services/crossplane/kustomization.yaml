@@ -11,9 +11,7 @@ resources:
   - namespace.yaml
   - helmrelease.yaml
   - crossview-secret.yaml
-  - backup-secret.yaml
   - crossview-postgres.yaml
-  - scheduled-backup.yaml
   - crossview-helmrelease.yaml
   - provider-opentofu.yaml
   - crossplane.yaml
@@ -57,3 +55,35 @@ configMapGenerator:
     namespace: crossplane-system
     files:
       - authentik.tf
+
+components:
+  - ../../components/cnpg-backup
+
+patches:
+  # cnpg-backup component wiring: exact-name preservation (zero live churn).
+  - target:
+      kind: ScheduledBackup
+      name: cnpg-backup
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: crossview-postgres-backup
+  - target:
+      kind: OnePasswordItem
+      name: cnpg-backup-secrets
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: crossview-postgres-backup-secrets
+  - target:
+      kind: Cluster
+    patch: |-
+      - op: add
+        path: /spec/backup/barmanObjectStore/destinationPath
+        value: s3://cnpg/crossview
+      - op: add
+        path: /spec/backup/barmanObjectStore/s3Credentials/accessKeyId/name
+        value: crossview-postgres-backup-secrets
+      - op: add
+        path: /spec/backup/barmanObjectStore/s3Credentials/secretAccessKey/name
+        value: crossview-postgres-backup-secrets
