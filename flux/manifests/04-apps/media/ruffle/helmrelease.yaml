@@ -61,7 +61,7 @@ spec:
           env:
             # renovate: datasource=github-releases depName=ruffle-rs/ruffle versioning=semver
             - name: RUFFLE_VERSION
-              value: "0.7.1"
+              value: "0.8.0"
           volumeMounts:
             - name: data
               mountPath: /usr/share/nginx/html
