@@ -17,6 +17,11 @@ engine; core's opencti-osint-loader is the consumer half). Narrative:
 [`.agents/context/tenzir.md`](./.agents/context/tenzir.md); full story and
 manifest wiring: [`README.md`](./README.md).
 
+The v6→v7 transition is underway: v7 pipeline content (the source of
+truth) lives in [`config/`](./config/README.md) — the v6 half is frozen,
+every change lands there — and the v7 platform workloads live in
+[`deployments/`](./deployments/README.md).
+
 ## Routing
 
 Start at the [context hub](./.agents/context/README.md), then open the
@@ -25,6 +30,8 @@ module the task needs:
 | If you're…                                   | Then read                                                    |
 | -------------------------------------------- | ------------------------------------------------------------ |
 | New to Tenzir in this repo                   | [`tenzir.md`](./.agents/context/tenzir.md)                   |
+| Changing v7 pipelines, contexts, or packages | [`config/README.md`](./config/README.md)                     |
+| Touching the v7 platform workloads           | [`deployments/README.md`](./deployments/README.md)           |
 | Touching pipelines, bus, write path, metrics | [`architecture.md`](./.agents/context/architecture.md)       |
 | Writing TQL operators or package tests       | [`packages.md`](./.agents/context/packages.md)               |
 | Trusting a pipeline, test, or detection      | [`traps.md`](./.agents/context/traps.md)                     |

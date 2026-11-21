@@ -1,6 +1,6 @@
 # Tenzir
 
-> **Navigation**: [← Security](../README.md) | [Core node](./nodes/core/README.md) | [Tetragon node](./nodes/tetragon/README.md) | [Netflow node](./nodes/netflow/README.md) | [Investigations node](./nodes/investigations/README.md) | [Enrichment node](./nodes/enrichment/README.md) | [Introspection node](./nodes/introspection/README.md) | [Intel node](./nodes/intel/README.md) | [ClickHouse datalake](./clickhouse/README.md) | [Detections](./detections/README.md) | [.agents](./.agents/README.md) | [Upstream docs](https://tenzir.com/docs/)
+> **Navigation**: [← Security](../README.md) | [Core node](./nodes/core/README.md) | [Tetragon node](./nodes/tetragon/README.md) | [Netflow node](./nodes/netflow/README.md) | [Investigations node](./nodes/investigations/README.md) | [Enrichment node](./nodes/enrichment/README.md) | [Introspection node](./nodes/introspection/README.md) | [Intel node](./nodes/intel/README.md) | [ClickHouse datalake](./clickhouse/README.md) | [Detections](./detections/README.md) | [v7 config](./config/README.md) | [v7 deployments](./deployments/README.md) | [.agents](./.agents/README.md) | [Upstream docs](https://tenzir.com/docs/)
 
 Seven standalone Tenzir nodes in namespace `tenzir`; Tenzir has no
 distributed mode, so each node is a process with its own pipelines and
@@ -43,6 +43,22 @@ All seven nodes register into one hosted Tenzir Platform workspace
 (app.tenzir.com) over a single outbound WebSocket. Pipelines run entirely
 on the nodes; the events flowing through them never route through the
 platform.
+
+## The v6→v7 transition
+
+The subtree is mid-migration from v6 (the seven nodes above) to v7:
+
+- [`config/`](./config/README.md) — the **v7 source of truth** for pipeline
+  content (pipelines, contexts, packages), synced to the platform by the
+  `tenzir-config-sync` CI job. The v6 half (`nodes/`, `packages/`,
+  `detections/`) is **frozen** until the GA flip: every change lands in
+  `config/`.
+- [`deployments/`](./deployments/README.md) — the live v7 platform workloads
+  (`tenzir-v7-core`, running against `platform.tenzir.com`).
+
+Host split during the window: v6 nodes register on `app.tenzir.com`, v7
+(`config/` + `deployments/`) targets `platform.tenzir.com` — the two hosts
+are not interchangeable.
 
 ## Architecture
 
