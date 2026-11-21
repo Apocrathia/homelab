@@ -8,7 +8,14 @@ metadata:
     app.kubernetes.io/name: openzim
     app.kubernetes.io/component: mcp-server
 spec:
-  transportType: stdio
+  # openzim-mcp serves native streamable-http (OPENZIM_MCP_TRANSPORT=http),
+  # so it runs as ONE long-running process. Under transportType: stdio the
+  # kmcp adapter spawns a fresh backend per session and never reaps all of
+  # them.
+  transportType: http
+  httpTransport:
+    path: /mcp
+    targetPort: 8080
   deployment:
     # renovate: datasource=docker registryUrl=https://public.ecr.aws depName=docker/library/python
     image: public.ecr.aws/docker/library/python:3.13-slim@sha256:70729b46c69b4f1e97c4822c1af3df53a1476cf5ddc6c087c0c10bc3a5678c2f
@@ -16,11 +23,21 @@ spec:
     cmd: /bin/sh
     args:
       - -c
-      - export HOME=/tmp && pip install --quiet openzim-mcp==3.4.1 && exec python -m openzim_mcp /data
+      - |
+        export HOME=/tmp
+        pip install --quiet openzim-mcp==3.4.1
+        export OPENZIM_MCP_AUTH_TOKEN="$(cat /var/run/secrets/openzim-mcp/auth-token)"
+        exec python -m openzim_mcp /data
     env:
       HOME: /tmp
       OPENZIM_MCP_TOOL_MODE: advanced
       OPENZIM_MCP_INSTANCES_PATH: /tmp
+      # Binding 0.0.0.0 requires OPENZIM_MCP_AUTH_TOKEN (config security
+      # gate); with no OPENZIM_MCP_ALLOWED_HOSTS the server disables
+      # DNS-rebinding Host validation and the token is the access gate.
+      OPENZIM_MCP_TRANSPORT: "http"
+      OPENZIM_MCP_HOST: "0.0.0.0"
+      OPENZIM_MCP_PORT: "8080"
     resources:
       limits:
         cpu: "500m"
@@ -44,9 +61,15 @@ spec:
         readOnly: true
       - name: tmp
         mountPath: /tmp
+      - name: openzim-mcp-secrets
+        mountPath: /var/run/secrets/openzim-mcp
+        readOnly: true
     volumes:
       - name: zim
         persistentVolumeClaim:
           claimName: openzim-zim
       - name: tmp
         emptyDir: {}
+      - name: openzim-mcp-secrets
+        secret:
+          secretName: openzim-mcp-secrets

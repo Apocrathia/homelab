@@ -79,6 +79,13 @@ spec:
       name: litellm-secrets
       valuesKey: prime-a2a-authorization
       targetPath: envVars.PRIME_A2A_AUTHORIZATION
+    # Full "Bearer <token>" header value for openzim-mcp HTTP auth (native
+    # streamable-http; same vault item as mcp-openzim and kagent's
+    # openzim-mcp-client-secrets).
+    - kind: Secret
+      name: openzim-mcp-secrets
+      valuesKey: authorization
+      targetPath: envVars.OPENZIM_AUTHORIZATION
     - kind: Secret
       name: litellm-secrets
       valuesKey: oidc-client-id
