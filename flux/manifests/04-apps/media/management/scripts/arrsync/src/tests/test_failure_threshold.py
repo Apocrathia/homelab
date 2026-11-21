@@ -15,7 +15,11 @@ class _AlwaysFailsRefresh(arrsync.ArrClient):
     def refresh_item(self, item_id: int) -> bool:
         return False
 
-    def rename_item(self, item_id: int) -> bool:
+    def rename_item(self, item_id: int, previews: list) -> bool:
+        return True
+
+    def _wait_for_idle(self, timeout: int = 60) -> bool:
+        # No queue behind http://fake; skip the pass-start bounded wait.
         return True
 
     def get_rename_previews(self, item_id: int) -> list:

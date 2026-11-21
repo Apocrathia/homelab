@@ -12,7 +12,9 @@ spec:
   failedJobsHistoryLimit: 3
   jobTemplate:
     spec:
-      backoffLimit: 1
+      # Nightly schedule already retries; an in-night retry re-floods the
+      # *arr command queues.
+      backoffLimit: 0
       template:
         metadata:
           annotations:
