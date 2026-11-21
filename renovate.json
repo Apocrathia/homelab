@@ -83,6 +83,15 @@
       "allowedVersions": "<=3.14"
     },
     {
+      "description": "pyrit 1.2.x (venv init container) has Requires-Python <3.15 — pin the base python image to 3.14 or lower so Renovate can't re-drift it past the dep's ceiling; lift when a pyrit release supports 3.15",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["docker/library/python"],
+      "matchFileNames": [
+        "flux/manifests/04-apps/artificial-intelligence/pyrit/helmrelease.yaml"
+      ],
+      "allowedVersions": "<=3.14"
+    },
+    {
       "description": "bbot 3.0.2 (artex venv) has Requires-Python <3.15 — pin the base python image to 3.14 or lower so Renovate can't re-drift it past the dep's ceiling; lift when bbot moves past a version supporting newer python",
       "matchDatasources": ["docker"],
       "matchPackageNames": ["docker/library/python"],

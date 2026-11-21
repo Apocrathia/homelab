@@ -30,11 +30,12 @@ spec:
     app:
       name: pyrit
       namespace: pyrit
-      # PyRIT >=0.14 / 1.x: requires_python <3.15,>=3.10 (cp314 wheels OK).
-      # Full (non-slim) image carries unixodbc + libgl1 that pyrit's pyodbc and
-      # av base deps need at import time.
+      # PyRIT 1.x requires_python <3.15,>=3.11: pip refuses to install pyrit
+      # on a 3.15 interpreter, so the image stays on 3.14 until a pyrit
+      # release supports 3.15. Full (non-slim) image carries unixodbc + libgl1
+      # that pyrit's pyodbc and av base deps need at import time.
       # renovate: datasource=docker registryUrl=https://public.ecr.aws depName=docker/library/python
-      image: public.ecr.aws/docker/library/python:3.15@sha256:df3f05ff4d74833f52146edd195c8f7913581b57796a820fb7e373457ace9bad
+      image: public.ecr.aws/docker/library/python:3.14@sha256:22caa054c0d309b1eee6f448326a8821a674a75b98653247fe706db90491fc87
       replicas: 1
 
       command: ["/opt/venv/bin/pyrit_backend"]
@@ -85,7 +86,7 @@ spec:
       initContainers:
         - name: install
           # renovate: datasource=docker registryUrl=https://public.ecr.aws depName=docker/library/python
-          image: public.ecr.aws/docker/library/python:3.15@sha256:df3f05ff4d74833f52146edd195c8f7913581b57796a820fb7e373457ace9bad
+          image: public.ecr.aws/docker/library/python:3.14@sha256:22caa054c0d309b1eee6f448326a8821a674a75b98653247fe706db90491fc87
           command: ["/bin/bash", "-c"]
           env:
             # pyrit/common/path.py does DB_DATA_PATH.mkdir(...) at module import
