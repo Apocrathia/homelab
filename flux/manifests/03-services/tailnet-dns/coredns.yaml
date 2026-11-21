@@ -85,10 +85,6 @@ metadata:
   annotations:
     tailscale.com/expose: "true"
     tailscale.com/hostname: "tailnet-dns"
-    # Userspace proxy: see proxyclass.yaml - kernel-mode forwarding of
-    # tailnet-sourced DNS flows to the Service gets answered from the
-    # LAN resolver path instead of CoreDNS.
-    tailscale.com/proxy-class: "tailnet-dns-userspace"
 spec:
   type: ClusterIP
   selector:
