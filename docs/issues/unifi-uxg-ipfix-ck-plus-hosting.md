@@ -206,5 +206,31 @@ After every Network Application upgrade:
 Non-zero = renderer learned the feature; retire the runbook, move the
 destination to the UI setting (raw IP), delete the workaround.
 
+## Update (2026-11-21): lane dark again; staleness alerting shipped
+
+The workaround died as predicted: a controller config push re-rendered
+`udapi-net-cfg.json`, the `NETFLOW` section dropped, and flows went dark
+on 2026-11-05 (`ocsf.Network_Activity` frozen at 13,574,131 rows). Every
+pipeline metric stayed green, so the silence went unnoticed for 16 days.
+
+That detection gap is closed (MR !6198):
+
+- PrometheusRule `ocsf-arrival-alerts`
+  (`flux/manifests/03-services/observability/prometheus/tenzir/alerts.yaml`):
+  `OcsfNetworkActivityStale` pages when the `ocsf.Network_Activity` row
+  count stays flat for 2h (live-calibrated; healthy arrival ticks the
+  count about once a minute), and `OcsfNetworkActivityMetricsAbsent`
+  pages when the row-count series itself disappears, so the staleness
+  arm cannot silently stop evaluating.
+- `flux/manifests/03-services/observability/prometheus/tenzir/README.md`
+  records the metric basis and verify commands; the staleness alert's
+  annotation points at the re-apply runbook above (the companion
+  metrics-absent alert pages on exporter-restore instead).
+
+Remaining work is the workaround itself: operator SSH re-apply (the
+lane is dark now), the vendor renderer fix (ticket 2026-09-21), and the
+re-test trigger after each Network upgrade.
+
 **Status: stays open**: flows run on a workaround that any config push
-kills; closing waits on the vendor renderer fix.
+kills; closing waits on the vendor renderer fix. The dark lane now
+pages (`OcsfNetworkActivityStale`, !6198) instead of going unnoticed.
