@@ -39,39 +39,35 @@ inputs = {
   dns_override_local_dns = true
   # No search paths: the tailnet search domain has no backing DNS record.
   dns_search_paths = []
-  # Split DNS for the homelab zones (tailnet split DNS plan):
-  # restricted nameserver -> the tailnet-dns resolver device
-  # (flux/manifests/03-services/tailnet-dns). CoreDNS serves the app zone
-  # (gateway.services...) from etcd via longest-suffix match and forwards
-  # LAN-only names - services names to the services VLAN resolver
-  # (10.100.1.1), the access zone to the access VLAN resolver (10.100.0.1).
-  # Device IP: `kubectl -n tailscale-system exec sts/<ts-tailnet-dns-*> -- tailscale ip -4`.
-  # The IP is stable across restarts (operator-persisted proxy state).
-  # Admin-console equivalent: DNS -> Add nameserver ->
-  # Custom -> one entry per zone (services.apocrathia.com,
-  # access.apocrathia.com, game.apocrathia.com, matrix.apocrathia.com)
-  # + device IP.
-  dns_split_dns = {
-    # Access VLAN zone: same resolver device; CoreDNS forwards the zone to
-    # that VLAN's own resolver (10.100.0.1; hosts live under
-    # <name>.access.apocrathia.com).
-    "access.apocrathia.com" = ["100.76.213.107"]
-    # Services zone: same resolver device; CoreDNS forwards LAN-only names
-    # to the services VLAN resolver (10.100.1.1) - the etcd app zone answers
-    # app names, and game.services.apocrathia.com is a static tailnet record
+  # Split DNS for the homelab zones (tailnet split DNS plan): all zones
+  # resolve via the tailnet-dns resolver device
+  # (flux/manifests/03-services/tailnet-dns). The module looks up the
+  # device's current IPv4 by name, so a recreated device re-points the
+  # zones on the next apply - no hardcoded address to go stale.
+  # CoreDNS serves the app zone (gateway.services...) from etcd via
+  # longest-suffix match and forwards LAN-only names - services names to
+  # the services VLAN resolver (10.100.1.1), the access zone to the access
+  # VLAN resolver (10.100.0.1).
+  dns_split_zones = [
+    # Access VLAN zone: CoreDNS forwards it to that VLAN's own resolver
+    # (10.100.0.1; hosts live under <name>.access.apocrathia.com).
+    "access.apocrathia.com",
+    # Services zone: CoreDNS forwards LAN-only names to the services VLAN
+    # resolver (10.100.1.1) - the etcd app zone answers app names, and
+    # game.services.apocrathia.com is a static tailnet record
     # (flux/manifests/03-services/tailnet-dns/coredns.yaml).
-    "services.apocrathia.com" = ["100.76.213.107"]
-    # Game host name: same resolver device; CoreDNS serves it as a static
-    # alias of game.services.apocrathia.com in the domain zone
+    "services.apocrathia.com",
+    # Game host name: CoreDNS serves it as a static alias of
+    # game.services.apocrathia.com in the domain zone
     # (flux/manifests/03-services/tailnet-dns/coredns.yaml).
-    "game.apocrathia.com" = ["100.76.213.107"]
-    # Synapse server_name: same resolver device; the split zone
-    # delegates the bare-zone name here so tailnet members resolve it
-    # (CoreDNS serves it as a static record in the domain zone,
-    # flux/manifests/03-services/tailnet-dns/coredns.yaml). Deliberately
-    # no public DNS record.
-    "matrix.apocrathia.com" = ["100.76.213.107"]
-  }
+    "game.apocrathia.com",
+    # Synapse server_name: the split zone delegates the bare-zone name
+    # here so tailnet members resolve it (CoreDNS serves it via the
+    # external-dns-managed etcd record, flux/manifests/03-services/
+    # tailnet-dns/coredns.yaml). Deliberately no public DNS record.
+    "matrix.apocrathia.com",
+  ]
+  dns_split_resolver_device = "tailnet-dns.taila8ef8c.ts.net"
 
   acls_externally_managed_on = true
   acls_external_link         = "https://gitlab.com/Apocrathia/homelab/-/blob/main/terraform/deployments/tailscale/tailnet/policy.hujson"
