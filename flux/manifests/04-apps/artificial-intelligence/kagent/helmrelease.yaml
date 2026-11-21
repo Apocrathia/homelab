@@ -87,13 +87,15 @@ spec:
       # Talos kube-apiserver gates from talos/patches/unified-patch.yaml.
       substrateClientCertificate:
         enabled: true
+      # 512Mi OOMKilled the 1.0.1 controller under long-task volume (task-store
+      # gRPC updates + log buffering during fleet-wide reconciles)
       resources:
         requests:
           cpu: 100m
-          memory: 128Mi
+          memory: 256Mi
         limits:
           cpu: 1
-          memory: 512Mi
+          memory: 1Gi
 
     # WorkerPool CR is hand-managed (workerpool.yaml): every namespace that
     # hosts Agents needs its own pool + Harness (references are local).
