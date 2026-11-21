@@ -6,6 +6,12 @@
   hosts: all
   gather_facts: false
   become: true
+  # Day-0 connects as a user that exists before the service account does.
+  # Play vars outrank the steady-state ansible_user: ansible pinned in
+  # group_vars/all.yml (CLI -u would lose to it); bootstrap_user defaults
+  # to root, SteamOS hosts set the stock user in host_vars/.
+  vars:
+    ansible_user: "{{ bootstrap_user | default('root') }}"
   pre_tasks:
     # Day-0 hosts may have no python3 at all (Debian netinst): facts and
     # normal modules need one, so install it via raw before gathering.

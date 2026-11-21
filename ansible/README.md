@@ -100,12 +100,12 @@ Bootstrap is a prerequisite, not optional: a host in inventory without its
    group in [`inventory/hosts.yml`](./inventory/hosts.yml) (the NUC note there
    is a live example).
 2. **Bootstrap (day-0, once)**: from a laptop, as root:
-   `ansible-playbook playbooks/bootstrap.yml --limit <newhost> -e ansible_user=root`
-   (run from `ansible/`; `-K` if root needs a password). The `-e` override is
-   required — CLI `-u` loses to `ansible_user: ansible` in
-   `group_vars/all.yml`. Creates `ianyoung` **and** the `ansible` service
-   account; deploy key, NOPASSWD sudo. After this, `common.yml` keeps both
-   converged.
+   `ansible-playbook playbooks/bootstrap.yml --limit <newhost> -K`
+   (run from `ansible/`). The play connects as `bootstrap_user` (root by
+   default; a play var, so it outranks the steady-state
+   `ansible_user: ansible` in group_vars). Creates `ianyoung` **and** the
+   `ansible` service account; deploy key, NOPASSWD sudo. After this,
+   `common.yml` keeps both converged.
 3. **Stage CI's known_hosts**: CI runs with host-key checking on. From the
    laptop: `ssh-keyscan <newhost-fqdn>`, verify the fingerprint against the
    host console if you care (TOFU is fine on the tailnet), then append the
@@ -126,13 +126,12 @@ terminfo work that targets `/usr` is skipped.
 1. **Day-0 access**: Deck: enable sshd in desktop mode (off by default).
    Frame: Developer Mode + Set User Password, then SSH as `steamos`.
 2. **Bootstrap** with the stock user (no root login on SteamOS). The
-   `-e ansible_user=` override is required: CLI `-u` loses to
-   `ansible_user: ansible` in `group_vars/all.yml`, which would try the
-   not-yet-existing service account:
-   `ansible-playbook playbooks/bootstrap.yml --limit steam-deck -e ansible_user=deck -k`
-   (`-e ansible_user=steamos` on the frame, plus `-K`: its sudo needs the
-   dev-mode password). Creates the service account + deploy key, NOPASSWD
-   sudo.
+   play pulls the day-0 user from `bootstrap_user` in host_vars (a play
+   var, so it beats the steady-state `ansible_user: ansible` in
+   group_vars):
+   `ansible-playbook playbooks/bootstrap.yml --limit steam-deck -k`
+   (frame: `-k -K`, its sudo needs the dev-mode password). Creates the
+   service account + deploy key, NOPASSWD sudo.
 3. **Stage CI's known_hosts** exactly as step 3 above.
 
 ## Secrets

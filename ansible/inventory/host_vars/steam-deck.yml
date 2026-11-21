@@ -1,3 +1,5 @@
 ---
 # Stock SteamOS user; sshd is off by default (enabled in desktop mode).
 username: deck
+# Day-0 bootstrap connects as the stock user (no root login).
+bootstrap_user: deck
