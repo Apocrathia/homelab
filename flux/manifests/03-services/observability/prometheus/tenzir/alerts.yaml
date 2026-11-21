@@ -1,0 +1,61 @@
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: ocsf-arrival-alerts
+  namespace: prometheus-system
+  labels:
+    app.kubernetes.io/name: prometheus-operator
+    app.kubernetes.io/version: v0.95.2
+spec:
+  groups:
+    - name: ocsf.arrival
+      rules:
+        - alert: OcsfNetworkActivityStale
+          # Data-arrival staleness for the unifi flow lane. Basis: the
+          # per-replica row total of ocsf.Network_Activity (altinity
+          # operator metrics-exporter, job altinity-clickhouse-operator-metrics).
+          # Healthy = the count ticks about once a minute, because the
+          # netflow pipeline inserts per its 60s event-time window
+          # (live-calibrated 119-192 changes/2h; longest healthy lull 5m).
+          # Dark = exactly flat (2026-11-05 outage: 16 days, zero rows, all
+          # pipeline metrics green). 2h is 24x the longest healthy lull;
+          # < 3 tolerates merge blips without masking a dead lane. max by
+          # (database, table): any replica ticking counts as arrival, one
+          # frozen replica does not page.
+          expr: max by (database, table) (changes(chi_clickhouse_table_parts_rows{database="ocsf", table="Network_Activity", active="1"}[2h])) < 3
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "No flow records landing in {{ $labels.database }}.{{ $labels.table }} for 2h"
+            description: >-
+              The ocsf.Network_Activity row count has not moved in 2h: the unifi flow
+              lane is dark. Known failure mode: the UniFi controller config renderer
+              drops the NETFLOW section from udapi-net-cfg.json on every config push
+              (vendor bug, ticket 2026-09-21); the netflow node itself stays healthy,
+              so pipeline-metrics alerts stay quiet. Operator remediation (~2 min):
+              SSH to the UXG and re-apply the NETFLOW section per the runbook in
+              docs/issues/unifi-uxg-ipfix-ck-plus-hosting.md, then restart udapi-server
+              (bounces SSH ~30s). Vendor fix pending; re-test with
+              grep -c NETFLOW after each Network upgrade.
+
+        - alert: OcsfNetworkActivityMetricsAbsent
+          # The staleness expression above silently stops evaluating when its
+          # substrate disappears (metrics-exporter down, ServiceMonitor
+          # broken, table renamed or dropped): max() over no series is an
+          # empty result, not zero. This arm pages on the substrate itself;
+          # 10m absorbs metrics-exporter pod restarts (observed
+          # minutes-scale series churn on exporter restarts).
+          expr: absent_over_time(chi_clickhouse_table_parts_rows{database="ocsf", table="Network_Activity", active="1"}[10m])
+          for: 0m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Row-count series for {{ $labels.database }}.{{ $labels.table }} gone for 10m"
+            description: >-
+              chi_clickhouse_table_parts_rows for ocsf.Network_Activity is absent: the
+              altinity operator metrics-exporter or its ServiceMonitor is down, or the
+              table was renamed or dropped. OcsfNetworkActivityStale cannot see data
+              arrival without this series; restore the exporter before trusting flow
+              silence.
