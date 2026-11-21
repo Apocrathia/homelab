@@ -75,6 +75,16 @@ spec:
     # Cluster-wide snapshot URI (atelet writes, actors restore). gs:// URIs are
     # the S3-backend convention. Per-template prefixes (kagent, agent-*) ride
     # on the kagent-side Harnesses.
+    # The k8s-credential-provider is default-deny: without a grant the kagent
+    # atespace cannot resolve its own secrets through the egress gateway, and
+    # every actor LLM call fails with "OpenAI API error: 403 Forbidden" (the
+    # key never reaches the request).
+    credentialProvider:
+      namespacePolicies:
+        - atespace: kagent
+          allowedNamespaces:
+            - kagent
+
     atenetRouter:
       # Frontend network authorization: agentgateway denies any mTLS client
       # whose SPIFFE ID is not listed (the chart default is an empty list,
