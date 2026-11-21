@@ -25,7 +25,9 @@ Entry point. Determines whether the file needs video transcoding, sets the `need
 flowchart TD
     Start[inputFile] --> ExtCheck{".iso / .m2ts"?}
     ExtCheck -->|yes| SkipDisk["Skip disc image"]
-    ExtCheck -->|no| SizeCheck["File size check (10MB-200GB)"]
+    ExtCheck -->|no| GrowerCheck{"Proven grower show?"}
+    GrowerCheck -->|yes| SkipGrowers["Skip proven growers (wontfix at CRF 20)"]
+    GrowerCheck -->|no| SizeCheck["File size check (10MB-200GB)"]
     SizeCheck --> CodecCheck{Video codec is HEVC?}
     CodecCheck -->|no| NeedsTranscode["Set needs_transcode = true"]
     CodecCheck -->|yes| ResCheck["Check resolution"]
@@ -44,6 +46,13 @@ Overall bitrate thresholds for HEVC skip logic (uses `checkOverallBitrate` since
 - 8K and other resolutions: always transcode
 
 `.iso` / `.m2ts` end the pipeline immediately (no encode).
+
+Four proven-grower shows (`Alone (2015)`, `How It's Made`, `The Magic School
+Bus`, `Jackass`) end the pipeline at input too: grain-heavy content grows
+101-164% under x265 CRF 20 veryslow, so the post-encode size guard rejects the
+output and Tdarr requeues it for a full re-encode — 867 CPU-hours burned that
+way before this gate. Wontfix at CRF 20; the proper fix (hold instead of
+error) is tracked in `docs/issues/tdarr-flows-residual-failures.md`.
 
 ### Flow 2: Audio normalization
 

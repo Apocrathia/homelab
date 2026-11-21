@@ -38,6 +38,29 @@
       "fpEnabled": true
     },
     {
+      "name": "Proven grower show? (path check)",
+      "sourceRepo": "Community",
+      "pluginName": "checkFileNameIncludes",
+      "version": "2.0.0",
+      "inputsDB": {
+        "fileToCheck": "originalFile",
+        "terms": "/tv/Alone (2015) {tvdb-295936},/tv/How It's Made (2001) {tvdb-79485},/tv/Jackass (2000) {tvdb-78111},/tv/The Magic School Bus (1994) {tvdb-71416}",
+        "includeFileDirectory": "true"
+      },
+      "id": "inp_growers",
+      "position": { "x": 400, "y": 130 },
+      "fpEnabled": true
+    },
+    {
+      "name": "Skip proven growers - wontfix at CRF 20: grain-heavy shows grow 101-164% at x265 CRF 20 veryslow, size-guard requeue burned 867 CPU-h. Proper fix (hold-not-throw): docs/issues/tdarr-flows-residual-failures.md",
+      "sourceRepo": "Community",
+      "pluginName": "comment",
+      "version": "1.0.0",
+      "id": "inp_skip_growers",
+      "position": { "x": 700, "y": 130 },
+      "fpEnabled": true
+    },
+    {
       "name": "File size check (10MB - 200GB)",
       "sourceRepo": "Community",
       "pluginName": "runClassicTranscodePlugin",
@@ -190,9 +213,23 @@
     {
       "source": "inp_ext",
       "sourceHandle": "2",
-      "target": "inp002",
+      "target": "inp_growers",
       "targetHandle": null,
       "id": "e_ext_continue"
+    },
+    {
+      "source": "inp_growers",
+      "sourceHandle": "1",
+      "target": "inp_skip_growers",
+      "targetHandle": null,
+      "id": "e_growers_match"
+    },
+    {
+      "source": "inp_growers",
+      "sourceHandle": "2",
+      "target": "inp002",
+      "targetHandle": null,
+      "id": "e_growers_continue"
     },
     {
       "source": "inp002",
