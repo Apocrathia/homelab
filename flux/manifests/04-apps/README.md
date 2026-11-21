@@ -54,7 +54,7 @@ ChangeDetection.io, CryptPad, Excalidraw, Kiwix, n8n, rclone, SearXNG, and Wakap
 
 ### [Security](security/README.md)
 
-MISP and OpenCTI threat-intel platforms, OpenCanary honeypot, OpenTAXII TAXII 2.1 feeds, Prism OSINT scanning.
+MISP and OpenCTI threat-intel platforms, OpenCanary honeypot, OpenTAXII TAXII 2.1 feeds, Prism OSINT scanning, ARTEX/PentAGI/Strix autonomous pentesting, and Tenzir detection pipelines.
 
 ### [Social](social/README.md)
 

@@ -13,7 +13,7 @@ not interpret mode, guardrails live in the prompt text.
 
 - Transport: direct kagent A2A via `a2a-sdk`.
 - Endpoint:
-  `http://kagent-controller.kagent.svc.cluster.local:8083/api/a2a/kagent/homelab-agent/`
+  `http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/homelab-agent/`
 
 ## Layout
 
@@ -43,7 +43,7 @@ uv run ruff format .
 uv run ruff check .
 MAX_TURNS=2 PROMPT_PATH=../prompts/task.md CONTINUATION_PATH=../prompts/continuation.md \
   ALLOW_LOCALHOST_A2A=1 \
-  A2A_URL=http://127.0.0.1:8083/api/a2a/kagent/homelab-agent/ \
+  A2A_URL=http://127.0.0.1:8083/agents/kagent/homelab-agent/ \
   uv run python invoke.py
 ```
 

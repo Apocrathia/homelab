@@ -9,7 +9,7 @@ Multi-turn kagent A2A using `a2a-sdk` streaming: reads `prompts/task.md` for tur
 ### Current (implemented)
 
 - Transport: direct kagent A2A via `a2a-sdk`.
-- Endpoint shape: `http://kagent-controller.kagent.svc.cluster.local:8083/api/a2a/kagent/<agent>/`.
+- Endpoint shape: `http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/<agent>/`.
 - Works with current CronJob and script flow (`message/send` over multiple turns with `contextId` reuse).
 
 ### Desired (future migration)
@@ -57,7 +57,7 @@ uv run ruff format .
 uv run ruff check .
 MAX_TURNS=2 PROMPT_PATH=../prompts/task.md CONTINUATION_PATH=../prompts/continuation.md \
   ALLOW_LOCALHOST_A2A=1 \
-  A2A_URL=http://127.0.0.1:8083/api/a2a/kagent/homelab-agent/ \
+  A2A_URL=http://127.0.0.1:8083/agents/kagent/homelab-agent/ \
   uv run python invoke.py
 ```
 

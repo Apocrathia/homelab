@@ -87,7 +87,7 @@ Two 1Password items (fields named here; values added by the operator):
 
 ## Access
 
-- **kagent A2A endpoint**: `http://kagent-controller.kagent.svc.cluster.local:8083/api/a2a/kagent/investigator-agent`
+- **kagent A2A endpoint**: `http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/investigator-agent`
 - **LiteLLM A2A entry**: `investigator-agent` in `litellm.yml` `agents:`
 - **Hermes peer entry**: `a2a_agents.investigator-agent` in hermes `config.yaml`
 

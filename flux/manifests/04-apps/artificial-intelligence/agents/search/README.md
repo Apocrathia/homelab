@@ -55,7 +55,7 @@ Create a 1Password item:
 
 ### Access
 
-- **kagent A2A Endpoint**: `http://kagent-controller.kagent.svc.cluster.local:8083/api/a2a/kagent/search-agent`
+- **kagent A2A Endpoint**: `http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/search-agent`
 - **kagent UI**: `https://kagent.gateway.services.apocrathia.com`
 
 ## Agent-to-Agent Integration
@@ -111,7 +111,7 @@ delegate. knowledge-agent holds this binding today.
 kubectl get agent,modelconfig --namespace kagent
 
 # Test A2A endpoint
-curl -s http://kagent-controller.kagent.svc.cluster.local:8083/api/a2a/kagent/search-agent/.well-known/agent-card.json
+curl -s http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/search-agent/.well-known/agent-card.json
 ```
 
 ## References
