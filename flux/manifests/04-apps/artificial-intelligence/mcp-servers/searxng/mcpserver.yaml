@@ -8,18 +8,25 @@ metadata:
     app.kubernetes.io/name: searxng
     app.kubernetes.io/component: mcp-server
 spec:
-  # agentgateway wraps the image entrypoint over stdio and serves HTTP /mcp + /sse.
-  transportType: stdio
-  stdioTransport: {}
+  # mcp-searxng serves native streamable-http when MCP_HTTP_PORT is set, so
+  # it runs as ONE long-running process. Under transportType: stdio the kmcp
+  # adapter spawns a fresh backend per session and never reaps all of them.
+  transportType: http
+  httpTransport:
+    path: /mcp
+    targetPort: 8080
   deployment:
     # renovate: datasource=docker registryUrl=https://docker.io depName=isokoliuk/mcp-searxng
     image: docker.io/isokoliuk/mcp-searxng:2.11@sha256:5247ef2c87a2e33f5e5a73a9d05001a6415488060f667c32b732159bca55b45d
     port: 8080
-    # Image ENTRYPOINT is replaced by agentgateway; restate the MCP process here.
     cmd: node
     args:
       - dist/cli.js
     env:
+      # Presence of MCP_HTTP_PORT selects HTTP mode (absent = stdio); the
+      # default bind host is 127.0.0.1, so 0.0.0.0 is required in-pod.
+      MCP_HTTP_HOST: "0.0.0.0"
+      MCP_HTTP_PORT: "8080"
       SEARXNG_URL: "http://searxng.searxng.svc.cluster.local:8080"
     resources:
       limits:

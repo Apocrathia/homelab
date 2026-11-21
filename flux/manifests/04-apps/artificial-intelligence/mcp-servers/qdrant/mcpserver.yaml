@@ -10,8 +10,14 @@ metadata:
     app.kubernetes.io/part-of: artificial-intelligence
     app.kubernetes.io/managed-by: flux
 spec:
-  transportType: stdio
-  stdioTransport: {}
+  # mcp-server-qdrant serves native streamable-http (--transport
+  # streamable-http), so it runs as ONE long-running process. Under
+  # transportType: stdio the kmcp adapter spawns a fresh backend per session
+  # and never reaps all of them.
+  transportType: http
+  httpTransport:
+    path: /mcp
+    targetPort: 8080
   deployment:
     # Must stay <3.14: mcp-server-qdrant pins pydantic<2.12, whose pydantic-core
     # ships no cp314 wheels: 3.14 forces a source build that dies on a missing
@@ -27,12 +33,17 @@ spec:
         pip install --quiet uv
         export PATH="/tmp/.local/bin:$PATH"
         export QDRANT_API_KEY="$(cat /var/run/secrets/qdrant/api-key)"
-        exec uvx mcp-server-qdrant==0.8.1 --transport stdio
+        exec uvx mcp-server-qdrant==0.8.1 --transport streamable-http
     env:
       QDRANT_URL: http://qdrant.qdrant.svc.cluster.local:6333
       COLLECTION_NAME: knowledge
       EMBEDDING_PROVIDER: fastembed
       EMBEDDING_MODEL: sentence-transformers/all-MiniLM-L6-v2
+      # fastmcp 2.7 (pinned via mcp-server-qdrant) reads the listener
+      # host/port from the FASTMCP_SERVER_ prefix; defaults are
+      # 127.0.0.1:8000.
+      FASTMCP_SERVER_HOST: "0.0.0.0"
+      FASTMCP_SERVER_PORT: "8080"
       HOME: /tmp
     volumes:
       - name: qdrant-secrets
