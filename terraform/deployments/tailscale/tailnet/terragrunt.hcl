@@ -11,9 +11,6 @@
 # Item: tailscale-terraform-secrets (API Credential: username = OAuth client
 # ID, credential = client secret). Do NOT commit vault UUIDs.
 #
-# Global DNS resolver: ControlD legacy resolvers (premium profile, source-IP
-# authorized via DDNS), hardcoded in modules/tailscale-tailnet/main.tf.
-#
 # Keep policy.hujson byte-identical to intent: tailscale_acl overwrites the
 # WHOLE policy file.
 
@@ -35,8 +32,10 @@ inputs = {
 
   acl_policy = file("${get_terragrunt_dir()}/policy.hujson")
 
+  # No global resolvers: devices keep their own OS resolver for non-homelab
+  # names; MagicDNS + the split zones below still ride the tailnet resolver.
   dns_magic_dns          = true
-  dns_override_local_dns = true
+  dns_override_local_dns = false
   # No search paths: the tailnet search domain has no backing DNS record.
   dns_search_paths = []
   # Split DNS for the homelab zones (tailnet split DNS plan): all zones
