@@ -37,10 +37,10 @@ Reference docs for this stack, vendored from
 [github.com/tenzir/skills](https://github.com/tenzir/skills) @
 `568c838d6d32bfc734e0dd09967768f7eb54be9f` (2026-11-20), Apache-2.0:
 
-| Skill                                                  | Covers                                                           |
-| ------------------------------------------------------ | ---------------------------------------------------------------- |
-| [`tenzir`](./.agents/skills/tenzir/SKILL.md)           | Tenzir docs: TQL, operators, functions, integrations, deployment |
-| [`tenzir-ocsf`](./.agents/skills/tenzir-ocsf/SKILL.md) | OCSF schema: classes, objects, attributes, profiles              |
+| Skill                                                  | Covers                                                                         |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| [`tenzir`](./.agents/skills/tenzir/SKILL.md)           | Tenzir docs: TQL, operators, functions, deployment; integrations on tenzir.com |
+| [`tenzir-ocsf`](./.agents/skills/tenzir-ocsf/SKILL.md) | OCSF schema: classes, objects, attributes, profiles                            |
 
 Both are generated upstream (synced from tenzir.com docs): never
 hand-edit; refresh by re-copying from the pinned-or-newer upstream commit
