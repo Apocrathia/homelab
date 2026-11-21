@@ -82,7 +82,7 @@ spec:
               # dalfox is Rust since v3.x (no Go package at the module root);
               # install from the release binary like upstream Dockerfile does
               # renovate: datasource=github-releases depName=hahwul/dalfox
-              DALFOX_VERSION=v3.2.4
+              DALFOX_VERSION=v3.3.0
               STAMP="artex=$ARTEX_VERSION dalfox=$DALFOX_VERSION"
               [ "$(cat /rt/.stamps/artex 2>/dev/null || true)" = "$STAMP" ] && exit 0
               echo "[fetch-artex] installing $STAMP"
