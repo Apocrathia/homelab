@@ -14,6 +14,7 @@ resources:
   - workerpool.yaml
   - builtin-agents
   - hello-substrate.yaml
+  - networkpolicy.yaml
   - crossplane.yaml
 
 generatorOptions:

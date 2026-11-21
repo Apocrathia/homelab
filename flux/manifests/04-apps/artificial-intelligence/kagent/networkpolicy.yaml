@@ -1,0 +1,49 @@
+---
+# Out-of-chart ingress fence for the kagent-tools API (svc kagent-tools
+# :8084) and its metrics port (svc kagent-tools-metrics :8085). The
+# kagent-tools ServiceAccount carries the cluster's only full-wildcard
+# ClusterRole (kagent-tools-cluster-admin-role, chart 1.0.1 default, kept
+# deliberately so agents keep broad powers), which makes the tools API a
+# live escalation surface any pod in the cluster could otherwise reach.
+# Verified callers of :8084 are exactly two workloads in this namespace:
+# the controller deployment (app.kubernetes.io/component: controller) and
+# the worker-pool harness pods (ate.dev/worker-pool: kagent-default);
+# NetworkPolicy podSelector peers match same-namespace pods, which is why
+# the :8084 rule carries no namespaceSelector. Any new in-namespace caller
+# needs a new peer here. Prometheus lives in prometheus-system and no ServiceMonitor
+# exists in kagent, so :8085 is pre-allowed for that namespace only.
+# Egress is untouched.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kagent-tools-ingress
+  namespace: kagent
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: kagent-tools
+      app.kubernetes.io/instance: kagent
+  policyTypes:
+    - Ingress
+  ingress:
+    # tools API
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: kagent
+              app.kubernetes.io/instance: kagent
+              app.kubernetes.io/component: controller
+        - podSelector:
+            matchLabels:
+              ate.dev/worker-pool: kagent-default
+      ports:
+        - protocol: TCP
+          port: 8084
+    # metrics
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: prometheus-system
+      ports:
+        - protocol: TCP
+          port: 8085

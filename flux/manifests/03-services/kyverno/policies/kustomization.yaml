@@ -10,6 +10,7 @@ resources:
   - reload-crossview-on-configmap-change.yaml
   - clone-docker-io-imagepullsecret.yaml
   - add-docker-io-imagepullsecret-to-pods.yaml
+  - kagent-tools-escalation-guard.yaml
   # - cleanup-replicasets.yaml
   # - cleanup-pods.yaml
   # - cleanup-jobs.yaml
