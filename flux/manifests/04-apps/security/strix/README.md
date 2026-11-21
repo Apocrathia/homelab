@@ -117,9 +117,10 @@ kubectl get pods -n strix
 kubectl logs -n strix deploy/strix -c fetch-strix
 kubectl logs -n strix deploy/strix -c strix -f
 
-# Sandbox daemon reachability from the app pod (mTLS round trip)
+# Sandbox daemon reachability from the app pod (mTLS round trip); the
+# venv python, not the base image's (no docker module there)
 kubectl exec -n strix deploy/strix -c strix -- \
-  python -c "import docker; c = docker.from_env(); print(c.version())"
+  /rt/venv/bin/python -c "import docker; c = docker.from_env(); print(c.version())"
 
 # Viewer session URL
 kubectl logs -n strix deploy/strix -c strix | grep 'http://'
