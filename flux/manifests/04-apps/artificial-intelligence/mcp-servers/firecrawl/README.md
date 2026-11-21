@@ -6,10 +6,23 @@ Web scraping and content extraction via self-hosted Firecrawl backend.
 
 ## Configuration
 
-- **Backend**: Self-hosted Firecrawl at `http://firecrawl-api.firecrawl.svc.cluster.local:3002`
+- **Backend**: Self-hosted Firecrawl at `http://firecrawl.firecrawl.svc.cluster.local:3002`
 - **Access**: Internal only via LiteLLM proxy
-- **Transport**: `transportType: stdio`, agentgateway exposes streamable HTTP on `/mcp` (port 8080)
 - **Endpoint**: `http://firecrawl.mcp-firecrawl.svc.cluster.local:8080/mcp`
+
+### Transport
+
+`transportType: http` with the app's native streamable-http listener on `/mcp` (port 8080). The app runs as the container's main process, so the per-session process respawn that applies to `stdio` targets does not apply here.
+
+### Environment Variables
+
+| Variable                      | Value                                               | Description                                                            |
+| ----------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------- |
+| `FIRECRAWL_API_URL`           | `http://firecrawl.firecrawl.svc.cluster.local:3002` | Self-hosted Firecrawl backend                                          |
+| `HTTP_STREAMABLE_SERVER`      | `true`                                              | Selects the app's streamable-http transport (absent = stdio)           |
+| `HOST`                        | `0.0.0.0`                                           | Listener bind host (default `localhost`)                               |
+| `PORT`                        | `8080`                                              | Listener port (default `3000`)                                         |
+| `FIRECRAWL_MCP_ALLOWED_HOSTS` | `firecrawl.mcp-firecrawl.svc.cluster.local`         | Host-header allowlist for in-cluster clients (loopback always allowed) |
 
 ## Tools Available
 

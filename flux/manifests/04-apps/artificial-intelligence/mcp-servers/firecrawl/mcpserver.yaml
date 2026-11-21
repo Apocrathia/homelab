@@ -8,10 +8,14 @@ metadata:
     app.kubernetes.io/name: firecrawl
     app.kubernetes.io/component: mcp-server
 spec:
-  # stdio: kmcp injects an agentgateway init container; the adapter spawns
-  # cmd/args as a stdio subprocess and serves streamable HTTP on
-  # deployment.port at /mcp (and /sse).
-  transportType: stdio
+  # firecrawl-mcp serves native streamable-http when HTTP_STREAMABLE_SERVER
+  # is set, so it runs as ONE long-running process. Under transportType: stdio
+  # the kmcp adapter spawns a fresh backend per session and never reaps all
+  # of them.
+  transportType: http
+  httpTransport:
+    path: /mcp
+    targetPort: 8080
   deployment:
     # renovate: datasource=docker registryUrl=https://public.ecr.aws depName=docker/library/node
     image: public.ecr.aws/docker/library/node:24-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54
@@ -21,10 +25,20 @@ spec:
       - "-y"
       - firecrawl-mcp
     env:
-      # npx cache needs a writable HOME; env reaches both the container and
-      # the stdio subprocess via the adapter config.
+      # npx cache needs a writable HOME.
       HOME: /tmp
       FIRECRAWL_API_URL: http://firecrawl.firecrawl.svc.cluster.local:3002
+      # HTTP_STREAMABLE_SERVER selects the app's httpStream transport
+      # (absent = stdio); the listener defaults to localhost:3000 and the
+      # endpoint to /mcp, so only the bind and port need setting.
+      HTTP_STREAMABLE_SERVER: "true"
+      HOST: 0.0.0.0
+      PORT: "8080"
+      # Non-hosted builds a Host-header allowlist (loopback + this list)
+      # and 403s everything else; kagent and litellm both reach the Service
+      # by its DNS name. The Cilium mcp-server-isolation policy remains the
+      # access control.
+      FIRECRAWL_MCP_ALLOWED_HOSTS: firecrawl.mcp-firecrawl.svc.cluster.local
     resources:
       limits:
         cpu: "500m"
