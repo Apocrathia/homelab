@@ -10,19 +10,24 @@ metadata:
     app.kubernetes.io/part-of: artificial-intelligence
     app.kubernetes.io/managed-by: flux
 spec:
-  transportType: stdio
-  stdioTransport: {}
+  # ProxmoxMCP-Plus serves native streamable-http, so it runs as ONE
+  # long-running process. Under transportType: stdio the kmcp adapter spawns
+  # the command per session; each spawn re-ran a pip install from GitHub
+  # (a repo clone per session, ~10s setup, git zombies) and leaked ~90Mi
+  # backends until the container OOM-killed (73 restarts / 2d11h). The
+  # prebuilt image also removes pip-at-pod-start entirely.
+  transportType: http
+  httpTransport:
+    path: /mcp
+    targetPort: 8080
   deployment:
-    # renovate: datasource=docker registryUrl=https://public.ecr.aws depName=docker/library/python
-    image: public.ecr.aws/docker/library/python:3.15@sha256:df3f05ff4d74833f52146edd195c8f7913581b57796a820fb7e373457ace9bad
+    # renovate: datasource=docker registryUrl=https://ghcr.io depName=rekklesna/proxmoxmcp-plus
+    image: ghcr.io/rekklesna/proxmoxmcp-plus:v0.5.10@sha256:5572dd951b31bcb9b7d6445c4b988943c63b95cc941e59d5c4e12177974f946b
     port: 8080
     cmd: /bin/sh
     args:
       - -c
       - |
-        export HOME=/tmp &&
-        pip install --quiet "git+https://github.com/RekklesNA/ProxmoxMCP-Plus.git@v0.5.10" &&
-        export PATH="$HOME/.local/bin:$PATH" &&
         cat > /tmp/config.json << EOF
         {
           "proxmox": {
@@ -49,6 +54,10 @@ spec:
         export PROXMOX_MCP_CONFIG=/tmp/config.json &&
         exec python -m proxmox_mcp.server
     env:
+      MCP_DNS_REBINDING_PROTECTION: "false"
+      MCP_HOST: 0.0.0.0
+      MCP_PORT: "8080"
+      MCP_TRANSPORT: STREAMABLE_HTTP
       PROXMOX_DEV_MODE: "true"
       PROXMOX_JOBS_SQLITE_PATH: /tmp/proxmox-jobs.sqlite3
       PROXMOX_PORT: "8006"
