@@ -13,7 +13,7 @@ search, scraper, and knowledge-base tooling wired in.
   (`vxcontrol/pentagi`, digest-pinned) — no in-pod assembly needed
 - Agent sandboxes run on the out-of-cluster Docker daemon on the sandbox
   VM (terraform `terraform/deployments/proxmox/docker-sandbox`, mTLS on
-  `docker.services.apocrathia.com:2376`; ansible hardening planned); the
+  `10.100.1.30:2376`; ansible hardening planned); the
   app Fatals without a reachable daemon, and sandboxes never touch the
   cluster nodes
 - CloudNativePG PostgreSQL 17 (`postgres.yaml`, standalone cluster because
@@ -121,7 +121,7 @@ kubectl exec -n pentagi deploy/pentagi -- \
   wget -qO- --ca-certificate=/docker-certs/ca.pem \
   --client-certificate=/docker-certs/cert.pem \
   --private-key=/docker-certs/key.pem \
-  https://docker.services.apocrathia.com:2376/v1.55/_ping
+  https://10.100.1.30:2376/v1.55/_ping
 
 # First flow pulls the kali image on the VM (minutes on first run)
 

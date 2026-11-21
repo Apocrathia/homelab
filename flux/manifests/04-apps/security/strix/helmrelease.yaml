@@ -29,8 +29,8 @@ spec:
       # the main container is a plain python base and the init container
       # installs the CLI into a Longhorn-backed venv (artex
       # runtime-assembly pattern). The API is served by the out-of-cluster
-      # Docker sandbox VM (mTLS on docker.services.apocrathia.com:2376),
-      # replacing the in-cluster dind and rootless-podman daemons this
+      # Docker sandbox VM (mTLS on its static IP 10.100.1.30:2376; no DNS
+      # name), replacing the in-cluster dind and rootless-podman daemons this
       # shipped first. Scans are launched by exec'ing into the pod; the
       # wrapper below serves the built-in web viewer of the latest run.
       # renovate: datasource=docker registryUrl=https://public.ecr.aws depName=docker/library/python
@@ -47,7 +47,7 @@ spec:
           # DOCKER_TLS_VERIFY/DOCKER_CERT_PATH natively and requires
           # ca.pem/cert.pem/key.pem inside DOCKER_CERT_PATH.
           - name: DOCKER_HOST
-            value: tcp://docker.services.apocrathia.com:2376
+            value: tcp://10.100.1.30:2376
           - name: DOCKER_TLS_VERIFY
             value: "1"
           - name: DOCKER_CERT_PATH

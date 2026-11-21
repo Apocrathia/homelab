@@ -17,7 +17,7 @@ proofs-of-concept, and write reports to disk.
   (`ghcr.io/usestrix/strix-sandbox`, upstream's official image) spawned
   through the Docker API of the out-of-cluster sandbox VM
   (terraform `terraform/deployments/proxmox/docker-sandbox`, mTLS on
-  `docker.services.apocrathia.com:2376`, ansible hardening planned), so
+  its static IP `10.100.1.30:2376`, ansible hardening planned), so
   sandboxes never touch the cluster nodes — the in-cluster rootless podman
   daemon this deployment first shipped could not give sandbox containers
   real networking (pasta needs `/dev/net/tun`, unavailable to unprivileged
@@ -74,7 +74,7 @@ The pod stays pending until the item exists. An interactive
 ## The sandbox VM daemon
 
 Scans spawn through the Docker API of the out-of-cluster sandbox VM
-(`docker.services.apocrathia.com:2376`, mTLS; built by terraform in
+(static IP `10.100.1.30:2376`, mTLS; built by terraform in
 `terraform/deployments/proxmox/docker-sandbox`, ansible hardening
 planned). The strix client (`connect_docker()` → docker-py's `from_env`)
 reads `DOCKER_HOST`, `DOCKER_TLS_VERIFY`, and `DOCKER_CERT_PATH` from the

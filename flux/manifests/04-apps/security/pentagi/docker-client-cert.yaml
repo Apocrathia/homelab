@@ -1,6 +1,7 @@
 ---
 # Client certificate for the out-of-cluster Docker sandbox VM
-# (docker.services.apocrathia.com:2376, mTLS). The OnePassword item is
+# (10.100.1.30:2376, mTLS; no DNS name - the operator dropped the public-zone
+# record as a leak). The OnePassword item is
 # created after the VM apply - PRE-MERGE DEPENDENCY - and its field names
 # ARE the file names the Docker clients expect inside DOCKER_CERT_PATH:
 # ca.pem, cert.pem, key.pem. Never inline the values; this CR materializes

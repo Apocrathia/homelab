@@ -89,7 +89,7 @@ spec:
           # the VM (named-volume workspaces, the documented remote-socket
           # path), so agent sandboxes never touch the cluster nodes.
           - name: DOCKER_HOST
-            value: tcp://docker.services.apocrathia.com:2376
+            value: tcp://10.100.1.30:2376
           - name: DOCKER_TLS_VERIFY
             value: "1"
           - name: DOCKER_CERT_PATH
