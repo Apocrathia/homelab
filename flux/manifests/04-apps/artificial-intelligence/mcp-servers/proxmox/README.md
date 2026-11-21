@@ -9,7 +9,7 @@ Proxmox virtualization management over the Model Context Protocol.
 This deployment includes:
 
 - Proxmox MCP Plus server for virtualization management
-- kmcp MCPServer (`proxmox`) with agentgateway HTTP adapter
+- kmcp MCPServer (`proxmox`) with the app's native streamable-http listener
 - Internal access only via LiteLLM proxy
 - Connection to Proxmox VE cluster
 
@@ -19,7 +19,7 @@ This deployment includes:
 
 ### Transport
 
-`transportType: stdio`, agentgateway wraps the MCP process and exposes streamable HTTP on `/mcp` (port 8080).
+`transportType: http` with the app's native streamable-http listener on `/mcp` (port 8080). The prebuilt `ghcr.io/rekklesna/proxmoxmcp-plus` image replaces the former `pip install` from GitHub at pod start; the app runs as the container's main process with no per-session respawn.
 
 ### Environment Variables
 

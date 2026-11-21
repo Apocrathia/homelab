@@ -9,7 +9,7 @@ UniFi network management over the Model Context Protocol.
 This deployment includes:
 
 - UniFi Network MCP server for network management operations
-- kmcp MCPServer (`unifi`) with agentgateway HTTP adapter
+- kmcp MCPServer (`unifi`) with the app's native streamable-http listener
 - Internal access only via LiteLLM proxy
 - Connection to internal UniFi Controller instance
 
@@ -19,22 +19,22 @@ This deployment includes:
 
 ### Transport
 
-`transportType: stdio`, agentgateway wraps the MCP process and exposes streamable HTTP on `/mcp` (port 8080). The container must have `stdin: true`.
-
-The UniFi image can start an in-container HTTP listener by default in some environments. This deployment sets **`UNIFI_MCP_HTTP_ENABLED=false`** so the process stays on stdio.
+`transportType: http` with the app's native streamable-http listener on `/mcp` (port 8080). The app runs as the container's main process and the Service routes to its listener directly, so no per-session process respawn applies (the per-session stdio spawns were what OOM-killed the pod every few hours).
 
 ### Environment Variables
 
-| Variable                       | Source                    | Description                                                                                     |
-| ------------------------------ | ------------------------- | ----------------------------------------------------------------------------------------------- |
-| `UNIFI_HOST`                   | Secret (`host` key)       | Hostname or IP only (no `https://`)                                                             |
-| `UNIFI_USERNAME`               | Secret                    | UniFi administrator username                                                                    |
-| `UNIFI_PASSWORD`               | Secret                    | UniFi administrator password                                                                    |
-| `UNIFI_PORT`                   | Config (default: 443)     | HTTPS port of UniFi Controller                                                                  |
-| `UNIFI_SITE`                   | Config (default: default) | Site name to manage                                                                             |
-| `UNIFI_VERIFY_SSL`             | Config (default: false)   | Verify SSL certificates                                                                         |
-| `UNIFI_MCP_HTTP_ENABLED`       | Config (`false` here)     | Disables in-container HTTP so MCP runs over stdio with agentgateway                             |
-| `UNIFI_TOOL_REGISTRATION_MODE` | Optional (default `lazy`) | `lazy` (meta-tools only at list time), `eager` (register many tools at startup), or `meta_only` |
+| Variable                                    | Source                    | Description                                                                                     |
+| ------------------------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------- |
+| `UNIFI_HOST`                                | Secret (`host` key)       | Hostname or IP only (no `https://`)                                                             |
+| `UNIFI_USERNAME`                            | Secret                    | UniFi administrator username                                                                    |
+| `UNIFI_PASSWORD`                            | Secret                    | UniFi administrator password                                                                    |
+| `UNIFI_PORT`                                | Config (default: 443)     | HTTPS port of UniFi Controller                                                                  |
+| `UNIFI_SITE`                                | Config (default: default) | Site name to manage                                                                             |
+| `UNIFI_VERIFY_SSL`                          | Config (default: false)   | Verify SSL certificates                                                                         |
+| `UNIFI_MCP_HTTP_ENABLED`                    | Config (`true` here)      | Serves MCP over native streamable-http instead of stdio                                         |
+| `UNIFI_MCP_HOST`/`UNIFI_MCP_PORT`           | Config                    | Listener bind address and port (`0.0.0.0:8080` here)                                            |
+| `UNIFI_MCP_ENABLE_DNS_REBINDING_PROTECTION` | Config (`false`)          | Off; in-cluster DNS Hosts, Cilium policy is the access control                                  |
+| `UNIFI_TOOL_REGISTRATION_MODE`              | Optional (default `lazy`) | `lazy` (meta-tools only at list time), `eager` (register many tools at startup), or `meta_only` |
 
 ### Secrets
 

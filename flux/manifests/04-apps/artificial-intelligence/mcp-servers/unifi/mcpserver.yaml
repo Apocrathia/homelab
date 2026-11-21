@@ -10,8 +10,14 @@ metadata:
     app.kubernetes.io/part-of: artificial-intelligence
     app.kubernetes.io/managed-by: flux
 spec:
-  transportType: stdio
-  stdioTransport: {}
+  # unifi-network-mcp serves native streamable-http, so it runs as ONE
+  # long-running process. Under transportType: stdio the kmcp adapter spawns
+  # a fresh ~130Mi backend per session and never reaps all of them, which
+  # OOM-killed the container every few hours (39 restarts / 6d2h).
+  transportType: http
+  httpTransport:
+    path: /mcp
+    targetPort: 8080
   deployment:
     # renovate: datasource=docker registryUrl=https://ghcr.io depName=sirkirby/unifi-network-mcp
     image: ghcr.io/sirkirby/unifi-network-mcp:0.44.0@sha256:de690e741b5713f45c811defd443964bdb6f02ba3c44e6777dbc5fe093e28a92
@@ -25,7 +31,13 @@ spec:
         export UNIFI_PASSWORD="$(cat /var/run/secrets/mcp/password)" &&
         exec unifi-network-mcp
     env:
-      UNIFI_MCP_HTTP_ENABLED: "false"
+      # DNS-rebinding Host checks are off because clients reach the Service
+      # by in-cluster DNS; the Cilium mcp-server-isolation policy is the
+      # access control here (app docs bless this for Kubernetes).
+      UNIFI_MCP_ENABLE_DNS_REBINDING_PROTECTION: "false"
+      UNIFI_MCP_HTTP_ENABLED: "true"
+      UNIFI_MCP_HOST: 0.0.0.0
+      UNIFI_MCP_PORT: "8080"
       UNIFI_PORT: "443"
       UNIFI_SITE: default
       UNIFI_TOOL_REGISTRATION_MODE: eager
