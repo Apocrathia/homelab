@@ -142,6 +142,20 @@ kubectl get onepassworditem -n tailscale-system tailscale-secrets
 kubectl get secret -n tailscale-system tailscale-secrets
 ```
 
+### ControlD blocks the control plane
+
+If logs show `dial tcp 0.0.0.0:443: connect: connection refused` when calling `controlplane.tailscale.com`, DNS is returning a sinkhole address instead of Tailscale IPs. Privacy blocklists in ControlD often block `controlplane.tailscale.com` and `api.tailscale.com`.
+
+Allow those hostnames in the ControlD allowlist, then flush stale answers:
+
+```bash
+dig +short controlplane.tailscale.com @76.76.2.111   # should be 192.200.0.x, not 0.0.0.0
+kubectl rollout restart deployment/coredns -n kube-system
+kubectl delete pod -n tailscale-system -l app=operator
+```
+
+Cluster pods use CoreDNS, which may cache the old `0.0.0.0` response until the deployment restarts or the cache TTL expires.
+
 ### Client resolves gateway.services names to the wrong address
 
 A device using one of the tailnet exit nodes routes DNS through it, which
