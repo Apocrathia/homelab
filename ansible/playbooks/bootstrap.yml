@@ -9,10 +9,17 @@
   pre_tasks:
     # Day-0 hosts may have no python3 at all (Debian netinst): facts and
     # normal modules need one, so install it via raw before gathering.
+    # Non-apt hosts (SteamOS ships python3, no apt) verify the interpreter
+    # and no-op; a truly interpreter-less non-apt host fails loudly.
     - name: Install python3 + python3-apt (raw; no interpreter needed)
       ansible.builtin.raw: |
         set -e
         if python3 -c 'import apt' 2>/dev/null; then
+          echo PRESENT
+          exit 0
+        fi
+        if ! command -v apt-get >/dev/null 2>&1; then
+          python3 --version >/dev/null
           echo PRESENT
           exit 0
         fi

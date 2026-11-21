@@ -1,0 +1,12 @@
+---
+# SteamOS hosts get the same common baseline, gated to durable surfaces
+# by group_vars/steamos.yml (/usr is read-only and wiped on OS updates:
+# pacman never runs, steamos-readonly stays enabled).
+- name: Apply common baseline to SteamOS hosts
+  hosts: steamos
+  gather_facts: true
+  become: true
+  # Portables sleep or leave the LAN; unreachable must not fail CI.
+  ignore_unreachable: true
+  roles:
+    - role: common

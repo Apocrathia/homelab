@@ -4,6 +4,9 @@
 - name: "Site: common baseline"
   ansible.builtin.import_playbook: common.yml
 
+- name: "Site: SteamOS hosts"
+  ansible.builtin.import_playbook: steamos.yml
+
 - name: "Site: kopia backups"
   ansible.builtin.import_playbook: kopia.yml
 

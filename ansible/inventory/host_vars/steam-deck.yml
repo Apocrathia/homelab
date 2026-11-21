@@ -1,0 +1,3 @@
+---
+# Stock SteamOS user; sshd is off by default (enabled in desktop mode).
+username: deck

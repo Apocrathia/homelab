@@ -1,0 +1,11 @@
+---
+# SteamOS hosts: immutable root. /usr is read-only and wiped on every OS
+# update; /etc, /home, /var persist. Management stays on durable surfaces
+# only: pacman is never invoked and steamos-readonly stays enabled.
+# zsh is not installed and adding it would mean pacman, so the primary
+# user keeps a stock shell and the omz/p10k environment is skipped.
+common_manage_zsh: false
+# The Ghostty terminfo entry lands in /usr/share/terminfo, read-only (and
+# wiped) on SteamOS; skip it instead of disabling the read-only root.
+common_manage_terminfo: false
+common_user_shell: /bin/bash
