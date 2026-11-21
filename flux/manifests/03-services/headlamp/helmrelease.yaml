@@ -125,6 +125,16 @@ spec:
     volumes:
       - name: user-plugins
         emptyDir: {}
+    # Gatus uptime probe (gatus-sidecar Service annotation discovery);
+    # / is the chart's default probe path (HTTP GET on the service port).
+    service:
+      annotations:
+        gatus.home-operations.com/enabled: "true"
+        gatus.home-operations.com/endpoint: |
+          group: headlamp
+          url: http://headlamp.headlamp.svc:80/
+          conditions:
+            - "[STATUS] == 200"
     # Gateway API routing
     httpRoute:
       enabled: true

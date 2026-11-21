@@ -111,3 +111,27 @@ spec:
         secretKeyRef:
           name: qdrant-secrets
           key: api-key
+
+  # Gatus uptime probe via postRenderers, not service.annotations: the
+  # chart stamps service.annotations on BOTH qdrant and qdrant-headless,
+  # which would emit duplicate gatus endpoints (double alert series).
+  # /readyz is the chart's readiness probe path (image >= 1.7.3).
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              version: v1
+              kind: Service
+              name: qdrant
+            patch: |-
+              apiVersion: v1
+              kind: Service
+              metadata:
+                name: qdrant
+                annotations:
+                  gatus.home-operations.com/enabled: "true"
+                  gatus.home-operations.com/endpoint: |
+                    group: qdrant
+                    url: http://qdrant.qdrant.svc:6333/readyz
+                    conditions:
+                      - "[STATUS] == 200"

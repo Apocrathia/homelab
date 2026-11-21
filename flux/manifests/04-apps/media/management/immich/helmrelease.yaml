@@ -125,6 +125,17 @@ spec:
       ingress:
         main:
           enabled: false
+      # Gatus uptime probe (gatus-sidecar Service annotation discovery);
+      # /api/server/ping is the chart's built-in probe path.
+      service:
+        main:
+          annotations:
+            gatus.home-operations.com/enabled: "true"
+            gatus.home-operations.com/endpoint: |
+              group: immich
+              url: http://immich-server.immich.svc:2283/api/server/ping
+              conditions:
+                - "[STATUS] == 200"
 
     # Machine Learning component
     machine-learning:

@@ -33,6 +33,15 @@ spec:
     service:
       type: ClusterIP
       port: 80
+      # Gatus uptime probe (gatus-sidecar Service annotation discovery);
+      # /health is the chart-documented health route for the web container.
+      annotations:
+        gatus.home-operations.com/enabled: "true"
+        gatus.home-operations.com/endpoint: |
+          group: openwebui
+          url: http://openwebui-open-webui.openwebui.svc:80/health
+          conditions:
+            - "[STATUS] == 200"
 
     # Ingress configuration - disabled since we use Gateway API
     ingress:
