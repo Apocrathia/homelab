@@ -24,14 +24,20 @@ Semantic memory and knowledge retrieval:
 
 ## Configuration
 
+### Transport
+
+`transportType: http` (fields in `mcpserver.yaml`). mcp-server-qdrant serves native streamable-http on `/mcp` (port 8080), so the app runs as the container's main process and the per-session process respawn that applies to `stdio` targets does not apply here.
+
 ### Environment Variables
 
-| Variable             | Value                                         | Description              |
-| -------------------- | --------------------------------------------- | ------------------------ |
-| `QDRANT_URL`         | `http://qdrant.qdrant.svc.cluster.local:6333` | Qdrant service URL       |
-| `COLLECTION_NAME`    | `knowledge`                                   | Default collection       |
-| `EMBEDDING_PROVIDER` | `fastembed`                                   | Local embedding provider |
-| `EMBEDDING_MODEL`    | `sentence-transformers/all-MiniLM-L6-v2`      | Embedding model          |
+| Variable              | Value                                         | Description                                                  |
+| --------------------- | --------------------------------------------- | ------------------------------------------------------------ |
+| `QDRANT_URL`          | `http://qdrant.qdrant.svc.cluster.local:6333` | Qdrant service URL                                           |
+| `COLLECTION_NAME`     | `knowledge`                                   | Default collection                                           |
+| `EMBEDDING_PROVIDER`  | `fastembed`                                   | Local embedding provider                                     |
+| `EMBEDDING_MODEL`     | `sentence-transformers/all-MiniLM-L6-v2`      | Embedding model                                              |
+| `FASTMCP_SERVER_HOST` | `0.0.0.0`                                     | Listener bind host (fastmcp 2.7 prefix; default `127.0.0.1`) |
+| `FASTMCP_SERVER_PORT` | `8080`                                        | Listener port (default `8000`)                               |
 
 ### 1Password Secrets
 

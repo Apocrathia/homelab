@@ -9,7 +9,7 @@ Web search via the internal SearXNG instance, exposed over MCP.
 This deployment includes:
 
 - SearXNG MCP server for web search queries
-- kmcp MCPServer (`searxng`) with agentgateway HTTP adapter
+- kmcp MCPServer (`searxng`) with the app's native streamable-http listener
 - Internal access only via LiteLLM proxy
 - Connection to internal SearXNG instance
 
@@ -19,13 +19,15 @@ This deployment includes:
 
 ### Transport
 
-`transportType: stdio`, agentgateway wraps the MCP process and exposes streamable HTTP on `/mcp` (port 8080).
+`transportType: http` with the app's native streamable-http listener on `/mcp` (port 8080). The app runs as the container's main process, so the per-session process respawn that applies to `stdio` targets does not apply here.
 
 ### Environment Variables
 
-| Variable      | Value                                           | Description               |
-| ------------- | ----------------------------------------------- | ------------------------- |
-| `SEARXNG_URL` | `http://searxng.searxng.svc.cluster.local:8080` | Internal SearXNG instance |
+| Variable        | Value                                           | Description                                  |
+| --------------- | ----------------------------------------------- | -------------------------------------------- |
+| `SEARXNG_URL`   | `http://searxng.searxng.svc.cluster.local:8080` | Internal SearXNG instance                    |
+| `MCP_HTTP_PORT` | `8080`                                          | Selects HTTP transport mode (absent = stdio) |
+| `MCP_HTTP_HOST` | `0.0.0.0`                                       | Listener bind host (default `127.0.0.1`)     |
 
 ### Security
 
