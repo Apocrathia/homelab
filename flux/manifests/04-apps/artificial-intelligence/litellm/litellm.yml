@@ -280,13 +280,18 @@ mcp_servers:
     auth_type: "none"
   gitlab:
     alias: "gitlab"
-    url: "http://gitlab.mcp-gitlab.svc.cluster.local:8080/mcp"
+    url: "https://gitlab.com/api/v4/mcp"
     transport: "http"
-    auth_type: "none"
-    # Forward caller GitLab PAT (REMOTE_AUTHORIZATION on the MCP server).
-    extra_headers:
-      - "Private-Token"
-      - "Authorization"
+    # Official GitLab MCP server, gateway-held credential. bearer_token sends
+    # "Authorization: Bearer <auth_value>" upstream (LiteLLM MCPAuth
+    # bearer_token). The PAT must be fine-grained with the MCP tool resource +
+    # Execute permission — classic PATs get 403 insufficient_scope. The value
+    # resolves from the litellm secret at config load (wired in
+    # helmrelease.yaml as envVars.GITLAB_MCP_PAT). No extra_headers: the
+    # gateway holds the only GitLab credential; callers authenticate to the
+    # gateway (route /mcp/gitlab) with the LiteLLM fleet key.
+    auth_type: "bearer_token"
+    auth_value: "os.environ/GITLAB_MCP_PAT"
   github:
     alias: "github"
     url: "http://github.mcp-github.svc.cluster.local:8080/mcp"

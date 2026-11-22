@@ -102,11 +102,6 @@ spec:
               secretKeyRef:
                 name: hermes-agent-secrets
                 key: n8n-api-key
-          - name: GITLAB_TOKEN
-            valueFrom:
-              secretKeyRef:
-                name: hermes-agent-secrets
-                key: gitlab-token
           # A2A inbound: lets other agents call Hermes via JSONRPC.
           # Bearer token lives in 1Password (hermes-agent-secrets/a2a-bearer-token).
           - name: A2A_HOST
