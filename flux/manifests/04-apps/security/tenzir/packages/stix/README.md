@@ -22,10 +22,10 @@ render as ConfigMaps and mount read-only at `/etc/tenzir/packages/stix/`
 the baselines from this tree ([suite](../homelab/tests/README.md)),
 `fixtures/` carries the synthetic TAXII servers those tests spin up, and
 `examples/` and `changelog/` are upstream bookkeeping. The four
-`tests/taxii/` baselines need the 6.20 engine line (the fetch operator
-uses `entries()`), so the repo's 6.19.1-pinned test runner reports them
-as its four documented failures; the intel node runs the 6.20-rc engine
-where they hold.
+`tests/taxii/` baselines pass under the suite invocation's positional
+package selection; the old `--root` shape left their `fixtures/`
+unregistered and failed all four with a misleading engine-side `cacert`
+error.
 
 ## Refresh
 
