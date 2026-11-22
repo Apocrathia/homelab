@@ -22,7 +22,9 @@ spec:
           # pipeline metrics green). 2h is 24x the longest healthy lull;
           # < 3 tolerates merge blips without masking a dead lane. max by
           # (database, table): any replica ticking counts as arrival, one
-          # frozen replica does not page.
+          # frozen replica does not page. fleet_assets is excluded by
+          # design: its hourly cadence (3 changes/2h) sits at the
+          # threshold; covering it needs a wider-window arm.
           expr: max by (database, table) (changes(chi_clickhouse_table_parts_rows{database="ocsf", table="Network_Activity", active="1"}[2h])) < 3
           for: 15m
           labels:
@@ -59,3 +61,72 @@ spec:
               table was renamed or dropped. OcsfNetworkActivityStale cannot see data
               arrival without this series; restore the exporter before trusting flow
               silence.
+
+        - alert: OcsfWritePathStale
+          # Data-arrival staleness for the tenzir-to-ClickHouse write path,
+          # per OCSF class table (altinity operator metrics-exporter, job
+          # altinity-clickhouse-operator-metrics): same substrate as
+          # OcsfNetworkActivityStale above, extended to the lanes that went
+          # dark in the 2026-11-22 write stall (k8s-audit and authentik ->
+          # API_Activity, sigma -> Detection_Finding, trivy ->
+          # Vulnerability_Finding, tetragon -> Process_Activity +
+          # File_System_Activity). Healthy = rows tick continuously
+          # (live-calibrated 21d scan: 27-120 changes/2h while a lane is
+          # alive; API_Activity 120 at its 60s insert cadence). Dark = flat
+          # (2026-11-22 stall: 0 from 05:12Z for 9h+ while sources kept
+          # producing; tetragon lanes flat since 2026-11-05). <3 sits 9x
+          # under the lowest alive rate; 2h + for: 15m pages within ~2.5h of
+          # onset. The chronic pipeline-error noise cannot gate this lane:
+          # tenzir_pipeline_errors ran 36-120/h per pipeline since 2026-11-02
+          # through healthy-arrival windows at the same rate as through the
+          # stall, so arrival, not error rate, is the signal. max by
+          # (database, table): any replica ticking counts as arrival, one
+          # frozen replica does not page. fleet_assets is excluded by
+          # design: its hourly cadence (3 changes/2h) sits at the
+          # threshold; covering it needs a wider-window arm.
+          expr: max by (database, table) (changes(chi_clickhouse_table_parts_rows{database="ocsf", table=~"API_Activity|Detection_Finding|File_System_Activity|Process_Activity|Vulnerability_Finding", active="1"}[2h])) < 3
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "No rows landing in {{ $labels.database }}.{{ $labels.table }} for 2h (tenzir write path)"
+            description: >-
+              The ocsf.{{ $labels.table }} row count has not moved in 2h: the tenzir
+              write path into ClickHouse is dark for this lane while sources keep
+              producing (the bus is not durable; in-flight batches drop on every
+              pipeline restart). Known failure mode: the 2026-11-22 stall -
+              pod-to-service datapath churn black-holed every long-lived
+              tenzir-to-ClickHouse connection while pipeline metrics stayed green
+              (root-cause write-up: .scratch/ledger-clearout/tenzir-write-stall.md).
+              Do not chase the chronic tenzir_pipeline_errors noise (36-120/h per
+              pipeline is background since 2026-11-02); check what ClickHouse
+              received instead: system.query_log Insert QueryFinish rows for this
+              table, and Loki job=tenzir-diagnostics for the failing pipelines.
+              Restoring the lane usually means repairing the datapath and rolling
+              the tenzir node pods for fresh connections.
+
+        - alert: OcsfWritePathMetricsAbsent
+          # The staleness expression above silently stops evaluating per
+          # table when that table's series disappears (metrics-exporter
+          # down, ServiceMonitor broken, table renamed or dropped):
+          # changes() over no series is an empty result, not zero. This arm
+          # counts the watched tables' series and pages when any is
+          # missing; 5 is the regex's table count, bump both when adding a
+          # lane. Instant count + for: 10m gives the same exporter-restart
+          # grace as the absent_over_time[10m] arm above (the exporter's
+          # series were fully absent 08:00-15:00Z on 2026-11-22 - live
+          # proof the substrate can vanish for hours).
+          expr: count(max by (table) (chi_clickhouse_table_parts_rows{database="ocsf", table=~"API_Activity|Detection_Finding|File_System_Activity|Process_Activity|Vulnerability_Finding", active="1"})) < 5
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Row-count series for the tenzir write-path tables incomplete (count < 5)"
+            description: >-
+              Fewer than 5 of the watched ocsf tables report
+              chi_clickhouse_table_parts_rows: the altinity operator
+              metrics-exporter or its ServiceMonitor is down, or a table was
+              renamed or dropped. OcsfWritePathStale cannot see data arrival for
+              the missing table(s); restore the exporter before trusting arrival
+              silence. Live series: max by (table)
+              (chi_clickhouse_table_parts_rows{database="ocsf", active="1"}).
