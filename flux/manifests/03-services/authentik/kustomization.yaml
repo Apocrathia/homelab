@@ -25,6 +25,16 @@ patches:
       - op: replace
         path: /metadata/name
         value: authentik-postgres-backup
+      # 04:30Z, not the component 05:00 default: the NAS zpool behind the
+      # rustfs endpoint takes a daily load-independent write storm
+      # ~05:01-05:28Z that 503-stalls large UploadPart writes, and this 8GB
+      # gzip-bound backup runs ~11 min, so it must finish before the 05:01
+      # onset. Doubles as the storm-hypothesis test: a 04:30 run completing
+      # while the 05:00+ storm still fires confirms the window, not backup
+      # load, is the failure driver.
+      - op: replace
+        path: /spec/schedule
+        value: "0 30 4 * * *"
   - target:
       kind: OnePasswordItem
       name: cnpg-backup-secrets
