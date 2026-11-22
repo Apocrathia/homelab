@@ -73,7 +73,7 @@ Runs on every MR. Builds a prompt from the MR title, description, changed files,
 
 **Tunables (job-level CI variables)**:
 
-- `MAX_TURNS`: A2A turn cap (default `12`)
+- `MAX_TURNS`: A2A turn cap (default `30`; the low-effort agent takes more, faster turns)
 - `MAX_CONSECUTIVE_FAILURES`: abort after this many consecutive transport/`failed` turns (default `3`)
 - `HTTP_TIMEOUT_S`: per-request HTTP timeout to kagent (default `600`)
 - `AGENT_BUDGET_S`: overall wall-clock budget for the whole agent invocation (default `900`); streaming keep-alive events can hold a single request open, so this is what bounds a wedged agent
