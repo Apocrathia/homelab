@@ -1,8 +1,11 @@
 ---
-# Portable behavior for search-agent (bound as a same-namespace subAgent tool by
-# knowledge-agent). Extracted verbatim from the per-namespace Agent CR when the
-# fleet consolidated into `kagent` (kagent 1.0 agent-tools are namespace-local:
-# one namespace, one template per behavior, no copies).
+# Portable behavior for search-agent (bound by no agent). Extracted verbatim
+# from the per-namespace Agent CR when the fleet consolidated into `kagent`
+# (kagent 1.0 agent-tools are namespace-local: one namespace, one template per
+# behavior, no copies); knowledge-agent's subAgent binding dropped (kagent 1.0
+# forbids consecutive shared-template levels, and homelab-agent's binding of
+# knowledge-agent already uses one), so callers reach search-agent directly
+# over A2A (the LiteLLM `agents:` registration).
 apiVersion: api.kagent.dev/v1alpha3
 kind: AgentTemplate
 metadata:
