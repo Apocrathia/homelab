@@ -243,6 +243,7 @@ spec:
     # Enable socket LB for better performance
     socketLB:
       enabled: true
+      hostNamespaceOnly: true
 
     # Enable nodePort for external access
     nodePort:
