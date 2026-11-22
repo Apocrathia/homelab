@@ -53,27 +53,29 @@ flowchart LR
     KNOW[knowledge-agent]
     SEARCH[search-agent]
     PROMQL[promql-agent]
-    HERMES[hermes-agent]
     HOME[home-agent]
     HA[Home Assistant]
 
     H -->|"subAgent"| INV
     H -->|"subAgent"| K8S
-    H -->|"subAgent"| OBS
     H -->|"subAgent"| MEDIA
     H -->|"subAgent"| INFRA
     H -->|"subAgent"| GIT
     H -->|"subAgent"| KNOW
-    KNOW -->|"subAgent"| SEARCH
     OBS -->|"subAgent"| PROMQL
-    H --> HERMES
 
     HA -->|"webhook (rest_command)"| HOME
     HOME -->|"service calls"| HA
 ```
 
-Every edge is a same-namespace `subAgent` binding to an AgentTemplate (the
+Every `subAgent` edge is a same-namespace binding to an AgentTemplate (the
 fleet shares `kagent`). Hermes calls the same agents as A2A peers.
+
+`homelab→observability` and `knowledge→search` are deliberately not
+subAgent edges: kagent 1.0 forbids consecutive shared-template levels
+(observability-agent binds promql-agent; homelab-agent binds
+knowledge-agent), so each binding would nest two levels. Web search stays
+available by calling search-agent directly over A2A.
 
 ## Adding New Agents
 
