@@ -109,6 +109,17 @@
         "flux/manifests/04-apps/artificial-intelligence/mcp-servers/qdrant/mcpserver.yaml"
       ],
       "allowedVersions": "<=3.13"
+    },
+    {
+      "description": "tenzir core/netflow/tetragon stay on v6.20.1 — v6.21+ boot-loops on the record_integrity ocsf/ package files that ship to no node (module resolution leans on the flapping platform WebSocket; the attest-verify walks call homelab::record_integrity::ocsf::{read,strip}); the four sibling nodes ride v6.x freely; lift when the ocsf/ files ship to the nodes (kustomization + mounts) and a controlled bump verifies a clean boot",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["docker.io/tenzir/tenzir"],
+      "matchFileNames": [
+        "flux/manifests/04-apps/security/tenzir/nodes/core/helmrelease.yaml",
+        "flux/manifests/04-apps/security/tenzir/nodes/netflow/helmrelease.yaml",
+        "flux/manifests/04-apps/security/tenzir/nodes/tetragon/helmrelease.yaml"
+      ],
+      "allowedVersions": "<=6.20.1"
     }
   ],
   "customManagers": [

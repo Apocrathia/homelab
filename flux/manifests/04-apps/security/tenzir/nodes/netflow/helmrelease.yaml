@@ -45,8 +45,23 @@ spec:
     image:
       registry: docker.io
       repository: tenzir/tenzir
+      # Held on v6.20.1: every roll past it stall-loops this node's boot.
+      # v6.21.0 (Nov 6) and v6.23.0 (Nov 20) both failed the same way —
+      # v6.21+ lowers all pipelines at boot and hard-fails with
+      # `module 'ocsf' not found`: the attest-verify walks call
+      # homelab::record_integrity::ocsf::{read,strip}, package files the
+      # root kustomization ships no ConfigMaps for, so module resolution
+      # leans on the platform WebSocket, which flaps (connect, drop after
+      # 1s) and the runtime boot-cycles until the pod never converges
+      # (helm's fail-fast wait then aborts the upgrade — not a timeout;
+      # retries die in <1s on the already-crashlooping pod). v6.20.1
+      # boots through the same platform flap and runs the walks; the
+      # four sibling nodes don't call the module and ride v6.x freely.
+      # Capped in renovate.json; lift when the record_integrity ocsf/
+      # files ship to the nodes (kustomization + mounts) and a
+      # controlled bump verifies a clean boot.
       # renovate: datasource=docker depName=docker.io/tenzir/tenzir
-      tag: v6.23.0
+      tag: v6.20.1
 
     # Startup gate for multi-minute partition-catalog loads (chart-native
     # since tenzir-node 0.2.0): 10s x 60 = 10-minute boot budget, matching
