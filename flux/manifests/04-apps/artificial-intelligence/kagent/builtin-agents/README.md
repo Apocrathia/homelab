@@ -11,9 +11,10 @@ namespace — the same shape as `agents/investigator/`.
 
 ## Why they exist as files
 
-`tools[].subAgent` is same-namespace-only in v1alpha3, and homelab-agent
-delegates to `k8s-agent` and `observability-agent`. Vendoring keeps the
-delegation edges the 0.10.x fleet had without re-adding chart subcharts.
+`tools[].subAgent` is same-namespace-only in v1alpha3, and the live fleet
+still routes two delegation edges through these templates: homelab-agent
+delegates to `k8s-agent`, and `observability-agent` binds `promql-agent`.
+Vendoring keeps those edges without re-adding chart subcharts.
 
 ## Provenance and fidelity
 

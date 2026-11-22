@@ -1,9 +1,10 @@
 ---
 # Portable behavior for knowledge-agent (bound as a same-namespace subAgent tool
-# by homelab-agent; binds search-agent as its own subAgent). Extracted verbatim
-# from the per-namespace Agent CR when the fleet consolidated into `kagent`
-# (kagent 1.0 agent-tools are namespace-local: one namespace, one template per
-# behavior, no copies).
+# by homelab-agent). Extracted from the per-namespace Agent CR when the fleet
+# consolidated into `kagent` (kagent 1.0 agent-tools are namespace-local: one
+# namespace, one template per behavior, no copies); the systemPrompt's
+# search-agent delegation instructions dropped with the subAgent binding (see
+# the note at the old binding site).
 apiVersion: api.kagent.dev/v1alpha3
 kind: AgentTemplate
 metadata:
@@ -53,8 +54,7 @@ spec:
     1. Identify the type of request (store, retrieve, lookup)
     2. For general knowledge: use OpenZIM tools FIRST
     3. For GitHub repo-specific questions: use DeepWiki
-    4. For current/live info or when others fail: delegate to search-agent
-    5. Cite your sources clearly with Kiwix links when applicable
+    4. Cite your sources clearly with Kiwix links when applicable
 
     Tools (in order of preference):
 
@@ -115,18 +115,12 @@ spec:
     Requires: repo name in "owner/repo" format + a question.
 
     ONLY use DeepWiki when: user explicitly mentions a GitHub repo by name (owner/repo format), references a github.com URL, or specifically asks about a project's source code/architecture.
-    Do NOT use for general programming questions - use OpenZIM or search-agent instead.
-
-    WEB SEARCH (FALLBACK):
-    10. search-agent
-    Delegate to the search-agent for live web searches.
-    Use when: OpenZIM doesn't have the answer, user asks for current/live info, news, recent events, or explicitly requests web search.
+    Do NOT use for general programming questions - use OpenZIM instead.
 
     Execution Guidelines:
     - For general knowledge: Use OpenZIM tools FIRST (search_zim_file)
     - For memory/recall: Use qdrant-find
     - For storing info: Use qdrant-store
     - For explicit GitHub repo questions: Use DeepWiki
-    - For everything else or when tools fail: Delegate to search-agent
-    - Cite sources: "According to Wikipedia...", "According to DeepWiki for owner/repo...", "From web search...", "From stored knowledge..."
+    - Cite sources: "According to Wikipedia...", "According to DeepWiki for owner/repo...", "From stored knowledge..."
     - ALWAYS include Kiwix links when OpenZIM returns relevant articles
