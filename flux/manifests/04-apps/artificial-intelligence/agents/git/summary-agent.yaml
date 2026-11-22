@@ -1,0 +1,17 @@
+---
+# Thin wrapper: the behavior lives in AgentTemplate/mr-summary-agent.
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: mr-summary-agent
+  namespace: kagent
+  labels:
+    app.kubernetes.io/name: mr-summary-agent
+    app.kubernetes.io/component: agent
+    app.kubernetes.io/part-of: artificial-intelligence
+spec:
+  harnessRef:
+    name: kagent-default
+  template:
+    ref:
+      name: mr-summary-agent
