@@ -78,7 +78,7 @@ spec:
             - |
               set -euo pipefail
               # renovate: datasource=github-releases depName=BaaRai/ARTEX
-              ARTEX_VERSION=v0.6.0
+              ARTEX_VERSION=v0.7.0
               # dalfox is Rust since v3.x (no Go package at the module root);
               # install from the release binary like upstream Dockerfile does
               # renovate: datasource=github-releases depName=hahwul/dalfox
