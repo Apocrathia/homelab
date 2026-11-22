@@ -168,14 +168,25 @@ need a pod restart.
 
 ### Running the package tests
 
+From `flux/manifests/04-apps/security/tenzir/`:
+
 ```sh
 TENZIR_BINARY="uvx tenzir@6.20.1" \
-  uvx tenzir-test --root ./flux/manifests/04-apps/security/tenzir/packages
+TENZIR_NODE_BINARY="uvx --from tenzir@6.20.1 tenzir-node" \
+  uvx 'tenzir-test<3' packages/homelab packages/netflow packages/stix packages/tenzir
 ```
 
-Pin the runner to the deployed engine version (the node image lives in
+Pin both binaries to the deployed engine version (the node image lives in
 the node HelmReleases); the runner banner confirms the pin on every run.
-All baselines must stay warning-free.
+All baselines must stay warning-free. Two invocation contracts:
+
+- `tenzir-test<3`: the 3.x harness line requires Tenzir 7 and drops the
+  built-in `node` fixture; the 2.x line runs it for the `tenzir` package's
+  `osint` and `detect/behavior/e2e` suites.
+- Positional package dirs, not `--root packages`: satellite-project
+  selection loads each package's `fixtures/` (the stix TAXII servers);
+  `--root` leaves them unregistered and the taxii tests then fail with a
+  misleading engine-side `cacert` error.
 
 ## Storage lifecycle
 
