@@ -2,7 +2,7 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 metadata:
-  name: agent-self-improve
+  name: self-improvement
 
 resources:
   - serviceaccount.yaml
@@ -16,7 +16,7 @@ resources:
 # MR-write/merge/approve endpoints, and the task prompt bans them.
 
 configMapGenerator:
-  - name: agent-self-improve-scripts
+  - name: self-improvement-scripts
     namespace: agent-tasks
     files:
       - task.md=prompts/task.md

@@ -1,4 +1,4 @@
-# agent-self-improve (Python)
+# self-improvement (Python)
 
 Runner for the hourly self-improve iteration. `invoke.py` collects
 MR-board facts via the GitLab REST API (open MRs with pipeline and thread
@@ -10,12 +10,12 @@ verifies the claimed MR exists in the `agent/*` lane, and rewrites the
 work-log issue body in place. `selfcheck.py` runs the built-in checks
 (pure logic, no network).
 
-> **Navigation**: [← Back to agent-self-improve README](../README.md)
+> **Navigation**: [← Back to self-improvement README](../README.md)
 
 ## Pipeline
 
 ```text
-find-or-create work-log issue (label: agent-self-improve)
+find-or-create work-log issue (label: self-improvement)
   -> open MRs + head pipelines + unresolved threads + merged-since + failed main pipelines
   -> homelab-agent iteration turns (task.md + fact sheet; continuation.md follow-ups)
   -> validate iteration json (schema, clamps)

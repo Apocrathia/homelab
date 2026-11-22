@@ -1,4 +1,4 @@
-# agent-self-improve
+# self-improvement
 
 > **Navigation**: [← Back to Agent Tasks README](../README.md)
 
@@ -15,7 +15,7 @@ becomes the agent's own **work log and claim surface**.
 
 | Layer             | Owner                                | Does                                                              |
 | ----------------- | ------------------------------------ | ----------------------------------------------------------------- |
-| cluster (this)    | `agent-self-improve` CronJob, hourly | find → pick → implement → MR (CI-gated) → work log                |
+| cluster (this)    | `self-improvement` CronJob, hourly   | find → pick → implement → MR (CI-gated) → work log                |
 | laptop / sessions | checkout-backed prime-agent sessions | local-toolchain laps: worktrees, kustomize build, protected paths |
 
 ## The ported loop (skill → cluster agent)
@@ -85,7 +85,7 @@ can go green. Consequences, carried in the task prompt:
 
 ## What one tick does
 
-1. **Find the work-log issue** (GitLab, label `agent-self-improve`);
+1. **Find the work-log issue** (GitLab, label `self-improvement`);
    create it on first run. The issue body is machine-owned state.
 2. **Collect facts** (GitLab REST, deterministic): open MRs with
    head-pipeline status, unresolved-thread counts, and merge state; MRs
@@ -107,7 +107,7 @@ gives implementation turns room for minutes of MCP tool work; typical
 iterations finish in 2-4 turns.
 
 ```text
-:11  agent-self-improve         (homelab-agent)  one iteration, hourly
+:11  self-improvement         (homelab-agent)  one iteration, hourly
 :23  dependency-review-sweep    (git-agent)      verdicts, labels, approvals
 :47  dependency-merge-sweep     (homelab-agent)  merge green, triage the rest
 ```
@@ -115,7 +115,7 @@ iterations finish in 2-4 turns.
 ## The work log (claim surface)
 
 One GitLab issue in `Apocrathia/homelab`, titled **Agent work log**, label
-`agent-self-improve`. Every tick rewrites the body:
+`self-improvement`. Every tick rewrites the body:
 
 - `checked-at:` — state marker; also the merged-since window start
 - `claim:` — the current claim (branch, MR, taken-at) or `none`
@@ -186,7 +186,7 @@ spec:
 ```
 
 ```bash
-kubectl get cronjob agent-self-improve -n agent-tasks
+kubectl get cronjob self-improvement -n agent-tasks
 kubectl get jobs -n agent-tasks
 kubectl logs -n agent-tasks job/<job-name>
 ```
@@ -197,10 +197,10 @@ issue on its first successful tick.
 
 ## Post-merge verify
 
-1. `kubectl get cronjob agent-self-improve -n agent-tasks` — schedule
+1. `kubectl get cronjob self-improvement -n agent-tasks` — schedule
    `11 * * * *`, not suspended, last schedule sane.
 2. After the first tick: a job in `agent-tasks` completed, and the
-   **Agent work log** issue exists (label `agent-self-improve`) with a
+   **Agent work log** issue exists (label `self-improvement`) with a
    `checked-at:` line from this runner.
 3. `kubectl logs -n agent-tasks job/<job-name>` ends with
    `done: outcome ...`.

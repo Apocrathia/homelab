@@ -1,4 +1,4 @@
-# agent-self-improve prompts
+# self-improvement prompts
 
 `task.md` is one full self-improve iteration, ported from
 `.agents/skills/self-improve/SKILL.md` for a cluster agent: find work
@@ -13,4 +13,4 @@ never grants those actions and verifies the claimed MR exists in the
 `continuation.md` handles follow-up turns (finish the current step, return
 the json block only when the iteration is complete).
 
-> **Navigation**: [← Back to agent-self-improve README](../README.md)
+> **Navigation**: [← Back to self-improvement README](../README.md)

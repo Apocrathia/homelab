@@ -2,7 +2,7 @@
 apiVersion: batch/v1
 kind: CronJob
 metadata:
-  name: agent-self-improve
+  name: self-improvement
   namespace: agent-tasks
   annotations:
     ignore-check.kube-linter.io/non-existent-service-account: "ServiceAccount is defined in separate serviceaccount.yaml file"
@@ -22,9 +22,9 @@ spec:
       template:
         metadata:
           labels:
-            app.kubernetes.io/name: agent-self-improve
+            app.kubernetes.io/name: self-improvement
         spec:
-          serviceAccountName: agent-self-improve
+          serviceAccountName: self-improvement
           restartPolicy: Never
           automountServiceAccountToken: false
           securityContext:
@@ -136,7 +136,7 @@ spec:
           volumes:
             - name: scripts
               configMap:
-                name: agent-self-improve-scripts
+                name: self-improvement-scripts
             - name: deps
               emptyDir: {}
             - name: tmp

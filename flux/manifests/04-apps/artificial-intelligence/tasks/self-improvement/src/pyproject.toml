@@ -1,5 +1,5 @@
 [project]
-name = "agent-self-improve"
+name = "self-improvement"
 version = "0.2.0"
 description = "CronJob runner: hourly self-improve iteration — MR-board facts, homelab-agent runs find→pick→implement→MR, GitLab work-log issue update"
 readme = "README.md"

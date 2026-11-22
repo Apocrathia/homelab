@@ -23,7 +23,7 @@ Scheduled task templates and wires for invoking A2A agents on a fixed cadence.
   go/no-go; posts the daily triage digest to Discord `#notifications`.
   Merge line is `MERGE_UPDATE_TYPES` (`digest,patch,minor`); majors and
   infra-class deps (talos/siderolabs included) are never auto-merged.
-- `agent-self-improve/` — **live** hourly self-improve agent: every hour a
+- `self-improvement/` — **live** hourly self-improve agent: every hour a
   fresh homelab-agent runs ONE full iteration (find → pick one AFK-safe
   item → implement via the GitLab API → MR, gated on CI) and rewrites the
   durable "Agent work log" issue (the claim surface). Never merges,

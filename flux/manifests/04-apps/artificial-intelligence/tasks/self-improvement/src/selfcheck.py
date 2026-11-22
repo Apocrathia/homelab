@@ -1,5 +1,5 @@
 # ruff: noqa: S101
-"""Runnable checks for the agent-self-improve runner (pure logic, no network).
+"""Runnable checks for the self-improvement runner (pure logic, no network).
 
 Run from src/: uv run python selfcheck.py
 """
@@ -21,7 +21,7 @@ Iteration complete.
     "item": "doc-line-length cleanup",
     "source": "docs/issues/doc-line-length-slop.md",
     "branch": "agent/docs-line-length-cleanup",
-    "mr": "6249",
+    "mr": "4242",
     "note": "trimmed 3 files | pipeline 9871 passed"
   },
   "escalations": [
@@ -35,7 +35,7 @@ iteration = inv.validate_iteration(inv.parse_iteration_block(agent_text))
 assert iteration["summary"].startswith("picked the doc-line")
 it = iteration["iteration"]
 assert it["outcome"] == "opened"
-assert it["mr"] == 6249  # int-coerced from string
+assert it["mr"] == 4242  # int-coerced from string
 assert it["branch"] == "agent/docs-line-length-cleanup"
 assert iteration["escalations"][0]["action"] == "operator"
 assert len(iteration["next_actions"]) == 2
@@ -82,10 +82,10 @@ body = inv.render_log_body(iteration, [], t1)
 assert inv.LOG_MARKER in body
 assert inv.parse_checked_at(body) == t1
 claim = inv.parse_claim(body)
-assert claim == {"branch": "agent/docs-line-length-cleanup", "mr": 6249, "taken_at": t1}
+assert claim == {"branch": "agent/docs-line-length-cleanup", "mr": 4242, "taken_at": t1}
 rows = inv.parse_log_rows(body)
-assert len(rows) == 1 and rows[0]["outcome"] == "opened" and "!6249" in rows[0]["mr"]
-assert "!6249" in body
+assert len(rows) == 1 and rows[0]["outcome"] == "opened" and "!4242" in rows[0]["mr"]
+assert "!4242" in body
 
 # second tick: prior rows carried, capped; claim moves with the iteration
 t2 = t1 + timedelta(hours=1)
@@ -94,9 +94,9 @@ advanced = {
     "iteration": {
         "outcome": "advanced",
         "item": "doc-line-length cleanup",
-        "source": "MR !6249",
+        "source": "MR !4242",
         "branch": "agent/docs-line-length-cleanup",
-        "mr": 6249,
+        "mr": 4242,
         "note": "yamllint clean",
     },
     "escalations": [],
