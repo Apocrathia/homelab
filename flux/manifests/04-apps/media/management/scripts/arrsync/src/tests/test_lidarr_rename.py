@@ -5,6 +5,9 @@ v1 HTTP API and asserts the queue-handling contracts:
 
 - RenameFiles carries exactly the rename preview's trackFileIds (never a
   full trackfile listing, and /trackfile is never read)
+- the pass is rename-only: no RefreshArtist command is issued and no
+  per-artist idle wait runs (per-artist refresh would starve renames
+  behind Lidarr's full-root SMB rescan per artist)
 - a command that outlives the client-side wait is DELETEd from the queue
   (and a rejected DELETE stays best-effort: warning, item still failed)
 - a busy command queue at pass start gets one bounded wait and one clear
@@ -170,7 +173,7 @@ GOJIRA_PREVIEWS = [
 
 
 def test_rename_submits_preview_track_file_ids():
-    """RenameFiles carries the preview's trackFileIds only; /trackfile is never read."""
+    """RenameFiles carries the preview's trackFileIds only; no refresh is issued (rename-only)."""
     server = _start_server(artists=[GOJIRA, HAKEN], previews={7: GOJIRA_PREVIEWS, 8: []})
     result, messages = _run_sync(server)
 
@@ -183,7 +186,7 @@ def test_rename_submits_preview_track_file_ids():
     assert len(renames) == 1  # Haken has no preview entries: no rename command
     assert renames[0]["files"] == [11, 12]
     assert renames[0]["artistId"] == 7
-    assert len(_posted_commands(server, "RefreshArtist")) == 2
+    assert len(_posted_commands(server, "RefreshArtist")) == 0  # rename-only pass
     assert not any(request[1].startswith("/api/v1/trackfile") for request in server.requests)
     assert not any("still busy" in message for message in messages)
 
@@ -216,7 +219,8 @@ def test_busy_queue_start_proceeds_after_bounded_wait():
     assert result.failure_count == 0
     assert result.renamed_count == 1  # the rename still ran despite the busy queue
     assert sum("still busy after 120s" in message for message in messages) == 1
-    assert any("not idle; proceeding to rename anyway" in message for message in messages)
+    # Rename-only pass: no per-artist idle wait, so no per-artist warnings.
+    assert not any("not idle; proceeding to rename anyway" in message for message in messages)
 
 
 def test_cancel_rejection_still_fails_item():

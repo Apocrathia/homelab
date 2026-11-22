@@ -13,6 +13,12 @@ arrSync triggers refresh and rename operations across all \*arr services to:
 1. Rescan files to detect current codec information
 2. Rename files according to the configured naming scheme
 
+Lidarr runs rename-only: each Lidarr RefreshArtist queues a full-library disk
+rescan of the SMB-mounted music root, and Lidarr blocks all disk commands
+(including renames) while any disk command runs, so per-artist refresh starves
+the renames. Lidarr's own daily scheduled refresh task covers metadata
+freshness.
+
 ## Local Development
 
 Set up the project using [uv](https://docs.astral.sh/uv/) for dependency management:
