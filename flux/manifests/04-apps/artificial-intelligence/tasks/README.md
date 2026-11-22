@@ -23,11 +23,13 @@ Scheduled task templates and wires for invoking A2A agents on a fixed cadence.
   go/no-go; posts the daily triage digest to Discord `#notifications`.
   Merge line is `MERGE_UPDATE_TYPES` (`digest,patch,minor`); majors and
   infra-class deps (talos/siderolabs included) are never auto-merged.
-- `agent-supervisor/` — **live** hourly supervisor (the self-improve lap):
-  MR-board facts → homelab-agent triage → the durable "Agent work queue"
-  GitLab issue. Supervision only; never merges, approves, or mutates.
-  Implementation stays with checkout-backed prime-agent sessions (see its
-  README for the run-loop failure mode it avoids).
+- `agent-self-improve/` — **live** hourly self-improve agent: every hour a
+  fresh homelab-agent runs ONE full iteration (find → pick one AFK-safe
+  item → implement via the GitLab API → MR, gated on CI) and rewrites the
+  durable "Agent work log" issue (the claim surface). Never merges,
+  approves, or mutates. Local-toolchain laps stay with checkout-backed
+  prime-agent sessions (see its README for the CI-gate story and the
+  run-loop failure mode it avoids).
 
 Defaults stay safe for testing: `suspend: true`, `concurrencyPolicy: Forbid`,
 and minimal runtime permissions.

@@ -11,4 +11,4 @@ resources:
   - alert-agent-invoke
   - dependency-review
   - dependency-merge
-  - agent-supervisor
+  - agent-self-improve

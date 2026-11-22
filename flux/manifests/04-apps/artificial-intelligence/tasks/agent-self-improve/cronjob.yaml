@@ -2,12 +2,14 @@
 apiVersion: batch/v1
 kind: CronJob
 metadata:
-  name: agent-supervisor
+  name: agent-self-improve
   namespace: agent-tasks
   annotations:
     ignore-check.kube-linter.io/non-existent-service-account: "ServiceAccount is defined in separate serviceaccount.yaml file"
 spec:
-  # :11 minutes past every hour; clear of the :23 review and :47 merge sweeps
+  # :11 minutes past every hour; clear of the :23 review and :47 merge sweeps.
+  # A full iteration can run ~30m, so overlap with the :23 review sweep is
+  # possible and accepted (separate A2A contexts; Forbid guards this job only).
   schedule: "11 * * * *"
   suspend: false
   concurrencyPolicy: Forbid
@@ -20,9 +22,9 @@ spec:
       template:
         metadata:
           labels:
-            app.kubernetes.io/name: agent-supervisor
+            app.kubernetes.io/name: agent-self-improve
         spec:
-          serviceAccountName: agent-supervisor
+          serviceAccountName: agent-self-improve
           restartPolicy: Never
           automountServiceAccountToken: false
           securityContext:
@@ -74,7 +76,7 @@ spec:
                   drop:
                     - ALL
           containers:
-            - name: supervise
+            - name: self-improve
               # renovate: datasource=docker registryUrl=https://public.ecr.aws depName=docker/library/python
               image: public.ecr.aws/docker/library/python:3.15@sha256:df3f05ff4d74833f52146edd195c8f7913581b57796a820fb7e373457ace9bad
               command:
@@ -85,10 +87,16 @@ spec:
                   value: /deps
                 - name: A2A_URL
                   value: http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/homelab-agent/
+                # 8 turns x 600s exceeds the 30m deadline on purpose: the
+                # deadline is the real bound and a deadline kill costs only
+                # the log row (MRs are durable; the next tick re-derives the
+                # claim from the board). Implementation turns need minutes of
+                # MCP tool work each; 300s (the sweeps' judgment budget) cut
+                # them off mid-task.
                 - name: MAX_TURNS
-                  value: "6"
+                  value: "8"
                 - name: HTTP_TIMEOUT_S
-                  value: "300"
+                  value: "600"
                 - name: GITLAB_API
                   value: https://gitlab.com/api/v4
                 - name: GITLAB_PROJECT
@@ -128,7 +136,7 @@ spec:
           volumes:
             - name: scripts
               configMap:
-                name: agent-supervisor-scripts
+                name: agent-self-improve-scripts
             - name: deps
               emptyDir: {}
             - name: tmp

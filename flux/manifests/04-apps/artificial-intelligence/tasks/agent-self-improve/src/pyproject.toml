@@ -1,7 +1,7 @@
 [project]
-name = "agent-supervisor"
-version = "0.1.0"
-description = "CronJob runner: hourly supervisor tick — MR-board facts, homelab-agent triage, GitLab queue issue update"
+name = "agent-self-improve"
+version = "0.2.0"
+description = "CronJob runner: hourly self-improve iteration — MR-board facts, homelab-agent runs find→pick→implement→MR, GitLab work-log issue update"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
