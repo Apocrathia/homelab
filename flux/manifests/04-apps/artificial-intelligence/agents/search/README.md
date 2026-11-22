@@ -44,6 +44,22 @@ The agent uses the kagent `MCPServer` in `mcp-searxng` namespace:
   - `web_url_read` - Read and convert URL content to markdown
 - **Backend**: SearXNG instance at `http://searxng.searxng.svc.cluster.local:8080`
 
+### Firecrawl MCP
+
+The agent uses the kagent `MCPServer` in `mcp-firecrawl` namespace:
+
+- **Tools**:
+  - `firecrawl_scrape` - Scrape a single URL
+  - `firecrawl_map` - Map a site's link structure
+  - `firecrawl_search` - Web search returning page content
+  - `firecrawl_crawl` - Crawl a site from a starting URL
+  - `firecrawl_check_crawl_status` - Check crawl job progress
+  - `firecrawl_extract` - Structured extraction from pages
+  - `firecrawl_agent` - Agentic browsing task
+  - `firecrawl_agent_status` - Check agent task progress
+- **Backend**: Firecrawl instance at `http://firecrawl.firecrawl.svc.cluster.local:3002`
+- **Usage**: systemPrompt-gated escape hatch (explicit scraping, crawling, or structured-extraction requests, or SearXNG failure)
+
 ## Configuration
 
 ### 1Password Secrets
@@ -90,8 +106,7 @@ knowledge-agent itself has no path to it.
    # Check agent status
    kubectl get agent search-agent --namespace kagent
 
-   # Compiled sandbox + worker pool (substrate agents share them)
-   kubectl get sandboxtemplates -n kagent
+   # Worker pool the substrate agents share (output shows the sandbox class)
    kubectl get workerpool -n kagent
    ```
 
