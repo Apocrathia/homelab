@@ -26,6 +26,15 @@ alert to the Discord receiver by default.
 
 ## Alerts
 
+- **OcsfWritePathStale** (warning): the five watched ocsf tables
+  (API_Activity, Detection_Finding, File_System_Activity,
+  Process_Activity, Vulnerability_Finding) have not changed in 2h.
+  Live-calibrated: alive lanes tick 27-120 changes/2h; the dark
+  state is exactly flat. Fires per-table for the current write-path
+  outage on merge (intended) until the datapath repair lands.
+- **OcsfWritePathMetricsAbsent** (warning): any watched table's
+  row-count series vanished (exporter down / table renamed or
+  dropped) — the disarm-hole companion for the stale arm.
 - **OcsfNetworkActivityStale** (warning): the `ocsf.Network_Activity` row
   count has not changed in 2h. Live-calibrated: healthy arrival ticks the
   count about once a minute (the netflow pipeline inserts per its 60s
