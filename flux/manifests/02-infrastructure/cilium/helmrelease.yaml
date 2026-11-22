@@ -241,6 +241,7 @@ spec:
       requireIPv4PodCIDR: true
 
     # Enable socket LB for better performance
+    socketLB:
       enabled: true
       hostNamespaceOnly: true
 
