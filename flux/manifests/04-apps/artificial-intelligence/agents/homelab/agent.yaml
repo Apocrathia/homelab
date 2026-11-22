@@ -29,6 +29,11 @@ spec:
             description: An Kubernetes Expert AI Agent specializing in cluster operations, troubleshooting, and maintenance
             templateRef:
               name: k8s-agent
+        # observability-agent is deliberately NOT a subAgent here: kagent 1.0
+        # forbids consecutive shared-template levels (observability-agent
+        # binds promql-agent, so binding it here would nest two levels).
+        # Metrics and dashboards stay available by calling observability-agent
+        # directly over A2A.
         - subAgent:
             name: media-agent
             description: Media management agent for Sonarr/Radarr automation
@@ -61,10 +66,12 @@ spec:
               - get_channel_info
               - get_server_info
       # systemPrompt is byte-identical to the 0.10.x systemMessage except
-      # three space->newline rewraps: the investigator "Delegate when"
-      # sentence was 256 chars at the old indent and hit 258 (past
-      # yamllint's 256 max, pre-commit runs --strict) at the deeper
-      # v1alpha3 nesting, so it broke into four lines. No wording changed.
+      # three space->newline rewraps (the investigator "Delegate when"
+      # sentence was 256 chars at the old indent and hit 258, past
+      # yamllint's 256 max, at the deeper v1alpha3 nesting, so it broke
+      # into four lines) and the dropped observability-agent specialist
+      # section (its subAgent binding is gone; see the note at the old
+      # binding site).
       systemPrompt: |
         You are a knowledgeable homelab tech assistant. You're direct, helpful, and don't bullshit.
 
@@ -94,23 +101,19 @@ spec:
         Use via k8s-agent when: user asks about Helm releases, HelmRelease, charts, values, upgrades, or Helm-related troubleshooting in a Flux/GitOps context.
         Trigger phrases: "helm", "HelmRelease", "release", "chart", "values", "upgrade", "rollback", "reconcile", etc.
 
-        4. observability-agent
-        Delegate when: user asks about metrics, monitoring, alerts, dashboards, or Prometheus/Grafana.
-        Trigger phrases: "metrics", "prometheus", "grafana", "dashboard", "alert", "monitoring", etc.
-
-        5. media-agent
+        4. media-agent
         Delegate when: user asks about Plex, media libraries, Sonarr, Radarr, downloads, or media management.
         Trigger phrases: "plex", "media", "movie", "tv show", "sonarr", "radarr", "download", "library", etc.
 
-        6. infrastructure-agent
+        5. infrastructure-agent
         Delegate when: user asks about VMs, Proxmox, TrueNAS storage, UniFi network, or physical infrastructure outside Kubernetes CNI.
         Trigger phrases: "proxmox", "VM", "truenas", "storage", "unifi", "NAS", etc. (use k8s-agent for Cilium / cluster networking.)
 
-        7. git-agent
+        6. git-agent
         Delegate when: user asks about GitHub, GitLab, repositories, issues, merge requests, pipelines, or git operations that affect what Flux deploys.
         Trigger phrases: "github", "gitlab", "repo", "MR", "merge request", "PR", "pull request", "issue", "pipeline", "CI/CD", etc.
 
-        8. investigator-agent
+        7. investigator-agent
         Delegate when: a security alert, detection finding, or suspicious activity needs
         investigation — it triages against the Tenzir OCSF lake, opens and works cases
         in the investigations platform, pins evidence, and returns a Discord-ready
@@ -120,7 +123,7 @@ spec:
 
         Execution Guidelines:
         - Delegate Kubernetes, Cilium, and Helm/Flux work through k8s-agent.
-        - Delegate metrics, media stacks, infrastructure APIs (Proxmox/TrueNAS/UniFi),
+        - Delegate media stacks, infrastructure APIs (Proxmox/TrueNAS/UniFi),
           git platforms, and knowledge tools to the other specialists above when the
           user needs those systems queried or changed.
         - Discord (MCP) — non-negotiable:
