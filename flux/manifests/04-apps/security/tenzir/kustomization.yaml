@@ -151,6 +151,22 @@ configMapGenerator:
     namespace: tenzir
     files:
       - verify.tql=packages/homelab/operators/record_integrity/verify.tql
+  # The record_integrity ocsf pair (operators/record_integrity/ocsf/):
+  # read is the bounded sql-mode read-back every attest-verify walk
+  # reads its window through (its last leg calls strip, so both files
+  # ship together); strip inverts the ClickHouse round-trip artifacts
+  # so verify recomputes the stamp-side hash input. The trio's walks
+  # (core/netflow/tetragon) call read directly; the module must resolve
+  # from the local package tree, the same registration the attest/
+  # verify pair rides.
+  - name: tenzir-packages-homelab-record-integrity-ocsf-read
+    namespace: tenzir
+    files:
+      - read.tql=packages/homelab/operators/record_integrity/ocsf/read.tql
+  - name: tenzir-packages-homelab-record-integrity-ocsf-strip
+    namespace: tenzir
+    files:
+      - strip.tql=packages/homelab/operators/record_integrity/ocsf/strip.tql
   - name: tenzir-packages-homelab-investigations-map
     namespace: tenzir
     files:

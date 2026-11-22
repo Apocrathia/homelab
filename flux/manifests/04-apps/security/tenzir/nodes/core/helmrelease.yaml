@@ -565,6 +565,12 @@ spec:
       - name: packages-homelab-record-integrity-verify
         configMap:
           name: tenzir-packages-homelab-record-integrity-verify
+      - name: packages-homelab-record-integrity-ocsf-read
+        configMap:
+          name: tenzir-packages-homelab-record-integrity-ocsf-read
+      - name: packages-homelab-record-integrity-ocsf-strip
+        configMap:
+          name: tenzir-packages-homelab-record-integrity-ocsf-strip
       - name: sigma-homelab
         configMap:
           name: tenzir-sigma-homelab
@@ -640,6 +646,14 @@ spec:
       - name: packages-homelab-record-integrity-verify
         mountPath: /etc/tenzir/packages/homelab/operators/record_integrity/verify.tql
         subPath: verify.tql
+        readOnly: true
+      - name: packages-homelab-record-integrity-ocsf-read
+        mountPath: /etc/tenzir/packages/homelab/operators/record_integrity/ocsf/read.tql
+        subPath: read.tql
+        readOnly: true
+      - name: packages-homelab-record-integrity-ocsf-strip
+        mountPath: /etc/tenzir/packages/homelab/operators/record_integrity/ocsf/strip.tql
+        subPath: strip.tql
         readOnly: true
       - name: packages-tenzir
         mountPath: /etc/tenzir/packages/tenzir/package.yaml
