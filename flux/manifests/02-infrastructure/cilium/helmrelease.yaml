@@ -240,9 +240,7 @@ spec:
     k8s:
       requireIPv4PodCIDR: true
 
-    # Enable socket LB for better performance (host-namespace only: in-pod
-    # tailscaled requires it per Tailscale/Cilium compatibility guidance)
-    socketLB:
+    # Enable socket LB for better performance
       enabled: true
       hostNamespaceOnly: true
 
