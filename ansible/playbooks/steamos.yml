@@ -1,0 +1,37 @@
+---
+# SteamOS hosts get the same common baseline, gated to durable surfaces
+# by group_vars/steamos.yml (/usr is read-only and wiped on OS updates:
+# pacman never runs, steamos-readonly stays enabled).
+#
+# Portables sleep or leave the LAN, and DNS/known_hosts staging happens
+# after the inventory add, so absent hosts must not fail CI. A single
+# play with ignore_unreachable is NOT enough: ignored hosts stay in the
+# play with no facts, and fact-based `when` conditionals then fail hard
+# (!6209 ansible-check). So: probe play keeps only SSH-reachable hosts;
+# the apply play runs against that subset with no error-swallowing — a
+# reachable-but-broken SteamOS host still fails the job.
+- name: Discover reachable SteamOS hosts
+  hosts: steamos
+  gather_facts: false
+  become: false
+  tasks:
+    - name: Probe SSH reachability
+      # raw needs no Python on the target; check_mode: false keeps the
+      # probe connecting under CI's --check run.
+      ansible.builtin.raw: "true"
+      register: steamos_probe
+      ignore_unreachable: true
+      changed_when: false
+      check_mode: false
+    - name: Keep only reachable hosts for the apply play
+      ansible.builtin.add_host:
+        name: "{{ inventory_hostname }}"
+        groups: steamos_reachable
+      when: steamos_probe.unreachable is not defined
+
+- name: Apply common baseline to SteamOS hosts
+  hosts: steamos_reachable
+  gather_facts: true
+  become: true
+  roles:
+    - role: common

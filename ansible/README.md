@@ -16,7 +16,7 @@ Do **not** port patterns from the retired `homelab.gh/Ansible/` tree
 | `ansible.cfg`         | Minimal overrides only                                                             |
 | `requirements.yml`    | Collection pins                                                                    |
 | `inventory/`          | Hosts + non-secret group/host vars                                                 |
-| `playbooks/`          | `site.yml` aggregator, `bootstrap.yml`, `common.yml`, `kopia.yml`                  |
+| `playbooks/`          | `site.yml` aggregator, `bootstrap.yml`, `common.yml`, `steamos.yml`, `kopia.yml`   |
 | `roles/common/`       | Baseline packages, hostname/timezone, login user, omz+p10k shell, ghostty terminfo |
 | `roles/hardening/`    | devsec ssh/os hardening + opt-in ufw firewall (unassigned yet)                     |
 | `roles/kopia/`        | Kopia client: per-host S3 repo, retention, systemd-timer backup                    |
@@ -100,10 +100,12 @@ Bootstrap is a prerequisite, not optional: a host in inventory without its
    group in [`inventory/hosts.yml`](./inventory/hosts.yml) (the NUC note there
    is a live example).
 2. **Bootstrap (day-0, once)**: from a laptop, as root:
-   `ansible-playbook playbooks/bootstrap.yml --limit <newhost> -u root`
-   (run from `ansible/`; `-K` if root needs a password). Creates `ianyoung`
-   **and** the `ansible` service account; deploy key, NOPASSWD sudo. After
-   this, `common.yml` keeps both converged.
+   `ansible-playbook playbooks/bootstrap.yml --limit <newhost> -K`
+   (run from `ansible/`). The play connects as `bootstrap_user` (root by
+   default; a play var, so it outranks the steady-state
+   `ansible_user: ansible` in group_vars). Creates `ianyoung` **and** the
+   `ansible` service account; deploy key, NOPASSWD sudo. After this,
+   `common.yml` keeps both converged.
 3. **Stage CI's known_hosts**: CI runs with host-key checking on. From the
    laptop: `ssh-keyscan <newhost-fqdn>`, verify the fingerprint against the
    host console if you care (TOFU is fine on the tailnet), then append the
@@ -112,6 +114,26 @@ Bootstrap is a prerequisite, not optional: a host in inventory without its
    is needed.
 4. **Verify**: next MR touching `ansible/**` runs `ansible-check` as
    `ansible@<newhost>`; a main push applies.
+
+### SteamOS hosts
+
+The `steamos` group (Deck, Frame) runs `roles/common` through
+`playbooks/steamos.yml` with the durable-surface gates in
+[`group_vars/steamos.yml`](./inventory/group_vars/steamos.yml): `/usr` is
+read-only and wiped on OS updates, so pacman is never used and the shell /
+terminfo work that targets `/usr` is skipped.
+
+1. **Day-0 access**: Deck: enable sshd in desktop mode (off by default).
+   Frame: Developer Mode + Set User Password, then SSH as `steamos`.
+2. **Bootstrap** with the stock user (no root login on SteamOS). The
+   play pulls the day-0 user from `bootstrap_user` in host_vars (a play
+   var, so it beats the steady-state `ansible_user: ansible` in
+   group_vars):
+   `ansible-playbook playbooks/bootstrap.yml --limit steam-deck -k -K`
+   (the stock user's sudo may prompt depending on the SteamOS build;
+   frame: same shape, dev-mode password). Creates the service account +
+   deploy key, NOPASSWD sudo.
+3. **Stage CI's known_hosts** exactly as step 3 above.
 
 ## Secrets
 

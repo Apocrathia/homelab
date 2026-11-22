@@ -6,13 +6,26 @@
   hosts: all
   gather_facts: false
   become: true
+  # Day-0 connects as a user that exists before the service account does.
+  # Play vars outrank the steady-state ansible_user: ansible pinned in
+  # group_vars/all.yml (CLI -u would lose to it); bootstrap_user defaults
+  # to root, SteamOS hosts set the stock user in host_vars/.
+  vars:
+    ansible_user: "{{ bootstrap_user | default('root') }}"
   pre_tasks:
     # Day-0 hosts may have no python3 at all (Debian netinst): facts and
     # normal modules need one, so install it via raw before gathering.
+    # Non-apt hosts (SteamOS ships python3, no apt) verify the interpreter
+    # and no-op; a truly interpreter-less non-apt host fails loudly.
     - name: Install python3 + python3-apt (raw; no interpreter needed)
       ansible.builtin.raw: |
         set -e
         if python3 -c 'import apt' 2>/dev/null; then
+          echo PRESENT
+          exit 0
+        fi
+        if ! command -v apt-get >/dev/null 2>&1; then
+          python3 --version >/dev/null
           echo PRESENT
           exit 0
         fi

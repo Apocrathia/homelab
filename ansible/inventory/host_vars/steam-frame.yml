@@ -1,0 +1,7 @@
+---
+# Valve dev tooling references the stock hostname (ssh steamos@frame,
+# adb connect frame); keep it.
+username: steamos
+common_manage_hostname: false
+# Day-0 bootstrap connects as the stock user (no root login).
+bootstrap_user: steamos

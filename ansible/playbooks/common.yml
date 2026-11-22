@@ -1,6 +1,8 @@
 ---
-- name: Apply common baseline to all hosts
-  hosts: all
+- name: Apply common baseline to non-SteamOS hosts
+  # SteamOS runs the same role via steamos.yml with the gates in
+  # group_vars/steamos.yml (immutable root; durable surfaces only).
+  hosts: all:!steamos
   gather_facts: true
   become: true
   roles:

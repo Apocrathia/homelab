@@ -3,6 +3,8 @@
 common_unattended_upgrades: true
 common_manage_hostname: true
 common_manage_timezone: true
+# Ghostty terminfo installs under /usr/share/terminfo; read-only on SteamOS.
+common_manage_terminfo: true
 common_fetch_github_keys: true
 # Humans keep passworded sudo; the ansible service account has its own
 # NOPASSWD sudoers entry.
@@ -21,6 +23,8 @@ common_packages_extra: []
 # stay local). Supporting packages (bat, thefuck, fastfetch/eza per distro)
 # live in common_packages / common_packages_extra.
 common_manage_zsh: true
+# Primary user login shell; must already exist on the host (SteamOS: bash).
+common_user_shell: /bin/zsh
 # Static L3 config (see tasks/network.yml). Empty = host keeps its current
 # network management (typically installer DHCP).
 common_network_interfaces: []
