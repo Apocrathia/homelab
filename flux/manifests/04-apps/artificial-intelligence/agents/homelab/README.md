@@ -14,7 +14,7 @@ This deployment includes:
 - Integration with LiteLLM for model access
 - SubAgent tools (same-namespace AgentTemplates; v1alpha3 agent-tools are
   namespace-local, which is why the whole fleet consolidated into `kagent`):
-  investigator, k8s, observability, media, infrastructure, git, knowledge
+  investigator, k8s, media, infrastructure, git, knowledge
 
 ```mermaid
 sequenceDiagram
