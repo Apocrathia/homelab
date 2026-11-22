@@ -391,6 +391,16 @@ spec:
       - name: packages-homelab-record-integrity-verify
         configMap:
           name: tenzir-packages-homelab-record-integrity-verify
+      # The record_integrity ocsf pair (generated at the root
+      # kustomization, the same ConfigMaps the core node mounts): the
+      # tetragon-attest-verify walk reads its window through
+      # ocsf::read (whose last leg calls strip), so both files ship.
+      - name: packages-homelab-record-integrity-ocsf-read
+        configMap:
+          name: tenzir-packages-homelab-record-integrity-ocsf-read
+      - name: packages-homelab-record-integrity-ocsf-strip
+        configMap:
+          name: tenzir-packages-homelab-record-integrity-ocsf-strip
       # Writable target for the node's own file logger (file-verbosity
       # above): server.log opens at /var/log/tenzir on every boot, which
       # readOnlyRootFilesystem made unwritable. emptyDir, same
@@ -435,6 +445,14 @@ spec:
       - name: packages-homelab-record-integrity-verify
         mountPath: /etc/tenzir/packages/homelab/operators/record_integrity/verify.tql
         subPath: verify.tql
+        readOnly: true
+      - name: packages-homelab-record-integrity-ocsf-read
+        mountPath: /etc/tenzir/packages/homelab/operators/record_integrity/ocsf/read.tql
+        subPath: read.tql
+        readOnly: true
+      - name: packages-homelab-record-integrity-ocsf-strip
+        mountPath: /etc/tenzir/packages/homelab/operators/record_integrity/ocsf/strip.tql
+        subPath: strip.tql
         readOnly: true
       # The file logger's home (tenzir-logs volume above).
       - name: tenzir-logs
