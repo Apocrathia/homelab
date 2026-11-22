@@ -12,7 +12,8 @@ This deployment includes:
   agent fleet) with a search-focused system prompt
 - Connection to the SearXNG and Firecrawl MCP servers for web search
 - Integration with LiteLLM for model access
-- Bound as a same-namespace subAgent tool by knowledge-agent
+- Reached over direct A2A via its LiteLLM registration; no fleet agent binds
+  it as a subAgent tool
 
 ```mermaid
 sequenceDiagram
@@ -47,11 +48,10 @@ The agent uses the kagent `MCPServer` in `mcp-searxng` namespace:
 
 ### 1Password Secrets
 
-Create a 1Password item:
-
-**search-agent-secrets** (`vaults/Secrets/items/search-agent-secrets`)
-
-- `litellm-api-key`: API key for LiteLLM access
+Model access uses the shared `kagent-secrets` item (`litellm-api-key`) — the
+same one every fleet ModelConfig reads. The per-agent
+`search-agent-secrets` item (`vaults/Secrets/items/search-agent-secrets`) is
+still synced by `secret.yaml` but nothing consumes it.
 
 ### Access
 
@@ -60,24 +60,25 @@ Create a 1Password item:
 
 ## Agent-to-Agent Integration
 
-Other agents delegate to this agent via a same-namespace `subAgent` tool
-binding (v1alpha3 agent-tools are namespace-local; the whole fleet shares the
-`kagent` namespace):
+No agent binds search-agent as a subAgent tool. `knowledge→search` is
+deliberately not a subAgent edge: kagent 1.0 forbids consecutive
+shared-template levels (homelab-agent binds knowledge-agent), so the binding
+would nest two levels.
+
+Callers reach this agent over direct A2A instead. LiteLLM registers it as an
+A2A peer (`agents:` in [`litellm.yml`](../../litellm/litellm.yml)) and brokers
+JSON-RPC A2A at `POST /a2a/search-agent`:
 
 ```yaml
-spec:
-  template:
-    inline:
-      tools:
-        - subAgent:
-            name: search-agent
-            description: Search the web for current information, documentation, news, and technical details.
-            templateRef:
-              name: search-agent
+agents:
+  - agent_name: "search-agent"
+    agent_card_params:
+      name: "Search Agent"
+      url: "http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/search-agent"
+      protocolVersion: "1.0"
 ```
 
-The calling agent's LLM sees the binding `description` field to decide when to
-delegate. knowledge-agent holds this binding today.
+knowledge-agent itself has no path to it.
 
 ## Troubleshooting
 
