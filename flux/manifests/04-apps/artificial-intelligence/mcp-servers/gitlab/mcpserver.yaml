@@ -22,7 +22,7 @@ spec:
     # IDs" errors), so sessions are serialized through one pod.
     replicas: 1
     # renovate: datasource=docker depName=zereight050/gitlab-mcp
-    image: docker.io/zereight050/gitlab-mcp:2.3.19@sha256:4fa95eb44c2c3b199355cd7a9bc669fcc9ef294e5fa003b2deed39c19f90599f
+    image: docker.io/zereight050/gitlab-mcp:2.3.31@sha256:c79141708bd6edfbc7a275c915f0ed8202e98b0fa5bca762f00ce3278817227b
     port: 8080
     cmd: /bin/sh
     args:
@@ -34,8 +34,11 @@ spec:
       HOST: "0.0.0.0"
       PORT: "8080"
       STREAMABLE_HTTP: "true"
-      # Stateless session identity (multi-pod still races; see README).
-      OAUTH_STATELESS_MODE: "true"
+      # Stateful sessions: kagent 1.0.1's MCP client rejects a server that
+      # regenerates Mcp-Session-Id per request (mismatching-session-IDs on the
+      # second call after initialize). The stateless hack existed for the old
+      # 3-replica deployment; this server now runs a single replica, so
+      # stateful sessions are safe and the client contract holds.
       # Non-loopback /mcp Host allowlist (kagent cluster DNS).
       MCP_SERVER_URL: "http://gitlab.mcp-gitlab.svc.cluster.local:8080"
       # Callers (kagent RemoteMCPServer / LiteLLM) supply Private-Token per request.
