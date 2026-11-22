@@ -1,3 +1,86 @@
+warning: the `ocsf_derive` operator is deprecated
+  --> tests/detection-verify-roundtrip.tql:56:1
+   |
+56 | ocsf_derive
+   | ~~~~~~~~~~~
+   |
+   = note: the function returns `null` for unresolved events instead of dropping them
+   = hint: use the `ocsf_derive` function instead
+   = docs: https://tenzir.com/docs/reference/functions/ocsf_derive
+
+warning: the `ocsf_cast` operator is deprecated
+  --> tests/detection-verify-roundtrip.tql:57:1
+   |
+57 | ocsf_cast
+   | ~~~~~~~~~
+   |
+   = note: the function returns `null` for unresolved events instead of dropping them
+   = note: the function does not assign `@name` and also validates required fields and constraints
+   = hint: use the `ocsf_cast` function instead, preserving any named options
+   = docs: https://tenzir.com/docs/reference/functions/ocsf_cast
+
+warning: the `ocsf_derive` operator is deprecated
+   --> tests/detection-verify-roundtrip.tql:127:3
+    |
+127 |   ocsf_derive
+    |   ~~~~~~~~~~~
+    |
+    = note: the function returns `null` for unresolved events instead of dropping them
+    = hint: use the `ocsf_derive` function instead
+    = docs: https://tenzir.com/docs/reference/functions/ocsf_derive
+
+warning: the `ocsf_cast` operator is deprecated
+   --> tests/detection-verify-roundtrip.tql:128:3
+    |
+128 |   ocsf_cast
+    |   ~~~~~~~~~
+    |
+    = note: the function returns `null` for unresolved events instead of dropping them
+    = note: the function does not assign `@name` and also validates required fields and constraints
+    = hint: use the `ocsf_cast` function instead, preserving any named options
+    = docs: https://tenzir.com/docs/reference/functions/ocsf_cast
+
+warning: the `ocsf_derive` operator is deprecated
+  --> tests/detection-verify-roundtrip.tql:56:1
+   |
+56 | ocsf_derive
+   | ~~~~~~~~~~~
+   |
+   = note: the function returns `null` for unresolved events instead of dropping them
+   = hint: use the `ocsf_derive` function instead
+   = docs: https://tenzir.com/docs/reference/functions/ocsf_derive
+
+warning: the `ocsf_cast` operator is deprecated
+  --> tests/detection-verify-roundtrip.tql:57:1
+   |
+57 | ocsf_cast
+   | ~~~~~~~~~
+   |
+   = note: the function returns `null` for unresolved events instead of dropping them
+   = note: the function does not assign `@name` and also validates required fields and constraints
+   = hint: use the `ocsf_cast` function instead, preserving any named options
+   = docs: https://tenzir.com/docs/reference/functions/ocsf_cast
+
+warning: the `ocsf_derive` operator is deprecated
+   --> tests/detection-verify-roundtrip.tql:127:3
+    |
+127 |   ocsf_derive
+    |   ~~~~~~~~~~~
+    |
+    = note: the function returns `null` for unresolved events instead of dropping them
+    = hint: use the `ocsf_derive` function instead
+    = docs: https://tenzir.com/docs/reference/functions/ocsf_derive
+
+warning: the `ocsf_cast` operator is deprecated
+   --> tests/detection-verify-roundtrip.tql:128:3
+    |
+128 |   ocsf_cast
+    |   ~~~~~~~~~
+    |
+    = note: the function returns `null` for unresolved events instead of dropping them
+    = note: the function does not assign `@name` and also validates required fields and constraints
+    = hint: use the `ocsf_cast` function instead, preserving any named options
+    = docs: https://tenzir.com/docs/reference/functions/ocsf_cast
 {
   "records_checked": 6
 }
