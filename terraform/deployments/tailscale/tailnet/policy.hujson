@@ -17,7 +17,7 @@
 	// admin-generated reusable key (ansible roles/tailscale joins with it).
 	"tagOwners": {
 		"tag:k8s-operator": ["autogroup:admin"],
-		"tag:k8s":          ["tag:k8s-operator"],
+		"tag:k8s":          ["tag:k8s-operator", "autogroup:admin"],
 		"tag:game":         ["autogroup:admin"],
 		// Dedicated tag for the PeerRelay device (the operator assigns it via
 		// spec.tags on the PeerRelay CR; the operator must own any tag it
