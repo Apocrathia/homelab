@@ -169,11 +169,14 @@ design, not by omission.
 | `HTTP_TIMEOUT_S` | `600`                       | per-turn A2A read timeout                         |
 | `DRY_RUN`        | `false`                     | log the work-log update, write nothing            |
 
-The runner token (the `gitlab-mcp-secrets` vault item via the sibling
-dependency-review OnePasswordItem) only reads the board and writes the
-work-log issue. The agent's MR authoring goes through the gitlab MCP
-(git-agent) and its own PAT — a separate authority path from this
-runner's token.
+The runner token and the agent's gitlab-MCP PAT are the SAME credential
+(one vault item, `api` scope — shared with the dependency sweeps). The
+separation is enforced by the runner's call surface, not the token: its
+GitLab client implements board reads + work-log issue read/write only,
+with no MR-write/merge/approve endpoints, and the task prompt bans
+them outright. A genuinely scoped runner token (no merge/approve
+scope) is the hardening follow-up if wanted — operator-minted, one new
+vault field.
 
 ## Suspend / resume
 

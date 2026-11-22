@@ -9,10 +9,11 @@ resources:
   - cronjob.yaml
 
 # GitLab token comes from the sibling dependency-review OnePasswordItem
-# (dependency-review-secrets in agent-tasks); no new secret here. The runner
-# needs MR/pipeline reads + issue read/write for the work log only; the
-# agent's MR authoring goes through the gitlab MCP (git-agent) and its own
-# PAT, not through this token.
+# (dependency-review-secrets in agent-tasks); no new secret here. Same
+# credential the gitlab MCP serves the agent (one vault item, api scope):
+# the separation is enforced by this runner's call surface, not the token -
+# the GitLab client here implements reads + issue read/write ONLY, with no
+# MR-write/merge/approve endpoints, and the task prompt bans them.
 
 configMapGenerator:
   - name: agent-self-improve-scripts
