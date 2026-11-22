@@ -30,9 +30,9 @@
     "chain_uid": "tenzir-node-netflow",
     "record_uid": "netflow-attest-b",
     "record_time": "2018-05-01T06:59:37.916Z",
-    "stored_fingerprint": "9be72ef9c4c59a6b0ce109bf531476125afedb1ab35350b28191676a1b6c63f9",
-    "computed_fingerprint": "93dd2c196e3abf6f6984c84e5ff0d246d3cb879e4e0d0d136662e0abc58204b4",
-    "prev_event_fingerprint": "5cb56cdd6b6e519d7ba9f10ecf742988ca64913531e69b1b187cae54dc967bff",
+    "stored_fingerprint": "11f885b02f85d956aef76ff6443955fe8f4ce8fa8244b95c3e753b978e00c87c",
+    "computed_fingerprint": "0a82f8c076c45eca67f04e0697e7c99a4e2e187009fd57085a01a4b66b542dfe",
+    "prev_event_fingerprint": "ef876ee99dd2b5ebb8744b8708eb0fa4b3ae735b969f0a49bd2b61897c3e9f5b",
     "predecessor_fingerprint": null
   },
   "activity_name": "Create",
@@ -71,10 +71,10 @@
     "chain_uid": "tenzir-node-netflow",
     "record_uid": "netflow-attest-e",
     "record_time": "2018-05-01T06:59:38.842Z",
-    "stored_fingerprint": "ffe8af611c92b53694b0e3a4b9d7f5e7d8b9b49b625ee028da6d292d05b3e2ee",
-    "computed_fingerprint": "ffe8af611c92b53694b0e3a4b9d7f5e7d8b9b49b625ee028da6d292d05b3e2ee",
-    "prev_event_fingerprint": "c0ec54e0c2310ab705ffbc1d5754242b809ec55c52667439b373ab04678c462c",
-    "predecessor_fingerprint": "82f866f2797f47aa221a6b949f98ed045fae1d44f8ffc25eeb3db706608069fb"
+    "stored_fingerprint": "84b3ea17efb4c6bd967c0aafc7a45e2729468819a34d1905fa7dcd3ab01f483a",
+    "computed_fingerprint": "84b3ea17efb4c6bd967c0aafc7a45e2729468819a34d1905fa7dcd3ab01f483a",
+    "prev_event_fingerprint": "2fa1411c71861ac121c052fe8ba4dda168c0263bb3c05a1e1e83b727acc7227e",
+    "predecessor_fingerprint": "5e53bfa2c7a301d94f4696ec927dce42a4730449638b997bebc7f7f63152313c"
   },
   "activity_name": "Create",
   "category_name": "Findings",

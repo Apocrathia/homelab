@@ -3,7 +3,10 @@
 // the three per-class tables via record_integrity::ocsf::read;
 // the bounded sql-mode read + catch-all rebuild + artifact strip;
 // merged into one stream, because the per-node chain crosses classes), recompute each record's
-// attestation fingerprint over the canonical serialization, and walk
+// attestation fingerprint over the round-trip-stable canonical
+// serialization (the versioned "tenzir-sorted-json-snn" form;
+// pre-2026-11-22-contract rows skip the fingerprint check per-row and
+// ride the skipped-orphan metric below), and walk
 // the per-node prev_event chain (chain_uid = tenzir-node-tetragon); a
 // Detection Finding (2004) drops for every break; content tamper
 // (fingerprint_mismatch), deletion (chain_link_mismatch), or splice;
@@ -55,11 +58,11 @@
 // server, so it walks as an unbounded full-table scan). The operators'
 // sort()-canonicalized serialization plus the strip's artifact
 // inversion is what makes the recompute match what the stamping leg
-// stamped; for the records whose JSON carries no null-valued keys
-// (Tenzir's serializer omits those at write, irrecoverably; the
-// tetragon maps write unmapped nulls, so null-carrying records keep
-// flagging until the stamp side hashes a round-trip-stable shape;
-// the design fork pinned by tetragon-verify-roundtrip-fork).
+// stamped; the 2026-11-22 canonical-form lap closed the design fork
+// (tetragon-verify-roundtrip-fork): the stamp side now hashes the
+// strip-nulls canonical form — the same shape the serializer's row
+// keeps — so the null-carrying records (the tetragon maps' unmapped
+// nulls) verify clean through the same round trip.
 every 1h {
   homelab::record_integrity::ocsf::read table="ocsf.Process_Activity",
     host="clickhouse-tenzir.tenzir.svc.cluster.local",
@@ -89,6 +92,24 @@ every 1h {
     scope_word="chain",
     windowed=true,
     link="stream"
+  fork {
+    // The skipped-orphan metric leg (the core walk's shape): verify
+    // passes pre-2026-11-22-contract rows through marked — their
+    // fingerprints were hashed over the null-carrying pre-INSERT shape
+    // the ClickHouse round trip drops irrecoverably, so they can never
+    // verify from the row (verify.tql's self-describing skip). Count
+    // them per walk and push the metric so the cohort stays visible
+    // instead of silently excluded.
+    where _skipped_orphan? == true
+    summarize skipped_orphans = count()
+    to_prometheus "http://mimir-gateway.mimir-system.svc:80/api/v1/push",
+      name="tenzir_attest_skipped_orphans",
+      value=skipped_orphans,
+      labels={pipeline_name: "tetragon-attest-verify", node: "tetragon"}
+  }
+  // Findings leg: marked orphans are not breaks — they never reach the
+  // finding rails.
+  where _skipped_orphan? != true
   fork {
     to_stdout { write_json }
   }

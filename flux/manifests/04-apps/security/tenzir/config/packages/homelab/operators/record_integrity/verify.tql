@@ -8,7 +8,19 @@ description: |
   the package tests feed the same shape from fixtures. Records without an
   attestation predate the chain epoch and are skipped (docs/issues/
   tenzir-record-integrity-attestations.md: pre-stamping rows are out of
-  scope). A mid-chain record whose chain link is absent is the documented
+  scope). Records stamped under the pre-2026-11-22 contract
+  (fingerprint.serialization "tenzir-sorted-json") are SKIPPED the same
+  per-row, self-describing way — their fingerprints were hashed over the
+  null-carrying pre-INSERT shape, which the ClickHouse round trip drops
+  irrecoverably, so no row-side recompute can ever reproduce them (the
+  universal mismatch, 100% of normal k8s-audit traffic; the skip replaced
+  a would-be ~11.5M findings/day flood at the cutover). A skipped row
+  still walks the chain (the adjacency check compares stored
+  fingerprints, scheme-independent) and passes through MARKED with
+  _skipped_orphan: true instead of dying silently — the caller's metric
+  leg counts the marked rows so the orphan cohort stays visible; the
+  finding rails must filter the marker out (every walk pipeline does).
+  A mid-chain record whose chain link is absent is the documented
   chain-restart case (the attest operator warned at write time when the
   node lost its in-memory chain state) and is not a break: the
   per-record fingerprint recompute still catches content tampering
@@ -90,6 +102,26 @@ args:
 where attestation_list? != null
 sort time, metadata.uid
 group attestation_list[0].chain_uid {
+  // ---- the old-contract skip (the self-describing seam exclusion) ----------
+  // A row whose attestation_list[0].fingerprint.serialization is the
+  // pre-cutover contract ("tenzir-sorted-json") was stamped over the
+  // null-carrying shape — the fingerprints reproduce only under the
+  // map-null-restoring reconstruction, which no read-side inversion can
+  // derive from the row (Tenzir's serializer drops null object fields
+  // and null list elements recursively at write; 100% of normal
+  // k8s-audit traffic, 0/134 probe rows verified, 2026-11-22 canonical-
+  // form lap). Skipping is per-row off the stored serialization string
+  // — no time-window hack, no deploy-seam guess — and the skipped row
+  // still walks the chain below: the adjacency check compares STORED
+  // fingerprints on both sides, scheme-independent, so deletions and
+  // splices inside the orphan cohort still surface. What the orphan
+  // loses is the content-tamper verdict only.
+  // NB: _is_orphan is assigned only AFTER the recompute below — the
+  // recompute spreads ...this, and a plumbing field written before it
+  // would enter every hash input (the invariant the recompute comment
+  // states: nothing has been written into the record yet). The guard
+  // below inlines the test for exactly that reason.
+
   // ---- the recompute (must see a clean record) -----------------------------
   // Nothing has been written into the record yet — no walk state, no
   // plumbing fields — so the spread below hashes the stored record with
@@ -97,13 +129,32 @@ group attestation_list[0].chain_uid {
   // pre-fingerprint (OCSF rule, vendored objects/attestation.md: the
   // hash covers the entire event including the attestation's own
   // authority_uid, chain_uid, and prev_event, and excludes only the
-  // attestation's fingerprint and signatures). prev_event rides absent
-  // on genesis records: a null field would serialize differently from a
-  // missing one and break the recompute. Stream-mode records carry the
-  // un-hashed chain link in attestation_list[1]: it is stripped from the
-  // hash input because at stamp time attestation_list[0] was hashed over
-  // the record before the link existed.
-  _recomputed = hash_sha256(print_json(({
+  // attestation's fingerprint and signatures). The canonical form is
+  // the stamp side's round-trip-stable shape: print_json(..., strip=
+  // true) drops null fields, null list elements, and emptied
+  // records/lists recursively — exactly what Tenzir's serializer drops
+  // writing the JSON columns, so the read-back reproduces the stamp
+  // input byte-for-byte (2026-11-22 canonical-form lap; the versioned
+  // scheme name "tenzir-sorted-json-snn" in the stored fingerprint is
+  // what the orphan skip above keys on). A null field and a missing
+  // field are now the same bytes on both sides, so the recompute is
+  // indifferent to which reconstruction produced them. Stream-mode
+  // records carry the un-hashed chain link in attestation_list[1]: it
+  // is stripped from the hash input because at stamp time
+  // attestation_list[0] was hashed over the record before the link
+  // existed.
+  // Orphans skip the recompute entirely — not a verdict, an exclusion
+  // (hashing the row to compare against a fingerprint it can never
+  // reproduce would only ever fire, 100% of the cohort; the probe
+  // evidence is in the skip comment above). The null also keeps the
+  // finding evidence honest: an orphan that breaks on its CHAIN checks
+  // still emits a finding, with computed_fingerprint: null — not
+  // recomputed, because it cannot be.
+  // NB: the explicit parentheses are load-bearing — TQL conditional
+  // expressions chain LEFT-associatively, so a bare three-arm chain
+  // would route stream-mode orphans into the caller-form recompute
+  // instead of the null (probed on 6.20.1).
+  _recomputed = null if attestation_list[0]?.fingerprint?.serialization? == "tenzir-sorted-json" else (hash_sha256(print_json(({
     ...this,
     attestation_list: [
       {
@@ -117,10 +168,10 @@ group attestation_list[0].chain_uid {
     ],
     // The stream stamp nulled the caller's prev_tail (the batch-seam
     // field) in its hash input the same way — the stored record carries
-    // no prev_tail, so nulling it here reproduces the stamp-side input
-    // byte-for-byte. The caller shape never sees the field at all.
+    // no prev_tail, and the stripped canonical form drops the null on
+    // both sides identically. The caller shape never sees the field.
     prev_tail: null,
-  }).sort())) if $link == "stream" else hash_sha256(print_json(({
+  }).sort(), strip=true)) if $link == "stream" else hash_sha256(print_json(({
     ...this,
     attestation_list: [
       {
@@ -132,7 +183,11 @@ group attestation_list[0].chain_uid {
         chain_uid: attestation_list[0].chain_uid,
       },
     ],
-  }).sort()))
+  }).sort(), strip=true)))
+
+  // The orphan flag, assigned only now (after the recompute) so it
+  // never enters the hash input above.
+  _is_orphan = attestation_list[0]?.fingerprint?.serialization? == "tenzir-sorted-json"
 
   // The chain link: the caller shape keeps it inside
   // attestation_list[0]; the stream shape rides it un-hashed in
@@ -182,8 +237,11 @@ group attestation_list[0].chain_uid {
   _break = null
   // Content mutation: the recomputed fingerprint differs from the stored
   // one — the record (or its stored attestation) was altered after
-  // stamping. This is the check that survives chain restarts.
-  if _recomputed != attestation_list[0]?.fingerprint?.value? {
+  // stamping. This is the check that survives chain restarts. The
+  // orphan guard is load-bearing: an orphan's _recomputed is null by
+  // construction, and null != <stored hex string> would fire on every
+  // skipped row — the flood the skip exists to prevent.
+  if not _is_orphan and _recomputed != attestation_list[0]?.fingerprint?.value? {
     _break = "fingerprint_mismatch"
   } else {
     if _prev? == null {
@@ -211,14 +269,29 @@ group attestation_list[0].chain_uid {
     // break.
   }
 
-  // ---- findings out, intact records silent ----------------------------------
+  // ---- findings out, orphans marked, intact records silent ------------------
   // where false drops the event (a bare drop is a field-list operator);
   // the broken record's fields survive only inside the finding's unmapped
   // evidence block. A chain-tail deletion (no successor references it)
   // stays invisible to this walk — the honest limit of an unanchored
-  // hash chain, documented in the datalake README.
+  // hash chain, documented in the datalake README. An orphan with no
+  // break passes through MARKED (_skipped_orphan) instead of silent:
+  // the caller's metric leg counts the skipped cohort so the exclusion
+  // stays visible; an orphan with a break still finds (the chain checks
+  // are scheme-independent, so its finding carries computed_fingerprint:
+  // null — honestly not recomputed).
   if _break == null {
-    where false
+    // Intact old-contract row: the skipped orphan (see the skip comment
+    // above) — marked, not silent.
+    if _is_orphan {
+      // The walk's plumbing fields leave with the marker — the intact
+      // path dies (where false) and the finding path replaces this
+      // entirely, so only this branch needs the cleanup.
+      drop _recomputed?, _link_att?, _prev?, _stored_prev_fp?, _break?, _is_orphan?
+      _skipped_orphan = true
+    } else {
+      where false
+    }
   } else {
     this = {
       metadata: {

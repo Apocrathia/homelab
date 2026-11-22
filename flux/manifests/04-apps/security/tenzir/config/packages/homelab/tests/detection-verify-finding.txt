@@ -27,9 +27,9 @@
     "chain_uid": "tenzir-node-core",
     "record_uid": "core-det-audit-a2",
     "record_time": "2026-10-17T08:00:00Z",
-    "stored_fingerprint": "e2c2484f0d62f0f1287ad2ebbb745e15d28d874450bf1c9ecfa9ffc78522255e",
-    "computed_fingerprint": "622aade286899c5cbe572de56a438b9202541e37bd5e003d12719f45e19a7f3f",
-    "prev_event_fingerprint": "8cb7ab50eae86b96bda7667932334c82ac6e995dcf808c72368bec517902df4b",
+    "stored_fingerprint": "26d1136ed84edfe4498d52726ac14c206a68112093fae57c66db590946333a96",
+    "computed_fingerprint": "cdc357f33b2a29442163f80b38396db9443facfb3c5dff8b221e7b8b20783970",
+    "prev_event_fingerprint": "b91edeef779d0c4a162c8622ce83769c02c91caafa7807efe4e5c20ef0e26ce1",
     "predecessor_fingerprint": null
   },
   "activity_name": "Create",
@@ -68,10 +68,10 @@
     "chain_uid": "tenzir-node-core",
     "record_uid": "core-det-audit-b",
     "record_time": "2026-10-17T09:05:00Z",
-    "stored_fingerprint": "d1850ba6e8e8b05a3e373cd79686316e0461d7037a9da4eac9b993920cb62aa9",
-    "computed_fingerprint": "d1850ba6e8e8b05a3e373cd79686316e0461d7037a9da4eac9b993920cb62aa9",
-    "prev_event_fingerprint": "c1761f6ead1a3793a04e2db22925b4f0671beb9df17ddb13d3aec807ff9ffc8e",
-    "predecessor_fingerprint": "e2c2484f0d62f0f1287ad2ebbb745e15d28d874450bf1c9ecfa9ffc78522255e"
+    "stored_fingerprint": "dc005709c98f6629ccdefc4b044fc878a566e1092a108595883a5dcd08323c7d",
+    "computed_fingerprint": "dc005709c98f6629ccdefc4b044fc878a566e1092a108595883a5dcd08323c7d",
+    "prev_event_fingerprint": "3637b95055d66ac4b40511ebbbe9fff9906e039e9fbeec8886072673b9ea86a0",
+    "predecessor_fingerprint": "26d1136ed84edfe4498d52726ac14c206a68112093fae57c66db590946333a96"
   },
   "activity_name": "Create",
   "category_name": "Findings",

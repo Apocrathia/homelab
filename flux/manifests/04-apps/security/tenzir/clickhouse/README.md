@@ -130,16 +130,24 @@ it with an operator-led live `ALTER` in the same lap as the DDL edit
 Every record both write lanes store carries the OCSF `record_integrity`
 profile: `metadata.profiles` claims it, and `attestation_list[0]` holds
 a SHA-256 fingerprint over the record's canonical serialization,
-sorted-key strict JSON (`serialization: "tenzir-sorted-json"` in the
-fingerprint object). The fingerprint covers the record exactly as
-stored (stamped upstream of the INSERT, after `ocsf_derive` +
-`ocsf_cast` on the investigations ingest, before the `to_clickhouse`
-legs on the core node's archive rule), so a reader can recompute it
+sorted-key strict JSON with null fields, null list elements, and
+emptied records/lists stripped (`serialization:
+"tenzir-sorted-json-snn"` in the fingerprint object — the
+round-trip-stable form; the pre-2026-11-22 contract
+`"tenzir-sorted-json"` hashed the null-carrying shape, which the
+write path drops irrecoverably). The fingerprint covers the record
+exactly as stored (stamped upstream of the INSERT, after
+`ocsf_derive` + `ocsf_cast` on the investigations ingest, before the
+`to_clickhouse` legs on the core node's archive rule) — minus exactly
+what the write path drops — so a reader can recompute it
 from the row alone: the catch-all reconstruction re-infers the JSON
 values with their types, ClickHouse's key sorting is irrelevant
 because the serialization canonicalizes field order, and only the
 attestation's own fingerprint field is excluded from the hashed
-content (the OCSF rule). Rows written before a plane's attestation lane
+content (the OCSF rule). Rows stamped under the pre-cutover contract
+cannot be recomputed from the row; the verify walks skip them
+per-row off the stored serialization string (the skipped-orphan
+metric makes the cohort visible instead of a findings flood). Rows written before a plane's attestation lane
 shipped carry no `attestation_list`, they predate the chain epoch and
 are outside its guarantees; nothing in the table distinguishes them
 except the absent field.

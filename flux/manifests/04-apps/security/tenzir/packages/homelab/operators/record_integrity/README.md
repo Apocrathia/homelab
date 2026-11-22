@@ -13,9 +13,12 @@ caller's.
 
 [`attest.tql`](./attest.tql): stamps `attestation_list[0]` with a
 SHA-256 fingerprint over the canonical serialization (sorted-key strict
-JSON, `serialization: "tenzir-sorted-json"`, proven
+JSON with null fields, null list elements, and emptied records/lists
+stripped — `print_json`'s `strip=true`, the round-trip-stable form;
+`serialization: "tenzir-sorted-json-snn"`, proven
 insertion-order-independent by the investigations determinism test),
-covering the record exactly as stored, upstream of the INSERT, so the
+covering the record exactly as stored upstream of the INSERT — minus
+exactly what the write path drops — so the
 verifier recomputes it from read-backs alone. The chain scope and
 linkage mode are parameters: `chain_uid` (per case on the
 investigations plane, per node (the chart-rendered identity), on the
@@ -89,7 +92,8 @@ the stamp hashed. The strip's per-class matrix is evidence-anchored to
 the landed lanes and pairs with the store's hand-DDL: a new typed
 column or a new lane re-audits its arm.
 
-**The design fork, pinned by `tetragon-verify-roundtrip-fork`:**
+**The design fork, closed by the 2026-11-22 canonical-form lap**
+(was: pinned by `tetragon-verify-roundtrip-fork`):
 Tenzir's own serializer, not ClickHouse, omits null object fields and
 null list elements recursively when writing JSON columns and the
 catch-all (the vendored `integrations/clickhouse.md` page, dropped
@@ -99,17 +103,32 @@ elements recursively when serializing records"), irrecoverably, a
 pre-INSERT record with
 JSON-borne null fields (the tetragon maps' unmapped literals, the
 netflow vendor map's fields, the trivy vulnerability lists,
-findings/stamp's subject nulls where they do not lift to columns)
-leaves no trace in the row, so no read-side inversion can reproduce
-its hash input. Null-free records verify
-clean through the full round trip (`detection-verify-roundtrip` pins
-the zero-mismatch proof on the k8s-audit mass, the flood driver);
-null-carrying records keep flagging `fingerprint_mismatch` until the
-stamp side hashes a round-trip-stable canonical form (e.g.
-`drop_null_fields` before the hash input capture, versioned in the
-fingerprint's `serialization` string). That is a fingerprint-contract
-change that orphans the already-stamped rows, an operator decision,
-tracked with the write-outage lap's report.
+findings/stamp's subject nulls where they do not lift to columns, and
+— the one that made it universal — the k8s-audit map's nulls for
+absent optional source fields: `unmapped.request_object` on every
+Request-level event, 100% of the lane's traffic) leaves no trace in
+the row, so no read-side inversion can reproduce its hash input. The
+parity probe (2026-11-22, `.scratch/ledger-clearout/
+tenzir-fingerprint-parity.md`) proved it universal: 0/134 normal
+k8s-audit rows verified, 134/134 reproduced exactly under
+map-null-restored reconstruction — the mismatch was never seam- or
+window-specific. The fix is the round-trip-stable canonical form:
+attest hashes `print_json(x.sort(), strip=true)` — the same shape the
+serializer's row keeps — versioned as
+`serialization: "tenzir-sorted-json-snn"`; verify recomputes over the
+identical form. Rows stamped under the pre-cutover contract
+(`"tenzir-sorted-json"`) can never verify from the row and are
+skipped per-row, self-describing off the stored serialization string
+(no time-window hack), passing through marked `_skipped_orphan` for
+the walk pipelines' skipped-orphan metric (Mimir,
+`tenzir_attest_skipped_orphans`) — the ~15.7M already-stamped rows
+stay visible as an explicit exclusion instead of a
+~11.5M findings/day flood, decaying to zero as the rolling windows
+slide past the cutover. What the orphan cohort loses is the
+content-tamper verdict only: the chain adjacency checks compare
+stored fingerprints, scheme-independent, and still run
+(`detection-verify-skip` pins the skip, the marked pass-through, and
+the orphan-with-a-real-break finding).
 
 Tests: the investigations baselines pin the caller shape byte-identical
 (`investigations-ocsf-attest*`, `investigations-ocsf-verify-*`); the
@@ -120,10 +139,21 @@ restart shape, and both break types (`detection-attest`,
 `detection-verify-roundtrip` pins the round-trip parity proof, stamp
 the attest fixture, apply the store's write transforms (the JSON
 null-drop, the severity_id DEFAULT-0 artifact injection), strip, and
-verify to ZERO findings, the k8s-audit mass's exact chain;
-`tetragon-verify-roundtrip-fork` pins the design fork's honest
-outcome on the same chain, the null-carrying records fail, the
-null-free kprobe records ride the same round trip clean;
+verify to ZERO findings, the k8s-audit mass's exact chain — including
+a Request-level fixture WITHOUT the optional source fields
+(requestObject, userAgent, objectRef, user.uid all absent, the
+real-traffic shape whose map-written nulls broke 100% of the lane;
+the original fixtures were fully-populated best cases and let the
+null-drop slip);
+`tetragon-verify-roundtrip-fork` pins the design fork's CLOSURE on
+the same chain: the null-carrying records (the maps' unmapped nulls)
+now ride the same round trip clean, null-free and null-carrying
+alike;
+`detection-verify-skip` pins the old-contract skip: a
+pre-cutover-serialization row does not flag (whatever its stored
+fingerprint), passes through marked `_skipped_orphan`, still serves
+as the chain predecessor, and an orphan with a real chain break
+still finds (computed_fingerprint honestly null);
 `detection-verify-finding` pins the finding record's rails shape:
 class 2004 schema-native (`finding_info` singular), passing
 `ocsf_derive` + `ocsf_cast` clean, with severity 4 + class 2004 +

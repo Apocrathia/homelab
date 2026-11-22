@@ -5,7 +5,17 @@ description: |
   canonical serialization of the stored shape, chained via prev_event.
   Runs AFTER ocsf_derive + ocsf_cast so the fingerprint covers the
   record exactly as stored — the verification lane (verify.tql) then
-  recomputes it from stored read-backs.
+  recomputes it from stored read-backs. The canonical form is
+  round-trip stable (2026-11-22 canonical-form lap): sorted-key
+  strict JSON with null fields, null list elements, and emptied
+  records/lists stripped (print_json's strip=true — exactly what
+  Tenzir's ClickHouse serializer keeps in the row), versioned in the
+  fingerprint's serialization string ("tenzir-sorted-json-snn"). The
+  pre-cutover contract ("tenzir-sorted-json") hashed the null-carrying
+  shape, which the write path drops irrecoverably — those rows can
+  never verify from the row alone and verify skips them as orphans
+  (the skip is self-describing off the serialization string; see
+  verify.tql).
   The chain scope is the caller's: `chain_uid` names the chain this
   record joins, evaluated per record (OCSF objects/attestation.md —
   chain_uid is "Stable for the lifetime of the chain. For example, every
@@ -103,18 +113,35 @@ if attestation_list? == null {
     // record) rides the record into the operator, so the hash input NULLS
     // it out explicitly: the verify recompute nulls the same field the
     // same way (the stored record carries no prev_tail — attest drops it
-    // below), and print_json of a null field is byte-stable on both
-    // sides. A live probe of the naive shape (hashing the seam in)
-    // mismatched every fingerprint on read-back — the null-out is
-    // load-bearing, not cosmetic.
+    // below), and the stripped canonical form below drops the null on
+    // both sides identically. A live probe of the naive shape (hashing
+    // the seam in) mismatched every fingerprint on read-back — the
+    // null-out is load-bearing, not cosmetic.
     attestation_list = [{
       authority_uid: $authority_uid,
       chain_uid: $chain_uid,
     }]
+    // The canonical form is ROUND-TRIP STABLE (2026-11-22 canonical-form
+    // lap, .scratch/ledger-clearout/tenzir-fingerprint-parity.md): the
+    // pre-INSERT record carries null-valued fields the maps write for
+    // absent source fields (k8s-audit: unmapped.request_object on every
+    // Request-level event, 11.57M rows/day), and Tenzir's serializer
+    // omits null object fields and null list elements recursively when
+    // writing the JSON columns — irrecoverably, the row keeps no trace
+    // of them, so hashing the null-carrying shape orphaned 100% of
+    // normal traffic (0/134 probe rows verified). strip=true removes
+    // exactly what the write path removes (null fields, null list
+    // elements, emptied records/lists, recursively — the serializer's
+    // row-side semantics), so the verify recompute over the read-back
+    // reproduces this input byte-for-byte. The OCSF hash rule ("the
+    // entire event, excluding only the attestation's fingerprint and
+    // signatures") still holds: the stripping is the canonical
+    // serialization's scheme, not a content exclusion, and the scheme is
+    // named in the fingerprint's serialization string below.
     _hash_input = print_json(({
       ...this,
       prev_tail: null,
-    }).sort())
+    }).sort(), strip=true)
     attestation_list = attestation_list.map(a => ({
       ...a,
       // The fingerprint object (vendored objects/fingerprint.md): the
@@ -127,7 +154,14 @@ if attestation_list? == null {
         algorithm_id: 3,
         encoding_id: 1,
         serialization_id: 99,
-        serialization: "tenzir-sorted-json",
+        // The versioned scheme name: "-snn" = strip-nulls normalized, the
+        // strip=true canonical form above. The string is the version
+        // carrier (serialization_id stays 99 = Other, source-defined —
+        // the enum has no slot for a v2 of a source-defined scheme), and
+        // it is what makes the skip self-describing: verify reads it per
+        // row and excludes the pre-cutover contract ("tenzir-sorted-
+        // json", the null-carrying shape) from fingerprint checking.
+        serialization: "tenzir-sorted-json-snn",
         value: hash_sha256(_hash_input),
       },
     }))
@@ -223,15 +257,22 @@ if attestation_list? == null {
 
     // The claim that the record carries this profile rides BEFORE the hash
     // input is captured, so the claim itself is covered by the fingerprint.
+    // Same round-trip-stable canonical form as stream mode (strip=true —
+    // see the stream-mode comment): the investigations ingest's maps write
+    // nulls for absent envelope fields the same way, and the store's JSON
+    // write drops them the same way.
     metadata.profiles = append(metadata?.profiles?, "record_integrity")
-    _hash_input = print_json(this.sort())
+    _hash_input = print_json(this.sort(), strip=true)
     attestation_list = attestation_list.map(a => ({
       ...a,
       fingerprint: {
         algorithm_id: 3,
         encoding_id: 1,
         serialization_id: 99,
-        serialization: "tenzir-sorted-json",
+        // The versioned scheme name (see the stream-mode comment): the
+        // string carries the canonical-form version; verify reads it per
+        // row to skip the pre-cutover contract.
+        serialization: "tenzir-sorted-json-snn",
         value: hash_sha256(_hash_input),
       },
     }))
