@@ -8,31 +8,33 @@ The knowledge agent stores, retrieves, and synthesizes information across source
 
 - Qdrant vector store for semantic storage and retrieval
 - Offline encyclopedic content through OpenZIM
-- Web search delegation for current information
+- GitHub repository documentation through DeepWiki
 - Called by other agents for knowledge queries
 
 ## Tools
 
-| Tool           | Source           | Purpose                                           |
-| -------------- | ---------------- | ------------------------------------------------- |
-| `qdrant-store` | Qdrant MCP       | Store memories/knowledge with semantic embeddings |
-| `qdrant-find`  | Qdrant MCP       | Semantic search across stored knowledge           |
-| OpenZIM tools  | OpenZIM MCP      | Query offline encyclopedic content                |
-| DeepWiki tools | DeepWiki MCP     | GitHub repository documentation and Q&A           |
-| search-agent   | subAgent binding | Web search for current information                |
+| Tool           | Source       | Purpose                                           |
+| -------------- | ------------ | ------------------------------------------------- |
+| `qdrant-store` | Qdrant MCP   | Store memories/knowledge with semantic embeddings |
+| `qdrant-find`  | Qdrant MCP   | Semantic search across stored knowledge           |
+| OpenZIM tools  | OpenZIM MCP  | Query offline encyclopedic content                |
+| DeepWiki tools | DeepWiki MCP | GitHub repository documentation and Q&A           |
 
 ## Usage
 
-Other agents (like homelab-agent) call it to store and recall knowledge, look up encyclopedic facts, and run web searches.
+Other agents (like homelab-agent) call it to store and recall knowledge, look up encyclopedic facts, and answer GitHub repository questions.
 
 ## Configuration
 
 - **Model**: via LiteLLM (pinned in `modelconfig.yaml`)
 - **OpenZIM auth**: the `openzim-mcp` RemoteMCPServer injects the bearer token via `headersFrom` from `openzim-mcp-client-secrets` (same vault item as the mcp-openzim server)
 - **Namespace**: `kagent` (the consolidated agent fleet): behavior in
-  `agenttemplate.yaml`, thin `Agent` wrapper in `agent.yaml`. Binds
-  `search-agent` as a same-namespace subAgent tool; homelab-agent binds this
-  agent the same way.
+  `agenttemplate.yaml`, thin `Agent` wrapper in `agent.yaml`. homelab-agent
+  binds this agent as a same-namespace subAgent tool; this template binds no
+  subAgents of its own — kagent 1.0 forbids consecutive shared-template
+  levels, and homelab-agent's binding already uses one. Callers that need
+  web search invoke `search-agent` directly over A2A; knowledge-agent itself
+  has no path to it.
 
 ## Troubleshooting
 
