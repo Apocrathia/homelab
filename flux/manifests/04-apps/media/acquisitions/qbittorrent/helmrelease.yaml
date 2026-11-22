@@ -135,8 +135,12 @@ spec:
                 secretKeyRef:
                   name: qbittorrent-secrets
                   key: vpn-region
+            # PIA's US Denver endpoints stop answering UDP handshakes
+            # (verified 2026-11: fresh server list, host alive on TCP/ping,
+            # UDP dead; us texas UDP still works). Denver over TCP connects,
+            # so pin the protocol and eat the throughput overhead.
             - name: OPENVPN_PROTOCOL
-              value: "udp"
+              value: "tcp"
             # Refresh server data in place for long-lived pods; only runs
             # while the tunnel is up, so startup freshness comes from the
             # gluetun-serverlist-update init container. 720h per gluetun wiki
