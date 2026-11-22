@@ -2,8 +2,11 @@
 // the last 90 minutes of this node's one archived class back
 // (record_integrity::ocsf::read: the bounded sql-mode read +
 // catch-all rebuild + artifact strip), recompute
-// each record's attestation fingerprint over the canonical
-// serialization, and walk the per-node prev_event chain (chain_uid =
+// each record's attestation fingerprint over the round-trip-stable
+// canonical serialization (the versioned "tenzir-sorted-json-snn"
+// form; pre-2026-11-22-contract rows skip the fingerprint check
+// per-row and ride the skipped-orphan metric below), and walk the
+// per-node prev_event chain (chain_uid =
 // tenzir-node-netflow); a Detection Finding (2004) drops for every
 // break; content tamper (fingerprint_mismatch), deletion
 // (chain_link_mismatch), or splice; while the windowed walk
@@ -69,6 +72,24 @@ every 1h {
     scope_word="chain",
     windowed=true,
     link="stream"
+  fork {
+    // The skipped-orphan metric leg (the core walk's shape): verify
+    // passes pre-2026-11-22-contract rows through marked — their
+    // fingerprints were hashed over the null-carrying pre-INSERT shape
+    // the ClickHouse round trip drops irrecoverably, so they can never
+    // verify from the row (verify.tql's self-describing skip). Count
+    // them per walk and push the metric so the cohort stays visible
+    // instead of silently excluded.
+    where _skipped_orphan? == true
+    summarize skipped_orphans = count()
+    to_prometheus "http://mimir-gateway.mimir-system.svc:80/api/v1/push",
+      name="tenzir_attest_skipped_orphans",
+      value=skipped_orphans,
+      labels={pipeline_name: "netflow-attest-verify", node: "netflow"}
+  }
+  // Findings leg: marked orphans are not breaks — they never reach the
+  // finding rails.
+  where _skipped_orphan? != true
   fork {
     to_stdout { write_json }
   }

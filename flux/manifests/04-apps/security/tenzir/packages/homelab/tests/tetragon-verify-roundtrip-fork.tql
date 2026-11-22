@@ -13,17 +13,17 @@ pre-compare: sort
 // stores an EMPTY unmapped column.
 //
 // This test runs the same stamp → round-trip → strip → verify chain as
-// detection-verify-roundtrip and PINS the honest outcome: the
-// null-carrying records (the exec/exit pair, whose stamped fingerprints
-// cover the nulls) FAIL the recompute after the nulls are dropped —
-// the strip cannot invert what the write destroyed — while the
-// null-free kprobe records ride the same round trip CLEAN through the
-// Process/File/Network strip arms. That split IS the fork: the
-// recoverable mass verifies, the null-carrying rows keep flagging
-// until the stamp side hashes a round-trip-stable canonical form (an
-// operator decision — it re-specifies the fingerprint and orphans the
-// already stamped rows; see the record_integrity README's round-trip
-// section).
+// detection-verify-roundtrip. It originally PINNED the fork's honest
+// outcome — the null-carrying records (the exec/exit pair, whose
+// stamped fingerprints covered the nulls) FAILED the recompute after
+// the nulls were dropped, the strip cannot invert what the write
+// destroyed — while the null-free kprobe records rode the same round
+// trip CLEAN. The 2026-11-22 canonical-form lap closed the fork: the
+// stamp side now hashes the strip-nulls canonical form
+// (serialization "tenzir-sorted-json-snn"), the same shape the
+// serializer's row keeps, so this test now pins the CLOSURE — every
+// record, null-carrying and null-free alike, rides the round trip
+// clean (records_checked covers the batch, zero findings).
 from_file env("TENZIR_INPUT") {
   read_json
 }
@@ -75,6 +75,10 @@ if class_uid? == 4001 and traffic?.bytes? == null {
 }
 // read side: the artifact strip inverts the injections above.
 homelab::record_integrity::ocsf::strip
+fork {
+  summarize records_checked = count()
+  to_stdout { write_json }
+}
 homelab::record_integrity::verify product="homelab-detection",
   title="Detection record chain break",
   uid_prefix="detection",

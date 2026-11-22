@@ -2,8 +2,11 @@
 // read every stored record back (the whole investigations.records store
 //; the unwindowed walk, per its current definition; a chain head
 // referencing a predecessor the walk never saw is a deletion),
-// recompute each attestation's fingerprint over the canonical
-// serialization, and walk the per-case prev_event chains; a Detection
+// recompute each attestation's fingerprint over the round-trip-stable
+// canonical serialization (the versioned "tenzir-sorted-json-snn"
+// form; pre-2026-11-22-contract rows skip the fingerprint check
+// per-row and ride the skipped-orphan metric below), and walk the
+// per-case prev_event chains; a Detection
 // Finding (2004) drops for every break (fingerprint mismatch = content
 // tampered post-stamp, chain-head-missing / link-mismatch = deletion or
 // splice). The stored records come back through the catch-all
@@ -52,6 +55,28 @@ every 1h {
     password=secret("investigations-reader-password"),
     tls=false
   homelab::investigations::ocsf::verify
+  fork {
+    // The skipped-orphan metric leg (the detection walks' shape):
+    // verify passes pre-2026-11-22-contract rows (fingerprint.
+    // serialization "tenzir-sorted-json") through marked — their
+    // fingerprints were hashed over the null-carrying pre-INSERT shape
+    // the ClickHouse round trip drops irrecoverably, so they can never
+    // verify from the row (verify.tql's self-describing skip). Count
+    // them per walk and push the metric so the cohort stays visible
+    // instead of silently excluded; unlike the detection walks' rolling
+    // windows, this unwindowed store keeps its orphan cohort forever
+    // (the store is TTL-free), so the metric floors at the cohort size
+    // rather than decaying.
+    where _skipped_orphan? == true
+    summarize skipped_orphans = count()
+    to_prometheus "http://mimir-gateway.mimir-system.svc:80/api/v1/push",
+      name="tenzir_attest_skipped_orphans",
+      value=skipped_orphans,
+      labels={pipeline_name: "investigations-attest-verify", node: "investigations"}
+  }
+  // Findings leg: marked orphans are not breaks — they never reach the
+  // finding rails.
+  where _skipped_orphan? != true
   fork {
     to_stdout { write_json }
   }

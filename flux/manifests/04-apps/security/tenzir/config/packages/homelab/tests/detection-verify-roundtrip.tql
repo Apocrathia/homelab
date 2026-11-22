@@ -34,6 +34,20 @@ quiet: true
 // Detection Finding has NO strip arm on purpose, and this test pins
 // that: rule_id and the subject fields ride the round trip as real
 // values, not as artifacts).
+//
+// det-0004 is the REAL-TRAFFIC shape the original fixtures all missed
+// (2026-11-22 canonical-form lap): a Request-level event WITHOUT the
+// optional source fields — no requestObject, no userAgent, no
+// objectRef, no user.uid — so the map writes unmapped.request_object,
+// unmapped.object_ref, http_request.user_agent, api.version, and
+// actor.user.uid as NULLS pre-INSERT. The fully-populated best-case
+// fixtures let the null-drop slip: "the row has no nulls" (true — the
+// serializer dropped them) conflated with "the stamp input had no
+// nulls" (false — the map wrote them), and 100% of normal k8s-audit
+// traffic mismatched. The round-trip-stable canonical form (the
+// strip=true hash, serialization "tenzir-sorted-json-snn") is what this
+// fixture proves fixed: the null-carrying record verifies clean through
+// the same round trip as the best-case records.
 from_file env("TENZIR_INPUT") {
   read_json
 }
@@ -124,6 +138,9 @@ if unmapped?.audit_id? == "det-0002" {
 }
 if unmapped?.audit_id? == "det-0003" {
   metadata.uid = "core-det-audit-b"
+}
+if unmapped?.audit_id? == "det-0004" {
+  metadata.uid = "core-det-audit-c"
 }
 if class_uid? == 3002 and time == 2026-10-17T08:15:00Z {
   metadata.uid = "core-det-auth"
