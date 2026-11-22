@@ -9,6 +9,7 @@ to ensure filenames reflect current codec information after transcoding operatio
 The script:
 1. Lists all items (series/movies/artists) from each *arr service
 2. For each item, triggers a refresh command to rescan files and update metadata
+   (Sonarr/Radarr; Lidarr runs rename-only - see LidarrClient)
 3. For each item, triggers a rename command to update filenames according to naming scheme
 
 This ensures that after transcoding, the *arr applications recognize the new codec
@@ -115,6 +116,11 @@ class ArrClient(ABC):
     - Handles command execution and status polling
     - Supports dry-run mode for testing without making changes
     """
+
+    # Whether sync_all() refreshes each item before renaming it (and waits
+    # out the command-queue churn that refresh triggers). Rename-only
+    # services set this to False; see LidarrClient for the why.
+    refresh_before_rename: bool = True
 
     def __init__(self, config: ArrConfig, dry_run: bool = False):
         """
@@ -362,6 +368,7 @@ class ArrClient(ABC):
         This is the main sync operation. It:
         1. Lists all items
         2. For each item, refreshes metadata and rescans files
+           (rename-only services skip this - see refresh_before_rename)
         3. For each item, renames files to match current naming scheme
 
         The operation continues on failure - if any item fails to refresh or rename,
@@ -403,25 +410,31 @@ class ArrClient(ABC):
             item_name = self._get_item_name(item)
             logger.info(f"[{self.config.name}] Processing: {item_name} (ID: {item_id})")
 
-            # Refresh first to ensure metadata is up-to-date
-            try:
-                refreshed = self.refresh_item(item_id)
-            except Exception as e:
-                logger.error(f"[{self.config.name}] Refresh error for {item_name}: {e}")
-                refreshed = False
-            if not refreshed:
-                logger.error(f"[{self.config.name}] Failed to refresh: {item_name}")
-                result.failed_refresh.append(item_name)
-                continue
+            # Refresh first to ensure metadata is up-to-date, then let the
+            # queue settle before renaming. Rename-only services
+            # (refresh_before_rename=False, currently Lidarr) skip this
+            # whole phase and go straight to the rename preview.
+            if self.refresh_before_rename:
+                try:
+                    refreshed = self.refresh_item(item_id)
+                except Exception as e:
+                    logger.error(f"[{self.config.name}] Refresh error for {item_name}: {e}")
+                    refreshed = False
+                if not refreshed:
+                    logger.error(f"[{self.config.name}] Failed to refresh: {item_name}")
+                    result.failed_refresh.append(item_name)
+                    continue
 
-            # Wait for command queue to be idle before renaming
-            # This ensures any background tasks triggered by refresh have completed.
-            # Non-fatal on timeout: background commands (Lidarr RSS sync, release
-            # searches) can keep the queue permanently busy, so a busy queue must
-            # not fail the item. Proceed with a warning; the rename command itself
-            # is still awaited via _wait_for_command.
-            if not self._wait_for_idle():
-                logger.warning(f"[{self.config.name}] Command queue not idle; proceeding to rename anyway: {item_name}")
+                # Wait for command queue to be idle before renaming
+                # This ensures any background tasks triggered by refresh have completed.
+                # Non-fatal on timeout: background commands (RSS syncs, release
+                # searches) can keep the queue permanently busy, so a busy queue must
+                # not fail the item. Proceed with a warning; the rename command itself
+                # is still awaited via _wait_for_command.
+                if not self._wait_for_idle():
+                    logger.warning(
+                        f"[{self.config.name}] Command queue not idle; proceeding to rename anyway: {item_name}"
+                    )
 
             try:
                 previews = self.get_rename_previews(item_id)
@@ -625,6 +638,17 @@ class LidarrClient(ArrClient):
     while RenameFiles takes explicit track file IDs ("files"), sourced from the
     rename preview.
     """
+
+    # Rename-only pass: sync_all() must not refresh artists. Every Lidarr
+    # RefreshArtist queues a RescanFoldersCommand over ALL root folders
+    # (RefreshArtistService.RescanArtists), and the single /music root sits
+    # on SMB (~25-35 min per scan under load). Lidarr's CommandQueue blocks
+    # every RequiresDiskAccess command while any disk command runs, so a
+    # per-artist refresh starves all renames behind a growing rescan
+    # backlog (2026-11-22 run: 0 renames executed, 10/10 starved (needed=64, renamed=0)).
+    # Metadata freshness is already covered by Lidarr's own daily scheduled
+    # RefreshArtist task (03:41Z), hours before the nightly arrsync run.
+    refresh_before_rename = False
 
     def __init__(self, url: str, api_key: str, dry_run: bool = False):
         """
