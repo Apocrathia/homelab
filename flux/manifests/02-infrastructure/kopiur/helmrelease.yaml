@@ -12,7 +12,7 @@ spec:
     spec:
       chart: kopiur
       # renovate: datasource=docker depName=ghcr.io/home-operations/charts/kopiur
-      version: "0.11.1"
+      version: "0.11.2"
       sourceRef:
         kind: HelmRepository
         name: home-operations
