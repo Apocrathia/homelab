@@ -1,8 +1,7 @@
 ---
 # Behavior for mr-summary-agent (CI-invoked MR change-summary path). The
-# systemPrompt is byte-preserved from the 0.10.x systemMessage; the
-# glm-5.3-prime-low LiteLLM alias stays until per-request effort control
-# moves A2A-side.
+# systemPrompt is byte-preserved from the 0.10.x systemMessage; low
+# reasoning effort is set natively on the ModelConfig (openAI.reasoningEffort).
 apiVersion: api.kagent.dev/v1alpha3
 kind: AgentTemplate
 metadata:

@@ -10,9 +10,13 @@ metadata:
     app.kubernetes.io/part-of: artificial-intelligence
 spec:
   provider: OpenAI
-  model: glm-5.3-prime-low
+  model: glm-5.3-prime
   openAI:
     baseUrl: http://litellm.litellm.svc.cluster.local:4000/v1
+    # Native kagent effort knob (ModelConfig spec.openAI.reasoningEffort,
+    # enum none|minimal|low|medium|high|xhigh); sent as the OpenAI
+    # reasoning_effort request parameter.
+    reasoningEffort: low
   # Shared fleet key (single 1Password item; per-agent items trip the
   # shared-subAgent credential-conflict check).
   apiKeySecret: kagent-secrets

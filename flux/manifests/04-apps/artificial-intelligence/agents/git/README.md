@@ -37,18 +37,17 @@ Dedicated CI-only agent for MR change summaries (same namespace, separate
   over A2A (kagent controller) with a pre-filtered diff — version-pin hunks,
   changed-files list, numstat list — and it upserts the
   `<!-- mr-change-summary -->` comment.
-- **Model**: `glm-5.3-prime-low`, the forced-low reasoning alias of
-  `glm-5.3-prime` defined in [litellm/litellm.yml](../../litellm/litellm.yml).
-  Same upstream model, `reasoning_effort: low` — cuts the CI job from 3-30 min
-  of high-effort reasoning to minutes. No fallbacks; the job is
-  `allow_failure`.
+- **Model**: `glm-5.3-prime` (same upstream as git-agent) with low reasoning
+  effort set natively on its ModelConfig (`spec.openAI.reasoningEffort: low`)
+  — cuts the CI job from 3-30 min of high-effort reasoning to minutes. No
+  fallbacks; the job is `allow_failure`.
 - **Why separate from git-agent**: `git-agent` has four other consumers
   (dependency-review CronJob, homelab-agent, hermes-agent, the LiteLLM A2A
   proxy) that need its full prompt and default reasoning effort. This agent
   carries only the MR Change Summary skill and a trimmed tool whitelist.
 - **Not exposed**: deliberately absent from hermes-agent config and the
   LiteLLM `agents:` A2A proxy list — CI talks to kagent directly.
-- **Secrets**: reuses `git-agent-secrets` (same LiteLLM API key); see
+- **Secrets**: reuses `kagent-secrets` (same LiteLLM API key); see
   [Secrets](#secrets) below.
 
 > **Deploy-order note**: until Flux deploys these manifests, the
