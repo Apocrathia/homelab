@@ -1,16 +1,13 @@
 ---
 # Daily backup of all volumes
-# Longhorn RecurringJobs have no timeZone field: these crons fire on
-# fixed UTC year-round, so local equivalents shift with DST. Every job
-# in this file stays inside the overnight window (~22:30-06:00
-# America/Denver) in both DST phases.
+# All times are UTC (cluster timezone). MST = UTC-7.
 apiVersion: longhorn.io/v1beta2
 kind: RecurringJob
 metadata:
   name: daily-backup
   namespace: longhorn-system
 spec:
-  cron: "0 7 * * *" # 0000 MST (Nov-Mar) / 0100 MDT (Mar-Nov)
+  cron: "0 7 * * *" # 0000 MST = 0700 UTC
   task: "backup"
   groups:
     - default
@@ -24,7 +21,7 @@ metadata:
   name: weekly-trim
   namespace: longhorn-system
 spec:
-  cron: "0 8 * * 0" # 0100 MST (Nov-Mar) / 0200 MDT (Mar-Nov) Sunday
+  cron: "0 8 * * 0" # 0100 MST Sunday = 0800 UTC Sunday
   task: "filesystem-trim"
   groups:
     - default
@@ -33,14 +30,14 @@ spec:
 ---
 # Daily snapshot cleanup to remove system-generated snapshots
 # This prevents accumulation of snapshots that weren't cleaned up automatically
-# Runs before the daily backup in both DST phases
+# Runs at 2300 MST (before backups at 0000)
 apiVersion: longhorn.io/v1beta2
 kind: RecurringJob
 metadata:
   name: snapshot-cleanup
   namespace: longhorn-system
 spec:
-  cron: "0 6 * * *" # 2300 MST (Nov-Mar) / 0000 MDT (Mar-Nov), still before the daily backup in both phases
+  cron: "0 6 * * *" # 2300 MST = 0600 UTC
   task: "snapshot-cleanup"
   groups:
     - default
@@ -55,7 +52,7 @@ metadata:
   name: snapshot-delete
   namespace: longhorn-system
 spec:
-  cron: "0 9 * * *" # 0200 MST (Nov-Mar) / 0300 MDT (Mar-Nov); backup completes ~0730 UTC
+  cron: "0 9 * * *" # 0200 MST = 0900 UTC (after backup completes ~0730)
   task: "snapshot-delete"
   groups:
     - default
