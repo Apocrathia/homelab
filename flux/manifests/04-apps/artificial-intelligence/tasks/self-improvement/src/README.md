@@ -26,23 +26,28 @@ find-or-create work-log issue (label: self-improvement)
 A2A unavailable, a bad iteration block, or an unparseable reply: the prior
 log body stands and the job exits nonzero (visible in job history),
 mirroring the dependency-review lesson that a failed agent turn must not
-overwrite a good prior record. A claimed MR that cannot be verified
+overwrite a good prior record. A busy agent session (kagent's
+"input was not accepted" rejection) is the one waited-out exception: the
+runner re-attempts acceptance every 60s up to `SESSION_WAIT_BUDGET_S`
+before failing, so an orphaned server-side task no longer costs the tick.
+A claimed MR that cannot be verified
 (missing or outside `agent/*`) is logged as unverified with the MR
 de-linked, not recorded as fact.
 
 ## Environment
 
-| Variable            | Default                     | Description                                     |
-| ------------------- | --------------------------- | ----------------------------------------------- |
-| `A2A_URL`           | (required)                  | homelab-agent A2A endpoint                      |
-| `GITLAB_TOKEN`      | (required)                  | token with MR/pipeline reads + issue read/write |
-| `GITLAB_API`        | `https://gitlab.com/api/v4` | GitLab REST base                                |
-| `GITLAB_PROJECT`    | `Apocrathia/homelab`        | project path                                    |
-| `PROMPT_PATH`       | `/scripts/task.md`          | first-turn prompt                               |
-| `CONTINUATION_PATH` | `/scripts/continuation.md`  | follow-up turns                                 |
-| `MAX_TURNS`         | `8`                         | max `message/send` calls                        |
-| `HTTP_TIMEOUT_S`    | `600`                       | per-turn A2A read timeout                       |
-| `DRY_RUN`           | `false`                     | log the work-log update, write nothing          |
+| Variable                | Default                     | Description                                      |
+| ----------------------- | --------------------------- | ------------------------------------------------ |
+| `A2A_URL`               | (required)                  | homelab-agent A2A endpoint                       |
+| `GITLAB_TOKEN`          | (required)                  | token with MR/pipeline reads + issue read/write  |
+| `GITLAB_API`            | `https://gitlab.com/api/v4` | GitLab REST base                                 |
+| `GITLAB_PROJECT`        | `Apocrathia/homelab`        | project path                                     |
+| `PROMPT_PATH`           | `/scripts/task.md`          | first-turn prompt                                |
+| `CONTINUATION_PATH`     | `/scripts/continuation.md`  | follow-up turns                                  |
+| `MAX_TURNS`             | `8`                         | max `message/send` calls                         |
+| `HTTP_TIMEOUT_S`        | `600`                       | per-turn A2A read timeout                        |
+| `SESSION_WAIT_BUDGET_S` | `2400`                      | per-send cap on waiting out a busy agent session |
+| `DRY_RUN`               | `false`                     | log the work-log update, write nothing           |
 
 ## Local dev
 

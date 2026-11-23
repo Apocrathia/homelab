@@ -106,6 +106,17 @@ claim from the board. 600s per turn (vs the sweeps' 300s judgment budget)
 gives implementation turns room for minutes of MCP tool work; typical
 iterations finish in 2-4 turns.
 
+Busy sessions: a deadline kill can orphan the server-side A2A task, and
+kagent keeps rejecting new input ("input was not accepted; retry after the
+session becomes available") until it drains — the 2026-11-23 16:11Z tick
+died on exactly that at 3m16s, both pods, while the orphan ran ~34 min
+more. The runner now waits that rejection class out in-process:
+re-attempting acceptance every 60s, up to `SESSION_WAIT_BUDGET_S` (40m
+default, the observed drain plus margin; the job deadline bounds
+everything). Every other transport error still fails fast, and
+`backoffLimit` stays 1 — the in-runner wait replaces the re-pod path for
+this class.
+
 ```text
 :11  self-improvement         (homelab-agent)  one iteration, hourly
 :23  dependency-review-sweep    (git-agent)      verdicts, labels, approvals
@@ -161,13 +172,14 @@ design, not by omission.
 
 ## Configuration
 
-| env              | default                     | notes                                             |
-| ---------------- | --------------------------- | ------------------------------------------------- |
-| `A2A_URL`        | homelab-agent               | empty = no iteration, job fails                   |
-| `GITLAB_TOKEN`   | `dependency-review-secrets` | runner needs MR/pipeline reads + issue read/write |
-| `MAX_TURNS`      | `8`                         | max `message/send` calls                          |
-| `HTTP_TIMEOUT_S` | `600`                       | per-turn A2A read timeout                         |
-| `DRY_RUN`        | `false`                     | log the work-log update, write nothing            |
+| env                     | default                     | notes                                             |
+| ----------------------- | --------------------------- | ------------------------------------------------- |
+| `A2A_URL`               | homelab-agent               | empty = no iteration, job fails                   |
+| `GITLAB_TOKEN`          | `dependency-review-secrets` | runner needs MR/pipeline reads + issue read/write |
+| `MAX_TURNS`             | `8`                         | max `message/send` calls                          |
+| `HTTP_TIMEOUT_S`        | `600`                       | per-turn A2A read timeout                         |
+| `SESSION_WAIT_BUDGET_S` | `2400`                      | per-send cap on waiting out a busy agent session  |
+| `DRY_RUN`               | `false`                     | log the work-log update, write nothing            |
 
 The runner token and the agent's gitlab-MCP PAT are the SAME credential
 (one vault item, `api` scope — shared with the dependency sweeps). The
