@@ -34,6 +34,7 @@ Create a 1Password item:
 - `oidc-client-secret`: Authentik OIDC provider Client Secret
 - `hermes-a2a-authorization`: Full `Bearer <token>` Authorization header value for Hermes Agent inbound A2A (same token as `hermes-agent-secrets`/`a2a-bearer-token`)
 - `prime-a2a-authorization`: Full `Bearer <token>` Authorization header value for Prime Agent inbound A2A (same token as `prime-agent-secrets`/`a2a-webhook-token`)
+- `gitlab-mcp-pat`: Fine-grained GitLab PAT (MCP tool resource + Execute permission) for the official GitLab MCP server behind `mcp_servers.gitlab` (kagent consumes it via the `/mcp/gitlab` gateway route; classic PATs get 403 insufficient_scope)
 
 ### Storage
 

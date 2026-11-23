@@ -55,11 +55,6 @@ own the secret.
 - **Purpose**: UniFi network device management
 - **Tools**: Device listing, client management, network configuration
 
-### [GitLab MCP Server](./gitlab/README.md)
-
-- **Purpose**: GitLab repository and issue management
-- **Tools**: Repository operations, issues, merge requests, pipelines
-
 ### [Servarr MCP Server](./servarr/README.md)
 
 - **Purpose**: Sonarr and Radarr media management

@@ -61,14 +61,14 @@ Runs on every MR. Builds a prompt from the MR title, description, changed files,
 - After the agent posts/updates the comment, CI rewrites the body to append a `<!-- hash:abcdef... -->` trailer. The trailer is the cache key for the next run and the verification token for this run.
 - Trailer writes use `AGENT_TOKEN` (a project PAT with `api` scope); GitLab.com rejects `CI_JOB_TOKEN` for MR note PUTs. See "Required CI/CD Variables" below.
 - To force a refresh after a prompt-engineering change, manually delete the existing change-summary comment on the affected MR(s); the next pipeline will write a fresh one.
-- Jobs run un-serialized (no `resource_group`); concurrency is bounded downstream by the substrate WorkerPool (4) and gitlab-mcp replicas (3).
+- Jobs run un-serialized (no `resource_group`); concurrency is bounded downstream by the substrate WorkerPool (4) and GitLab API rate limits (the official MCP server is remote).
 - Hard A2A failures (transport errors / `failed` state) abort after `MAX_CONSECUTIVE_FAILURES` instead of burning the full turn budget.
 
 **Requirements**:
 
 - The runner must be able to reach `kagent-controller.kagent.svc.cluster.local:8083` (in-cluster runner; already true for `gitlab-runner` in the `gitlab-runner` namespace).
-- `mr-summary-agent` must be deployed and have the gitlab-mcp tools `get_merge_request_notes`, `create_merge_request_note`, `update_merge_request_note` whitelisted.
-- The gitlab-mcp PAT (`gitlab-mcp-secrets.gitlab-token`, forwarded as `Private-Token` on RemoteMCPServer) must have `api` scope on the homelab project; used by the agent to post comments.
+- `mr-summary-agent` must be deployed and have the gitlab-mcp tools `gitlab-get_merge_request` (notes via `include: ["notes"]`), `gitlab-save_note`, `gitlab-save_merge_request_review` whitelisted (LiteLLM prefixes every tool name with the server alias).
+- The official-server token (`litellm-secrets` field `gitlab-mcp-pat`, held by LiteLLM's `mcp_servers.gitlab`) must be a fine-grained PAT with the MCP tool resource and Execute permission; used by the agent to post comments.
 - `AGENT_TOKEN` must be set as a project CI variable with `api` scope.
 
 **Tunables (job-level CI variables)**:

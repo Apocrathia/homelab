@@ -61,8 +61,8 @@ pipeline will not merge it, and there is no label that lifts a pin.
 ## Secrets
 
 Reuses the existing 1Password vault items (no new secrets):
-`vaults/Secrets/items/gitlab-mcp-secrets` (key `gitlab-token`, same token
-gitlab-mcp uses for MR notes/approvals) and `vaults/Secrets/items/github-mcp-secrets`
+`vaults/Secrets/items/gitlab-mcp-secrets` (key `gitlab-token`, REST token for
+MR verdicts/approvals) and `vaults/Secrets/items/github-mcp-secrets`
 (key `authorization`, may carry a Bearer prefix, normalized by the runner).
 
 ## Local run

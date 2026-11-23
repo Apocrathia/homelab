@@ -16,8 +16,13 @@ agent as a same-namespace subAgent tool.
 
 ## Tools
 
-- **github-mcp**: GitHub API integration
-- **gitlab-mcp**: GitLab API integration
+- **github-mcp**: GitHub API integration (direct RemoteMCPServer to the
+  in-cluster server)
+- **gitlab-mcp**: GitLab API integration via LiteLLM's MCP gateway
+  (`http://litellm.litellm.svc.cluster.local:4000/mcp/gitlab`), which fronts
+  the official GitLab MCP server (`https://gitlab.com/api/v4/mcp`) and holds
+  its credential. LiteLLM prefixes every tool name with the server alias, so
+  the whitelists and prompts use `gitlab-<tool>` names.
 
 ## Capabilities
 
@@ -70,13 +75,15 @@ every call to github-mcp (the MCP server itself stores no PAT).
 | --------------- | --------------------------------------------------------------------- |
 | `authorization` | GitHub PAT **including the `Bearer ` prefix** (e.g. `Bearer ghp_...`) |
 
-Also syncs `gitlab-mcp-secrets` into `kagent` as `gitlab-mcp-client-secrets`.
-The RemoteMCPServer sends `gitlab-token` as the `Private-Token` header on every
-call to gitlab-mcp (REMOTE_AUTHORIZATION; the MCP pod holds no PAT).
-
-| Field          | Description                         |
-| -------------- | ----------------------------------- |
-| `gitlab-token` | GitLab PAT with `api` / read scopes |
+The gitlab-mcp RemoteMCPServer authenticates to LiteLLM with the existing
+`kagent-secrets`/`litellm-api-key` (the same fleet key the ModelConfigs use;
+it is the LiteLLM master key, so no per-server MCP grant is needed). kagent
+holds no GitLab credential anymore: the fine-grained PAT lives in
+`litellm-secrets` (`gitlab-mcp-pat`, wired as `GITLAB_MCP_PAT`). Two operator
+prerequisites live outside git: enable **Allow access to the MCP server** on
+the Apocrathia top-level group, and mint the fine-grained PAT into
+`litellm-secrets`. Until both land, the gitlab tools fail upstream
+(403 insufficient_scope from gitlab.com).
 
 ## Troubleshooting
 
@@ -91,4 +98,5 @@ kubectl logs --namespace kagent deployment/kagent-controller -f
 ## References
 
 - **[GitHub MCP Server](../../mcp-servers/github/README.md)** - GitHub integration
-- **[GitLab MCP Server](../../mcp-servers/gitlab/README.md)** - GitLab integration
+- **[Official GitLab MCP server](https://docs.gitlab.com/user/model_context_protocol/mcp_server/)** - upstream behind LiteLLM's `mcp_servers.gitlab`
+- **[LiteLLM MCP gateway](https://docs.litellm.ai/docs/mcp)** - what kagent's gitlab-mcp points at

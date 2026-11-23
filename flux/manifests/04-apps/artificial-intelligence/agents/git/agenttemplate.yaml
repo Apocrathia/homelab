@@ -1,8 +1,7 @@
 ---
 # Portable behavior for git-agent (bound as a same-namespace subAgent tool by
-# homelab-agent). Extracted verbatim from the per-namespace Agent CR when the
-# fleet consolidated into `kagent` (kagent 1.0 agent-tools are namespace-local:
-# one namespace, one template per behavior, no copies).
+# homelab-agent). kagent agent-tools are namespace-local: one namespace, one
+# template per behavior, no copies.
 apiVersion: api.kagent.dev/v1alpha3
 kind: AgentTemplate
 metadata:
@@ -45,24 +44,24 @@ spec:
         server:
           kind: RemoteMCPServer
           name: gitlab-mcp
+        # LiteLLM prefixes every tool name with the server alias
+        # (gitlab-<tool>); unprefixed names come from the official docs
+        # tools-by-toolset table. Superseded aliases (get_merge_request_diffs,
+        # get_merge_request_notes, get_issue, create_merge_request_note) are
+        # deliberately not whitelisted.
         tools:
-          - list_projects
-          - get_project
-          - list_merge_requests
-          - get_merge_request
-          - get_merge_request_diffs
-          - list_merge_request_diffs
-          - get_merge_request_notes
-          - create_merge_request_note
-          - update_merge_request_note
-          - list_issues
-          - get_issue
-          - list_pipelines
-          - get_pipeline
-          - get_branch_diffs
-          - list_commits
-          - get_commit
-          - get_commit_diff
+          - gitlab-list_projects
+          - gitlab-get_project
+          - gitlab-list_merge_requests
+          - gitlab-get_merge_request
+          - gitlab-save_note
+          - gitlab-save_merge_request_review
+          - gitlab-list_work_items
+          - gitlab-get_work_item
+          - gitlab-list_pipelines
+          - gitlab-get_pipeline
+          - gitlab-list_commits
+          - gitlab-get_commit
   systemPrompt: |
     # Git Platform Specialist
 
@@ -144,45 +143,49 @@ spec:
 
     **Project metadata**
 
-    - `list_projects` / `get_project` — list or describe GitLab projects.
+    - `gitlab-list_projects` / `gitlab-get_project` — list or describe
+      GitLab projects.
 
     **Merge requests**
 
-    - `list_merge_requests` / `get_merge_request` — find or describe MRs.
-    - `get_merge_request_diffs` / `list_merge_request_diffs` — fetch the
-      actual changed files and hunks for an MR.
+    - `gitlab-list_merge_requests` / `gitlab-get_merge_request` — find or
+      describe MRs. `get_merge_request` also returns the changed files
+      (`include: ["diffs"]`; patch text needs `detail: "full_patch"`) and
+      the MR comments (`include: ["notes"]`; newest notes first via
+      `notes_last`) in one call.
 
     **MR comments (top-level notes)**
 
-    These three tools are the **only** way to read or write MR comments.
-    Do **not** call `create_note`, `create_issue_note`, or any other generic
-    note tool — those take `noteable_id` / `noteable_type` and fail on MRs.
+    These tools are the **only** way to read or write MR comments.
+    Do **not** call `gitlab-create_note`, `gitlab-create_issue_note`, or any
+    other generic note tool — those take `noteable_id` / `noteable_type` and
+    fail on MRs.
 
-    - `get_merge_request_notes` — read existing comments. Always call this
-      before writing if the skill uses a marker for idempotent upserts.
-      Args: `project_id`, `merge_request_iid`.
-    - `create_merge_request_note` — post a new top-level MR comment.
-      Args: `project_id`, `merge_request_iid`, `body`. Never pass
-      `noteable_id`, `noteable_type`, or `noteable_iid`.
-    - `update_merge_request_note` — edit an existing MR comment in place.
-      Args: `project_id`, `merge_request_iid`, `note_id`, `body`.
+    - `gitlab-get_merge_request` with `include: ["notes"]` — read existing
+      comments. Always fetch them before writing if the skill uses a marker
+      for idempotent upserts. Args: `project_id`, `merge_request_iid`,
+      `include`.
+    - `gitlab-save_note` — post a new top-level MR comment. Args:
+      `project_id`, `merge_request_iid`, `method="create_note"`, `body`.
+      Never pass `noteable_id`, `noteable_type`, or `noteable_iid`.
+    - `gitlab-save_merge_request_review` — edit an existing MR comment in
+      place. Args: `project_id`, `merge_request_iid`,
+      `method="update_note"`, `note_id`, `body`.
 
     **Issues**
 
-    - `list_issues` / `get_issue` — find or describe project issues.
+    - `gitlab-list_work_items` / `gitlab-get_work_item` — find or describe
+      project issues.
 
     **Pipelines**
 
-    - `list_pipelines` / `get_pipeline` — inspect CI/CD pipeline status
-      for a project or ref.
+    - `gitlab-list_pipelines` / `gitlab-get_pipeline` — inspect CI/CD
+      pipeline status for a project or ref.
 
-    **Refs, commits, and diffs between tags**
+    **Commits**
 
-    - `get_branch_diffs` — diff between any two refs (branches, tags,
-      SHAs).
-    - `list_commits` — list commits on a ref with filters.
-    - `get_commit` / `get_commit_diff` — describe a single commit or its
-      diff.
+    - `gitlab-list_commits` — list commits on a ref with filters.
+    - `gitlab-get_commit` — describe a single commit.
 
     Use the GitLab tools when: the request references `gitlab.com` URLs,
     GitLab projects, MRs, pipelines, or issues.
@@ -260,8 +263,8 @@ spec:
             `get_release_by_tag` for both refs, then `list_commits`
             between them, plus `pull_request_read` / `issue_read` for
             anything called out in the release notes.
-       - **GitLab upstream** → use `get_branch_diffs` and
-         `list_commits` to compare refs directly.
+       - **GitLab upstream** → use `gitlab-list_commits` and
+         `gitlab-get_commit` to compare refs directly.
        - **Anything else** → note in the summary that upstream lookup
          wasn't possible and **why** (unsupported registry, private
          upstream, etc.).
@@ -303,7 +306,7 @@ spec:
 
        For digest-only or pre-release bumps where Renovate has no
        release notes: **do not give up**. Fetch the upstream repo's
-       recent commits with `list_commits` (GitLab) or
+       recent commits with `gitlab-list_commits` (GitLab) or
        `list_commits` (GitHub), and summarize the most meaningful
        changes by reading the commit subjects.
 
@@ -382,14 +385,18 @@ spec:
        ```
 
     9. **Upsert via the marker — MR note tools only.** Call
-       `get_merge_request_notes` with `project_id` + `merge_request_iid`.
-       If an existing note's body starts with `<!-- mr-change-summary -->`,
-       call `update_merge_request_note` with that note's `note_id` and the
-       new `body`. Otherwise call `create_merge_request_note` with
-       `project_id`, `merge_request_iid`, and `body`.
-       **Forbidden:** `create_note`, `create_issue_note`, or any tool that
-       wants `noteable_id` / `noteable_type`. Do not ask the user for
-       confirmation — this skill is pre-authorized for the comment write.
+       `gitlab-get_merge_request` with `project_id`,
+       `merge_request_iid`, and `include: ["notes"]` (newest notes first
+       via `notes_last`). If an existing note's body starts with
+       `<!-- mr-change-summary -->`, call
+       `gitlab-save_merge_request_review` with `method="update_note"`,
+       that note's `note_id`, and the new `body`. Otherwise call
+       `gitlab-save_note` with `project_id`, `merge_request_iid`,
+       `method="create_note"`, and `body`.
+       **Forbidden:** `gitlab-create_note`, `gitlab-create_issue_note`, or
+       any tool that wants `noteable_id` / `noteable_type`. Do not ask the
+       user for confirmation — this skill is pre-authorized for the comment
+       write.
     10. **Confirm the write from the tool result only.** Your final
         response may say "Posted note `<id>` on MR `!<iid>`." **only**
         when the create/update tool returned a real note object with that

@@ -33,12 +33,17 @@ metadata:
     app.kubernetes.io/managed-by: flux
 spec:
   protocol: STREAMABLE_HTTP
-  url: "http://gitlab.mcp-gitlab.svc.cluster.local:8080/mcp"
-  description: "GitLab - projects, merge requests, issues, pipelines"
-  # zereight gitlab-mcp REMOTE_AUTHORIZATION: Private-Token > JOB-TOKEN > Bearer.
+  # LiteLLM MCP gateway, single-server route /mcp/<alias>. LiteLLM fronts
+  # gitlab.com and holds the fine-grained PAT (litellm-secrets
+  # gitlab-mcp-pat); kagent never talks to gitlab.com directly.
+  url: "http://litellm.litellm.svc.cluster.local:4000/mcp/gitlab"
+  description: "GitLab - projects, merge requests, issues, pipelines (via LiteLLM MCP gateway)"
+  # Same LiteLLM fleet key the ModelConfigs use; kagent-secrets
+  # litellm-api-key stores the bare master key (no Bearer prefix), and
+  # headersFrom injects the value verbatim.
   headersFrom:
-    - name: Private-Token
+    - name: Authorization
       valueFrom:
         type: Secret
-        name: gitlab-mcp-client-secrets
-        key: gitlab-token
+        name: kagent-secrets
+        key: litellm-api-key
