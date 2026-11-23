@@ -46,6 +46,13 @@ Create a 1Password item:
 
 - **External URL**: `https://ai.gateway.services.apocrathia.com`
 - **Internal Service**: `http://litellm.litellm.svc.cluster.local:4000`
+- **MCP session-affinity Service**: `http://litellm-mcp.litellm.svc.cluster.local:4000`
+  (`mcp-affinity-service.yaml`; `sessionAffinity: ClientIP` over the same
+  broker pods). LiteLLM keeps MCP session state in per-worker memory and
+  strips unknown session ids on worker hop, which kagent's strict MCP client
+  rejects; session-capable clients (kagent's RemoteMCPServers and the
+  WorkerPool harness pods) must use this Service instead of the round-robin
+  one. Tolerant clients (hermes on the `/mcp` aggregate) can stay on either.
 - **Tailnet (shared)**: dual-parented on `tailnet-gateway` in
   `httproute.yaml`; app access is the Authentik `users` group (friends)
   plus `admins` via the policy bindings.

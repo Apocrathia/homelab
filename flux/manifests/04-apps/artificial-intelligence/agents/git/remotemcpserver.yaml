@@ -33,10 +33,14 @@ metadata:
     app.kubernetes.io/managed-by: flux
 spec:
   protocol: STREAMABLE_HTTP
-  # LiteLLM MCP gateway, single-server route /mcp/<alias>. LiteLLM fronts
+  # LiteLLM MCP gateway, single-server route /mcp/<alias>, reached through
+  # the session-affinity Service (litellm-mcp): LiteLLM holds MCP session
+  # state per worker, and kagent's client rejects the session-id re-mint a
+  # round-robin worker hop causes, so the affinity Service pins this
+  # controller (and each harness pod) to one broker worker. LiteLLM fronts
   # gitlab.com and holds the fine-grained PAT (litellm-secrets
   # gitlab-mcp-pat); kagent never talks to gitlab.com directly.
-  url: "http://litellm.litellm.svc.cluster.local:4000/mcp/gitlab"
+  url: "http://litellm-mcp.litellm.svc.cluster.local:4000/mcp/gitlab"
   description: "GitLab - projects, merge requests, issues, pipelines (via LiteLLM MCP gateway)"
   # Same LiteLLM fleet key the ModelConfigs use; kagent-secrets
   # litellm-api-key stores the bare master key (no Bearer prefix), and

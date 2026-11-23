@@ -11,6 +11,7 @@ resources:
   - postgres.yaml
   - valkey.yaml
   - podmonitor.yaml
+  - mcp-affinity-service.yaml
   - helmrelease.yaml
   - httproute.yaml
   - rbac.yaml
