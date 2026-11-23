@@ -503,21 +503,67 @@ async def agent_iteration(
         return "\n".join(collected)
 
 
-_JSON_BLOCK = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL)
+# A fence opener: 3+ backticks, an optional info tag (``json``, ``JSON``,
+# ``jsonc``, ...), whitespace, then the object's opening brace. The object
+# extent never comes from a closing fence, so fences inside json string
+# values cannot truncate a block.
+_FENCE_OBJ_RE = re.compile(r"`{3,}[ \t]*(?P<tag>[\w.+-]+)?\s*\{")
+# Chronic near-miss shape; the lenient retry only runs after a strict parse failed.
+_TRAILING_COMMA_RE = re.compile(r",(\s*[}\]])")
+
+
+def _decode_object_at(text: str, pos: int) -> dict | None:
+    """The json object starting at text[pos], or None if it does not parse.
+
+    Strict first, then a trailing-comma-stripped retry (the strip can touch
+    `,}`/`,]` inside string values, but that input already failed the
+    strict parse, so nothing valid is lost).
+    """
+    try:
+        obj, _ = json.JSONDecoder().raw_decode(text, pos)
+        return obj if isinstance(obj, dict) else None
+    except ValueError:
+        pass
+    try:
+        obj, _ = json.JSONDecoder().raw_decode(_TRAILING_COMMA_RE.sub(r"\1", text[pos:]), 0)
+        return obj if isinstance(obj, dict) else None
+    except ValueError:
+        return None
 
 
 def parse_iteration_block(text: str) -> dict | None:
-    """First json object in a fenced block, or None."""
+    """The iteration json object from the agent reply, or None.
+
+    The parsed text is every turn's reply joined together, so the block to
+    take is the LAST fenced object, not the first: an earlier turn's draft
+    block must not shadow the final one (2026-11-23 19:11Z fire: both pod
+    attempts exited "no iteration json block" on replies that ended in a
+    valid-looking block). Fence info tags are tolerated in any case or
+    spelling, and candidates are tried json-tagged fences first, then other
+    tags, then bare fences (a bare fence is usually a closer).
+    """
     if not text:
         return None
-    m = _JSON_BLOCK.search(text)
-    if not m:
-        return None
-    try:
-        obj = json.loads(m.group(1))
-    except json.JSONDecodeError:
-        return None
-    return obj if isinstance(obj, dict) else None
+
+    def tier(m: re.Match[str]) -> tuple[int, int]:
+        tag = (m.group("tag") or "").lower()
+        return (0 if tag.startswith("json") else 1 if tag else 2, -m.start())
+
+    for m in sorted(_FENCE_OBJ_RE.finditer(text), key=tier):
+        obj = _decode_object_at(text, m.end() - 1)
+        if obj is not None:
+            return obj
+    return None
+
+
+def log_unparsed_reply(text: str) -> None:
+    """Full reply at ERROR before the parse-failure exit.
+
+    The old 300-char window hid the actual breakage twice (2026-11-23
+    19:11Z fire, both pod attempts): the tails looked like valid json
+    endings while the real defect sat earlier in the joined reply.
+    """
+    LOG.error("no iteration json block in agent reply (full reply, %d chars):\n%s", len(text), text)
 
 
 # --- Fact collection ------------------------------------------------------------
@@ -655,12 +701,12 @@ async def main() -> int:
     )
     obj = parse_iteration_block(text)
     if obj is None:
-        LOG.error("no iteration json block in agent reply (last 300 chars): %s", text[-300:])
+        log_unparsed_reply(text)
         return 1
     try:
         iteration = validate_iteration(obj)
     except ValueError as e:
-        LOG.error("agent iteration block invalid: %s", e)
+        LOG.error("agent iteration block invalid: %s (parsed block: %s)", e, json.dumps(obj)[:2000])
         return 1
 
     # 4. Verify the claimed MR before it enters the operator-readable log.
