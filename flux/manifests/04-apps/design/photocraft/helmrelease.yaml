@@ -39,6 +39,7 @@ spec:
               url="https://github.com/storytold/photocraft/releases/download/v${PHOTOCRAFT_VERSION}/photocraft-web-${PHOTOCRAFT_VERSION}.zip"
               curl -fsSL -o /tmp/photocraft.zip "$url"
               unzip -q -o /tmp/photocraft.zip -d /tmp/extract
+              cp -R "/tmp/extract/photocraft-web-${PHOTOCRAFT_VERSION}/snippets" "/tmp/extract/photocraft-web-${PHOTOCRAFT_VERSION}/app/"
               rm -rf /usr/share/nginx/html/*
               cp -R "/tmp/extract/photocraft-web-${PHOTOCRAFT_VERSION}/." /usr/share/nginx/html/
               rm -rf /tmp/photocraft.zip /tmp/extract
