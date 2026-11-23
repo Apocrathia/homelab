@@ -101,8 +101,9 @@ with three fields that must stay in sync:
 
 ## Security notes
 
-- The pod runs as root with `CHOWN/SETUID/SETGID` only: the server chowns an
-  executor home under `data/` and drops every agent subprocess (Bash, tools,
+- The pod runs as root with `CHOWN/FOWNER/SETUID/SETGID` only: the server
+  chowns an executor home under `data/` to the executor uid and chmods it
+  after (hence FOWNER), and drops every agent subprocess (Bash, tools,
   MCP stdio) to unprivileged uid 10001; no setuid binaries are introduced,
   and `allowPrivilegeEscalation: false` matches upstream compose's
   `no-new-privileges`

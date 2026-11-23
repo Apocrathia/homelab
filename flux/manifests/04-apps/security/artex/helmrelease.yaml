@@ -279,8 +279,9 @@ spec:
       podAntiAffinity:
         enabled: false # Single replica, no need for anti-affinity
       # The Go server runs as root so it can chown the executor home and
-      # drop agent subprocesses to an unprivileged uid (10001); CHOWN/
-      # SETUID/SETGID are the minimum caps for that sandbox setup.
+      # drop agent subprocesses to an unprivileged uid (10001). It chowns
+      # the executor home to that uid before chmodding it, so FOWNER joins
+      # CHOWN/SETUID/SETGID as the minimum caps for that sandbox setup.
       # fsGroup 0: volumes hold root-owned files; the chart default (1000)
       # would recursively chgrp them and break the executor's home.
       securityContext:
@@ -294,6 +295,7 @@ spec:
         capabilities:
           add:
             - CHOWN
+            - FOWNER
             - SETUID
             - SETGID
       resources:
