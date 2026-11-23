@@ -19,9 +19,14 @@ agent as a same-namespace subAgent tool.
 - **github-mcp**: GitHub API integration (direct RemoteMCPServer to the
   in-cluster server)
 - **gitlab-mcp**: GitLab API integration via LiteLLM's MCP gateway
-  (`http://litellm.litellm.svc.cluster.local:4000/mcp/gitlab`), which fronts
+  (`http://litellm-mcp.litellm.svc.cluster.local:4000/mcp/gitlab`), which fronts
   the official GitLab MCP server (`https://gitlab.com/api/v4/mcp`) and holds
-  its credential. LiteLLM prefixes every tool name with the server alias, so
+  its credential. The URL rides the session-affinity Service
+  ([mcp-affinity-service.yaml](../../litellm/mcp-affinity-service.yaml)):
+  LiteLLM keeps MCP session state
+  per worker, and kagent's client rejects the session-id re-mint a
+  round-robin hop causes, so each calling pod is pinned to one broker
+  worker. LiteLLM prefixes every tool name with the server alias, so
   the whitelists and prompts use `gitlab-<tool>` names.
 
 ## Capabilities

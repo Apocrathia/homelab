@@ -1,0 +1,44 @@
+---
+# MCP session-affinity route over the broker's round-robin Service.
+#
+# LiteLLM (v1.108.x) keeps MCP session state in per-worker memory (the
+# stateful StreamableHTTPSessionManager registry plus module-level owner and
+# auth-context dicts). A request whose Mcp-Session-Id is unknown to the worker
+# that receives it gets the header stripped and is served stateless ("MCP
+# session ID ... not found in this worker's memory"), and the response carries
+# a re-minted session id. kagent 1.0.1's MCP client (go-sdk streamable
+# transport) hard-fails any response whose Mcp-Session-Id differs from the one
+# it stored at initialize ("mismatching session IDs"), so discovery and
+# agent-session tool calls against the multi-replica broker can never
+# complete. hermes tolerates the stripping; kagent does not.
+#
+# sessionAffinity: ClientIP pins each calling pod to one broker worker, so
+# every request of a session lands on the worker that holds it: the kagent
+# controller (RemoteMCPServer discovery, 5m refresh) and each WorkerPool
+# harness pod (agent-session MCP calls) each keep a stable worker. Same pin
+# the mcp-gitlab 1-replica fix delivered (25a797325) without collapsing the
+# shared 3-replica broker. Best-effort: if the pinned worker restarts, that
+# client's in-flight sessions break until its next discovery requeue re-pins.
+apiVersion: v1
+kind: Service
+metadata:
+  name: litellm-mcp
+  namespace: litellm
+  labels:
+    app.kubernetes.io/name: litellm
+    app.kubernetes.io/component: mcp-session-affinity
+    app.kubernetes.io/part-of: artificial-intelligence
+    app.kubernetes.io/managed-by: flux
+spec:
+  type: ClusterIP
+  sessionAffinity: ClientIP
+  selector:
+    # Same selector as the chart Service (litellm-helm selectorLabels): every
+    # Ready broker pod across rolling updates.
+    app.kubernetes.io/name: litellm
+    app.kubernetes.io/instance: litellm
+  ports:
+    - port: 4000
+      targetPort: http
+      protocol: TCP
+      name: http
