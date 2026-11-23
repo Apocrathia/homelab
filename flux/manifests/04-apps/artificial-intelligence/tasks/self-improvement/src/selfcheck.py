@@ -4,7 +4,10 @@
 Run from src/: uv run python selfcheck.py
 """
 
+import asyncio
 from datetime import UTC, datetime, timedelta
+
+from a2a.utils.errors import UnsupportedOperationError
 
 import invoke as inv
 
@@ -130,3 +133,99 @@ assert inv.parse_log_rows(pending) == []
 assert inv.parse_checked_at("") is None
 assert inv.parse_checked_at("checked-at: not-a-date") is None
 print("BODY RENDER/STATE CHECKS PASS")
+
+
+# --- busy-session wait/retry state machine -------------------------------------
+
+# kagent's -32004 maps to UnsupportedOperationError; the ErrorInfo metadata
+# rides along as exc.data.
+
+
+def _busy_rejection() -> UnsupportedOperationError:
+    return UnsupportedOperationError(
+        "input was not accepted; retry after the session becomes available",
+        data={"reason": "KAGENT_SEND_NOT_ACCEPTED", "retryAfterMs": "100"},
+    )
+
+
+# classifier: reason metadata, message fallback, and the lookalikes that must NOT retry
+assert inv.is_busy_rejection(_busy_rejection())
+assert inv.is_busy_rejection(
+    UnsupportedOperationError("input was not accepted; the runtime is recovering from a crash")
+)  # ErrRuntimeRecovering keeps the busy reason: retried
+assert inv.is_busy_rejection(Exception("input was not accepted; retry after the session becomes available"))
+assert not inv.is_busy_rejection(
+    UnsupportedOperationError("resource conflict", data={"reason": "KAGENT_TURN_ACTIVE"})
+)  # turn-active: kagent offers RevertSession, not a retry
+assert not inv.is_busy_rejection(RuntimeError("connection reset by peer"))
+assert not inv.is_busy_rejection(UnsupportedOperationError("this operation is not supported"))
+
+
+class _Recorder:
+    """Scripted A2A stream: per attempt, a list of steps (exception = raise, else yield)."""
+
+    def __init__(self, script: list) -> None:
+        self.script = script
+        self.attempts = 0
+        self.pauses: list[float] = []
+
+    def make_stream(self):
+        self.attempts += 1
+        step = self.script[min(self.attempts, len(self.script)) - 1]
+        steps = step if isinstance(step, list) else [step]
+
+        async def gen():
+            for item in steps:
+                if isinstance(item, BaseException):
+                    raise item
+                yield item
+
+        return gen()
+
+    async def sleep(self, s: float) -> None:
+        self.pauses.append(s)
+
+
+async def _collect(rec: _Recorder, **kw) -> list:
+    out = []
+    async for ev in inv.send_with_busy_retry(rec.make_stream, sleep=rec.sleep, **kw):
+        out.append(ev)
+    return out
+
+
+# rejection -> wait -> retry -> accepted
+rec = _Recorder([_busy_rejection(), _busy_rejection(), ["e1", "e2"]])
+events = asyncio.run(_collect(rec, interval_s=0.5, budget_s=2.0))
+assert events == ["e1", "e2"]
+assert rec.attempts == 3 and rec.pauses == [0.5, 0.5]
+
+# rejection persisting past the budget -> the loud failure
+rec = _Recorder([_busy_rejection()])
+try:
+    asyncio.run(_collect(rec, interval_s=0.5, budget_s=2.0))
+except inv.SessionBusyTimeout as e:
+    assert e.budget_s == 2.0 and e.waited_s == 2.0
+else:
+    raise AssertionError("persistent busy rejection did not raise SessionBusyTimeout")
+assert rec.attempts == 5 and rec.pauses == [0.5, 0.5, 0.5, 0.5]
+
+# other errors still fail fast (no blanket retry)
+rec = _Recorder([RuntimeError("connection reset by peer")])
+try:
+    asyncio.run(_collect(rec, interval_s=0.5, budget_s=2.0))
+except RuntimeError:
+    pass
+else:
+    raise AssertionError("non-busy error was retried or swallowed")
+assert rec.attempts == 1 and rec.pauses == []
+
+# a rejection after events arrived is ambiguous: no restart (kagent's contract)
+rec = _Recorder([["e1", _busy_rejection()]])
+try:
+    asyncio.run(_collect(rec, interval_s=0.5, budget_s=2.0))
+except UnsupportedOperationError:
+    pass
+else:
+    raise AssertionError("post-event rejection was retried or swallowed")
+assert rec.attempts == 1 and rec.pauses == []
+print("BUSY-SESSION RETRY CHECKS PASS")

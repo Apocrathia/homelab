@@ -17,6 +17,7 @@ import logging
 import os
 import re
 import sys
+from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.parse import quote
@@ -359,8 +360,94 @@ def looks_like_tool_stub_text(text: str) -> bool:
     return bool(t) and t.startswith("{") and '"name"' in t and '"arguments"' in t
 
 
-async def agent_iteration(a2a_url: str, prompt: str, continuation: str, max_turns: int, timeout_s: float) -> str:
-    """Send the task prompt to the agent, return its final text (may be empty)."""
+# kagent answers a send to a busy session with code -32004 ("input was not
+# accepted; retry after the session becomes available", ErrorInfo reason
+# KAGENT_SEND_NOT_ACCEPTED). Nothing was dispatched, so the same input may be
+# re-sent; kagent's own client retry contract keys on that reason. A
+# deadline-killed job leaves the session busy ~34 min while the orphaned
+# server-side task drains (2026-11-23 16:11Z tick: both pod attempts rejected,
+# job dead at 3m16s), so each turn send waits that drain out in-runner instead
+# of burning the pod backoffLimit on it.
+SESSION_WAIT_INTERVAL_S = 60.0  # re-attempt acceptance this often while busy
+SESSION_WAIT_BUDGET_S = 40 * 60.0  # observed drain ~34 min; the job deadline bounds the rest
+_BUSY_REASON = "KAGENT_SEND_NOT_ACCEPTED"
+_BUSY_MESSAGE = "input was not accepted"
+
+
+def is_busy_rejection(exc: BaseException) -> bool:
+    """True for kagent's busy-session send rejection: safe to re-send.
+
+    Primary signal is the ErrorInfo reason the a2a-sdk surfaces as
+    ``exc.data``; the message fallback covers servers that omit the metadata.
+    A turn-active conflict (reason KAGENT_TURN_ACTIVE, "resource conflict") is
+    a different refusal and stays fail-fast.
+    """
+    data = getattr(exc, "data", None)
+    if isinstance(data, dict) and data.get("reason") == _BUSY_REASON:
+        return True
+    return _BUSY_MESSAGE in str(exc)
+
+
+class SessionBusyTimeout(Exception):
+    """The agent session stayed busy for the whole wait budget."""
+
+    def __init__(self, waited_s: float, budget_s: float) -> None:
+        super().__init__(f"agent session busy for the full {budget_s:.0f}s wait budget")
+        self.waited_s = waited_s
+        self.budget_s = budget_s
+
+
+async def send_with_busy_retry(
+    make_stream: Callable[[], AsyncIterator[object]],
+    interval_s: float = SESSION_WAIT_INTERVAL_S,
+    budget_s: float = SESSION_WAIT_BUDGET_S,
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+) -> AsyncIterator[object]:
+    """Yield events from make_stream(), waiting out a busy agent session.
+
+    A busy rejection before any event retries after interval_s, re-calling
+    make_stream() with the same request identity, until budget_s of waiting is
+    spent (then SessionBusyTimeout). Any other error, or a rejection after
+    events already arrived, propagates immediately.
+    """
+    waited = 0.0
+    while True:
+        saw_event = False
+        try:
+            async for event in make_stream():
+                saw_event = True
+                yield event
+            return
+        except Exception as e:  # noqa: BLE001
+            if saw_event or not is_busy_rejection(e):
+                raise
+            if waited >= budget_s:
+                raise SessionBusyTimeout(waited, budget_s) from e
+            pause = min(interval_s, budget_s - waited)
+            LOG.warning(
+                "agent session busy (%s); %.0fs of the %.0fs budget spent, retrying in %.0fs",
+                e,
+                waited,
+                budget_s,
+                pause,
+            )
+            await sleep(pause)
+            waited += pause
+
+
+async def agent_iteration(
+    a2a_url: str,
+    prompt: str,
+    continuation: str,
+    max_turns: int,
+    timeout_s: float,
+    session_wait_budget_s: float = SESSION_WAIT_BUDGET_S,
+) -> str:
+    """Send the task prompt to the agent, return its final text (may be empty).
+
+    A busy agent session (kagent KAGENT_SEND_NOT_ACCEPTED rejection) is waited
+    out per send for up to session_wait_budget_s before giving up.
+    """
     timeout = httpx.Timeout(timeout_s, connect=15.0)
     async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as httpx_client:
         resolver = A2ACardResolver(httpx_client=httpx_client, base_url=a2a_url)
@@ -376,9 +463,13 @@ async def agent_iteration(a2a_url: str, prompt: str, continuation: str, max_turn
                 parts=[Part(text=text)],
                 context_id=context_id,
             )
+            request = SendMessageRequest(message=msg)
             last_state, saw_text, next_context = None, False, None
             try:
-                async for event in client.send_message(SendMessageRequest(message=msg)):
+                async for event in send_with_busy_retry(
+                    lambda req=request: client.send_message(req),
+                    budget_s=session_wait_budget_s,
+                ):
                     if event.HasField("message"):
                         t = (get_message_text(event.message) or "").strip()
                         if t and not looks_like_tool_stub_text(t):
@@ -395,6 +486,9 @@ async def agent_iteration(a2a_url: str, prompt: str, continuation: str, max_turn
                             next_context = c
                     elif event.HasField("status_update"):
                         last_state = TaskState.Name(event.status_update.status.state).removeprefix("TASK_STATE_")
+            except SessionBusyTimeout as e:
+                LOG.error("A2A turn %s: %s", turn + 1, e)
+                return ""
             except Exception as e:  # noqa: BLE001
                 LOG.warning("A2A turn %s transport error: %s", turn + 1, e)
                 return ""
@@ -557,6 +651,7 @@ async def main() -> int:
         continuation,
         int(os.environ.get("MAX_TURNS", "8")),
         float(os.environ.get("HTTP_TIMEOUT_S", "600")),
+        float(os.environ.get("SESSION_WAIT_BUDGET_S", str(SESSION_WAIT_BUDGET_S))),
     )
     obj = parse_iteration_block(text)
     if obj is None:
