@@ -235,6 +235,10 @@ spec:
               [ "$(cat /rt/.stamps/system-tools 2>/dev/null || true)" = "$STAMP" ] && exit 0
               echo "[system-tools] installing $STAMP"
               mkdir -p /rt/bin /rt/.stamps
+              # bbot 3.1+ pulls yara-python, which ships no cp314 wheel and
+              # must build from source on the slim image
+              apt-get update
+              apt-get install -y --no-install-recommends build-essential
               rm -rf /rt/venv
               python -m venv /rt/venv
               /rt/venv/bin/pip install --no-cache-dir --upgrade "bbot==${BBOT_VERSION}" "sqlmap==${SQLMAP_VERSION}"
