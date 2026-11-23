@@ -16,6 +16,37 @@ spec:
         name: homelab
         namespace: flux-system
       interval: 5m
+  # Restart the gluetun sidecar when the tunnel is down so it re-picks a server
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Deployment
+              name: slskd
+            patch: |
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: slskd
+              spec:
+                template:
+                  spec:
+                    initContainers:
+                      - name: gluetun
+                        livenessProbe:
+                          exec:
+                            command:
+                              - wget
+                              - -q
+                              - -T
+                              - "5"
+                              - -O
+                              - /dev/null
+                              - http://127.0.0.1:9999/healthcheck
+                          initialDelaySeconds: 60
+                          periodSeconds: 30
+                          timeoutSeconds: 10
+                          failureThreshold: 3
   values:
     app:
       name: slskd
