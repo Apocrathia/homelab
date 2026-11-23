@@ -13,11 +13,13 @@ arrSync triggers refresh and rename operations across all \*arr services to:
 1. Rescan files to detect current codec information
 2. Rename files according to the configured naming scheme
 
-Lidarr runs rename-only: each Lidarr RefreshArtist queues a full-library disk
-rescan of the SMB-mounted music root, and Lidarr blocks all disk commands
-(including renames) while any disk command runs, so per-artist refresh starves
-the renames. Lidarr's own daily scheduled refresh task covers metadata
-freshness.
+Lidarr runs one bulk refresh, then renames: each per-artist RefreshArtist queues
+a full-library disk rescan of the SMB-mounted music root, and Lidarr blocks all
+disk commands (including renames) while any disk command runs, so per-artist
+refresh starves the renames. Instead, the Lidarr pass triggers a single bulk
+RefreshArtist (one full-root scan, ~25-35 min under load, waited out with a
+45-minute budget) ahead of the rename loop. If the bulk refresh times out, it is
+cancelled and the pass falls back to rename-only.
 
 ## Local Development
 

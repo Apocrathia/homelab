@@ -8,8 +8,9 @@ to ensure filenames reflect current codec information after transcoding operatio
 
 The script:
 1. Lists all items (series/movies/artists) from each *arr service
-2. For each item, triggers a refresh command to rescan files and update metadata
-   (Sonarr/Radarr; Lidarr runs rename-only - see LidarrClient)
+2. Refreshes metadata so renames see current file state: Sonarr/Radarr refresh each
+   item in the loop, Lidarr triggers ONE bulk RefreshArtist ahead of the loop and
+   waits for it (see LidarrClient)
 3. For each item, triggers a rename command to update filenames according to naming scheme
 
 This ensures that after transcoding, the *arr applications recognize the new codec
@@ -118,8 +119,9 @@ class ArrClient(ABC):
     """
 
     # Whether sync_all() refreshes each item before renaming it (and waits
-    # out the command-queue churn that refresh triggers). Rename-only
-    # services set this to False; see LidarrClient for the why.
+    # out the command-queue churn that refresh triggers). Services that
+    # refresh in bulk instead of per item set this to False; see
+    # LidarrClient for the why.
     refresh_before_rename: bool = True
 
     def __init__(self, config: ArrConfig, dry_run: bool = False):
@@ -308,6 +310,22 @@ class ArrClient(ABC):
         logger.warning(f"[{self.config.name}] Timed out waiting for command queue to idle")
         return False
 
+    def _bulk_refresh_library(self) -> bool:
+        """
+        Refresh the whole library once, ahead of the rename pass.
+
+        sync_all() calls this before the per-item loop. The base implementation is a
+        no-op: services that refresh per item (Sonarr/Radarr, via refresh_before_rename)
+        don't bulk refresh. Lidarr overrides it - its per-artist refresh starves
+        renames, so it refreshes everything with ONE bulk command instead.
+
+        Returns:
+            True if the library is ready for the rename pass (refresh completed, or
+            nothing to do), False if the refresh failed or timed out (the command is
+            cancelled inside the wait; the caller degrades the pass to rename-only)
+        """
+        return True
+
     @abstractmethod
     def list_items(self) -> list[dict[str, Any]]:
         """
@@ -398,6 +416,19 @@ class ArrClient(ABC):
                 "starting the pass anyway (renames may time out and be cancelled)"
             )
 
+        # One library-wide refresh ahead of the rename pass, so renames run against
+        # fresh metadata. Lidarr refreshes the whole library here with a single bulk
+        # command (one full-root scan) instead of the per-artist refreshes that
+        # starved renames; services that refresh per item (Sonarr/Radarr) skip the
+        # bulk phase entirely. A failed or timed-out bulk refresh is a logged
+        # degradation, not an abort: the stuck command is cancelled inside the wait
+        # and the rename pass still runs, on existing metadata.
+        if not self._bulk_refresh_library():
+            logger.error(
+                f"[{self.config.name}] Bulk refresh failed or timed out; "
+                "falling back to rename-only (renames run on existing metadata)"
+            )
+
         for item in items:
             if result.failure_count >= FAILURE_THRESHOLD:
                 logger.error(
@@ -411,9 +442,10 @@ class ArrClient(ABC):
             logger.info(f"[{self.config.name}] Processing: {item_name} (ID: {item_id})")
 
             # Refresh first to ensure metadata is up-to-date, then let the
-            # queue settle before renaming. Rename-only services
-            # (refresh_before_rename=False, currently Lidarr) skip this
-            # whole phase and go straight to the rename preview.
+            # queue settle before renaming. Bulk-refresh services
+            # (refresh_before_rename=False, currently Lidarr) skip this whole
+            # phase: their library-wide refresh already ran in
+            # _bulk_refresh_library above.
             if self.refresh_before_rename:
                 try:
                     refreshed = self.refresh_item(item_id)
@@ -634,20 +666,21 @@ class LidarrClient(ArrClient):
     - GET /api/v1/artist - List all artists
     - POST /api/v1/command - Execute commands (RefreshArtist, RenameFiles)
 
-    Note: Lidarr command format differs - RefreshArtist uses "artistId" (singular),
-    while RenameFiles takes explicit track file IDs ("files"), sourced from the
-    rename preview.
+    Note: Lidarr command format differs - RefreshArtist uses "artistId" (singular)
+    for one artist, or omits it to refresh every artist (the bulk form
+    _bulk_refresh_library uses), while RenameFiles takes explicit track file IDs
+    ("files"), sourced from the rename preview.
     """
 
-    # Rename-only pass: sync_all() must not refresh artists. Every Lidarr
-    # RefreshArtist queues a RescanFoldersCommand over ALL root folders
-    # (RefreshArtistService.RescanArtists), and the single /music root sits
-    # on SMB (~25-35 min per scan under load). Lidarr's CommandQueue blocks
-    # every RequiresDiskAccess command while any disk command runs, so a
-    # per-artist refresh starves all renames behind a growing rescan
-    # backlog (2026-11-22 run: 0 renames executed, 10/10 starved (needed=64, renamed=0)).
-    # Metadata freshness is already covered by Lidarr's own daily scheduled
-    # RefreshArtist task (03:41Z), hours before the nightly arrsync run.
+    # No per-item refresh in the rename loop: every Lidarr RefreshArtist queues a
+    # RescanFoldersCommand over ALL root folders (RefreshArtistService.RescanArtists),
+    # and the single /music root sits on SMB (~25-35 min per scan under load).
+    # Lidarr's CommandQueue blocks every RequiresDiskAccess command while any disk
+    # command runs, so a per-artist refresh starves all renames behind a growing
+    # rescan backlog (2026-11-22 run: 0 renames executed, 10/10 starved
+    # (needed=64, renamed=0)). Instead, _bulk_refresh_library() runs ONE bulk
+    # RefreshArtist (no artistId = every artist, one full-root scan) ahead of the
+    # loop and waits it out; renames then run per artist with no refresh of their own.
     refresh_before_rename = False
 
     def __init__(self, url: str, api_key: str, dry_run: bool = False):
@@ -682,6 +715,33 @@ class LidarrClient(ArrClient):
         if result is None:
             return self.dry_run  # True if dry-run, False if API error
         return self._wait_for_command(result["id"])
+
+    # Budget for the one bulk RefreshArtist ahead of the rename pass: a single
+    # full-root SMB scan takes ~4-5 min unloaded, ~25-35 min under load, so 45 min
+    # covers the loaded case with headroom. On timeout the refresh is cancelled
+    # and the pass degrades to rename-only.
+    BULK_REFRESH_TIMEOUT = 45 * 60
+
+    def _bulk_refresh_library(self) -> bool:
+        """
+        Trigger ONE bulk RefreshArtist and wait it out.
+
+        Command: RefreshArtist with no artistId refreshes EVERY artist (MusicBrainz
+        metadata + folder rescan) as a single command - one full-root scan of the
+        SMB-mounted /music root, instead of the per-artist refreshes that each
+        queued their own full-root rescan and starved renames behind Lidarr's
+        RequiresDiskAccess lock.
+
+        Returns:
+            True if the refresh completed, False if it failed or timed out (the
+            timed-out command is cancelled by _wait_for_command; the caller falls
+            back to rename-only)
+        """
+        command = {"name": "RefreshArtist"}
+        result = self._post_command(command)
+        if result is None:
+            return self.dry_run  # True if dry-run, False if API error
+        return self._wait_for_command(result["id"], timeout=self.BULK_REFRESH_TIMEOUT)
 
     def rename_item(self, item_id: int, previews: list[dict[str, Any]]) -> bool:
         """
