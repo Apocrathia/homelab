@@ -1,19 +1,25 @@
-"""Behavior test for arrsync's Lidarr rename handling against a fake Lidarr.
+"""Behavior test for arrsync's Lidarr pass against a fake Lidarr.
 
 Runs the real LidarrClient.sync_all code path against a local fake Lidarr
 v1 HTTP API and asserts the queue-handling contracts:
 
+- the pass opens with ONE bulk RefreshArtist (no artistId = every artist,
+  one full-root SMB scan) that is polled to completion before any rename
+  work starts; no per-artist refresh runs and no per-artist idle wait runs
+  (per-artist refresh would starve renames behind Lidarr's full-root SMB
+  rescan per artist)
+- a bulk refresh stuck past its budget is DELETEd from the queue and the
+  pass degrades to rename-only, loudly logged; the renames still run and
+  the degradation is not an item failure
 - RenameFiles carries exactly the rename preview's trackFileIds (never a
   full trackfile listing, and /trackfile is never read)
-- the pass is rename-only: no RefreshArtist command is issued and no
-  per-artist idle wait runs (per-artist refresh would starve renames
-  behind Lidarr's full-root SMB rescan per artist)
-- a command that outlives the client-side wait is DELETEd from the queue
-  (and a rejected DELETE stays best-effort: warning, item still failed)
+- a rename command that outlives the client-side wait is DELETEd from the
+  queue (and a rejected DELETE stays best-effort: warning, item still failed)
 - a busy command queue at pass start gets one bounded wait and one clear
   log line, then the pass proceeds instead of skipping
+- Sonarr/Radarr never bulk refresh; their per-item refresh is unchanged
 
-A fake clock replaces arrsync.time so the 60/120/300 s waits advance
+A fake clock replaces arrsync.time so the 60/120/300/2700 s waits advance
 without blocking; every poll is still a real HTTP round-trip against the
 fake server. Stdlib only beyond arrsync itself; runs standalone or under
 pytest.
@@ -103,9 +109,14 @@ class _LidarrHandler(BaseHTTPRequestHandler):
             command_id = int(path.rsplit("/", 1)[1])
             name = self.server.commands.get(command_id, "Unknown")
             if name in self.server.stuck_names:
-                self._send_json({"id": command_id, "name": name, "status": "queued"})
+                status = "queued"
             else:
-                self._send_json({"id": command_id, "name": name, "status": "completed"})
+                # Scripted commands walk their status sequence, then complete.
+                sequence = self.server.poll_sequence.get(name, [])
+                polls = self.server.poll_counts.get(command_id, 0) + 1
+                self.server.poll_counts[command_id] = polls
+                status = sequence[polls - 1] if polls <= len(sequence) else "completed"
+            self._send_json({"id": command_id, "name": name, "status": status})
         else:
             self._send_json({}, status=404)
 
@@ -131,7 +142,7 @@ class _LidarrHandler(BaseHTTPRequestHandler):
         pass
 
 
-def _start_server(artists, previews, stuck_names=(), busy=False, reject_delete=False):
+def _start_server(artists, previews, stuck_names=(), busy=False, reject_delete=False, poll_sequence=None):
     server = ThreadingHTTPServer(("127.0.0.1", 0), _LidarrHandler)
     server.requests = []
     server.artists = artists
@@ -140,6 +151,8 @@ def _start_server(artists, previews, stuck_names=(), busy=False, reject_delete=F
     server.stuck_names = set(stuck_names)
     server.busy = busy
     server.reject_delete = reject_delete
+    server.poll_sequence = poll_sequence or {}
+    server.poll_counts = {}
     server.next_command_id = 101
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
@@ -173,7 +186,7 @@ GOJIRA_PREVIEWS = [
 
 
 def test_rename_submits_preview_track_file_ids():
-    """RenameFiles carries the preview's trackFileIds only; no refresh is issued (rename-only)."""
+    """RenameFiles carries the preview's trackFileIds only; one bulk refresh, never per-artist."""
     server = _start_server(artists=[GOJIRA, HAKEN], previews={7: GOJIRA_PREVIEWS, 8: []})
     result, messages = _run_sync(server)
 
@@ -186,9 +199,82 @@ def test_rename_submits_preview_track_file_ids():
     assert len(renames) == 1  # Haken has no preview entries: no rename command
     assert renames[0]["files"] == [11, 12]
     assert renames[0]["artistId"] == 7
-    assert len(_posted_commands(server, "RefreshArtist")) == 0  # rename-only pass
+    # ONE bulk RefreshArtist ahead of the pass (no artistId = every artist);
+    # never a per-artist refresh
+    refreshes = _posted_commands(server, "RefreshArtist")
+    assert len(refreshes) == 1
+    assert "artistId" not in refreshes[0]
     assert not any(request[1].startswith("/api/v1/trackfile") for request in server.requests)
     assert not any("still busy" in message for message in messages)
+
+
+def test_bulk_refresh_waits_for_completion_before_renames():
+    """The bulk RefreshArtist is polled to completion before any rename work starts."""
+    server = _start_server(
+        artists=[GOJIRA, HAKEN],
+        previews={7: GOJIRA_PREVIEWS, 8: []},
+        poll_sequence={"RefreshArtist": ["queued", "started"]},
+    )
+    result, messages = _run_sync(server)
+
+    assert result.success_count == 2, messages
+    assert result.renamed_count == 2
+
+    refresh_id = next(cid for cid, name in server.commands.items() if name == "RefreshArtist")
+    refresh_polls = [
+        index for index, request in enumerate(server.requests) if request == ("GET", f"/api/v1/command/{refresh_id}")
+    ]
+    assert len(refresh_polls) == 3  # queued -> started -> completed
+
+    first_rename_work = next(
+        index
+        for index, request in enumerate(server.requests)
+        if (request[0] == "GET" and request[1].startswith("/api/v1/rename"))
+        or (request[0] == "POST" and request[2]["name"] == "RenameFiles")
+    )
+    assert max(refresh_polls) < first_rename_work
+
+
+def test_bulk_refresh_timeout_cancels_and_falls_back_to_rename_only():
+    """A stuck bulk refresh is cancelled; the pass degrades to rename-only, loudly."""
+    server = _start_server(artists=[GOJIRA], previews={7: GOJIRA_PREVIEWS}, stuck_names={"RefreshArtist"})
+    result, messages = _run_sync(server)
+
+    # Rename-only fallback: the renames still ran; the degradation is not an item failure
+    assert result.success_count == 1, messages
+    assert result.failure_count == 0
+    assert result.renamed_count == 2
+
+    refresh_id = next(cid for cid, name in server.commands.items() if name == "RefreshArtist")
+    deletes = [request for request in server.requests if request[0] == "DELETE"]
+    assert deletes == [("DELETE", f"/api/v1/command/{refresh_id}")]
+
+    assert any(f"timed out after {arrsync.LidarrClient.BULK_REFRESH_TIMEOUT}s" in message for message in messages)
+    assert any("falling back to rename-only" in message for message in messages)
+
+    # the fallback happened before the rename work started
+    first_rename_work = next(
+        index
+        for index, request in enumerate(server.requests)
+        if (request[0] == "GET" and request[1].startswith("/api/v1/rename"))
+        or (request[0] == "POST" and request[2]["name"] == "RenameFiles")
+    )
+    delete_index = next(index for index, request in enumerate(server.requests) if request[0] == "DELETE")
+    assert delete_index < first_rename_work
+
+
+def test_sonarr_and_radarr_do_not_bulk_refresh():
+    """Sonarr/Radarr keep their per-item refresh: the bulk hook is a no-op there."""
+    for client_cls in (arrsync.SonarrClient, arrsync.RadarrClient):
+        client = client_cls("http://arr.example", "test-key")
+        http_calls = []
+
+        def _record(method, url, **kwargs):
+            http_calls.append((method, url))
+
+        client.session.request = _record
+        assert client._bulk_refresh_library() is True
+        assert http_calls == []
 
 
 def test_timeout_removes_command_from_queue():
@@ -238,6 +324,9 @@ def test_cancel_rejection_still_fails_item():
 if __name__ == "__main__":
     tests = [
         test_rename_submits_preview_track_file_ids,
+        test_bulk_refresh_waits_for_completion_before_renames,
+        test_bulk_refresh_timeout_cancels_and_falls_back_to_rename_only,
+        test_sonarr_and_radarr_do_not_bulk_refresh,
         test_timeout_removes_command_from_queue,
         test_busy_queue_start_proceeds_after_bounded_wait,
         test_cancel_rejection_still_fails_item,
