@@ -17,7 +17,12 @@ spec:
   failedJobsHistoryLimit: 3
   jobTemplate:
     spec:
-      activeDeadlineSeconds: 1800
+      # The first live iteration was deadline-killed at 30m mid-iteration
+      # (2026-11-23 15:41Z). A real find-implement-ship lap needs the full
+      # turn budget (8 x 600s) plus the runner's collect/write overhead;
+      # 90m covers it with margin. With the hourly :11 cadence + Forbid,
+      # a long run simply skips the next tick and resumes on the hour.
+      activeDeadlineSeconds: 5400
       backoffLimit: 1
       template:
         metadata:
