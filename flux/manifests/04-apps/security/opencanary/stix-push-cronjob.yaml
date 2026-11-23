@@ -22,6 +22,7 @@ spec:
   # STIX ids). 15 min push + 60 min connector poll = worst case ~75 min from
   # alert to OpenCTI.
   schedule: "*/15 * * * *"
+  timeZone: "America/Denver"
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 3
   failedJobsHistoryLimit: 3

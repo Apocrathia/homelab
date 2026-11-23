@@ -25,6 +25,7 @@ spec:
   # re-pushes are server-side no-ops (MISP-uuid-derived STIX ids); Forbid
   # keeps hourly runs from overlapping a long backfill.
   schedule: "7 * * * *"
+  timeZone: "America/Denver"
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 3
   failedJobsHistoryLimit: 3

@@ -9,6 +9,7 @@ metadata:
 spec:
   # :47 minutes past the hour, every 6 hours. 24 minutes behind the dependency review.
   schedule: "47 */6 * * *"
+  timeZone: "America/Denver"
   suspend: false
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 1
