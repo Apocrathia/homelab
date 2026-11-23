@@ -5,6 +5,9 @@ Run from src/: uv run python selfcheck.py
 """
 
 import asyncio
+import io
+import json
+import logging
 from datetime import UTC, datetime, timedelta
 
 from a2a.utils.errors import UnsupportedOperationError
@@ -77,6 +80,99 @@ for bad in [
 assert inv.parse_iteration_block("no json here") is None
 assert inv.parse_iteration_block("```json\n[1,2]\n```") is None  # list, not object
 print("ITERATION PARSE/VALIDATE CHECKS PASS")
+
+# --- reply-parse robustness (2026-11-23 19:11Z format-fail lessons) -----------
+# Both pod attempts exited "no iteration json block" on replies that ENDED in
+# a valid-looking block: the parsed text is every turn joined together, and
+# the old first-match fence regex let an earlier turn's draft shadow the
+# final block; tag-case variance and fences inside string values broke it too.
+
+final_obj = {
+    "summary": "blocked: gitlab route dead, mirror reads only",
+    "iteration": {
+        "outcome": "blocked",
+        "item": "refresh the github mirror",
+        "source": "signal",
+        "branch": "",
+        "mr": None,
+        "note": "mirror stale behind !5941",
+    },
+    "escalations": [],
+    "next_actions": ["refresh the mirror"],
+}
+final_block = "```json\n" + json.dumps(final_obj, indent=1) + "\n```"
+stale_draft = (
+    "```json\n"
+    + json.dumps(
+        {
+            "summary": "draft from turn 3",
+            "iteration": {
+                "outcome": "blocked",
+                "item": "old item",
+                "source": "s",
+                "branch": "",
+                "mr": None,
+                "note": "n",
+            },
+            "escalations": [],
+            "next_actions": [],
+        }
+    )
+    + "\n```"
+)
+
+# an earlier turn's fenced draft — invalid json — must not shadow the final block
+draft_shadow = (
+    "Working the queue; draft so far:\n\n```json\n"
+    '{"summary": "wip", "iteration": {"outcome": ..., "item": "x"},}\n```.\n\nTurn 8, final:\n\n' + final_block + "\n"
+)
+assert inv.parse_iteration_block(draft_shadow) == final_obj
+# a VALID but stale earlier draft loses to the final block too
+assert inv.parse_iteration_block(stale_draft + "\n" + final_block + "\n") == final_obj
+
+# `}` + whitespace + a fence INSIDE a string value truncated the old lazy capture
+nested = inv.parse_iteration_block(
+    "Checked the row format.\n\n```json\n"
+    '{"summary": "blocked", "iteration": {"outcome": "blocked", "item": "mirror", "source": "signal", '
+    '"branch": "", "mr": null, "note": "row ends with } ``` per the format"}, "escalations": [], '
+    '"next_actions": ["x"]}\n```\n'
+)
+assert nested is not None and nested["iteration"]["note"].endswith("per the format")
+
+# fence info tags: case and spelling variance
+for tag in ("JSON", "jsonc", "json5"):
+    assert inv.parse_iteration_block(f"```{tag}\n{json.dumps(final_obj)}\n```") == final_obj
+
+# a json-tagged block beats a later bare fence (its own closer) adopting prose
+assert inv.parse_iteration_block(final_block + '\n{"at": "2026-11-23T21:11:00+00:00"}\n') == final_obj
+
+# trailing commas inside the block: the chronic near-miss shape
+trailing = inv.parse_iteration_block(
+    "```json\n"
+    '{"summary": "blocked", "iteration": {"outcome": "blocked", "item": "mirror", "source": "s", '
+    '"branch": "", "mr": null, "note": "n",}, "escalations": [], "next_actions": [],}\n```\n'
+)
+assert trailing is not None and inv.validate_iteration(trailing)["iteration"]["outcome"] == "blocked"
+
+# the robust shapes still feed the schema unchanged
+shadowed = inv.validate_iteration(inv.parse_iteration_block(draft_shadow))
+assert shadowed["iteration"]["item"] == "refresh the github mirror"
+# unfenced json stays a loud failure (the 18:11Z prose-dump class is a prompt bug, not a parser one)
+assert inv.parse_iteration_block(json.dumps(final_obj)) is None
+
+# parse failure logs the FULL reply at ERROR (the 300-char window hid the defect twice)
+buf = io.StringIO()
+handler = logging.StreamHandler(buf)
+handler.setFormatter(logging.Formatter("%(levelname)s %(message)s"))
+inv.LOG.addHandler(handler)
+try:
+    inv.log_unparsed_reply(draft_shadow)
+finally:
+    inv.LOG.removeHandler(handler)
+logged = buf.getvalue()
+assert logged.startswith("ERROR no iteration json block in agent reply (full reply, ")
+assert draft_shadow[:80] in logged and draft_shadow[-80:] in logged  # both ends of the reply
+print("REPLY-PARSE ROBUSTNESS CHECKS PASS")
 
 # --- body render + state round-trip ------------------------------------------
 

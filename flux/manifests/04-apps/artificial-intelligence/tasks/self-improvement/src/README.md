@@ -26,7 +26,12 @@ find-or-create work-log issue (label: self-improvement)
 A2A unavailable, a bad iteration block, or an unparseable reply: the prior
 log body stands and the job exits nonzero (visible in job history),
 mirroring the dependency-review lesson that a failed agent turn must not
-overwrite a good prior record. A busy agent session (kagent's
+overwrite a good prior record. Reply parsing takes the LAST fenced json
+object (the parsed reply is every turn joined together; an earlier turn's
+draft block must not shadow the final one), tolerates fence-tag
+case/spelling variance, fences inside json string values, and trailing
+commas, and a parse failure logs the full reply at ERROR — the old 300-char
+window hid the actual breakage twice (2026-11-23 19:11Z fire, both pods). A busy agent session (kagent's
 "input was not accepted" rejection) is the one waited-out exception: the
 runner re-attempts acceptance every 60s up to `SESSION_WAIT_BUDGET_S`
 before failing, so an orphaned server-side task no longer costs the tick.
