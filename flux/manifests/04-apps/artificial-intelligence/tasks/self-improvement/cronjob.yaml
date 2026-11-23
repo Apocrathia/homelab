@@ -11,6 +11,7 @@ spec:
   # A full iteration can run ~30m, so overlap with the :23 review sweep is
   # possible and accepted (separate A2A contexts; Forbid guards this job only).
   schedule: "11 * * * *"
+  timeZone: "America/Denver"
   suspend: false
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 1

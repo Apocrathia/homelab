@@ -8,6 +8,7 @@ metadata:
     ignore-check.kube-linter.io/non-existent-service-account: "ServiceAccount is defined in separate serviceaccount.yaml file"
 spec:
   schedule: "30 */6 * * *"
+  timeZone: "America/Denver"
   suspend: true
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 1
