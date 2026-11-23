@@ -171,14 +171,19 @@ need a pod restart.
 From `flux/manifests/04-apps/security/tenzir/`:
 
 ```sh
-TENZIR_BINARY="uvx tenzir@6.20.1" \
-TENZIR_NODE_BINARY="uvx --from tenzir@6.20.1 tenzir-node" \
+TENZIR_BINARY="uvx tenzir@6.23.0" \
+TENZIR_NODE_BINARY="uvx --from tenzir@6.23.0 tenzir-node" \
   uvx 'tenzir-test<3' packages/homelab packages/netflow packages/stix packages/tenzir
 ```
 
 Pin both binaries to the deployed engine version (the node image lives in
 the node HelmReleases); the runner banner confirms the pin on every run.
-All baselines must stay warning-free. Two invocation contracts:
+The homelab baselines regenerate clean at the deployed version (engines
+before 6.21 lack the ocsf_derive/ocsf_cast deprecation warnings the
+baselines carry, so the suite reds on older engines); the vendored
+baselines stay byte-aligned to their upstream pins, so they red on
+engines past the pin until the vendored refresh realigns them. Two
+invocation contracts:
 
 - `tenzir-test<3`: the 3.x harness line requires Tenzir 7 and drops the
   built-in `node` fixture; the 2.x line runs it for the `tenzir` package's
