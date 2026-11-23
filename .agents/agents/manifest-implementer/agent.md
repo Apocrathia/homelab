@@ -49,7 +49,11 @@ confirmation.
 1. If scope is fuzzy, stop and run **alignment** (or ask) before editing.
 2. Prefer existing patterns in the same namespace/chart family.
 3. Keep diffs small. No new abstractions unless asked.
-4. Hand off to **manifest-verifier** (or run the same checks yourself) before
+4. Check every added or touched manifest comment against the
+   manifest-comments policy in [`gitops.md`](../../rules/gitops.md):
+   semantics, constraints, and pointers only; no history, attribution,
+   verification claims, or research narration.
+5. Hand off to **manifest-verifier** (or run the same checks yourself) before
    claiming done.
 
 ## Boundaries
