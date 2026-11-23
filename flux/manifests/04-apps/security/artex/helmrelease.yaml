@@ -108,7 +108,8 @@ spec:
               dgot="$(sha256sum "/tmp/$dasset" | cut -d' ' -f1)"
               [ -n "$dwant" ] && [ "$dwant" = "$dgot" ] || { echo "checksum mismatch for $dasset" >&2; exit 1; }
               tar -xzf "/tmp/$dasset" -C /tmp
-              install -m 0755 /tmp/dalfox /rt/bin/dalfox
+              # the release tarball carries a versioned top dir (dalfox-<ver>-linux-x86_64-musl)
+              install -m 0755 /tmp/dalfox-*/dalfox /rt/bin/dalfox
               echo "$STAMP" > /rt/.stamps/artex
               echo "[fetch-artex] done"
           volumeMounts:
