@@ -20,7 +20,7 @@ spec:
     app:
       name: aurral
       # renovate: datasource=docker depName=ghcr.io/lklynet/aurral
-      image: ghcr.io/lklynet/aurral:3.0.0@sha256:df9db116b52560a0b9f95fd4c00d7c205715bd2984fbee182967ddca2fedc9e3
+      image: ghcr.io/lklynet/aurral:3.0.1@sha256:0577176fe9b8ad501809384534a74eb1eca9e6b470d1d1392d9672550574ed90
       container:
         name: aurral
         port: 3001
