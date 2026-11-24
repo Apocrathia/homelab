@@ -153,10 +153,17 @@ spec:
     ingress:
       enabled: false
 
-    # Resource limits
+    # Resource limits. CPU request trimmed from 1000m to 600m: observed
+    # peak usage is 375-416m per pod (idle ~10m); the full-CPU request
+    # wedged the Nov-24 upgrade rollout (surge pod unschedulable,
+    # 4x Insufficient cpu). 600m keeps ~45% headroom over the observed
+    # peak and frees 1200m reserved across 3 replicas - even an HPA
+    # scale-up to 4x600m stays under the old 3x1000m footprint. Memory
+    # untouched (live usage exceeds the 1Gi request; node headroom
+    # carries it).
     resources:
       requests:
-        cpu: 1000m
+        cpu: 600m
         memory: 1Gi
       limits:
         cpu: 4000m
