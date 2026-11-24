@@ -153,10 +153,9 @@ spec:
     ingress:
       enabled: false
 
-    # Resource limits
     resources:
       requests:
-        cpu: 1000m
+        cpu: 500m
         memory: 1Gi
       limits:
         cpu: 4000m
