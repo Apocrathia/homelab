@@ -2,8 +2,8 @@
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
-  name: coraza
-  namespace: coraza
+  name: coraza-playground
+  namespace: coraza-playground
 spec:
   interval: 15m
   chart:
@@ -18,7 +18,7 @@ spec:
       interval: 5m
   values:
     app:
-      name: coraza
+      name: coraza-playground
       # renovate: datasource=docker depName=public.ecr.aws/nginx/nginx
       image: public.ecr.aws/nginx/nginx:alpine@sha256:de2281d0074656735b2ba1bea6ab7a29ef1ecc6e05e4a86db9d1062994d83c86
       container:
@@ -58,7 +58,8 @@ spec:
               # (WebAssembly.instantiateStreaming(fetch("/playground.wasm"))),
               # never referenced in the HTML — parse the fetched JS for
               # .wasm paths and mirror them too, or the WAF engine 404s
-              grep -ohE '[A-Za-z0-9_./-]+\.wasm' "$DST"/assets/*.js "$DST"/wasm_exec.js 2>/dev/null | sort -u | while read -r path; do
+              # lookahead keeps Go import names (runtime.wasmExit) out of the path list
+              grep -ohP '[A-Za-z0-9_./-]+\.wasm(?![A-Za-z0-9_])' "$DST"/assets/*.js "$DST"/wasm_exec.js 2>/dev/null | sort -u | while read -r path; do
                 case "$path" in /*) ;; *) path="/$path" ;; esac
                 mkdir -p "$(dirname "$DST$path")"
                 curl -fsSL -o "$DST$path" "$BASE$path"
