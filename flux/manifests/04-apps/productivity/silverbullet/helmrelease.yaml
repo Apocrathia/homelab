@@ -37,6 +37,11 @@ spec:
             value: "3000"
           - name: SB_FOLDER
             value: "/space"
+          # The client service worker drops the authentik session cookie during
+          # the outpost redirect flow (login loop, callback 400); disabling it
+          # costs offline sync
+          - name: SB_DISABLE_SERVICE_WORKER
+            value: "true"
           # Authentik proxy handles access; leave SB_USER unset
           - name: SB_SHELL_BACKEND
             value: "off"
