@@ -58,7 +58,7 @@ browser tools:
 
 ### Utilities
 
-- **[ArrSync](./management/scripts/arrsync/README.md)** - Refreshes Arr file metadata after Tdarr re-encodes to x265
+- **[ArrSync](./management/scripts/arrsync/README.md)** - Refreshes Arr file metadata after Tdarr re-encodes to x265; renames files and rewrites Lidarr tags
 
 ## Acquisitions
 

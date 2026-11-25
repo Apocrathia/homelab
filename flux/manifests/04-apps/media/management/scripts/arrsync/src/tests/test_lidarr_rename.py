@@ -100,6 +100,9 @@ class _LidarrHandler(BaseHTTPRequestHandler):
         elif path == "/api/v1/rename":
             artist_id = int(query["artistId"][0])
             self._send_json(self.server.previews.get(artist_id, []))
+        elif path == "/api/v1/retag":
+            artist_id = int(query["artistId"][0])
+            self._send_json(self.server.retag_previews.get(artist_id, []))
         elif path == "/api/v1/command":
             if self.server.busy:
                 self._send_json([{"id": 900, "name": "RssSync", "status": "started"}])
@@ -142,11 +145,14 @@ class _LidarrHandler(BaseHTTPRequestHandler):
         pass
 
 
-def _start_server(artists, previews, stuck_names=(), busy=False, reject_delete=False, poll_sequence=None):
+def _start_server(
+    artists, previews, stuck_names=(), busy=False, reject_delete=False, poll_sequence=None, retag_previews=None
+):
     server = ThreadingHTTPServer(("127.0.0.1", 0), _LidarrHandler)
     server.requests = []
     server.artists = artists
     server.previews = previews
+    server.retag_previews = retag_previews or {}  # rename-file tests: retag phase stays empty
     server.commands = {}
     server.stuck_names = set(stuck_names)
     server.busy = busy
