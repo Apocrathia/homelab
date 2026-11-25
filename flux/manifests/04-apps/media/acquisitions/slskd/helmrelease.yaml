@@ -16,7 +16,11 @@ spec:
         name: homelab
         namespace: flux-system
       interval: 5m
-  # Restart the gluetun sidecar when the tunnel is down so it re-picks a server
+  # Restart the gluetun sidecar when the tunnel is down so it re-picks a
+  # server. Both init containers are listed to pin their order: kustomize
+  # strategic-merge moves patch-listed entries to the front of the list, so
+  # the serverlist updater must be listed too, ahead of gluetun, or gluetun
+  # raises its firewall before the updater can fetch a fresh server list.
   postRenderers:
     - kustomize:
         patches:
@@ -32,6 +36,7 @@ spec:
                 template:
                   spec:
                     initContainers:
+                      - name: gluetun-serverlist-update
                       - name: gluetun
                         livenessProbe:
                           exec:
