@@ -55,6 +55,15 @@ scope into unrelated refactors.
 ## Return to parent
 
 Lead with the verdict in 1-3 sentences: coherent and safe to apply, or not.
+Three outcomes:
+
+- **pass:** local checks ran; the Artifact is coherent
+- **issue:** what failed, with commands + outcomes
+- **evidence:** inputs or evidence broken (paths missing, tool errored,
+  timed out). Verdict withheld; grade nothing. Matches the reviewer's
+  `evidence` disposition: a green claim derived from broken evidence
+  launders the breakage into an approval.
+
 Then:
 
 - Evidence: commands + outcomes

@@ -29,6 +29,13 @@ def get_user(id: int) -> User | None: ...
 type MessageContext = list[dict[str, str | bool]]  # type alias
 ```
 
+## Evidence discipline
+
+- No `# type: ignore` or `cast()` without an adjacent one-line reason.
+- No `Any` at owned-code boundaries.
+- No serialize-then-reparse round-trips (`json.dumps` → `json.loads`) of data
+  already in hand.
+
 ## Documentation (Google-style)
 
 ```python

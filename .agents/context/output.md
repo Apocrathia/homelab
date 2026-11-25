@@ -2,6 +2,9 @@
 
 Default: short and scannable. The operator reads slower than you type.
 
+Slop is spending less effort producing something than we ask the operator to
+spend understanding it.
+
 ## Inverted pyramid
 
 First 1–3 sentences: answer, verdict, or what changed. Supporting detail after,
@@ -38,6 +41,12 @@ context.
 
 Chat is the index, not the warehouse.
 
+## Deliver, then persist
+
+When the deliverable is a review, report, or answer, compose it in the reply
+first; the archive file comes after. Reviews and verdicts are the answer
+(inline); bulk data and logs are the archive (file + pointer).
+
 ## Structured output
 
 When the caller or task requires strict structured output (JSON, YAML, fixed
@@ -50,6 +59,8 @@ markdown unless the schema asks for it.
 - File-by-file diff replay when a summary suffices
 - Repeated restatement of the user's question
 - Sections that only announce what the next section will say
+- Activity metrics as results: agent counts, tool-call counts, and token
+  totals are cost data. Report what now works and how it was verified.
 
 ## Subagents
 

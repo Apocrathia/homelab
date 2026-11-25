@@ -25,7 +25,8 @@ tokens to 1Password.
   the Grafana UI (UI edits drift against this tree).
 - Read the
   [`grafana-homelab` skill](./.agents/skills/grafana-homelab/SKILL.md)
-  before touching service accounts, token sync, or alerting.
+  before touching service accounts, token sync, alerting, or authoring
+  dashboards.
 
 ## gcx: the Grafana CLI
 

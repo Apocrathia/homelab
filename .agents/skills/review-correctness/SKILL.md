@@ -10,8 +10,8 @@ disable-model-invocation: true
 # Review correctness
 
 Read-only lens: logic, behavior, and failure modes in the Artifact. Return
-`pass` or numbered findings. Do not edit files, commit, push, or invoke named
-review CLIs.
+one disposition word; `fix` carries the numbered findings. Do not edit
+files, commit, push, or invoke named review CLIs.
 
 Called by [`review-loop`](../review-loop/SKILL.md) or standalone. Isolation uses
 **task folders** when the parent needs a sandbox; do not require worktrees.
@@ -142,7 +142,7 @@ Constraints:
 
 Return (short):
 ## Correctness
-result: pass | gap
+result: evidence | rebuild | fix | pass
 report_path: <absolute path>
 findings: numbered list (path, line/area, severity, summary)  # full body in report
 errors: … (if blocked)
@@ -156,7 +156,7 @@ plus `report_path`; do not paste the full report into chat.
 
 **Pass:** `result: pass`, `report_path`, and a one-line confirmation.
 
-**Gap:** numbered findings in the report. Each finding includes:
+**Fix:** numbered findings in the report. Each finding includes:
 
 1. **Path** and **line/area**
 2. **Severity:** blocker | major | minor

@@ -22,3 +22,12 @@ description: Operational practices; backups, system updates, recovery planning, 
 - Verify changes meet requirements.
 - Have rollback plans for changes.
 - **Do not alter the cluster without permission**: confirm before running any destructive commands.
+
+## SAFETY comments in scripts
+
+In scripts (shell/Python under `scripts/`, CI YAML, skill procedure scripts),
+any cluster-mutating or destructive call (`kubectl delete`, `--force`,
+`--grace-period=0`, `helm uninstall`, `flux suspend`, database drop/restore)
+carries an adjacent one-line constraint comment naming why it is safe here.
+Scripts and constraint-style comments only; manifests keep their own comment
+policy ([`gitops.md`](./gitops.md)).

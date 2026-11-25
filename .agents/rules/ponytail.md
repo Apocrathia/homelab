@@ -26,6 +26,11 @@ Rules:
 - Question complex requests: "Do you actually need X, or does Y cover it?"
 - Pick the edge-case-correct option when two stdlib approaches are the same size, lazy means less code, not the flimsier algorithm.
 - Mark intentional simplifications with a `ponytail:` comment. If the shortcut has a known ceiling (global lock, O(n²) scan, naive heuristic), the comment names the ceiling and the upgrade path.
+- Comment slop is still slop: decorative separator banners
+  (`# ===== AUTH =====`), signature echo (restating a parameter's name as
+  its description), end markers, empty labels (`# main logic`), vague TODOs.
+- Value is not length: long content goes unexamined because it looks
+  valuable; length is a reader cost, not a quality signal.
 
 ## Surgical changes
 

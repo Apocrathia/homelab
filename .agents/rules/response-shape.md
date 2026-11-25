@@ -31,6 +31,8 @@ Match depth to complexity. A one-line fix does not need five paragraphs of conte
 - **Prefer bullets** over paragraphs. Cut restating the task or the prompt.
 - **Half-screen rule:** longer than that → file under `.scratch/` and link.
   Chat stays the index.
+- **Deliver, then persist:** reviews and verdicts are the answer (inline);
+  bulk data and logs are the archive (file + pointer).
 - **Questions:** [`.agents/context/questions.md`](../context/questions.md)
   / `question-format.md`. No multi-Ask markdown dumps.
 - **Subagents:** summarize; never paste the full child output.

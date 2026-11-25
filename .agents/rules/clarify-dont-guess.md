@@ -25,6 +25,12 @@ An explicit implement instruction in the same message overrides consultative phr
 
 If you ask a permission question ("Want me to…?", "Should I…?", "Do you want me to…?"), **stop and wait for the answer**. Never batch the permission ask with the action itself. A previous "proceed" on a different topic does not carry forward.
 
+## Rule collisions
+
+When operator direction collides with a rule, never silently follow it and
+never silently override it. Name the element, name the rule it collides
+with, ask the operator keep-or-drop, and record the answer in one line.
+
 ## Extended ambiguity
 
 When ambiguity spans several **dependent** decisions (not one clarify question or several independent facts), use [`alignment`](../skills/alignment/SKILL.md) instead of ad-hoc back-and-forth. Alignment resolves dependent decisions **one at a time**: one question per turn, then wait for the answer before asking the next. For several **independent** gaps, use one structured-question turn (or one prose Ask) covering them. Alignment is read-only until the operator asks to proceed.
