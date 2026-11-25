@@ -12,6 +12,10 @@ The script:
    item in the loop, Lidarr triggers ONE bulk RefreshArtist ahead of the loop and
    waits for it (see LidarrClient)
 3. For each item, triggers a rename command to update filenames according to naming scheme
+4. Updates the metadata stored inside the files themselves (Lidarr only: RetagFiles,
+   the API behind the UI's "Write Metadata Tags"). Sonarr/Radarr have no such command
+   - they never write metadata into video files, and their database view of each
+   file (codec, size) is already refreshed by step 2
 
 This ensures that after transcoding, the *arr applications recognize the new codec
 and don't attempt unnecessary "upgrades" due to outdated filename information.
@@ -78,8 +82,11 @@ class SyncResult:
     success_count: int = 0
     failed_refresh: list[str] = field(default_factory=list)
     failed_rename: list[str] = field(default_factory=list)
+    failed_retag: list[str] = field(default_factory=list)
     renames_needed: int = 0
     renamed_count: int = 0
+    retags_needed: int = 0
+    retagged_count: int = 0
     codec_candidates: int = 0
     service_error: str | None = None
     aborted: bool = False
@@ -87,7 +94,7 @@ class SyncResult:
     @property
     def failure_count(self) -> int:
         """Return the number of failed items."""
-        return len(self.failed_refresh) + len(self.failed_rename)
+        return len(self.failed_refresh) + len(self.failed_rename) + len(self.failed_retag)
 
     @property
     def succeeded(self) -> bool:
@@ -326,6 +333,26 @@ class ArrClient(ABC):
         """
         return True
 
+    def get_retag_previews(self, item_id: int) -> list[dict[str, Any]]:
+        """
+        List files whose stored metadata differs from the service's metadata.
+
+        Base no-op: services whose API cannot write metadata into the files
+        themselves (Sonarr/Radarr - no such command exists) return nothing, so
+        the retag phase of sync_all() is a no-op for them. Lidarr overrides
+        this with its /retag preview endpoint.
+        """
+        return []
+
+    def retag_item(self, item_id: int, previews: list[dict[str, Any]]) -> bool:
+        """
+        Rewrite the metadata stored inside the files for one item.
+
+        Base no-op for services without file-metadata writing (see
+        get_retag_previews); Lidarr overrides it with RetagFiles.
+        """
+        return True
+
     @abstractmethod
     def list_items(self) -> list[dict[str, Any]]:
         """
@@ -388,6 +415,8 @@ class ArrClient(ABC):
         2. For each item, refreshes metadata and rescans files
            (rename-only services skip this - see refresh_before_rename)
         3. For each item, renames files to match current naming scheme
+        4. For each item, rewrites the metadata stored inside the files
+           (Lidarr only - see get_retag_previews)
 
         The operation continues on failure - if any item fails to refresh or rename,
         the failure is logged and processing continues with the next item. This ensures
@@ -488,23 +517,53 @@ class ArrClient(ABC):
                             f"[{self.config.name}] [DRY-RUN] Codec rename candidate: {existing_path} -> {new_path}"
                         )
 
-            if not previews:
-                result.success_count += 1
-                continue
+            if previews:
+                # Then rename to reflect current state
+                try:
+                    renamed = self.rename_item(item_id, previews)
+                except Exception as e:
+                    logger.error(f"[{self.config.name}] Rename error for {item_name}: {e}")
+                    renamed = False
+                if not renamed:
+                    logger.error(f"[{self.config.name}] Failed to rename: {item_name}")
+                    result.failed_rename.append(item_name)
+                    continue
 
-            # Then rename to reflect current state
+                if not self.dry_run:
+                    result.renamed_count += len(previews)
+
+            # Rewrite the metadata stored inside the files themselves (Lidarr
+            # only - Sonarr/Radarr have no command that writes metadata into
+            # media files). Runs after the rename so tag writes hit settled
+            # paths; RetagFiles resolves files by ID server-side either way.
             try:
-                renamed = self.rename_item(item_id, previews)
+                retag_previews = self.get_retag_previews(item_id)
             except Exception as e:
-                logger.error(f"[{self.config.name}] Rename error for {item_name}: {e}")
-                renamed = False
-            if not renamed:
-                logger.error(f"[{self.config.name}] Failed to rename: {item_name}")
-                result.failed_rename.append(item_name)
+                logger.error(f"[{self.config.name}] Retag preview failed for {item_name}: {e}")
+                result.failed_retag.append(item_name)
                 continue
 
-            if not self.dry_run:
-                result.renamed_count += len(previews)
+            result.retags_needed += len(retag_previews)
+            for preview in retag_previews:
+                if self.dry_run:
+                    logger.info(
+                        f"[{self.config.name}] [DRY-RUN] Would update metadata: {preview.get('path', 'unknown')}"
+                    )
+
+            if retag_previews:
+                try:
+                    retagged = self.retag_item(item_id, retag_previews)
+                except Exception as e:
+                    logger.error(f"[{self.config.name}] Retag error for {item_name}: {e}")
+                    retagged = False
+                if not retagged:
+                    logger.error(f"[{self.config.name}] Failed to update metadata: {item_name}")
+                    result.failed_retag.append(item_name)
+                    continue
+
+                if not self.dry_run:
+                    result.retagged_count += len(retag_previews)
+
             result.success_count += 1
 
         return result
@@ -664,12 +723,14 @@ class LidarrClient(ArrClient):
 
     Lidarr uses API v1 (different from Sonarr/Radarr v3). Endpoints:
     - GET /api/v1/artist - List all artists
-    - POST /api/v1/command - Execute commands (RefreshArtist, RenameFiles)
+    - GET /api/v1/rename - Preview renames for an artist
+    - GET /api/v1/retag - Preview metadata (tag) updates for an artist
+    - POST /api/v1/command - Execute commands (RefreshArtist, RenameFiles, RetagFiles)
 
     Note: Lidarr command format differs - RefreshArtist uses "artistId" (singular)
     for one artist, or omits it to refresh every artist (the bulk form
-    _bulk_refresh_library uses), while RenameFiles takes explicit track file IDs
-    ("files"), sourced from the rename preview.
+    _bulk_refresh_library uses), while RenameFiles/RetagFiles take explicit track
+    file IDs ("files"), sourced from their previews.
     """
 
     # No per-item refresh in the rename loop: every Lidarr RefreshArtist queues a
@@ -743,6 +804,28 @@ class LidarrClient(ArrClient):
             return self.dry_run  # True if dry-run, False if API error
         return self._wait_for_command(result["id"], timeout=self.BULK_REFRESH_TIMEOUT)
 
+    def _submit_files_command(self, command_name: str, item_id: int, previews: list[dict[str, Any]]) -> bool:
+        """
+        Post a track-file command (RenameFiles/RetagFiles) for one artist.
+
+        Both commands require the same payload: files (track file IDs) and
+        artistId. Only the preview's trackFileIds are submitted, not every
+        track file for the artist: the payload covers exactly the files that
+        need touching, and the shorter ID list shrinks the window where
+        library churn (imports, disk scans) can invalidate IDs before a
+        starved queued command finally executes.
+        """
+        track_file_ids = [preview["trackFileId"] for preview in previews if "trackFileId" in preview]
+        if not track_file_ids:
+            logger.debug(f"[{self.config.name}] No track file IDs in {command_name} preview for artist {item_id}")
+            return True  # Nothing the preview wants touched, consider it successful
+
+        command = {"name": command_name, "files": track_file_ids, "artistId": item_id}
+        result = self._post_command(command)
+        if result is None:
+            return self.dry_run  # True if dry-run, False if API error
+        return self._wait_for_command(result["id"])
+
     def rename_item(self, item_id: int, previews: list[dict[str, Any]]) -> bool:
         """
         Rename the track files the rename preview marked as needing it.
@@ -750,29 +833,26 @@ class LidarrClient(ArrClient):
         Command: RenameFiles
         - Renames track files according to configured naming scheme
         - Updates paths if necessary
-
-        Note: Lidarr's RenameFiles command requires both files (track file IDs) and
-        artistId parameters. Only the preview's trackFileIds are submitted, not
-        every track file for the artist: the payload covers exactly the files
-        that need renaming, and the shorter ID list shrinks the window where
-        library churn (imports, disk scans) can invalidate IDs before a starved
-        queued command finally executes.
         """
-        track_file_ids = [preview["trackFileId"] for preview in previews if "trackFileId" in preview]
-        if not track_file_ids:
-            logger.debug(f"[{self.config.name}] No track file IDs in rename preview for artist {item_id}")
-            return True  # Nothing the preview wants renamed, consider it successful
+        return self._submit_files_command("RenameFiles", item_id, previews)
 
-        # RenameFiles command requires both files and artistId parameters
-        command = {"name": "RenameFiles", "files": track_file_ids, "artistId": item_id}
-        result = self._post_command(command)
-        if result is None:
-            return self.dry_run  # True if dry-run, False if API error
-        return self._wait_for_command(result["id"])
+    def retag_item(self, item_id: int, previews: list[dict[str, Any]]) -> bool:
+        """
+        Rewrite the metadata tags inside the track files the retag preview marked.
+
+        Command: RetagFiles (the API behind Lidarr's "Write Metadata Tags")
+        - Writes ID3/Vorbis/etc. tags from Lidarr's metadata into the files
+        - Only files whose current tags differ are in the preview
+        """
+        return self._submit_files_command("RetagFiles", item_id, previews)
 
     def get_rename_previews(self, item_id: int) -> list[dict[str, Any]]:
         """List track files that Lidarr would rename."""
         return self._get(f"rename?artistId={item_id}")
+
+    def get_retag_previews(self, item_id: int) -> list[dict[str, Any]]:
+        """List track files whose embedded tags differ from Lidarr's metadata."""
+        return self._get(f"retag?artistId={item_id}")
 
     def _get_item_name(self, item: dict[str, Any]) -> str:
         """Extract artist name from Lidarr artist object."""
@@ -859,12 +939,15 @@ def print_summary(results: list[SyncResult]) -> None:
         logger.info(
             f"[{result.service}] items: success={result.success_count} failed={result.failure_count}; "
             f"renames: needed={result.renames_needed} renamed={result.renamed_count}; "
+            f"retags: needed={result.retags_needed} retagged={result.retagged_count}; "
             f"codec rename candidates={result.codec_candidates}"
         )
         if result.failed_refresh:
             logger.warning(f"[{result.service}] Failed refresh items: {', '.join(result.failed_refresh)}")
         if result.failed_rename:
             logger.warning(f"[{result.service}] Failed rename items: {', '.join(result.failed_rename)}")
+        if result.failed_retag:
+            logger.warning(f"[{result.service}] Failed metadata-update items: {', '.join(result.failed_retag)}")
         if result.service_error:
             logger.error(f"[{result.service}] Service failure: {result.service_error}")
         if result.aborted:
