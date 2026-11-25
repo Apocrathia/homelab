@@ -16,6 +16,9 @@ spec:
         name: homelab
         namespace: flux-system
       interval: 5m
+  # Kustomize SMP moves patch-listed init containers to the front; list both in
+  # the required order or gluetun's firewall blocks the serverlist update while
+  # the tunnel is down.
   # Restart the gluetun sidecar when the tunnel is down so it re-picks a server
   postRenderers:
     - kustomize:
@@ -32,6 +35,7 @@ spec:
                 template:
                   spec:
                     initContainers:
+                      - name: gluetun-serverlist-update
                       - name: gluetun
                         livenessProbe:
                           exec:
