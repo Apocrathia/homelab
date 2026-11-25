@@ -1151,9 +1151,9 @@ not isolated hits, are the signal; the budget says when a hit counts.
    number the meaning has.
 7. Repeated sentence openings (cap): several sentences starting with the same
    subject. Merge or vary.
-8. Dash saturation (cap): a few dashes in the author's voice are fine; the
-   tell is density, dashes as the reflexive connector in most paragraphs.
-   Period, comma, colon, or parentheses instead.
+8. Dash saturation (cap): existing operator prose keeps its dashes; new
+   agent-authored prose adds none (operator ruling, 2026-11-25). Density is
+   the tell on inherited text. Period, comma, colon, or parentheses instead.
 9. Stacked qualifiers (cap 1): "to be fair", "could potentially", "might
    arguably". One qualifier at most; commit to the claim.
 10. Hyphenated pairs everywhere (cap): keep the hyphen only before a noun

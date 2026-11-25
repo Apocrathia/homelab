@@ -61,7 +61,7 @@ at or ahead. External validation, no action:
 **The gap is enforcement, not content.** Three of five resources wire
 deterministic gates into the default check path. Our prose rules are advice;
 our `sync_surfaces.py --check` exists but nothing runs it. The
-highest-value improvements are mechanisms, not more prose.
+highest-value improvements are mechanisms.
 
 **The humanizer is first-generation.** taste-skill and miqdad ship
 second-generation tells (the ones that look like good copy), severity
@@ -105,7 +105,7 @@ tail of small ports.
 Operator decision on the ranked proposals: waves 2-4 greenlit, wave 1
 deferred (not this lap).
 
-**Wave 1 — deferred** (enforcement plumbing; file-issue candidates for a
+**Wave 1, deferred** (enforcement plumbing; file-issue candidates for a
 later lap):
 
 1. CI-gate the whole reconcile-context suite: `check_discovery.py`,
@@ -119,13 +119,13 @@ later lap):
    `.agents/` + `docs/` markdown; also lands the enforcement half of the
    open line-length issue (`docs/issues/doc-line-length-slop.md`).
 
-**Waves 2-4 — implemented** in the `feat/antislop-context-refinements` MR
+**Waves 2-4, implemented** in the `feat/antislop-context-refinements` MR
 as four slices:
 
-- Slice A: `humanizer.md` v2 — second-generation tells, severity budgets,
+- Slice A (`humanizer.md` v2): second-generation tells, severity budgets,
   over-correction table, false-positive guards, literal-use exemptions,
   truth-defect patterns, facts-not-synonyms, dash saturation, cheap tests.
-- Slice B: reviewer contracts — closed disposition vocabulary
+- Slice B (reviewer contracts): closed disposition vocabulary
   (evidence | rebuild | fix | pass) in the reviewer persona, the
   pass | issue | evidence set in `manifest-verifier`, per-item evidence,
   scoring-only re-review in the `subagents.md` gap loop, stakes-scaled
@@ -133,16 +133,18 @@ as four slices:
 - Slice C1: rule one-liners + code-slop pack across `docs.md`,
   `ponytail.md`, `python.md`, `operations.md`, `output.md`,
   `response-shape.md`, `clarify-dont-guess.md`, `questions.md`.
-- Slice C2: skill and nested-tree ports — `integrate-upstream` merge cases,
+- Slice C2 (skill and nested-tree ports): `integrate-upstream` merge cases,
   `draft-commit` / `ship-work` third-party attribution, grafana
-  dashboard-slop section, `fleet-gitops` vendored split — plus this
+  dashboard-slop section, `fleet-gitops` vendored split, plus this
   writeup.
 
 ## What not to do
 
-- Em-dash hard bans: house style uses them deliberately; saturation framing
-  is the right shape. impeccable also rejects the `--` ASCII substitute, but
-  that is its rationale, not a house rule.
+- Em-dash hard bans on the operator's existing prose: house style uses them
+  deliberately, so the saturation cap governs inherited lines. New
+  agent-authored prose adds none (operator ruling, 2026-11-25). impeccable
+  also rejects the `--` ASCII substitute, but that is its rationale, not a
+  house rule.
 - Register menus, session-start mode ceremony, installer pointer-blocks:
   conflict with voice, ADHD output shape, and protected paths.
 - Stop-hook turn blocking: Claude Code native; our boundary is

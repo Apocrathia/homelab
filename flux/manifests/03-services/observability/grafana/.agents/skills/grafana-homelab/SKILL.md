@@ -66,7 +66,7 @@ description: >
 
 ## Dashboard slop
 
-House bar for dashboard content in authored `GrafanaDashboard` CRs — the
+House bar for dashboard content in authored `GrafanaDashboard` CRs. The
 vendored gcx skills cover workflow, this covers what the panels say:
 
 - **Charts without a question.** A chart placed because the space looked

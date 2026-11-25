@@ -521,7 +521,7 @@ step 1. Step 1 already failed if `$baseline_rev` is empty; do not invent a
 
 Map renames before classifying anything. A rename on either side presents as
 a removal plus an unrelated addition; reconciling the halves separately
-strands the edits — local customizations never reach the new path, and the
+strands the edits: local customizations never reach the new path, and the
 old path reads as a deletion decision it is not. Match content against the
 baseline, not just names, before calling a path added, removed, or
 project-specific.
