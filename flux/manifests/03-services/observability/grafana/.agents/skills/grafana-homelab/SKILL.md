@@ -63,3 +63,21 @@ description: >
   closed (401 in gcx) and heals on the next tick. Diagnostic: 401s from a
   previously-working credential usually mean rotation staleness, not an ACL
   problem.
+
+## Dashboard slop
+
+House bar for dashboard content in authored `GrafanaDashboard` CRs. The
+vendored gcx skills cover workflow, this covers what the panels say:
+
+- **Charts without a question.** A chart placed because the space looked
+  bare, titled "Overview" or "Performance", is texture that costs more
+  attention than a sentence. Write the question the chart answers into the
+  title ("Failed jobs per hour, last 24h"); if a sentence answers it better,
+  write the sentence.
+- **Stat cards with invented numbers.** A row of equal cards reading
+  12,483 / 94.2% / $48.2K is decoration, and a green "+12% this week" delta
+  is a trend claim with no series behind it. Show real numbers or none; a
+  delta appears only when the comparison period is real and named.
+- **Generic table columns.** Name / Status / Date / Actions comes from the
+  table component, not from the data. Pick columns from the decision the
+  reader makes in this table, and put the deciding field early.

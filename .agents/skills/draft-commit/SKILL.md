@@ -145,6 +145,10 @@ and recent `git log` style.
   - Bullets when there are multiple points
 - Breaking changes: `!` after type/scope and/or `BREAKING CHANGE:` footer
 
+Commits and MR bodies bound for third parties (upstream contributions, not
+this repo) carry an attribution marker: a `Co-authored-by:` trailer or a
+body line naming the agent as the drafter.
+
 Emit a HEREDOC-ready block the operator can paste:
 
 ```bash

@@ -43,16 +43,16 @@ The "When to stay in the parent" exceptions below still apply.
 When a task clearly matches a persona under [`.agents/agents/`](../agents/),
 adopt it (or delegate) instead of freelancing a weaker process.
 
-| Persona                     | Use for                                                              | Role        |
-| --------------------------- | -------------------------------------------------------------------- | ----------- |
-| `project-planner`           | Scoping, living plans                                                | unpaired    |
-| `manifest-implementer`      | Flux/Helm/Kustomize edits (implementer role)                         | implementer |
-| `reviewer`                  | Acceptance Bar judge for a Slice; returns `pass` \| `gap`; readonly  | reviewer    |
-| `manifest-verifier`         | Local validation evidence (verifier arbiter after pair returns pass) | verifier    |
-| `site-reliability-engineer` | Incidents, Flux health, capacity                                     | unpaired    |
-| `security-analyst`          | Adversarial / threat review (domain reviewer split)                  | reviewer    |
-| `documentation-reviewer`    | Doc standards audit (domain reviewer split)                          | reviewer    |
-| `context-steward`           | Context drift detect; propose-only on protected paths                | unpaired    |
+| Persona                     | Use for                                                                                             | Role        |
+| --------------------------- | --------------------------------------------------------------------------------------------------- | ----------- |
+| `project-planner`           | Scoping, living plans                                                                               | unpaired    |
+| `manifest-implementer`      | Flux/Helm/Kustomize edits (implementer role)                                                        | implementer |
+| `reviewer`                  | Acceptance Bar judge for a Slice; disposition: `evidence` \| `rebuild` \| `fix` \| `pass`; readonly | reviewer    |
+| `manifest-verifier`         | Local validation evidence (verifier arbiter after pair returns pass)                                | verifier    |
+| `site-reliability-engineer` | Incidents, Flux health, capacity                                                                    | unpaired    |
+| `security-analyst`          | Adversarial / threat review (domain reviewer split)                                                 | reviewer    |
+| `documentation-reviewer`    | Doc standards audit (domain reviewer split)                                                         | reviewer    |
+| `context-steward`           | Context drift detect; propose-only on protected paths                                               | unpaired    |
 
 Roles: `implementer` \| `reviewer` \| `verifier` \| unpaired.
 `manifest-implementer` and `reviewer` form an inseparable pair;
@@ -118,20 +118,41 @@ reviewer splits (`security-analyst`, `documentation-reviewer`, …) and CLI
 reviewers (Macroscope / Bugbot / Codex) still fill the **reviewer** slot.
 
 ```
-implementer → reviewer → pass | gap
-                ↑___________|  (new Tasks both sides on gap)
+implementer → reviewer → evidence | rebuild | fix | pass
+                ↑___________|  (new Tasks both sides on fix)
 ```
 
+The reviewer returns exactly one disposition word. Four words are the whole
+vocabulary; never invent another. The word is derived, never felt:
+
+- **evidence:** inputs missing or stale (Artifact unreadable, paths absent,
+  Bar unspecifiable). Grade nothing; list what is missing. A verdict derived
+  from broken evidence launders the breakage into an approval.
+- **rebuild:** the premise is wrong; patches would launder it. Name the
+  premise to re-derive, not a fix list.
+- **fix:** the premise holds; return the gap list, biggest remaining miss
+  first.
+- **pass:** no meaningful gap remains against the Bar.
+
+The parent relays the disposition word verbatim and has no authority to
+soften it.
+
 - **Same Bar and Artifact; different Goals.** The implementer changes the
-  artifact toward the Bar. The reviewer judges the artifact against the Bar and
-  returns `pass` or `gap` (the single biggest remaining miss).
+  artifact toward the Bar. The reviewer judges the artifact against the Bar
+  and returns one disposition word (above).
 - **Implementer never grades itself.** Pass against the Bar is the reviewer's
   job. Local smoke checks are fine; they are not a pass.
 - **Reviewer does not inherit implementer rationale.** Give Goal, Bar,
   Artifact, constraints, not the implementer's narrative.
-- **Each round is a new Task for both sides.** On `gap`, spawn a **new**
-  implementer (gap + Bar + Artifact; omit prior-round narrative) and then a
-  **new** reviewer.
+- **Each round is a new Task for both sides.** On `fix`, spawn a **new**
+  implementer (gap list + Bar + Artifact; omit prior-round narrative) and
+  then a **new** reviewer. `rebuild` restarts the premise; `evidence` goes
+  back to input repair before any re-review.
+- **Re-review scores, it does not re-hunt.** After a `fix` round, the fresh
+  reviewer scores each prior gap (resolved, partial, or unresolved), names at
+  most three regressions the fix batch itself introduced, and opens no new
+  fronts. A `rebuild` or `evidence` return is a new full review, not a
+  scoring round.
 - **Fan out only independent slices.** Coupled surfaces get one implementer
   (sequential). Reviewers stay fresh either way.
 - **Pair stop** when the reviewer returns `pass`, or when stop-loss / an
@@ -148,6 +169,8 @@ send work directly to a new implementer.
 - On **pass**: orchestrator continues (next Slice, review-loop, ship path, …).
 - On **issue**: report to the orchestrator; the parent decides (new Slice/pair,
   stop, or ignore).
+- On **evidence**: the parent re-supplies the missing or stale inputs and runs
+  a new verifier; a verdict is not graded from broken inputs.
 
 Role on the Task prompt is `verifier`. Fresh Task every time; no implementer
 or reviewer narrative.

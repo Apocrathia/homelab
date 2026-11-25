@@ -9,8 +9,9 @@ disable-model-invocation: true
 
 # Review security
 
-Read-only lens: security and abuse risk in the Artifact. Return `pass` or
-numbered findings. Do not edit files, commit, push, or invoke named review CLIs.
+Read-only lens: security and abuse risk in the Artifact. Return one
+disposition word; `fix` carries the numbered findings. Do not edit files,
+commit, push, or invoke named review CLIs.
 
 Called by [`review-loop`](../review-loop/SKILL.md) or standalone. Isolation uses
 **task folders** when the parent needs a sandbox; do not require worktrees.
@@ -144,7 +145,7 @@ Constraints:
 
 Return (short):
 ## Security
-result: pass | gap
+result: evidence | rebuild | fix | pass
 report_path: <absolute path>
 findings: numbered list (path, line/area, severity, summary)  # full body in report
 errors: … (if blocked)
@@ -158,7 +159,7 @@ Write the long report to the parent-named task-folder path
 
 **Pass:** `result: pass`, `report_path`, and a one-line confirmation.
 
-**Gap:** numbered findings in the report. Each finding includes:
+**Fix:** numbered findings in the report. Each finding includes:
 
 1. **Path** and **line/area**
 2. **Severity:** critical | high | medium | low

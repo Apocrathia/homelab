@@ -108,6 +108,10 @@ Commit with Conventional Commits (imperative subject, body covering why /
 non-obvious choices). Use a HEREDOC. Do not `--no-verify` unless the operator
 asks.
 
+Commits and MR bodies bound for third parties (upstream contributions) carry
+an attribution marker: a `Co-authored-by:` trailer or a body line naming
+the agent as the drafter.
+
 Hard stops even when authorized: secrets, force-push to `main`, amending
 someone else's or already-pushed commit, staging unrelated WIP; see
 [`constraints.md#commit-and-ship`](../../context/constraints.md#commit-and-ship).

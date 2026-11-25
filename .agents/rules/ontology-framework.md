@@ -22,6 +22,25 @@ The full schema (properties, relationships, domain examples) and domain
 entries live in `.agents/context/ontologies.md` (module not present in this
 repo).
 
+## Rule tiers
+
+Rules carry a tier, named at authoring time. The tier says what breaking the
+rule means:
+
+| Tier         | Meaning                                                                 |
+| ------------ | ----------------------------------------------------------------------- |
+| Hard Gate    | Absolute. Breaking it fails the work, whatever the purpose.             |
+| Purpose-Gate | Technique allowed with a written one-line reason naming what it serves. |
+| Quality Lock | Consistency requirement. Breaking it is drift, not catastrophe.         |
+
+The one-line reason is the keystone: if the reason cannot be written in one
+line, the decision is not valid and must be revisited. Purpose-Gate keeps a
+technique available when its purpose is articulable, so bans do not breed
+sterile defaults.
+
+Tiers govern how a rule is written and judged; the R1-R6 validation rules
+below still apply to every entry.
+
 ## Validation rules
 
 Before acting, check these:

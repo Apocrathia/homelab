@@ -22,8 +22,19 @@ description: "Documentation standards: style, formatting, prettier workflow, no 
   vendored content dirs, and rule dirs included.
 - For vendored content, the README sits **alongside** the content and never
   edits it (e.g. `detections/sigma/sigmahq/` gets our README next to the
-  vendored SigmaHQ rules).
+  vendored SigmaHQ rules). It records the upstream source and pinned commit,
+  which paths are byte-frozen upstream bytes vs locally owned, the refresh
+  procedure, and any known superseder (a successor the upstream itself
+  recommends).
 - When a lap touches a tree, gap-check sibling folders for missing READMEs.
+
+## State enforcement boundaries
+
+- A rule, skill, or checker that enforces something states, **in the same
+  file**, what it cannot catch.
+- Agents wiring or running a check report uncovered cases as a current
+  limitation, never implied coverage.
+- An enforcement claim without its boundary statement is vibes.
 
 ## Avoid duplicating tunable configuration
 

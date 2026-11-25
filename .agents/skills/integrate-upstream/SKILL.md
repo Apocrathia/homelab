@@ -519,6 +519,13 @@ For each modified file, do a 3-way comparison using the baseline recorded in
 step 1. Step 1 already failed if `$baseline_rev` is empty; do not invent a
 2-way fallback for a missing pin.
 
+Map renames before classifying anything. A rename on either side presents as
+a removal plus an unrelated addition; reconciling the halves separately
+strands the edits: local customizations never reach the new path, and the
+old path reads as a deletion decision it is not. Match content against the
+baseline, not just names, before calling a path added, removed, or
+project-specific.
+
 1. **What changed upstream**: `git -C "$upstream" diff <baseline_rev>..$upstream_rev -- <file>`
 2. **What changed locally**: did the consuming project customize the file
    beyond the project name? Compare the local file against the upstream at the
@@ -534,6 +541,15 @@ step 1. Step 1 already failed if `$baseline_rev` is empty; do not invent a
    - **Local improvement** (local is better than upstream): surface for
      decision: the local version may be worth contributing back (see
      the contributing guide (`.agents/context/contributing.md` in the core repo).
+   - **Added on both sides** (path absent at the baseline, present locally
+     and at `$upstream_rev`): reconcile contents and ownership; do not
+     overwrite the local file with the upstream copy. Surface both versions
+     and the ownership call in the change set (step 7).
+
+A merge without conflict markers is not evidence of semantic compatibility.
+After a clean apply or a reconciled merge, re-read the merged file for
+locally changed guards, conditions, and procedure steps the text merge
+could have dropped or duplicated.
 
 ### 7. Surface the change set
 

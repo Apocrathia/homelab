@@ -148,17 +148,18 @@ Slice, Bar, and Artifact. Do not pass implementer rationale.
 ```text
 Slice: <same id>
 Role: reviewer
-Goal: Judge the Artifact against the Bar. Return pass or the single biggest gap.
+Goal: Judge the Artifact against the Bar. Return one disposition word.
 Bar: <same as implementer>
 Artifact: <same as implementer — surfaces this unit owns>
 Worktree: <absolute path>
 
-Return: pass | gap: <one miss>; evidence.
+Return: one disposition word (evidence | rebuild | fix: <one miss> | pass) + evidence.
 ```
 
-On `gap`, spawn a **new** implementer (step 4) with only the gap + Bar +
-Artifact, then a **new** reviewer. Repeat until `pass` or stop-loss / operator
-stop.
+On `fix`, spawn a **new** implementer (step 4) with only the gap + Bar +
+Artifact, then a **new** reviewer. On `evidence`, re-supply the inputs; on
+`rebuild`, decide: new slice or stop. Repeat until `pass` or stop-loss /
+operator stop.
 
 #### Domain review
 
@@ -174,12 +175,12 @@ domain reviewer Task when the diff warrants it:
 | Docs / README standards                         | `documentation-reviewer`                                  |
 | Incident / Flux health / capacity               | `site-reliability-engineer` (unpaired unless given a Bar) |
 
-Skip when none apply. Goal is always judge-against-Bar (`pass` | `gap`); do not
-inherit implementer narrative. On `gap`, spawn a **new** implementer (step 4)
-with only the gap + that reviewer's Bar + Artifact, then a **new** Task for the
-**same** domain persona. After any domain-gap recovery that changed the
-Artifact, re-run **that unit's** acceptance reviewer gap loop (then applicable
-domain reviewers) before verify.
+Skip when none apply. Goal is always judge-against-Bar (`evidence` | `rebuild`
+| `fix` | `pass`); do not inherit implementer narrative. On `fix`, spawn a
+**new** implementer (step 4) with only the gap + that reviewer's Bar +
+Artifact, then a **new** Task for the **same** domain persona. After any
+domain-gap recovery that changed the Artifact, re-run **that unit's**
+acceptance reviewer gap loop (then applicable domain reviewers) before verify.
 
 Before any protected-path fix, name the path, summarize the change, wait for
 confirm, else leave **blocked** (still a gap against the Bar).
@@ -243,7 +244,7 @@ do not fabricate their procedures here.
 
 - plan: <done | skipped>
 - implement: <units, paths>
-- review: <acceptance + domain: pass | gaps folded | n/a>
+- review: <acceptance + domain: pass | fixes folded | n/a>
 - verify: <pass | fail + commands>
 
 ### Left open

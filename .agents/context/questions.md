@@ -24,6 +24,19 @@ Harness adapters may name the concrete tool and UI quirks (see
 [`.agents/rules/question-format.md`](../rules/question-format.md)).
 This file stays harness-neutral.
 
+## Grounding questions by task type
+
+Keep asks outcome-shaped, not implementation-shaped; skip settled facts, not
+the confirmation. Ground what you can first
+([`ground-before-asking.md`](../rules/ground-before-asking.md)).
+
+| Task type | Ground                                        |
+| --------- | --------------------------------------------- |
+| Incident  | What broke, blast radius, rollback path       |
+| Feature   | Success criterion, what must remain untouched |
+| Refactor  | Behavior invariants that must not change      |
+| Docs      | Audience, action the reader should take       |
+
 ## Anti-pattern
 
 Never dump multiple `Context → Ask → Suggestion` blocks as chat markdown.
