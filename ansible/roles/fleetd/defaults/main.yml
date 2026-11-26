@@ -1,0 +1,20 @@
+---
+# FleetDM server for the Home fleet. Public hostname with a Let's Encrypt
+# cert (Gateway API); fleetd verifies it with the host trust store, so no
+# custom CA wiring is needed.
+fleetd_fleet_url: https://fleet.gateway.services.apocrathia.com
+
+# Home fleet enroll secret: 1Password vault Secrets, item "fleetdm-secrets",
+# field "home-enroll-secret". Never a default: CI injects it via
+# ci/fetch_op_secrets.py (-e @op_secrets.json); local runs pass
+# -e fleetd_enroll_secret=...
+fleetd_enroll_secret: ""
+
+# Controller-local fleetctl package artifacts. fleetd has no public apt/yum
+# repo and no installer URL: the operator builds secret-less packages on
+# the laptop with fleetctl package --type=deb|rpm --enable-scripts
+# (--enable-scripts because the Home fleet enables controls.scripts).
+# Empty defaults fail loudly on a host that still needs an install;
+# enrolled hosts converge config only and never read them.
+fleetd_deb_path: ""
+fleetd_rpm_path: ""

@@ -1,0 +1,195 @@
+---
+# Enrollment only. fleetd (the orbit systemd service, package
+# fleet-osquery) self-updates via Fleet's TUF channel, so this role never
+# manages versions; a re-run on an enrolled host converges the enroll
+# config and changes nothing.
+
+# Read tasks always execute (check_mode: false) so their registers carry
+# real data; both probes tolerate fleet-osquery being absent (rc != 0 must
+# not fail the run; a fresh host has to reach the install gate below).
+- name: Read fleet-osquery package status (Debian)
+  ansible.builtin.command:
+    cmd: dpkg-query --show fleet-osquery
+  register: fleetd_pkg_deb
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: ansible_facts["os_family"] == "Debian"
+
+- name: Read fleet-osquery package status (RedHat) # noqa: command-instead-of-module
+  # rpm -q, not a module: package_facts needs the python3-rpm bindings
+  # (absent by default on Fedora 41+) and the rpm/yum modules only
+  # install or key. Read-only presence probe.
+  ansible.builtin.command:
+    cmd: rpm -q fleet-osquery
+  register: fleetd_pkg_rpm
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: ansible_facts["os_family"] == "RedHat"
+
+# The family-skipped probe leaves no rc in its register; default(1) folds
+# that to "not installed" while the matching family's rc decides.
+- name: Record whether fleet-osquery is installed
+  ansible.builtin.set_fact:
+    fleetd_installed: "{{ (fleetd_pkg_deb.rc | default(1)) == 0 or (fleetd_pkg_rpm.rc | default(1)) == 0 }}"
+
+# fleetd writes the node key after the server accepts the host; its
+# presence is the enrollment gate (re-checked at the bottom of this role).
+- name: Read current enrollment state (orbit node key)
+  ansible.builtin.stat:
+    path: /opt/orbit/secret-orbit-node-key.txt
+  register: fleetd_node_key
+  check_mode: false
+
+- name: Fail loudly when the enroll secret is not provided
+  # CI provides it via -e @op_secrets.json (ci/fetch_op_secrets.py) from
+  # the fleetdm-secrets 1Password item; local runs pass
+  # -e fleetd_enroll_secret=... Skipped in check mode so wiring can be
+  # validated without secrets.
+  ansible.builtin.fail:
+    msg: >-
+      fleetd_enroll_secret is empty on {{ inventory_hostname }}:
+      CI: is the home-enroll-secret field present in the fleetdm-secrets
+      item (vault Secrets)?
+      Local: pass -e fleetd_enroll_secret=...
+  when:
+    - not ansible_check_mode
+    - (fleetd_enroll_secret | default('')) | length == 0
+
+- name: Resolve the package artifact for this OS family
+  ansible.builtin.set_fact:
+    fleetd_artifact: "{{ fleetd_rpm_path if ansible_facts['os_family'] == 'RedHat' else fleetd_deb_path }}"
+
+- name: Fail loudly when a new install has no package artifact
+  # fleetd has no public repo; the operator builds the artifact on the
+  # laptop with fleetctl (roles/fleetd/README.md). Enrolled hosts converge
+  # config only, so CI never needs the artifacts.
+  ansible.builtin.fail:
+    msg: >-
+      fleet-osquery is not installed on {{ inventory_hostname }} and the
+      {{ 'fleetd_rpm_path' if ansible_facts['os_family'] == 'RedHat' else 'fleetd_deb_path' }}
+      artifact is empty. Build the fleetctl package first (see
+      roles/fleetd/README.md), then re-run with the path set.
+  when:
+    - not ansible_check_mode
+    - not (fleetd_installed | bool)
+    - fleetd_artifact | length == 0
+
+# Mutating: skipped in --check, where the artifact is usually absent on the
+# controller (CI check runs) and the package never lands anyway.
+- name: Install the fleetd package
+  when:
+    - not (fleetd_installed | bool)
+    - not ansible_check_mode
+  block:
+    - name: Copy the fleetctl-built deb to the host (Debian)
+      ansible.builtin.copy:
+        src: "{{ fleetd_deb_path }}"
+        dest: /tmp/fleet-osquery.deb
+        mode: "0644"
+      when: ansible_facts["os_family"] == "Debian"
+
+    - name: Copy the fleetctl-built rpm to the host (RedHat)
+      ansible.builtin.copy:
+        src: "{{ fleetd_rpm_path }}"
+        dest: /tmp/fleet-osquery.rpm
+        mode: "0644"
+      when: ansible_facts["os_family"] == "RedHat"
+
+    - name: Install fleet-osquery (Debian)
+      # apt (not raw dpkg -i) resolves the package's dependencies; the
+      # package enables and starts orbit.service on install.
+      ansible.builtin.apt:
+        deb: /tmp/fleet-osquery.deb
+        state: present
+      when: ansible_facts["os_family"] == "Debian"
+
+    - name: Install fleet-osquery (RedHat)
+      # Local rpm files skip gpgcheck by default (localpkg_gpgcheck=0);
+      # artifact integrity rides on the SSH channel that copied it.
+      ansible.builtin.dnf:
+        name: /tmp/fleet-osquery.rpm
+        state: present
+      when: ansible_facts["os_family"] == "RedHat"
+
+- name: Ensure /etc/fleet directory
+  ansible.builtin.file:
+    path: /etc/fleet
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# Official enrollment pattern (Fleet docs): orbit reads ORBIT_FLEET_URL /
+# ORBIT_ENROLL_SECRET from an environment file. 0600 root-only keeps the
+# secret off world-readable surfaces; no_log keeps it out of logs and
+# --diff output.
+- name: Write the fleetd enroll environment file
+  ansible.builtin.copy:
+    dest: /etc/fleet/enroll.env
+    owner: root
+    group: root
+    mode: "0600"
+    content: |
+      ORBIT_FLEET_URL={{ fleetd_fleet_url }}
+      ORBIT_ENROLL_SECRET={{ fleetd_enroll_secret }}
+  register: fleetd_enroll_env
+  no_log: true
+
+- name: Ensure the orbit.service drop-in directory
+  # The package does not mark /etc/default/orbit as a conffile; direct
+  # edits are overwritten on reinstall. The drop-in is the supported
+  # override point.
+  ansible.builtin.file:
+    path: /etc/systemd/system/orbit.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Write the orbit.service enroll drop-in
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/orbit.service.d/10-fleet-enroll.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      [Service]
+      EnvironmentFile=/etc/fleet/enroll.env
+  register: fleetd_dropin
+
+- name: Restart orbit to pick up the enroll environment
+  # Fresh installs enroll on this restart (the package started orbit
+  # before the env file existed); steady-state runs restart nothing.
+  ansible.builtin.systemd_service:
+    name: orbit
+    state: restarted
+    daemon_reload: true
+  when:
+    - not ansible_check_mode
+    - not (fleetd_installed | bool) or fleetd_enroll_env is changed or fleetd_dropin is changed
+
+- name: Ensure orbit is enabled and started
+  # Cheap repair for a stopped/disabled service so the enrollment wait
+  # below can succeed. In check mode the install block never ran, so the
+  # unit may not exist yet (same skip as kopia's schedule.yml).
+  ansible.builtin.systemd_service:
+    name: orbit
+    enabled: true
+    state: started
+  when: not ansible_check_mode
+
+# Enrollment gate: orbit writes the node key only after the server accepts
+# the host. Skipped in --check and on already-enrolled hosts.
+- name: Wait for orbit to finish enrolling
+  ansible.builtin.wait_for:
+    path: /opt/orbit/secret-orbit-node-key.txt
+    timeout: 120
+    msg: >-
+      orbit did not write /opt/orbit/secret-orbit-node-key.txt within 120s
+      on {{ inventory_hostname }}; enrollment failed. Check
+      journalctl -u orbit and the enroll secret on the Fleet server.
+  when:
+    - not ansible_check_mode
+    - not fleetd_node_key.stat.exists

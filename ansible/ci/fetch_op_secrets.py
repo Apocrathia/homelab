@@ -8,8 +8,9 @@ ansible-check / ansible-apply jobs pass via `-e @...`.
 
 Items (vault Secrets, overridable via ANSIBLE_OP_VAULT):
 
-  tailscale-ansible-authkey / credential -> tailscale_authkey
-  cloudflare-api-token      / credential -> acme_sh_cf_token
+  tailscale-ansible-authkey / credential        -> tailscale_authkey
+  cloudflare-api-token      / api-token         -> acme_sh_cf_token
+  fleetdm-secrets           / home-enroll-secret -> fleetd_enroll_secret
 
 Missing items warn and are omitted (the roles fail loudly on empty vars,
 scoped to the hosts that need them); the JSON file is always written so
@@ -29,6 +30,9 @@ SECRETS: dict[str, tuple[str, str]] = {
     # cloudflare-api-token: the token sits in a custom "api-token" field
     # (the default "credential" field is empty).
     "acme_sh_cf_token": ("cloudflare-api-token", "api-token"),
+    # fleetdm-secrets: the Home fleet enroll secret sits in a custom
+    # "home-enroll-secret" field.
+    "fleetd_enroll_secret": ("fleetdm-secrets", "home-enroll-secret"),
 }
 
 

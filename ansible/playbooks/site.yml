@@ -15,3 +15,6 @@
 
 - name: "Site: ollama hosts"
   ansible.builtin.import_playbook: ollama.yml
+
+- name: "Site: fleetd enrollment"
+  ansible.builtin.import_playbook: fleetd.yml

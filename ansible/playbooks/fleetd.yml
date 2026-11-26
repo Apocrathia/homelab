@@ -1,0 +1,12 @@
+---
+# fleetd (orbit) enrollment into the FleetDM Home fleet. Package artifacts
+# are controller-local (operator-built with fleetctl; no public repo), and
+# the enroll secret arrives via CI (-e @op_secrets.json,
+# ci/fetch_op_secrets.py) or -e fleetd_enroll_secret=... locally; neither
+# ever lands in Git.
+- name: Enroll hosts into the FleetDM Home fleet
+  hosts: fleet
+  gather_facts: true
+  become: true
+  roles:
+    - role: fleetd

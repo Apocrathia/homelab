@@ -1,0 +1,15 @@
+---
+galaxy_info:
+  role_name: fleetd
+  author: apocrathia
+  description: fleetd (orbit) enrollment into the FleetDM Home fleet via operator-built fleetctl packages; enrollment only, fleetd self-updates via TUF.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - all
+    - name: Fedora
+      versions:
+        - all
+dependencies: []
