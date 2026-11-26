@@ -130,7 +130,7 @@ OSINT Inventory Info, 5001 Inventory Info (new, fleet), 2005 Incident Finding + 
       pending: pipelines, docs).
 - [x] Cutover runbook section (operator-gated): drop database, bucket
       prefix cleanup, apply DDL, resume, verify.
-- [ ] MR opened (feature branch, never merged by an agent).
+- [x] MR opened (feature branch, never merged by an agent).
 
 ## Feedback loop
 
