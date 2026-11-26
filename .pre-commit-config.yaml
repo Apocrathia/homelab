@@ -113,3 +113,23 @@ repos:
         pass_filenames: false
         files: ^(AGENTS\.md|CLAUDE\.md|\.agents/.*\.md)$
         stages: [pre-commit, pre-push]
+      - id: md-line-cap
+        name: markdown line cap (ratchet)
+        entry: python3 scripts/hooks/md_line_cap.py
+        language: system
+        types: [markdown]
+        # Ratchet exempts vendored/generated trees — mirrors .prettierignore's
+        # vendored entries (upstream bytes, never reformat). .agents/skills/
+        # and .prime/ ride along: protected/generated paths whose fixes are
+        # operator-gated, so the cap does not push edits there.
+        exclude: |
+          (?x)^(
+            flux/manifests/04-apps/artificial-intelligence/prime-agent/agent/extensions/webui/|
+            flux/manifests/04-apps/security/tenzir/detections/(sigma/sigmahq|yara/signature-base)/|
+            flux/manifests/04-apps/security/tenzir/\.agents/skills/(tenzir|tenzir-ocsf)/|
+            flux/manifests/04-apps/security/tenzir/packages/(netflow|stix|tenzir)/|
+            flux/manifests/03-services/observability/grafana/\.agents/skills/(?!README\.md|grafana-homelab/)|
+            fleet/\.agents/skills/fleet-gitops/(?!SKILL\.md|README\.md)|
+            \.agents/skills/|
+            \.prime/
+          )

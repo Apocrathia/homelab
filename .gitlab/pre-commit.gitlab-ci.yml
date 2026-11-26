@@ -37,5 +37,7 @@ pre-commit:
     # Non-root pip lands scripts in ~/.local/bin: put that on PATH.
     - pip install --quiet --break-system-packages "pre-commit==${PRE_COMMIT_VERSION}"
     - export PATH="${HOME}/.local/bin:${PATH}"
+    # md-line-cap ratchets against merge-base with origin/main; MR checkouts may not carry the ref.
+    - git fetch origin main
     - pre-commit run --all-files --show-diff-on-failure
   allow_failure: false
