@@ -1,0 +1,27 @@
+---
+# WAF + wasm-host metrics off every Envoy gateway fleet in envoy-system
+# (main-gateway, tailnet-gateway, any future gateway EG creates there).
+# waf_filter_* series exist only where a WAF EnvoyExtensionPolicy attaches
+# (main-gateway today); the other fleets contribute envoy_server_memory_*
+# only. The keep-list exists because the full /stats/prometheus scrape is
+# ~3MB per pod of route-labeled series, and only WAF + wasm-host memory
+# stats belong in Mimir. No release label: kube-prometheus-stack selects
+# PodMonitors from all namespaces (podMonitorSelector: {}).
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: envoy-waf
+  namespace: envoy-system
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: envoy
+  podMetricsEndpoints:
+    - port: metrics
+      path: /stats/prometheus
+      interval: 30s
+      scrapeTimeout: 10s
+      metricRelabelings:
+        - sourceLabels: [__name__]
+          regex: waf_filter_.*|envoy_wasm_coraza_waf_.*|envoy_server_memory_.*
+          action: keep

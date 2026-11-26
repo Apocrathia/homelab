@@ -98,7 +98,7 @@ data:
         selector = "{__path__=~\".*\"}"
         stage.drop {
           source = "log"
-          expression = "len(__entry__) > 10000"
+          expression = "len(__entry__) > 32000"
         }
       }
 

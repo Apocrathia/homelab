@@ -11,3 +11,5 @@ resources:
   - envoyproxy.yaml
   - envoyextensionpolicy.yaml
   - backendtrafficpolicy.yaml
+  - podmonitor.yaml
+  - grafana/
