@@ -164,7 +164,7 @@ warning: the `ocsf_cast` operator is deprecated
     name: "ocsf",
   },
   table: {
-    name: "Authentication",
+    name: "events",
   },
   time: 2026-10-17T09:05:00Z,
   metadata: {
@@ -185,7 +185,7 @@ warning: the `ocsf_cast` operator is deprecated
   activity_id: 4,
   severity_id: 1,
   query_info: {
-    query_string: "SELECT time, src_endpoint.ip, status_id FROM ocsf.Authentication WHERE actor.user.name = 'svc-backup' AND time > now() - INTERVAL 2 DAY ORDER BY time LIMIT 100",
+    query_string: "SELECT time, src_endpoint.ip, status_id FROM ocsf.events WHERE class_uid = 3002 AND actor.user.name = 'svc-backup' AND time > now() - INTERVAL 2 DAY ORDER BY time LIMIT 100",
     data: [
       {
         time: 2026-10-17T08:51:23Z,
@@ -251,7 +251,7 @@ warning: the `ocsf_cast` operator is deprecated
     name: "events",
   },
   query_info: {
-    query_string: "SELECT count() FROM ocsf.Authentication WHERE status_id = 2",
+    query_string: "SELECT count() FROM ocsf.events WHERE class_uid = 3002 AND status_id = 2",
     data: [],
   },
   src_endpoint: {

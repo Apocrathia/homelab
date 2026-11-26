@@ -7,3 +7,14 @@ metadata:
 resources:
   - core/serviceaccount.yaml
   - core/deployment.yaml
+  - core/service.yaml
+  - tetragon/serviceaccount.yaml
+  - tetragon/deployment.yaml
+  - tetragon/service.yaml
+  - netflow/serviceaccount.yaml
+  - netflow/deployment.yaml
+  - netflow/service-ingest.yaml
+  - investigations/serviceaccount.yaml
+  - investigations/deployment.yaml
+  - investigations/service.yaml
+  - investigations/networkpolicy.yaml

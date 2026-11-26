@@ -2,7 +2,7 @@
   "annotations": {
     "list": []
   },
-  "description": "Cross-class hunt over the OCSF classes the nodes write into the per-class ClickHouse tables, through the ocsf-clickhouse datasource. Panels are empty until the to_clickhouse legs write (the nodes dual-write the 15-minute windows every 5 minutes). Class panels filter with class_uid: API Activity 6003 (k8s audit), Authentication 3002 / Account Change 3001 (authentik), Detection Finding 2004 (sigma + trivy secrets), Vulnerability Finding 2002 (trivy), Network Activity 4001 (netflow + tetragon), Process Activity 1007 / File System Activity 1001 (tetragon).",
+  "description": "Cross-class hunt over the single ocsf.events ClickHouse table through the ocsf-clickhouse datasource: class is a value, so per-class panels filter on class_uid. Class panels: API Activity 6003 (k8s audit), Authentication 3002 / Account Change 3001 (authentik), Vulnerability Finding 2002 (trivy), Network Activity 4001 (netflow + tetragon), Process Activity 1007 / File System Activity 1001 (tetragon). Shared fields are typed columns; class-specific fields read as event.<path> subcolumns of the JSON catch-all.",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
@@ -14,7 +14,7 @@
         "type": "grafana-clickhouse-datasource",
         "uid": "ocsf-clickhouse"
       },
-      "description": "Events per bucket for every archived class: API Activity 6003, Authentication 3002, Account Change 3001, Detection Finding 2004, Vulnerability Finding 2002, Network Activity 4001, Process Activity 1007, File System Activity 1001. The union spans all nine per-class ocsf tables; class-0 base events land in Base_Event.",
+      "description": "Events per bucket for every class in ocsf.events: the event classes (API Activity 6003, Authentication 3002, Account Change 3001, Detection Finding 2004, Vulnerability Finding 2002, Network Activity 4001, Process Activity 1007, File System Activity 1001) plus the inventory classes (OSINT 5021, fleet 5001).",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -57,7 +57,7 @@
           "editorMode": "code",
           "format": 0,
           "rawQuery": true,
-          "rawSql": "SELECT $__timeInterval(time) AS time,\n  toString(class_uid) AS metric,\n  count() AS events\nFROM (SELECT time, class_uid FROM ocsf.Base_Event\n  UNION ALL SELECT time, class_uid FROM ocsf.API_Activity\n  UNION ALL SELECT time, class_uid FROM ocsf.Authentication\n  UNION ALL SELECT time, class_uid FROM ocsf.Account_Change\n  UNION ALL SELECT time, class_uid FROM ocsf.Detection_Finding\n  UNION ALL SELECT time, class_uid FROM ocsf.Vulnerability_Finding\n  UNION ALL SELECT time, class_uid FROM ocsf.Network_Activity\n  UNION ALL SELECT time, class_uid FROM ocsf.Process_Activity\n  UNION ALL SELECT time, class_uid FROM ocsf.File_System_Activity)\nWHERE $__timeFilter(time)\nGROUP BY 1, 2\nORDER BY 1",
+          "rawSql": "SELECT $__timeInterval(time) AS time,\n  toString(class_uid) AS metric,\n  count() AS events\nFROM ocsf.events\nWHERE $__timeFilter(time)\nGROUP BY 1, 2\nORDER BY 1",
           "refId": "A"
         }
       ],
@@ -113,7 +113,7 @@
           "editorMode": "code",
           "format": 1,
           "rawQuery": true,
-          "rawSql": "SELECT CASE severity_id\n         WHEN 0 THEN '0 Unknown'\n         WHEN 1 THEN '1 Informational'\n         WHEN 2 THEN '2 Low'\n         WHEN 3 THEN '3 Medium'\n         WHEN 4 THEN '4 High'\n         WHEN 5 THEN '5 Critical'\n         WHEN 6 THEN '6 Fatal'\n         ELSE '99 Other'\n       END AS severity,\n       count() AS events\nFROM (SELECT time, severity_id FROM ocsf.Base_Event\n  UNION ALL SELECT time, severity_id FROM ocsf.API_Activity\n  UNION ALL SELECT time, severity_id FROM ocsf.Authentication\n  UNION ALL SELECT time, severity_id FROM ocsf.Account_Change\n  UNION ALL SELECT time, severity_id FROM ocsf.Detection_Finding\n  UNION ALL SELECT time, severity_id FROM ocsf.Vulnerability_Finding\n  UNION ALL SELECT time, severity_id FROM ocsf.Network_Activity\n  UNION ALL SELECT time, severity_id FROM ocsf.Process_Activity\n  UNION ALL SELECT time, severity_id FROM ocsf.File_System_Activity)\nWHERE $__timeFilter(time)\nGROUP BY 1",
+          "rawSql": "SELECT CASE severity_id\n         WHEN 0 THEN '0 Unknown'\n         WHEN 1 THEN '1 Informational'\n         WHEN 2 THEN '2 Low'\n         WHEN 3 THEN '3 Medium'\n         WHEN 4 THEN '4 High'\n         WHEN 5 THEN '5 Critical'\n         WHEN 6 THEN '6 Fatal'\n         ELSE '99 Other'\n       END AS severity,\n       count() AS events\nFROM ocsf.events\nWHERE $__timeFilter(time)\nGROUP BY 1",
           "refId": "A"
         }
       ],
@@ -169,7 +169,7 @@
           "editorMode": "code",
           "format": 1,
           "rawQuery": true,
-          "rawSql": "SELECT toString(class_uid) AS class,\n       count() AS events\nFROM (SELECT time, class_uid FROM ocsf.Base_Event\n  UNION ALL SELECT time, class_uid FROM ocsf.API_Activity\n  UNION ALL SELECT time, class_uid FROM ocsf.Authentication\n  UNION ALL SELECT time, class_uid FROM ocsf.Account_Change\n  UNION ALL SELECT time, class_uid FROM ocsf.Detection_Finding\n  UNION ALL SELECT time, class_uid FROM ocsf.Vulnerability_Finding\n  UNION ALL SELECT time, class_uid FROM ocsf.Network_Activity\n  UNION ALL SELECT time, class_uid FROM ocsf.Process_Activity\n  UNION ALL SELECT time, class_uid FROM ocsf.File_System_Activity)\nWHERE $__timeFilter(time)\nGROUP BY 1\nORDER BY 2 DESC",
+          "rawSql": "SELECT toString(class_uid) AS class,\n       count() AS events\nFROM ocsf.events\nWHERE $__timeFilter(time)\nGROUP BY 1\nORDER BY 2 DESC",
           "refId": "A"
         }
       ],
@@ -221,7 +221,7 @@
           "editorMode": "code",
           "format": 1,
           "rawQuery": true,
-          "rawSql": "SELECT `actor.user.name` AS actor,\n       count() AS calls\nFROM ocsf.API_Activity\nWHERE class_uid = 6003\n  AND $__timeFilter(time)\nGROUP BY 1\nORDER BY 2 DESC\nLIMIT 10",
+          "rawSql": "SELECT `actor.user.name` AS actor,\n       count() AS calls\nFROM ocsf.events\nWHERE class_uid = 6003\n  AND $__timeFilter(time)\nGROUP BY 1\nORDER BY 2 DESC\nLIMIT 10",
           "refId": "A"
         }
       ],
@@ -277,7 +277,7 @@
           "editorMode": "code",
           "format": 1,
           "rawQuery": true,
-          "rawSql": "SELECT `api.operation` AS operation,\n       count() AS calls\nFROM ocsf.API_Activity\nWHERE class_uid = 6003\n  AND $__timeFilter(time)\nGROUP BY 1\nORDER BY 2 DESC\nLIMIT 15",
+          "rawSql": "SELECT event.api.operation.:String AS operation,\n       count() AS calls\nFROM ocsf.events\nWHERE class_uid = 6003\n  AND $__timeFilter(time)\nGROUP BY 1\nORDER BY 2 DESC\nLIMIT 15",
           "refId": "A"
         }
       ],
@@ -320,7 +320,7 @@
           "editorMode": "code",
           "format": 1,
           "rawQuery": true,
-          "rawSql": "SELECT toString(unmapped.object_ref.resource) AS resource,\n       toString(unmapped.object_ref.namespace) AS namespace,\n       count() AS calls\nFROM ocsf.API_Activity\nWHERE class_uid = 6003\n  AND $__timeFilter(time)\nGROUP BY 1, 2\nORDER BY 3 DESC\nLIMIT 15",
+          "rawSql": "SELECT toString(unmapped.object_ref.resource) AS resource,\n       toString(unmapped.object_ref.namespace) AS namespace,\n       count() AS calls\nFROM ocsf.events\nWHERE class_uid = 6003\n  AND $__timeFilter(time)\nGROUP BY 1, 2\nORDER BY 3 DESC\nLIMIT 15",
           "refId": "A"
         }
       ],
@@ -375,7 +375,7 @@
           "editorMode": "code",
           "format": 0,
           "rawQuery": true,
-          "rawSql": "SELECT $__timeInterval(time) AS time,\n  CASE status_id WHEN 1 THEN 'success' WHEN 2 THEN 'failure' ELSE 'unknown' END AS status,\n  count() AS logins\nFROM ocsf.Authentication\nWHERE class_uid = 3002\n  AND $__timeFilter(time)\nGROUP BY 1, 2\nORDER BY 1",
+          "rawSql": "SELECT $__timeInterval(time) AS time,\n  CASE status_id WHEN 1 THEN 'success' WHEN 2 THEN 'failure' ELSE 'unknown' END AS status,\n  count() AS logins\nFROM ocsf.events\nWHERE class_uid = 3002\n  AND $__timeFilter(time)\nGROUP BY 1, 2\nORDER BY 1",
           "refId": "A"
         }
       ],
@@ -418,7 +418,7 @@
           "editorMode": "code",
           "format": 1,
           "rawQuery": true,
-          "rawSql": "SELECT time,\n       toString(unmapped.action) AS action,\n       `actor.user.name` AS actor,\n       `src_endpoint.ip` AS source_ip\nFROM ocsf.Account_Change\nWHERE class_uid = 3001\n  AND $__timeFilter(time)\nORDER BY time DESC\nLIMIT 20",
+          "rawSql": "SELECT time,\n       toString(unmapped.action) AS action,\n       `actor.user.name` AS actor,\n       `src_endpoint.ip` AS source_ip\nFROM ocsf.events\nWHERE class_uid = 3001\n  AND $__timeFilter(time)\nORDER BY time DESC\nLIMIT 20",
           "refId": "A"
         }
       ],
@@ -473,7 +473,7 @@
           "editorMode": "code",
           "format": 0,
           "rawQuery": true,
-          "rawSql": "SELECT $__timeInterval(time) AS time,\n  CASE activity_id WHEN 1 THEN 'launch' WHEN 2 THEN 'terminate' ELSE 'other' END AS activity,\n  count() AS events\nFROM ocsf.Process_Activity\nWHERE class_uid = 1007\n  AND $__timeFilter(time)\nGROUP BY 1, 2\nORDER BY 1",
+          "rawSql": "SELECT $__timeInterval(time) AS time,\n  CASE activity_id WHEN 1 THEN 'launch' WHEN 2 THEN 'terminate' ELSE 'other' END AS activity,\n  count() AS events\nFROM ocsf.events\nWHERE class_uid = 1007\n  AND $__timeFilter(time)\nGROUP BY 1, 2\nORDER BY 1",
           "refId": "A"
         }
       ],
@@ -525,7 +525,7 @@
           "editorMode": "code",
           "format": 1,
           "rawQuery": true,
-          "rawSql": "SELECT `process.path` AS binary,\n       count() AS launches\nFROM ocsf.Process_Activity\nWHERE class_uid = 1007\n  AND activity_id = 1\n  AND $__timeFilter(time)\nGROUP BY 1\nORDER BY 2 DESC\nLIMIT 10",
+          "rawSql": "SELECT event.process.path.:String AS binary,\n       count() AS launches\nFROM ocsf.events\nWHERE class_uid = 1007\n  AND activity_id = 1\n  AND $__timeFilter(time)\nGROUP BY 1\nORDER BY 2 DESC\nLIMIT 10",
           "refId": "A"
         }
       ],
@@ -568,7 +568,7 @@
           "editorMode": "code",
           "format": 1,
           "rawQuery": true,
-          "rawSql": "SELECT time,\n       `file.path` AS file,\n       `file.xattributes.permission` AS permission,\n       `actor.process.path` AS actor_binary,\n       `actor.process.container.name` AS actor_container,\n       toString(unmapped.pod.name) AS pod,\n       toString(unmapped.pod.namespace) AS pod_namespace,\n       `device.hostname` AS node\nFROM ocsf.File_System_Activity\nWHERE class_uid = 1001\n  AND $__timeFilter(time)\nORDER BY time DESC\nLIMIT 20",
+          "rawSql": "SELECT time,\n       event.file.path.:String AS file,\n       event.file.xattributes.permission.:String AS permission,\n       event.actor.process.path.:String AS actor_binary,\n       event.actor.process.container.name.:String AS actor_container,\n       toString(unmapped.pod.name) AS pod,\n       toString(unmapped.pod.namespace) AS pod_namespace,\n       `device.hostname` AS node\nFROM ocsf.events\nWHERE class_uid = 1001\n  AND $__timeFilter(time)\nORDER BY time DESC\nLIMIT 20",
           "refId": "A"
         }
       ],
@@ -611,7 +611,7 @@
           "editorMode": "code",
           "format": 1,
           "rawQuery": true,
-          "rawSql": "SELECT `dst_endpoint.ip` AS destination,\n       CASE WHEN unmapped.policy_name IS NOT NULL THEN 'tetragon' ELSE 'netflow' END AS source,\n       count() AS flows,\n       sum(`traffic.bytes`) AS bytes\nFROM ocsf.Network_Activity\nWHERE class_uid = 4001\n  AND $__timeFilter(time)\nGROUP BY 1, 2\nORDER BY 3 DESC\nLIMIT 15",
+          "rawSql": "SELECT `dst_endpoint.ip` AS destination,\n       CASE WHEN unmapped.policy_name IS NOT NULL THEN 'tetragon' ELSE 'netflow' END AS source,\n       count() AS flows,\n       sum(event.traffic.bytes.:Int64) AS bytes\nFROM ocsf.events\nWHERE class_uid = 4001\n  AND $__timeFilter(time)\nGROUP BY 1, 2\nORDER BY 3 DESC\nLIMIT 15",
           "refId": "A"
         }
       ],
@@ -666,7 +666,7 @@
           "editorMode": "code",
           "format": 0,
           "rawQuery": true,
-          "rawSql": "SELECT $__timeInterval(time) AS time,\n  sum(`traffic.bytes`) AS bytes\nFROM ocsf.Network_Activity\nWHERE class_uid = 4001\n  AND `traffic.bytes` IS NOT NULL\n  AND $__timeFilter(time)\nGROUP BY 1\nORDER BY 1",
+          "rawSql": "SELECT $__timeInterval(time) AS time,\n  sum(event.traffic.bytes.:Int64) AS bytes\nFROM ocsf.events\nWHERE class_uid = 4001\n  AND event.traffic.bytes IS NOT NULL\n  AND $__timeFilter(time)\nGROUP BY 1\nORDER BY 1",
           "refId": "A"
         }
       ],
@@ -709,7 +709,7 @@
           "editorMode": "code",
           "format": 1,
           "rawQuery": true,
-          "rawSql": "SELECT u.cve.uid AS cve,\n       u.severity AS severity,\n       u.title AS description,\n       JSONExtract(toString(u.affected_packages[1]), 'name', 'String') AS package,\n       JSONExtract(toString(u.affected_packages[1]), 'fixed_in_version', 'String') AS fixed_in,\n       concat(toString(unmapped.workload.namespace), '/', toString(unmapped.workload.name)) AS workload,\n       time AS seen\nFROM ocsf.Vulnerability_Finding\nARRAY JOIN CAST(event.vulnerabilities, 'Array(JSON)') AS u\nWHERE class_uid = 2002\n  AND $__timeFilter(time)\nORDER BY seen DESC\nLIMIT 20",
+          "rawSql": "SELECT u.cve.uid AS cve,\n       u.severity AS severity,\n       u.title AS description,\n       JSONExtract(toString(u.affected_packages[1]), 'name', 'String') AS package,\n       JSONExtract(toString(u.affected_packages[1]), 'fixed_in_version', 'String') AS fixed_in,\n       concat(toString(unmapped.workload.namespace), '/', toString(unmapped.workload.name)) AS workload,\n       time AS seen\nFROM ocsf.events\nARRAY JOIN CAST(event.vulnerabilities, 'Array(JSON)') AS u\nWHERE class_uid = 2002\n  AND $__timeFilter(time)\nORDER BY seen DESC\nLIMIT 20",
           "refId": "A"
         }
       ],
@@ -752,7 +752,7 @@
           "editorMode": "code",
           "format": 1,
           "rawQuery": true,
-          "rawSql": "SELECT time AS last_scan,\n       concat(toString(unmapped.workload.kind), '/', toString(unmapped.workload.namespace), '/', toString(unmapped.workload.name)) AS workload,\n       toString(unmapped.workload.container) AS container,\n       severity_id,\n       toString(unmapped.summary.criticalCount) AS critical,\n       toString(unmapped.summary.highCount) AS high,\n       toString(unmapped.summary.mediumCount) AS medium,\n       toString(unmapped.summary.lowCount) AS low\nFROM ocsf.Vulnerability_Finding\nWHERE class_uid = 2002\n  AND $__timeFilter(time)\nORDER BY time DESC\nLIMIT 20",
+          "rawSql": "SELECT time AS last_scan,\n       concat(toString(unmapped.workload.kind), '/', toString(unmapped.workload.namespace), '/', toString(unmapped.workload.name)) AS workload,\n       toString(unmapped.workload.container) AS container,\n       severity_id,\n       toString(unmapped.summary.criticalCount) AS critical,\n       toString(unmapped.summary.highCount) AS high,\n       toString(unmapped.summary.mediumCount) AS medium,\n       toString(unmapped.summary.lowCount) AS low\nFROM ocsf.events\nWHERE class_uid = 2002\n  AND $__timeFilter(time)\nORDER BY time DESC\nLIMIT 20",
           "refId": "A"
         }
       ],

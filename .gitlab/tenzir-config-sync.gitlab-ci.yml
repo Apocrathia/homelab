@@ -1,11 +1,18 @@
 ---
 # Sync the Tenzir platform config from this repo to the platform's
-# configuration repository. The homelab repo is the source of truth;
-# the platform repo is the deploy target (same shape as Flux: repo -> cluster).
+# configuration repository, one branch per lane. The homelab repo is
+# the source of truth; the platform repo is the deploy target (same
+# shape as Flux: repo -> cluster). Each deployment tracks its lane
+# branch (deployments/README.md).
 #
 # Requires the masked CI variable TENZIR_PLATFORM_API_KEY with an API key
 # holding WorkspaceBranch.saveDraft + WorkspaceBranch.commitDraft on the
 # workspace, and Workspace.readGitRemote + Workspace.readFileTree.
+#
+# The sync is put-only: a file deleted from this repo stays on the
+# branch until removed in the platform UI (draft edit) or the branch is
+# re-created. Bootstrap each lane branch EMPTY (not from main) so the
+# first sync lands the full tree with no stale pipelines.
 tenzir-config-sync:
   stage: deploy
   image: alpine:3.21
@@ -23,6 +30,7 @@ tenzir-config-sync:
       API="https://platform.tenzir.com/api"
       AUTH="x-tenzir-api-key: ${TENZIR_PLATFORM_API_KEY}"
       CONFIG_DIR="flux/manifests/04-apps/security/tenzir/config"
+      LANES="core tetragon netflow investigations"
 
       # Resolve org/workspace/user ids from the account
       ACCOUNT=$(curl -sf -H "$AUTH" "$API/account")
@@ -31,43 +39,60 @@ tenzir-config-sync:
       WS=$(curl -sf -H "$AUTH" "$API/organizations/$ORG/workspaces" \
         | jq -r '.[] | select(.slug == "homelab") | .id')
 
-      # Current head of main
-      HEAD=$(curl -sf -H "$AUTH" \
-        "$API/organizations/$ORG/workspaces/homelab/file-tree?branch=main" \
-        | jq -r '.commit')
-
-      # Every file in the mirror becomes a put change
-      CHANGES=$(cd "$CONFIG_DIR" && find . -type f ! -path './.git/*' \
-        | sed 's|^\./||' | sort \
-        | python3 -c "
-      import json, sys, pathlib
-      changes = []
-      for p in sys.stdin.read().split():
-          changes.append({'type': 'put', 'path': p, 'text': pathlib.Path(p).read_text()})
+      for LANE in $LANES; do
+        # Assemble the lane's configuration: the shared root
+        # (package.yaml, package.lock, packages/) plus the lane dir
+        # re-rooted at the branch root (pipelines/, contexts/ —
+        # pipeline identity is the file path in the configuration).
+        CHANGES=$(python3 - "$CONFIG_DIR" "$LANE" <<'PY'
+      import json, pathlib, sys
+      root = pathlib.Path(sys.argv[1])
+      lane = sys.argv[2]
+      files = []
+      for rel in ("package.yaml", "package.lock"):
+          files.append((rel, root / rel))
+      for p in sorted((root / "packages").rglob("*")):
+          if p.is_file():
+              files.append((str(p.relative_to(root)), p))
+      for p in sorted((root / "lanes" / lane).rglob("*")):
+          if p.is_file():
+              files.append((str(p.relative_to(root / "lanes" / lane)), p))
+      changes = [
+          {"type": "put", "path": rel, "text": p.read_text()}
+          for rel, p in files
+      ]
       print(json.dumps(changes))
-      ")
+      PY
+      )
 
-      # Save the draft
-      SAVE_BODY=$(jq -n \
-        --arg head "$HEAD" \
-        --arg msg "sync from homelab repo @ ${CI_COMMIT_SHORT_SHA}" \
-        --argjson changes "$CHANGES" \
-        '{headSha: $head, message: $msg, changes: $changes}')
+        # Current head of the lane branch; the branch must already
+        # exist (bootstrap once, empty — config/README.md).
+        HEAD=$(curl -sf -H "$AUTH" \
+          "$API/organizations/$ORG/workspaces/homelab/file-tree?branch=$LANE" \
+          | jq -r '.commit')
 
-      SAVE_RESP=$(curl -sf -X POST -H "$AUTH" -H "Content-Type: application/json" \
-        -d "$SAVE_BODY" \
-        "$API/organizations/$ORG/workspaces/$WS/users/$USER/drafts/main/save")
+        # Save the draft
+        SAVE_BODY=$(jq -n \
+          --arg head "$HEAD" \
+          --arg msg "sync $LANE lane from homelab repo @ ${CI_COMMIT_SHORT_SHA}" \
+          --argjson changes "$CHANGES" \
+          '{headSha: $head, message: $msg, changes: $changes}')
 
-      REVISION=$(echo "$SAVE_RESP" | jq -r '.revision // empty')
+        SAVE_RESP=$(curl -sf -X POST -H "$AUTH" -H "Content-Type: application/json" \
+          -d "$SAVE_BODY" \
+          "$API/organizations/$ORG/workspaces/$WS/users/$USER/drafts/$LANE/save")
 
-      # Commit the draft
-      COMMIT_BODY=$([ -n "$REVISION" ] \
-        && jq -n --argjson rev "$REVISION" '{revision: $rev}' \
-        || echo '{}')
+        REVISION=$(echo "$SAVE_RESP" | jq -r '.revision // empty')
 
-      curl -sf -X POST -H "$AUTH" -H "Content-Type: application/json" \
-        -d "$COMMIT_BODY" \
-        "$API/organizations/$ORG/workspaces/$WS/users/$USER/drafts/main/commit" \
-        > /dev/null
+        # Commit the draft
+        COMMIT_BODY=$([ -n "$REVISION" ] \
+          && jq -n --argjson rev "$REVISION" '{revision: $rev}' \
+          || echo '{}')
 
-      echo "synced $(echo "$CHANGES" | jq length) files to the platform config"
+        curl -sf -X POST -H "$AUTH" -H "Content-Type: application/json" \
+          -d "$COMMIT_BODY" \
+          "$API/organizations/$ORG/workspaces/$WS/users/$USER/drafts/$LANE/commit" \
+          > /dev/null
+
+        echo "synced $(echo "$CHANGES" | jq length) files to the $LANE branch"
+      done

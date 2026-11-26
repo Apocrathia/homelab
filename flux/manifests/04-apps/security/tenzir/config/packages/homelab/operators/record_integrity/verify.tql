@@ -44,8 +44,8 @@ description: |
   Detection Finding — the finding_info.title / finding_info.uid typed
   columns and the alert rule's finding-label coalesce read it), so the
   scheduled verify pipelines can ocsf_derive + ocsf_cast the finding
-  and write it into ocsf.Detection_Finding to ride the existing alert
-  rails. `windowed` covers bounded read-backs (rolling-window
+  and write it into ocsf.events (Detection Finding 2004) to ride the
+  existing alert rails. `windowed` covers bounded read-backs (rolling-window
   detection walks): the walk cannot see the predecessor of the first
   record it visits, so that record's link checks are skipped — its
   per-record fingerprint recompute still runs. `link` selects the chain

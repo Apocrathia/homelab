@@ -1,0 +1,31 @@
+---
+# In-cluster ingest front door for the core deployment: the alloy
+# OTLP fan-outs POST :4318, the fleet webhook and the trivy
+# report-reader POST :8080. The name keeps the v6 chart-rendered
+# Service identity so every sender keeps working through the flip;
+# only the selector retargets to the v7 pod labels.
+apiVersion: v1
+kind: Service
+metadata:
+  name: tenzir-node-core
+  namespace: tenzir
+  labels:
+    app.kubernetes.io/name: tenzir
+    app.kubernetes.io/component: ingest
+spec:
+  type: ClusterIP
+  ports:
+    - name: otlp-grpc
+      port: 4317
+      protocol: TCP
+      targetPort: 4317
+    - name: otlp-http
+      port: 4318
+      protocol: TCP
+      targetPort: 4318
+    - name: http-ingest
+      port: 8080
+      protocol: TCP
+      targetPort: 8080
+  selector:
+    app: tenzir-v7-core

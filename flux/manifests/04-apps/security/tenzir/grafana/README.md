@@ -10,11 +10,15 @@ JSON, all in the Grafana `Security` folder:
   timeseries, a reporting-status state timeline, and error, warning,
   and detection stats over `tenzir_pipeline_*` / `tenzir_sigma_*` in
   Mimir, plus the Node Logs and Pipeline Diagnostics rows over node
-  stdout and `job=tenzir-diagnostics` Loki lines.
+  stdout and `job=tenzir-diagnostics` Loki lines. Dark since the v7
+  flip: v7 has no metrics/diagnostics operators, so the series and the
+  Loki lane went with the v6 nodes (the gap and the bridge options live
+  in `../deployments/README.md`).
 - **Tenzir OCSF Exploration** ([`ocsf-exploration.json`](./ocsf-exploration.json)),
   the cross-class hunt over the ClickHouse OCSF store: event rate
-  by `class_uid`, severity distribution, and per-class panels (k8s audit
-  API Activity 6003, authentik Authentication 3002 / Account Change 3001,
+  by `class_uid` (every class in `ocsf.events`, fleet inventory 5001
+  and OSINT 5021 included), severity distribution, and per-class panels
+  (k8s audit API Activity 6003, authentik Authentication 3002 / Account Change 3001,
   tetragon Process Activity 1007 / File System Activity 1001 / Network
   Activity 4001, netflow 4001, trivy Vulnerability Finding 2002).
 - **Tenzir OCSF Findings** ([`ocsf-findings.json`](./ocsf-findings.json)),
@@ -37,8 +41,10 @@ JSON, all in the Grafana `Security` folder:
   pre-epoch), and the evidence observables with their lake row links.
 
 The OCSF dashboards query the `ocsf-clickhouse` datasource over the
-per-class `ocsf.*` tables on the ClickHouse OCSF store, so every panel
-reads real archived fields only.
+single `ocsf.events` table on the ClickHouse OCSF store: class is a
+value, so per-class panels filter on `class_uid`, shared fields read
+the typed columns, and class-specific fields read `event.<path>`
+subcolumns of the JSON catch-all. The investigations dashboards use
 the same datasource over the single-JSON-column `investigations.records`
 table (the case store; `grafana` user grants extended for it in
 [`../clickhouse/cluster.yaml`](../clickhouse/cluster.yaml)), see the

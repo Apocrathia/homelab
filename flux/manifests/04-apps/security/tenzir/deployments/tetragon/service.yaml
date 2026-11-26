@@ -1,0 +1,23 @@
+---
+# In-cluster ingest front door for the tetragon deployment: the
+# tetragon alloy exporter POSTs its OTLP stream to :4318. The name
+# keeps the v6 chart-rendered Service identity so the exporter keeps
+# working through the flip; only the selector retargets to the v7 pod
+# labels.
+apiVersion: v1
+kind: Service
+metadata:
+  name: tenzir-node-tetragon
+  namespace: tenzir
+  labels:
+    app.kubernetes.io/name: tenzir
+    app.kubernetes.io/component: ingest
+spec:
+  type: ClusterIP
+  ports:
+    - name: otlp-http
+      port: 4318
+      protocol: TCP
+      targetPort: 4318
+  selector:
+    app: tenzir-v7-tetragon

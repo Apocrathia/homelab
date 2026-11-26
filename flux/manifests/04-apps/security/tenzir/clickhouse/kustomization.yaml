@@ -7,7 +7,6 @@ metadata:
   namespace: tenzir
 
 resources:
-  - keeper.yaml
   - cluster.yaml
 
 generatorOptions:
@@ -24,7 +23,7 @@ configMapGenerator:
   - name: tenzir-clickhouse-config
     namespace: tenzir
     files:
-      - 00-storage-tiered.xml=config/00-storage-tiered.xml
+      - 00-storage-s3.xml=config/00-storage-s3.xml
       - 10-startup-scripts.xml=config/10-startup-scripts.xml
 
 replacements:
@@ -35,13 +34,13 @@ replacements:
   - source:
       kind: ConfigMap
       name: tenzir-clickhouse-config
-      fieldPath: data.[00-storage-tiered.xml]
+      fieldPath: data.[00-storage-s3.xml]
     targets:
       - select:
           kind: ClickHouseInstallation
           name: tenzir
         fieldPaths:
-          - spec.configuration.files.[config.d/00-storage-tiered.xml]
+          - spec.configuration.files.[config.d/00-storage-s3.xml]
   - source:
       kind: ConfigMap
       name: tenzir-clickhouse-config

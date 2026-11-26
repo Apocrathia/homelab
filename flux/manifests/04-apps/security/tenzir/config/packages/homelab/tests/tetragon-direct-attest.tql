@@ -9,14 +9,14 @@ homelab::tetragon::ocsf::map tetragon, ocsf
 this = move ocsf
 ocsf_derive
 ocsf_cast
-// The direct leg's class gate, verbatim (nodes/tetragon/pipelines/
+// The direct leg's class gate, verbatim (lanes/tetragon/pipelines/
 // tetragon-ocsf.tql): only the three archived classes reach the
 // attest + to_clickhouse leg. The unmapped Base Event fallback
 // (class_uid = 0 — the process_signal line) drops here and never
-// reaches CH — the archive rule's types-scoping semantics carried
-// in-stream, and the shape that keeps the to_clickhouse f-string's
-// class_name non-null (the ocsf.null leak's kill, 27,987 rows
-// pre-bump).
+// reaches the events table — the types-scoping semantics carried
+// in-stream; fleet's osquery Base Events are the only class-0 rows
+// that belong in the shared store, and the gate keeps tetragon's
+// unmapped residue out of it.
 where class_uid in [ocsf_class_uid("Process Activity"), ocsf_class_uid("File System Activity"), ocsf_class_uid("Network Activity")]
 // Pin the uids the direct leg mints with uuid() when absent: pinned
 // fixtures keep the baseline deterministic (the investigations-test

@@ -1,11 +1,13 @@
 # The `homelab` TQL package
 
-Anatomy of [`packages/homelab/`](../../packages/homelab/README.md), the
-TQL package three of the seven nodes mount read-only at
-`/etc/tenzir/packages`
-(rendered as ConfigMaps by the root
-[`kustomization.yaml`](../../kustomization.yaml)). Vendored docs: the
-package [guide](../skills/tenzir/guides/manage-packages.md) (create /
+Anatomy of
+[`config/packages/homelab/`](../../config/packages/homelab/README.md),
+the local TQL package of the `homelab` configuration (resolved as a
+`path` dependency from
+[`config/package.yaml`](../../config/package.yaml); the CI sync ships
+the whole `packages/` tree on every lane branch, so every lane can
+call every operator). Vendored docs: the package
+[guide](../skills/tenzir/guides/manage-packages.md) (create /
 install / test / publish),
 [`tenzir package add`](../skills/tenzir/reference/cli.md#tenzir-package-add)
 and [`tenzir package list`](../skills/tenzir/reference/cli.md#tenzir-package-list)
@@ -16,29 +18,34 @@ and [`tenzir package list`](../skills/tenzir/reference/cli.md#tenzir-package-lis
 ## Anatomy
 
 One folder per feed under
-[`operators/`](../../packages/homelab/operators/README.md), each operator
-a self-contained pipeline stage:
+[`operators/`](../../config/packages/homelab/operators/README.md), each
+operator a self-contained pipeline stage:
 
 - `parse.tql` — raw payload → structured record
 - `ocsf/map.tql` — structured record → OCSF event
 - `findings/stamp.tql` — Detection Finding (2004) post-processing: the
-  stable uid (rule id + subject fingerprint) the ClickHouse dedup and the
-  triage lifecycle joins use
+  stable uid (rule id + subject fingerprint) the ClickHouse dedup and
+  the triage lifecycle joins use
+
+Plus `constants.tql`, the sigma rule set as package constants (the v7
+sigma operator takes `rules=` inline; one rule per list element,
+verbatim YAML).
 
 ## Tests
 
-[`tests/`](../../packages/homelab/tests/README.md) pins every operator's
-output as tenzir-test baselines — `<name>.input` / `<name>.tql` /
-`<name>.txt` triplets. Run from the repo root:
+[`tests/`](../../config/packages/homelab/tests/README.md) pins every
+operator's output as tenzir-test baselines — `<name>.input` /
+`<name>.tql` / `<name>.txt` triplets. Run from
+`flux/manifests/04-apps/security/tenzir/`:
 
 ```sh
-TENZIR_BINARY="uvx tenzir@6.20.1" \
-  uvx tenzir-test --root ./flux/manifests/04-apps/security/tenzir/packages
+TENZIR_BINARY="uvx tenzir@7.0.0rc8 run" \
+  uvx 'tenzir-test<3' config/packages/homelab
 ```
 
-Pin the runner to the deployed engine version (the node images live in
-the node HelmReleases; the runner banner confirms the pin on every run).
-All baselines must stay warning-free.
+Pin the runner to the deployed engine version (the deployment images
+in `deployments/*/deployment.yaml`; the runner banner confirms the pin
+on every run). All baselines must stay warning-free.
 
 ## Library-first
 
@@ -46,33 +53,30 @@ Durable guidance: before writing any new TQL operator, OCSF mapping, or
 detection package here, check
 [github.com/tenzir/library](https://github.com/tenzir/library) first —
 leverage its packages wherever possible instead of inventing our own.
-Precedent: the hand-rolled `homelab` netflow map was retired in favor of
-the official library `netflow` package — vendored at
-[`packages/netflow/`](../../packages/netflow/README.md), wired into the
-netflow node as `netflow::ocsf::normalize`.
+Precedent: the hand-rolled `homelab` netflow map was retired in favor
+of the official library `netflow` package — vendored at
+[`config/packages/netflow/`](../../config/packages/netflow/README.md),
+wired into the netflow lane as `netflow::ocsf::normalize`.
 
 ## Adding a feed end to end
 
 1. Operators: `operators/<feed>/parse.tql` and `operators/<feed>/ocsf/map.tql`
 2. Baselines: `<feed>-parse` and `<feed>-ocsf-map` triplets in
-   [`tests/`](../../packages/homelab/tests/README.md)
-3. `configMapGenerator` entries in the root
-   [`kustomization.yaml`](../../kustomization.yaml) (files stay in the
-   shared `packages/` tree)
-4. Mount and pipeline wiring in the target node's HelmRelease (subPath
-   `extraVolumeMounts`)
-5. A `README.md` for the new operator folder
+   [`tests/`](../../config/packages/homelab/tests/README.md)
+3. A `README.md` for the new operator folder
+4. The consuming lane's pipeline under
+   [`config/lanes/<lane>/pipelines/`](../../config/README.md) (the CI
+   sync ships the shared `packages/` tree with every branch; no mount
+   wiring exists to forget)
 
 ## Sources
 
-- [`packages/README.md`](../../packages/README.md) — package source of
-  truth, baseline pinning
-- [`packages/homelab/README.md`](../../packages/homelab/README.md) —
-  package layout and convention
-- [`operators/README.md`](../../packages/homelab/operators/README.md) and
-  the per-feed READMEs — stage taxonomy
-- [`tests/README.md`](../../packages/homelab/tests/README.md) — runner
-  command and engine-version pin
-- [`nodes/core/README.md`](../../nodes/core/README.md) — ConfigMap +
-  subPath mount recipe
-- [`kustomization.yaml`](../../kustomization.yaml) — generator entries
+- [`config/packages/README.md`](../../config/packages/README.md) —
+  package source of truth, per-package pointers
+- [`config/packages/homelab/README.md`](../../config/packages/homelab/README.md)
+  — package layout and convention
+- [`operators/README.md`](../../config/packages/homelab/operators/README.md)
+  and the per-feed READMEs — stage taxonomy
+- [`tests/README.md`](../../config/packages/homelab/tests/README.md) —
+  runner command and engine-version pin
+- [`config/README.md`](../../config/README.md) — lanes and the sync

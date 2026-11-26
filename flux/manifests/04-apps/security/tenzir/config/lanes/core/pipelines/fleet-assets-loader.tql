@@ -1,0 +1,49 @@
+// ocsf.events (Fleet Inventory Info, class 5001) -> fleet_assets
+// lookup-table context (consumer half of the factory; the core lane's
+// fleet-assets-pull writes the events, this loader fills the
+// deployment-local context; contexts are per-deployment, so every
+// consumer lane needs its own loader). The read keeps one row per
+// Fleet host uuid — the latest by observed time, LIMIT 1 BY over the
+// class-5001 scope — and the outer ORDER BY time ASC makes
+// context_update's last-write-wins land the freshest host on any IP
+// shared across hosts or DHCP reuse. Rows without a device.ip cannot
+// join events and are skipped. every 1h fires at pipeline start, then
+// hourly; a fresh store (empty events table) loads nothing and events
+// pass unenriched until the first successful pull + load (the
+// geo-open context precedent).
+every 1h {
+  from_clickhouse sql="SELECT `time`, hostname, event FROM (SELECT `time`, `device.hostname` AS hostname, event FROM ocsf.events WHERE class_uid = 5001 ORDER BY `time` DESC LIMIT 1 BY JSONExtractString(toString(event), 'device', 'uid')) ORDER BY `time` ASC SETTINGS json_type_escape_dots_in_keys=1",
+    host="clickhouse-tenzir.tenzir.svc.cluster.local",
+    port=9000,
+    user="tenzir",
+    password=secret("clickhouse-password"),
+    tls=false
+  // Rebuild the stored-shape record: the catch-all plus the typed
+  // device.hostname column merged back at its path (the same
+  // reconstruction discipline homelab::record_integrity::ocsf::read
+  // applies; parse_json re-infers device.ip as an ip so the context
+  // key joins the enrichment's ip-typed keys).
+  _ev = parse_json(event)
+  _hostname = hostname
+  _time_col = time
+  this = {
+    ..._ev,
+    device: merge(_ev.device?, {hostname: _hostname}),
+    time: _time_col,
+  }
+  where device?.ip? != null
+  // The context row: the host as the enrichment consumers read it
+  // (src_endpoint.host.hostname / src_endpoint.host.os_version in the
+  // authentik and k8s-audit lanes), keyed by the host's primary IP.
+  this = {
+    primary_ip: device.ip?,
+    hostname: device.hostname?,
+    os_version: device.os?.name?,
+    uuid: device.uid?,
+    display_name: unmapped?.display_name?,
+    platform: unmapped?.platform?,
+    hardware_serial: device.hw_info?.serial_number?,
+    status: unmapped?.status?,
+  }
+  context_update "fleet_assets", key=primary_ip
+}

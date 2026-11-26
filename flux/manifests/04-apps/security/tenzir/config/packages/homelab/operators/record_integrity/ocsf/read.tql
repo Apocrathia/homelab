@@ -1,7 +1,7 @@
 ---
 description: |
-  The bounded, round-trip-inverting read-back for the ocsf class
-  tables: the leg every attest-verify walk reads its window through.
+  The bounded, round-trip-inverting read-back for the ocsf.events
+  table: the leg every attest-verify walk reads its window through.
 
   WHY THIS OPERATOR EXISTS (2026-11-05 detection-plane write outage,
   .scratch/ocsf-ddl-audit/laps/sre-core-crash-report.md): the walks'
@@ -22,30 +22,41 @@ description: |
   "Tenzir sends the query as is and does not rewrite it"), and the
   prefilter keeps the attested-rows-only scan shape the walk needs.
 
+  WHY THE SCOPE ARG: the v7 store is ONE events table shared by every
+  lane, so an unscoped read would pull every deployment's rows into
+  every walk (the tetragon flood alone dwarfs the core walk's whole
+  class set). Each walk pins its lane's class set into the executed
+  query — the same server-side discipline as the window bound. Chain
+  scoping stays TQL-side (the netflow walk's
+  `where attestation_list[0].chain_uid == ...`): chain_uid lives in
+  the catch-all JSON, and the class set already bounds the scan.
+
   WHY THE RECONSTRUCTION: sql mode returns the raw columns — the
   catch-all reconstruction is table mode's ("The sql mode and tables
   without a catch-all column return the columns as they are"), and
-  verify needs records, not rows. Each arm below rebuilds the event
-  exactly as table mode would: the catch-all parsed back (the
+  verify needs records, not rows. The single arm below rebuilds the
+  event exactly as table mode would: the catch-all parsed back (the
   reference: "Tenzir infers the types of JSON values like parse_json
   does"), every typed column re-merged at its path (the column wins
   over the catch-all, shallow per parent — TQL merge is a shallow
   second-wins spread), null nullable columns as null fields, JSON
-  columns as records. Lab-verified byte-identical to table mode on
-  every walked class shape (2026-11-05, engine v6.20.1 against
-  ClickHouse 26.10.3.7 with the production DDL), so verify's input
-  contract — the stored-shape record — is unchanged from the table-mode
-  era.
+  columns as records. The arm covers the events table's full common
+  column set (the DDL in config/../../clickhouse/config/
+  10-startup-scripts.xml): a new typed column pairs with a line here,
+  same lap, or the read-back silently drops the field from verify's
+  hash input. Null fields and the parents they empty are
+  fingerprint-invisible (the canonical form strips them), so a
+  nullable column needs no strip arm — only a DEFAULT-bearing
+  non-nullable column can inject an artifact, and strip.tql carries
+  the one that exists (severity_id on class 6003).
 
   THE STRIP: the last leg calls
   homelab::record_integrity::ocsf::strip, which inverts the column
   artifacts the catch-all reconstruction injects for fields the
-  pre-INSERT record lacked (severity_id's DEFAULT 0, null nullable
-  columns, the emptied parents), so the records verify.tql receives
-  reconstruct the stamp-side hash input. That inversion is a separate
-  operator so the package test harness can drive it with fixtures —
-  this operator needs a live ClickHouse and is proven by the lap's
-  lab evidence instead.
+  pre-INSERT record lacked. That inversion is a separate operator so
+  the package test harness can drive it with fixtures — this operator
+  needs a live ClickHouse and is proven by the lap's lab evidence
+  instead.
 
   The json_type_escape_dots_in_keys setting is required in sql mode:
   the catch-all write escapes literal dotted keys, and table mode
@@ -58,7 +69,16 @@ args:
   named:
     - name: table
       type: string
-      description: The ocsf class table to read, e.g. "ocsf.API_Activity".
+      default: "ocsf.events"
+      description: The events table to read.
+    - name: scope
+      type: string
+      default: ""
+      description: |
+        A raw SQL AND-clause fragment pinned into the WHERE clause,
+        e.g. " AND class_uid IN (6003, 3002, 3001, 2004, 2002, 0)" —
+        the caller's lane class set, server-side. Must start with
+        " AND" (a space included) when set; empty reads every class.
     - name: window
       type: int
       default: 90
@@ -83,7 +103,7 @@ args:
       default: false
 ---
 
-from_clickhouse sql=f"SELECT * FROM {$table} WHERE event.attestation_list IS NOT NULL AND time > now() - INTERVAL {$window} MINUTE SETTINGS json_type_escape_dots_in_keys=1",
+from_clickhouse sql=f"SELECT * FROM {$table} WHERE event.attestation_list IS NOT NULL AND time > now() - INTERVAL {$window} MINUTE{$scope} SETTINGS json_type_escape_dots_in_keys=1",
   host=$host,
   port=$port,
   user=$user,
@@ -91,140 +111,31 @@ from_clickhouse sql=f"SELECT * FROM {$table} WHERE event.attestation_list IS NOT
   tls=$tls
 
 // The raw row: typed columns at top level (dotted names as literal
-// fields), event/unmapped as one-line JSON text. Rebuild per table,
-// mirroring the store's hand-DDL column set (config/10-startup-scripts
-// .xml) — a new typed column pairs with its arm here, same lap, or the
-// read-back silently drops the field from verify's hash input.
+// fields), event/unmapped as one-line JSON text. One reconstruction
+// arm over the common column set — every class shares it, and the
+// fields a class's record lacked come back as nulls the canonical
+// form strips.
 _ev = parse_json(event)
 _unmapped_raw = unmapped
 _time_col = time
 _cuid_col = class_uid
 _sev_col = severity_id
-match $table {
-  "ocsf.API_Activity" => {
-    this = {
-      ..._ev,
-      actor: merge(_ev.actor?, {user: merge(_ev.actor?.user?, {name: this["actor.user.name"]})}),
-      api: merge(_ev.api?, {operation: this["api.operation"]}),
-      metadata: merge(_ev.metadata?, {product: merge(_ev.metadata?.product?, {name: this["metadata.product.name"]})}),
-      src_endpoint: merge(_ev.src_endpoint?, {ip: this["src_endpoint.ip"]}),
-      time: _time_col,
-      class_uid: _cuid_col,
-      severity_id: _sev_col,
-      unmapped: parse_json(_unmapped_raw),
-    }
-  }
-  "ocsf.Authentication" => {
-    this = {
-      ..._ev,
-      actor: merge(_ev.actor?, {user: merge(_ev.actor?.user?, {name: this["actor.user.name"]})}),
-      metadata: merge(_ev.metadata?, {product: merge(_ev.metadata?.product?, {name: this["metadata.product.name"]})}),
-      src_endpoint: merge(_ev.src_endpoint?, {ip: this["src_endpoint.ip"]}),
-      time: _time_col,
-      class_uid: _cuid_col,
-      severity_id: _sev_col,
-      status_id: this["status_id"],
-      unmapped: parse_json(_unmapped_raw),
-    }
-  }
-  "ocsf.Account_Change" => {
-    this = {
-      ..._ev,
-      actor: merge(_ev.actor?, {user: merge(_ev.actor?.user?, {name: this["actor.user.name"]})}),
-      metadata: merge(_ev.metadata?, {product: merge(_ev.metadata?.product?, {name: this["metadata.product.name"]})}),
-      src_endpoint: merge(_ev.src_endpoint?, {ip: this["src_endpoint.ip"]}),
-      time: _time_col,
-      class_uid: _cuid_col,
-      severity_id: _sev_col,
-      unmapped: parse_json(_unmapped_raw),
-    }
-  }
-  "ocsf.Detection_Finding" => {
-    this = {
-      ..._ev,
-      metadata: merge(_ev.metadata?, {product: merge(_ev.metadata?.product?, {name: this["metadata.product.name"]})}),
-      finding_info: merge(_ev.finding_info?, {title: this["finding_info.title"], uid: this["finding_info.uid"]}),
-      time: _time_col,
-      class_uid: _cuid_col,
-      severity_id: _sev_col,
-      status_id: this["status_id"],
-      uid: this["uid"],
-      rule_id: this["rule_id"],
-      subject_kind: this["subject_kind"],
-      subject_name: this["subject_name"],
-      subject_namespace: this["subject_namespace"],
-      unmapped: parse_json(_unmapped_raw),
-    }
-  }
-  "ocsf.Vulnerability_Finding" => {
-    this = {
-      ..._ev,
-      metadata: merge(_ev.metadata?, {product: merge(_ev.metadata?.product?, {name: this["metadata.product.name"]})}),
-      finding_info: merge(_ev.finding_info?, {title: this["finding_info.title"]}),
-      time: _time_col,
-      class_uid: _cuid_col,
-      severity_id: _sev_col,
-      unmapped: parse_json(_unmapped_raw),
-    }
-  }
-  "ocsf.Base_Event" => {
-    this = {
-      ..._ev,
-      device: merge(_ev.device?, {hostname: this["device.hostname"]}),
-      metadata: merge(_ev.metadata?, {product: merge(_ev.metadata?.product?, {name: this["metadata.product.name"]})}),
-      time: _time_col,
-      class_uid: _cuid_col,
-      severity_id: _sev_col,
-      class_name: this["class_name"],
-      activity_id: this["activity_id"],
-      unmapped: parse_json(_unmapped_raw),
-    }
-  }
-  "ocsf.Process_Activity" => {
-    this = {
-      ..._ev,
-      process: merge(_ev.process?, {path: this["process.path"]}),
-      device: merge(_ev.device?, {hostname: this["device.hostname"]}),
-      metadata: merge(_ev.metadata?, {product: merge(_ev.metadata?.product?, {name: this["metadata.product.name"]})}),
-      time: _time_col,
-      class_uid: _cuid_col,
-      severity_id: _sev_col,
-      activity_id: this["activity_id"],
-      unmapped: parse_json(_unmapped_raw),
-    }
-  }
-  "ocsf.File_System_Activity" => {
-    this = {
-      ..._ev,
-      file: merge(_ev.file?, {path: this["file.path"], xattributes: merge(_ev.file?.xattributes?, {permission: this["file.xattributes.permission"]})}),
-      actor: merge(_ev.actor?, {process: merge(_ev.actor?.process?, {path: this["actor.process.path"], container: merge(_ev.actor?.process?.container?, {name: this["actor.process.container.name"]})})}),
-      device: merge(_ev.device?, {hostname: this["device.hostname"]}),
-      metadata: merge(_ev.metadata?, {product: merge(_ev.metadata?.product?, {name: this["metadata.product.name"]})}),
-      time: _time_col,
-      class_uid: _cuid_col,
-      severity_id: _sev_col,
-      unmapped: parse_json(_unmapped_raw),
-    }
-  }
-  "ocsf.Network_Activity" => {
-    this = {
-      ..._ev,
-      src_endpoint: merge(_ev.src_endpoint?, {ip: this["src_endpoint.ip"]}),
-      dst_endpoint: merge(_ev.dst_endpoint?, {ip: this["dst_endpoint.ip"]}),
-      traffic: merge(_ev.traffic?, {bytes: this["traffic.bytes"]}),
-      metadata: merge(_ev.metadata?, {product: merge(_ev.metadata?.product?, {name: this["metadata.product.name"]})}),
-      time: _time_col,
-      class_uid: _cuid_col,
-      severity_id: _sev_col,
-      unmapped: parse_json(_unmapped_raw),
-    }
-  }
-  _ => {
-    // An unmapped table would mean the walked class set drifted from
-    // this operator's arm set; fail loud rather than verify against a
-    // broken reconstruction.
-    assert false, message=f"record_integrity::ocsf::read: no reconstruction arm for table {$table}"
-  }
+this = {
+  ..._ev,
+  actor: merge(_ev.actor?, {user: merge(_ev.actor?.user?, {name: this["actor.user.name"]})}),
+  metadata: merge(_ev.metadata?, {product: merge(_ev.metadata?.product?, {name: this["metadata.product.name"]})}),
+  device: merge(_ev.device?, {hostname: this["device.hostname"]}),
+  src_endpoint: merge(_ev.src_endpoint?, {ip: this["src_endpoint.ip"]}),
+  dst_endpoint: merge(_ev.dst_endpoint?, {ip: this["dst_endpoint.ip"]}),
+  finding_info: merge(_ev.finding_info?, {title: this["finding_info.title"]}),
+  uid: this["uid"],
+  class_name: this["class_name"],
+  status_id: this["status_id"],
+  activity_id: this["activity_id"],
+  time: _time_col,
+  class_uid: _cuid_col,
+  severity_id: _sev_col,
+  unmapped: parse_json(_unmapped_raw),
 }
 
 homelab::record_integrity::ocsf::strip

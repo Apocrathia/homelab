@@ -1,7 +1,7 @@
 ---
 # Tenzir findings trigger plane (investigations platform P-3): the FIRST alert
 # rule over the OCSF lake. Findings = Detection Finding (2004) in the
-# ocsf.Detection_Finding table + high-severity case opens (class 2005,
+# ocsf.events table (class_uid = 2004) + high-severity case opens (class 2005,
 # activity Create) in investigations.records: the severity gate is >= 4
 # (High). The agent_invoke label routes through the existing
 # alert-agent-invoke bridge (tasks/alert-agent-invoke) to homelab-agent,
@@ -55,12 +55,12 @@ spec:
             rawQuery: true
             rawSql: |
               SELECT
-                coalesce(`finding_info.title`, `finding_info.uid`, `rule_id`, 'unattributed') AS finding,
-                coalesce(`subject_kind`, '') AS subject_kind,
-                coalesce(`subject_namespace`, '') AS subject_namespace,
-                coalesce(`subject_name`, '') AS subject_name,
+                coalesce(finding_info.title, event.finding_info.uid.:String, event.rule_id.:String, 'unattributed') AS finding,
+                coalesce(event.subject_kind.:String, '') AS subject_kind,
+                coalesce(event.subject_namespace.:String, '') AS subject_namespace,
+                coalesce(event.subject_name.:String, '') AS subject_name,
                 count() AS hits
-              FROM ocsf.Detection_Finding
+              FROM ocsf.events
               WHERE class_uid = 2004
                 AND severity_id >= 4
                 AND $__timeFilter(time)

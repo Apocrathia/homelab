@@ -1,0 +1,54 @@
+---
+description: |
+  Fleet host row -> OCSF Inventory Info (5001, Collect). The
+  fleet-assets-pull pipeline feeds the fused host row (its projection
+  of GET /api/v1/fleet/hosts); this map stamps the OCSF spine with the
+  host as the discovered device: device.uid = the Fleet host uuid (the
+  loader's latest-per-uuid key), device.hostname / device.name from
+  hostname / computer_name, device.ip / device.mac from primary_ip /
+  primary_mac (the enrichment key), device.os from os_version, and
+  device.hw_info from the hardware pair. The observed time is the
+  host's seen_time (the pull's time-typed last_seen). Fleet residue
+  with no OCSF home rides unmapped. The loader half
+  (fleet-assets-loader) reads the events back latest-per-uuid into the
+  fleet_assets context; the class page is
+  .agents/skills/tenzir-ocsf/v1.9.0/classes/inventory_info.yaml.
+---
+
+severity_id = 1
+time = last_seen?
+activity_id = 2
+category_uid = 5
+class_uid = 5001
+type_uid = 500102
+metadata.version = "1.9.0"
+metadata.product = {
+  name: "fleet",
+  vendor_name: "fleetdm",
+}
+device.uid = uuid
+// type_id 0 = Unknown: Fleet's host row carries no device-type
+// taxonomy, and cast flags the missing sibling as required.
+device.type_id = 0
+device.hostname = hostname?
+device.name = computer_name?
+device.ip = primary_ip?
+device.mac = primary_mac?
+// os.name is required when the object is present; hosts without an
+// os_version skip the whole object rather than claim a phantom OS.
+device.os = {
+  name: os_version?,
+  type_id: 100 if platform? == "windows" else 300 if platform? in ["darwin", "macos"] else 200 if platform? in ["ubuntu", "rhel", "centos", "debian", "fedora", "amzn", "linux", "sles", "arch"] else 99,
+} if os_version? != null else null
+device.hw_info = {
+  serial_number: hardware_serial?,
+  vendor_name: hardware_vendor?,
+}
+unmapped = {
+  display_name: display_name?,
+  platform: platform?,
+  osquery_version: osquery_version?,
+  hardware_model: hardware_model?,
+  status: status?,
+}
+drop uuid, hostname, computer_name?, primary_ip, primary_mac, os_version?, hardware_serial?, hardware_vendor?, display_name?, platform?, osquery_version?, hardware_model?, status?, last_seen?

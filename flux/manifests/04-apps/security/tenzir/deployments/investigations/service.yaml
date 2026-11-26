@@ -1,0 +1,24 @@
+---
+# Write lane for the investigations deployment: agents POST
+# case/evidence envelopes to :8080. The name keeps the v6
+# chart-rendered Service identity so the investigator agent keeps
+# working through the flip; only the selector retargets to the v7 pod
+# labels. The v6 web-api port 5160 dies with the node REST API (no v7
+# equivalent; see the deployments README).
+apiVersion: v1
+kind: Service
+metadata:
+  name: tenzir-node-investigations
+  namespace: tenzir
+  labels:
+    app.kubernetes.io/name: tenzir
+    app.kubernetes.io/component: ingest
+spec:
+  type: ClusterIP
+  ports:
+    - name: http-ingest
+      port: 8080
+      protocol: TCP
+      targetPort: 8080
+  selector:
+    app: tenzir-v7-investigations

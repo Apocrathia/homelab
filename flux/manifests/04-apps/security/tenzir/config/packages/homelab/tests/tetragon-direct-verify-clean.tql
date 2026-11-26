@@ -6,7 +6,7 @@ from_file env("TENZIR_INPUT") {
 }
 // The stored-shape records exactly as the live lane reads them back:
 // the tetragon-direct-attest probe's output as strict JSON — what the
-// per-class ocsf catch-all columns hold, minus the schema-unification
+// ocsf.events catch-all column holds, minus the schema-unification
 // null paddings (att[0].prev_event / att[1].fingerprint), which the
 // ClickHouse JSON-column write drops anyway — the tetragon-verify-
 // clean discipline, on the DIRECT leg's chain. The probe's arrival

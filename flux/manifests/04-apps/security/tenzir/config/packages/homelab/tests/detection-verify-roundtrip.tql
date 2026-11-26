@@ -3,8 +3,8 @@ quiet: true
 ---
 // Bar B parity proof for the detection lane: stamp the fixture the
 // attest test stamps (the archive leg verbatim), then apply the
-// ClickHouse round-trip transforms the ocsf store applies at write and
-// read-back, and verify — ZERO findings is the pass. This is the exact
+// ClickHouse round-trip transforms the ocsf.events store applies at
+// write and read-back, and verify — ZERO findings is the pass. This is the exact
 // chain the core node's walk runs post-fix
 // (homelab::record_integrity::ocsf::read feeds verify the same shape
 // the transform + strip legs below produce):
@@ -28,12 +28,12 @@ quiet: true
 //
 // The finding literal carries evidences[0].data.unmapped.object_ref so
 // findings::stamp extracts a REAL subject (the sigma lane's live shape —
-// the stamp writes uid/rule_id/subject_* on every finding, and those
-// fields are the Detection_Finding table's typed columns: they lift at
-// write and merge back at read, nulls included, with no artifact —
-// Detection Finding has NO strip arm on purpose, and this test pins
-// that: rule_id and the subject fields ride the round trip as real
-// values, not as artifacts).
+// the stamp writes uid/rule_id/subject_* on every finding; uid lifts
+// into the events table's typed column and rule_id/subject_* ride the
+// catch-all, nulls dropped at write exactly like every other field —
+// the strip has no 2004 arm on purpose, and this test pins that: the
+// finding's fields ride the round trip as real values, not as
+// artifacts).
 //
 // det-0004 is the REAL-TRAFFIC shape the original fixtures all missed
 // (2026-11-22 canonical-form lap): a Request-level event WITHOUT the
@@ -154,18 +154,34 @@ homelab::record_integrity::attest authority_uid="tenzir-node-core",
   genesis=false,
   chain="stream"
 
-// ==== the ClickHouse round trip, as the ocsf store applies it ====
+// ==== the ClickHouse round trip, as the ocsf.events store applies it ====
 // write side: Tenzir's serializer omits null-valued keys.
 drop_null_fields
 // write side: the k8s-audit records' absent severity_id lifts into the
-// API_Activity column as its Int8 DEFAULT 0 — the artifact every
+// events table's Int8 DEFAULT 0 column — the artifact every
 // core-chain recompute died on.
 if class_uid? == 6003 {
   severity_id = 0
 }
-// read side: the catch-all reconstruction's artifact strip
-// (record_integrity::ocsf::read's last leg, exercised here without a
-// live ClickHouse).
+// read side: the single-arm reconstruction materializes every nullable
+// common column the pre-INSERT record lacked — null fields, nested
+// null leaves, the parents they empty, and the unmapped JSON column's
+// empty object. The canonical form must render all of it
+// fingerprint-invisible (a null field and a missing field hash to the
+// same bytes); this block pins that for the events column set.
+if class_name? == null { class_name = null }
+if status_id? == null { status_id = null }
+if activity_id? == null { activity_id = null }
+if uid? == null { uid = null }
+if actor?.user?.name? == null { actor.user.name = null }
+if metadata?.product?.name? == null { metadata.product.name = null }
+if device?.hostname? == null { device.hostname = null }
+if src_endpoint?.ip? == null { src_endpoint.ip = null }
+if dst_endpoint?.ip? == null { dst_endpoint.ip = null }
+if finding_info?.title? == null { finding_info.title = null }
+if unmapped? == null { unmapped = {} }
+// read side: the artifact strip (record_integrity::ocsf::read's last
+// leg, exercised here without a live ClickHouse).
 homelab::record_integrity::ocsf::strip
 fork {
   summarize records_checked = count()

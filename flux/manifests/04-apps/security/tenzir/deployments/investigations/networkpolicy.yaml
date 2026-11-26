@@ -1,0 +1,33 @@
+---
+# Ingress scope for the investigations write lane: only the agent
+# namespaces may POST envelopes. Recreates the v6 chart's NetworkPolicy
+# (the accept_http listener binds 0.0.0.0, so the wall is the policy,
+# not the listener). Same-namespace traffic stays allowed for
+# debugging.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: tenzir-v7-investigations
+  namespace: tenzir
+spec:
+  podSelector:
+    matchLabels:
+      app: tenzir-v7-investigations
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector: {}
+      ports:
+        - port: 8080
+          protocol: TCP
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kagent
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: hermes-agent
+      ports:
+        - port: 8080
+          protocol: TCP

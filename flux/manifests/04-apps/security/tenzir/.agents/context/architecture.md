@@ -1,75 +1,55 @@
 # Tenzir architecture in this homelab
 
-The homelab stack, node by node and plane by plane. This module is the
-local wiring; the node READMEs are the wiring manifests' narrative.
-Vendored docs for the general shapes: node
+The homelab stack, deployment by deployment and plane by plane. This
+module is the local wiring; the lane and store READMEs are the wiring
+manifests' narrative. Vendored docs for the general shapes: node
 [configuration](../skills/tenzir/explanations/configuration.md), OCSF
 [mapping](../skills/tenzir/guides/normalize/map-to-ocsf.md),
 [sigma](../skills/tenzir/guides/detect/execute-sigma-rules.md), pipeline
 troubleshooting (the vendored troubleshooting guides dropped upstream at
 the 568c838d refresh; delete-on-ship'd, git history is the archive).
 
-## Nodes
+## Deployments
 
-Seven standalone Tenzir nodes in namespace `tenzir` — Tenzir has no
-distributed mode, so each node is a process with its own pipelines and
-no node-local storage — every write attests and INSERTs to ClickHouse
-in-stream (per the "Tenzir CH-only stateless migration" plan,
-delete-on-ship'd; git history)
-([core](../../nodes/core/README.md),
-[tetragon](../../nodes/tetragon/README.md),
-[netflow](../../nodes/netflow/README.md),
-[investigations](../../nodes/investigations/README.md),
-[enrichment](../../nodes/enrichment/README.md),
-[introspection](../../nodes/introspection/README.md),
-[intel](../../nodes/intel/README.md)). All register into one hosted
-Tenzir Platform workspace (app.tenzir.com) over a single outbound
-WebSocket; pipelines run entirely on the nodes and events never route
-through the platform.
+Four Tenzir v7 deployments in namespace `tenzir` (engine pin
+`v7.0.0-rc.8`, one pod each, `replicas: 1` is a contract: one live
+instance per S3 store prefix, `s3://tenzir/deployments/<lane>`), all
+registered into the hosted `homelab` workspace on platform.tenzir.com.
+The deployment is the isolation unit: no per-pipeline subprocess walls
+or restart-on-error exist inside one deployment, so the flood and
+blast-radius splits stay as pod walls
+([core](../../deployments/core/README.md),
+[tetragon](../../deployments/tetragon/README.md),
+[netflow](../../deployments/netflow/README.md),
+[investigations](../../deployments/investigations/README.md); content
+per lane in [`config/lanes/`](../../config/README.md)). Senders keep
+their v6 Service names (`tenzir-node-core`,
+`tenzir-node-tetragon`, `tenzir-node-investigations`, the netflow
+`tenzir-ingest-lb` pool IP): only the selectors retarget to the v7 pod
+labels.
 
-- **Core node** — the detection plane. Normalizes every feed except the
-  tetragon flood and the netflow ingest (kube-apiserver audit,
-  authentik, fleet, trivy) onto the unified `ocsf` bus and runs the one
-  sigma pass. Seventeen pipelines live in its HelmRelease — seventeen
-  `.tql` files under `nodes/core/pipelines/`, no archive rule since the
-  stateless completion.
-- **Tetragon node** — owns only the tetragon export flood so its CPU and
-  memory behavior cannot starve the detection plane. Seven pipelines (OTLP
-  ingest + OCSF map, the geo-open loader, the metrics arm, the hourly
-  attestation verify walk, the diagnostics pair) — seven `.tql` files —
-  subprocess-isolated so a pipeline blowup dies alone. `tetragon-ocsf` stamps record_integrity
-  attestations (`tetragon-chains`, stream mode) in-stream over a bounded
-  event-time sort window before its direct `to_clickhouse` INSERT — the
-  lap 2a-1 shape every node now shares.
-- **Netflow node** — owns only the NetFlow collector (UniFi exporters
-  behind `tenzir-ingest-lb`, moved off the core node 2026-10-17). Seven
-  pipelines (UDP accept + OCSF map via the vendored library package, the
-  geo-open loader, the OSINT context loader, the metrics arm, the hourly
-  attestation verify walk, the diagnostics pair) — seven `.tql` files;
-  the in-stream leg stamps record_integrity attestations
-  (`netflow-chains`) like every other node. The verify walk is
-  chain_uid-scoped: `ocsf.Network_Activity` is shared with the
-  tetragon lane, whose cross-class chain would false-flag the
-  table-local predecessor walk.
-- **Investigations node** — owns the agent investigations plane:
+- **Core deployment** — the detection plane plus the three v6 factory
+  planes folded in (enrichment, intel, introspection:
+  low-frequency pulls and walks sharing the detection pod). Kube-apiserver
+  audit, authentik, fleet osquery, and trivy normalize onto the unified
+  `ocsf` bus and the one sigma pass runs over it; the factory lanes are
+  the hourly Fleet host-inventory pull (OCSF 5001 into `ocsf.events`),
+  the OpenCTI TAXII walk/poll pair (5021), the OSINT loader, and the
+  hourly attest-verify walk.
+- **Tetragon deployment** — owns only the tetragon export flood so its
+  CPU and memory behavior cannot starve the detection plane. Process
+  Activity 1007, File System Activity 1001, Network Activity 4001;
+  `tetragon-ocsf` stamps record_integrity attestations
+  (`tetragon-chains`, stream mode) in-stream over a bounded event-time
+  sort window before its direct `to_clickhouse` INSERT.
+- **Netflow deployment** — owns only the NetFlow collector (UniFi
+  exporters behind `tenzir-ingest-lb`). Network Activity 4001 via the
+  vendored library package; the in-stream leg stamps record_integrity
+  attestations (`netflow-chains`). The verify walk is chain_uid-scoped:
+  Network Activity is shared with the tetragon lane.
+- **Investigations deployment** — owns the agent investigations plane:
   case/evidence envelopes in, `investigations.records` on ClickHouse
   out — an isolated blast radius the detection plane never shares.
-- **Enrichment node** — the internal-reference-data factory, shipped
-  idle in lap 1 (no ingest); lap 2 shipped its first factory pipeline,
-  fleet-assets-pull (the hourly Fleet host inventory into
-  `ocsf.fleet_assets`, consumed by the core node's fleet-assets-loader);
-  later factory lanes build the curated lookup tables — fleet assets,
-  baselines — into ClickHouse for the other nodes' loaders;
-  live-event enrichment stays in-stream at the ingress nodes.
-- **Intel node** — the CTI factory plane: its opencti-taxii-factory-walk / -poll
-  pipelines pull external threat intel from OpenCTI's TAXII 2.1
-  indicator collection, normalizes it to OCSF 5021, and appends it to
-  the ClickHouse OCSF store, from where the core node's
-  opencti-osint-loader pulls the table into its node-local
-  `ocsf-osint` context; the node ran the rc engine
-  (`v6.20.0-rc.3`) ahead of GA to land the factory row early — the
-  whole fleet runs the GA engine line (the node HelmRelease image tags
-  are the source of truth; Renovate bumps them).
 
 ## Detection plane
 
@@ -77,76 +57,89 @@ Feeds publish OCSF-normalized events onto the `ocsf` topic and the
 `sigma-detect` pipeline evaluates rules as events arrive, with
 `mapping="auto"`: per-schema behavior, and a rule whose fields do not
 resolve for a schema is skipped with one warning per revision, never
-weakened. Detection Findings (2004) are stamped with a stable uid (rule
-id + subject fingerprint) by
-[`findings/stamp.tql`](../../packages/homelab/operators/findings/README.md)
-and INSERTed to ClickHouse by sigma's own direct leg; trivy's
-ExposedSecretReport findings ride the same stamp. Homelab sigma rules are written against OCSF field paths; the
-vendored SigmaHQ kubernetes-audit corpus names raw audit fields, has no
-OCSF projection, and stays parked. Bus semantics and the class taxonomy:
-[`detections/README.md`](../../detections/README.md).
+weakened. The rules ride as homelab package constants
+([`config/packages/homelab/constants.tql`](../../config/packages/homelab/constants.tql)):
+the v7 sigma operator takes `rules=` inline because the configuration
+archive ships no readable filesystem path for package data files.
+Detection Findings (2004) are stamped with a stable uid (rule id +
+subject fingerprint) by
+[`findings/stamp.tql`](../../config/packages/homelab/operators/findings/README.md)
+and INSERTed to `ocsf.events` by sigma's own direct leg; trivy's
+ExposedSecretReport findings ride the same stamp. Findings do not
+publish back onto the bus (a publish there is a self-feedback loop:
+sigma re-evaluates its own findings and drowns).
 
 ## Storage plane
 
-The write path to the ClickHouse OCSF query store (per-class
-`ocsf.<Class_Name>` tables) is CH-only stateless, landed per the
-"Tenzir CH-only stateless migration" plan (delete-on-ship'd; git history):
-every source pipeline attests in-stream and INSERTs directly with
-`to_clickhouse` — no node-local lake, no `ocsf-archive` compaction
-rules, no PVCs. The only in-flight state is in-memory: the 60-second
-event-time sort window that orders the attestation chain. ClickHouse is
-the record. Unmapped kinds never reach it — the source pipelines drop
-them at the class gate; fleet osquery rows map to Base Event
-deliberately and INSERT as `ocsf.Base_Event`. Retention lives in
-ClickHouse: class tables partition monthly, a 7-day hot-to-cold tier
-move, and a DELETE horizon of 400 days (90 for `ocsf.Network_Activity`).
-The retired `s3://tenzir/ocsf/` parquet archive stays untouched in the
-rustfs bucket as frozen history — deleting it is a separate operator
-call.
+The write path to the ClickHouse OCSF query store is CH-only
+stateless: every source pipeline attests in-stream and INSERTs directly
+with `to_clickhouse` into `ocsf.events` (the Distributed front; inserts
+shard by `rand()` across the three shard pods). No deployment-local
+event storage, no archive rules. The only in-flight state is in-memory:
+the 60-second event-time sort window that orders the attestation chain.
+ClickHouse is the record. Unmapped kinds never reach it: the source
+pipelines drop them at the class gate; fleet osquery rows map to Base
+Event (class 0) deliberately and INSERT as class-0 rows in
+`ocsf.events`.
+
+The store is the operator-ratified fallback A (SMT is a Cloud-only
+engine; the plan's scout verdict): 3 shards x 1 replica, plain
+MergeTree per shard on an S3-only rustfs storage policy, one copy of
+every row in the `tenzir` bucket, no Keeper, no replication. Retention
+lives in ClickHouse: `(class_uid, month)` partitions with DELETE
+horizons of 400 days (90 for Network Activity, class 4001);
+`investigations.records` has no TTL by design. The fleet host
+inventory is OCSF 5001 events in `ocsf.events`: the factory lane
+writes one event per host per pull, and the loader reads
+latest-per-uuid (LIMIT 1 BY over the class-5001 scope) into its
+`fleet_assets` context. Store detail,
+the single-copy trade, and the cutover runbook (fresh slate, data
+forfeit, operator-gated):
+[`clickhouse/README.md`](../../clickhouse/README.md).
+
+Deployment-local contexts (lookup tables: `detection-chains`,
+`fleet_assets`, `geo-open`, `ocsf-osint`, the per-lane chain contexts)
+persist through the platform to the deployment's S3 store prefix;
+contexts are per-deployment, so every consuming lane declares its own.
 
 ## SQL plane (Grafana + ClickHouse)
 
 Querying and alerting live in Grafana over the `ocsf-clickhouse`
-datasource on the ClickHouse OCSF store, reading the per-class `ocsf.*`
-tables directly — the MotherDuck datasource and the duckdb/parquet lane
-retired with the MR-5 teardown. Grafana owns notifications; there is no
-other findings egress — the Discord doorbell and the Loki findings
-projection were cut with the zero-egress restructure. The five
-dashboards live in [`grafana/`](../../grafana/README.md).
+datasource on the ClickHouse OCSF store, reading `ocsf.events` (class
+is a value: per-class panels filter on `class_uid`, shared fields read
+the typed columns, class-specific fields read `event.<path>`
+subcolumns of the JSON catch-all) and the single-JSON-column
+`investigations.records`. Grafana owns notifications; there is no
+other findings egress. The five dashboards live in
+[`grafana/`](../../grafana/README.md). The investigator agent's read
+path is Grafana too (operator decision 2026-11-26): the v6 :5160 node
+REST query lane died with the v6 tree, and the wiring follow-up is
+filed as
+[`docs/issues/investigator-ocsf-read-path-grafana.md`](../../../../../../../docs/issues/investigator-ocsf-read-path-grafana.md).
 
 ## Metrics plane
 
-The nodes push their own operational metrics; there is no scrape
-endpoint on them. Four nodes (core, tetragon, netflow, investigations)
-ship the `pipeline-metrics-to-mimir` arm, which pushes the
-`tenzir_pipeline_*` ingress and egress series with a `node` and
-`internal` label each — the `pipeline_id` label is the bare pipeline id,
-so the `node` label keeps same-id pushers distinct, and `internal`
-separates bus-internal flow from external export. Core adds
-`sigma-metrics-to-mimir` (`tenzir_sigma_*` — sigma runs only there).
-Diagnostics are per-node again (B1): every node ships its own
-`error-diagnostics-to-mimir` / `diagnostics-to-loki` pair through its
-node config — the central poller Deployment that briefly shipped the
-fleet's diagnostics cross-node (v6.19.1 node-config TQL cannot pull a
-remote node's diagnostics, so it ran the tenzir CLI per target) is
-retired, closing its intel blind spot: a node-local lane ships
-regardless of the fleet's image line, no cross-version consumer. Each
-pair pushes an error and a warning sample per live diagnostic
-(`tenzir_pipeline_errors` / `tenzir_pipeline_warnings`) to Mimir and
-every live, not-hidden diagnostic to Loki as
-`job=tenzir-diagnostics` log lines via `to_fluent_bit`, the node baked
-into the labels, so the dashboard reads the same series it always has.
-The Grafana Node Pipelines dashboard reads the series in Mimir; the
-receiving stack is outside this subtree.
+Known gap, not a quiet one: the 19 v6 metrics and diagnostics
+pipelines have no v7 operator (the v6 `metrics "pipeline"` and
+`diagnostics` sources do not exist in v7; telemetry flows to the
+platform, not to a local stream). Dark until a platform-API bridge
+lands: the Grafana Node Pipelines dashboard's `tenzir_pipeline_*` and
+`tenzir_sigma_*` Mimir series, the Loki `job=tenzir-diagnostics` lane,
+and the `tenzir_attest_skipped_orphans` pushes from the verify walks
+(the metric legs ride `to_prometheus`, which still exists; only the
+pipeline/sigma metrics sources are gone). Pipeline state and
+diagnostics are visible in the platform UI in the meantime. Bridge
+versus accepting the gap is an open operator call
+([plan](../../../../../../../docs/plans/tenzir-v7-ocsf-store-rebuild.md)).
 
 ## Sources
 
 - [`README.md`](../../README.md) — topology, three-plane model
-- [`nodes/core/README.md`](../../nodes/core/README.md) — detection plane
-  pipelines, sizing
-- [`nodes/tetragon/README.md`](../../nodes/tetragon/README.md) — flood
-  node, subprocess isolation, direct write path
-- [`detections/README.md`](../../detections/README.md) — bus, sigma
-  semantics, class taxonomy
+- [`deployments/README.md`](../../deployments/README.md) — the four
+  deployments, bootstrap, what went dark
+- [`config/README.md`](../../config/README.md) and
+  [`config/lanes/*/README.md`](../../config/lanes/) — lane content
+- [`clickhouse/README.md`](../../clickhouse/README.md) — store shape,
+  retention, cutover runbook
 - [`grafana/README.md`](../../grafana/README.md) — dashboards, ClickHouse
   datasource

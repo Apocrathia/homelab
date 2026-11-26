@@ -99,14 +99,17 @@ its sandbox image stay pinned via Renovate.
 
 ### [Tenzir](./tenzir/README.md)
 
-SIEM detection + investigations plane: seven standalone Tenzir nodes that
-normalize kube-apiserver audit, tetragon, authentik, fleet, trivy, and
-NetFlow feeds to a unified OCSF bus, run SigmaHQ + homelab Sigma rules
-over it, and archive findings into the ClickHouse datalake after a
-15-minute hot window. The ClickHouse cluster is nested under the tenzir
-tree ([`tenzir/clickhouse/`](./tenzir/clickhouse/README.md), the OCSF
-lake and the single-JSON-column investigations store); the Altinity
-operator managing it stays at
+SIEM detection + investigations plane: four Tenzir v7 deployments
+(core with the enrichment, intel, and introspection lanes merged in,
+tetragon, netflow, investigations) that normalize kube-apiserver audit,
+tetragon, authentik, fleet, trivy, and NetFlow feeds to a unified OCSF
+bus, run the homelab Sigma rules over it, and INSERT events in-stream
+into the ClickHouse datalake's single `ocsf.events` table. The
+ClickHouse cluster is nested under the tenzir tree
+([`tenzir/clickhouse/`](./tenzir/clickhouse/README.md): 3 shards x 1
+replica, single-copy S3-only on rustfs, the OCSF lake and the
+single-JSON-column investigations store); the Altinity operator
+managing it stays at
 [`03-services/clickhouse/`](../../03-services/clickhouse/README.md).
 Grafana owns querying and alerting over the `ocsf-clickhouse` datasource.
 

@@ -1,0 +1,9 @@
+sigma rules=homelab::$sigma_rules, mapping="auto"
+assert class_uid == 2004, message="sigma finding is Detection Finding"
+assert finding_info?.title? == "Kubernetes Secret Created", message="matched rule title"
+assert severity_id == 2, message="rule level low maps to severity 2"
+assert evidences[0]?.data?.class_uid? == 6003, message="evidence carries the source event"
+// Pin the finding time for the baseline — the operator stamps now()
+// live.
+time = 2026-10-17T09:00:00Z
+to_stdout { write_json }

@@ -1,0 +1,3 @@
+---
+name: netflow-chains
+type: lookup-table

@@ -2,10 +2,19 @@
 
 > **Navigation**: [← Tenzir](../README.md)
 
+**Superseded (v6, frozen):** nothing live reads this tree. Pipelines
+live in the v7 lanes at [`../config/lanes/`](../config/README.md), and
+the sigma rules ride as package constants in
+[`../config/packages/homelab/constants.tql`](../config/packages/homelab/constants.tql).
+The bus semantics and class taxonomy below describe the v6
+per-class-table world; this tree stays on disk unreferenced, awaiting
+a teardown MR.
+
 The detection plane: one OCSF bus on the core node, one sigma pass over
 it, and one archive dataset for everything the plane produces. This
-README documents the architecture; the node wiring lives in
-[`nodes/core/`](../nodes/core/README.md).
+README documents the v6 architecture; the node wiring lived in the
+`nodes/core/` tree (deleted; the v7 lane wiring is
+[`../config/lanes/`](../config/lanes/core/pipelines/README.md)).
 
 ## Three planes
 

@@ -6,7 +6,7 @@ from_file env("TENZIR_INPUT") {
 }
 // The stored-shape records exactly as the live lane reads them back:
 // the netflow-attest test's output as strict JSON — what the
-// ocsf.Network_Activity catch-all column holds, minus the
+// ocsf.events catch-all column holds, minus the
 // schema-unification null paddings (att[0].prev_event /
 // att[1].fingerprint), which the ClickHouse JSON-column write drops
 // anyway. The chain: six Network Activity flows in (time, uid) order,

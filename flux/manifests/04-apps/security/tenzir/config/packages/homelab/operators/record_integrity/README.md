@@ -66,7 +66,8 @@ finding's dressing (product, title, uid prefix, scope word) is the
 caller's plane identity; the record is schema-native class 2004
 (`finding_info` singular, required by the class; severity 4), so both
 planes' scheduled verify pipelines dress it through `ocsf_derive` +
-`ocsf_cast` and INSERT it into `ocsf.Detection_Finding`, riding the
+`ocsf_cast` and INSERT it into `ocsf.events` (Detection Finding
+2004), riding the
 Grafana tenzir-findings alert rails; `windowed=true` covers bounded
 read-backs
 (the rolling-window detection walks: the walk's first record may
@@ -159,7 +160,8 @@ class 2004 schema-native (`finding_info` singular), passing
 `ocsf_derive` + `ocsf_cast` clean, with severity 4 + class 2004 +
 `finding_info.title` landing inside the Grafana tenzir-findings rule's
 WHERE clauses (the scheduled verify pipelines write these findings
-into `ocsf.Detection_Finding` to ride the existing alert rails); and
+into `ocsf.events` (Detection Finding 2004) to ride the existing
+alert rails); and
 the 100k throughput harness measures the stamping cost
 (`detection-throughput`). The tetragon and netflow baselines pin the
 two remaining node lanes the same way:

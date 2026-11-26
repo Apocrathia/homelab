@@ -1,26 +1,18 @@
 # Tenzir subtree router
 
-Seven standalone Tenzir nodes in namespace `tenzir`; the core node is
-the detection plane, the tetragon node the flood isolate, the netflow
-node the NetFlow collector isolate, the investigations node the agent
-investigations plane, the enrichment node the internal-reference-data
-factory (builds the fleet-assets and baselines lookup tables into
-ClickHouse for the other nodes' loaders; one pipeline so far: the
-hourly Fleet asset pull into `ocsf.fleet_assets`), the introspection
-node the introspection plane (its local diagnostics lane pair ships its
-own pipelines' diagnostics; every node ships its own pair since B1
-and the central poller is retired; charter direction: scheduled inward
-detection passes over the `ocsf.*` tables), and the intel node
-the CTI factory plane (its opencti-taxii-factory-walk / -poll pipelines pull
-OpenCTI TAXII threat intel into the ClickHouse OCSF store on the rc
-engine; core's opencti-osint-loader is the consumer half). Narrative:
-[`.agents/context/tenzir.md`](./.agents/context/tenzir.md); full story and
-manifest wiring: [`README.md`](./README.md).
-
-The v6→v7 transition is underway: v7 pipeline content (the source of
-truth) lives in [`config/`](./config/README.md) — the v6 half is frozen,
-every change lands there — and the v7 platform workloads live in
-[`deployments/`](./deployments/README.md).
+Four Tenzir v7 deployments in namespace `tenzir` (engine pin
+`v7.0.0-rc.8`), one pod each, on the hosted `homelab` workspace at
+platform.tenzir.com: the core deployment is the detection plane plus
+the enrichment / intel / introspection factory lanes merged in, the
+tetragon deployment the flood isolate, the netflow deployment the
+NetFlow collector isolate, the investigations deployment the agent
+investigations plane. The deployment is the isolation unit in v7; the
+v6 seven-node tree and its HelmReleases are deleted. Pipeline content
+lives in [`config/`](./config/README.md) (the source of truth, synced
+one branch per lane by the `tenzir-config-sync` CI job); the platform
+workloads live in [`deployments/`](./deployments/README.md). Narrative:
+[`.agents/context/tenzir.md`](./.agents/context/tenzir.md); full story
+and manifest wiring: [`README.md`](./README.md).
 
 ## Routing
 
