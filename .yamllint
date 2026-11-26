@@ -31,6 +31,10 @@ rules:
   indentation:
     ignore: |
       helm/**/templates/*.yaml
+      # Vendored gitlab-runner-operator render: byte-identical kustomize
+      # output of upstream config/default at the pinned tag; re-render on
+      # upgrade (runner-operator/README.md), never reformat.
+      flux/manifests/03-services/gitlab/runner-operator/upstream-render.yaml
       # Vendored tenzir library `stix` and `tenzir` packages: upstream
       # bytes; their package.yaml puts top-level sequence items at
       # column 1, one level left of our style.
@@ -57,6 +61,8 @@ rules:
     present: true
     ignore: |
       helm/**/templates/*.yaml
+      # Vendored gitlab-runner-operator render (see indentation ignore).
+      flux/manifests/03-services/gitlab/runner-operator/upstream-render.yaml
       # Vendored SigmaHQ rule files are upstream bytes; no document marker.
       flux/manifests/04-apps/security/tenzir/detections/sigma/sigmahq/**
       flux/manifests/04-apps/security/tenzir/detections/yara/signature-base/**

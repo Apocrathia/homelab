@@ -48,6 +48,44 @@ misconfigurations:
       Name-only false positive: the ConfigMap key `secret-reports.tql` contains
       the word "secret", but its value is a Tenzir TQL pipeline (file watch,
       read_json, HTTP push) with no secret material.
+  - id: AVD-KSV-0014
+    paths:
+      - "upstream-render.yaml"
+    statement: >-
+      Vendored gitlab-runner-operator render (byte-identical kustomize
+      output of upstream config/default at the pinned tag): upstream
+      ships the manager and kube-rbac-proxy containers without
+      readOnlyRootFilesystem. Re-render on upgrade
+      (runner-operator/README.md); never patch the vendored bytes.
+  - id: AVD-KSV-0118
+    paths:
+      - "upstream-render.yaml"
+    statement: >-
+      Vendored gitlab-runner-operator render: upstream ships the manager
+      Deployment with no seccompProfile or container securityContext. The
+      namespace enforces pod-security baseline; kube-linter carries
+      reasoned ignores on the patched Deployment object.
+  - id: AVD-KSV-0041
+    paths:
+      - "upstream-render.yaml"
+    statement: >-
+      The operator's ClusterRole (upstream-rendered) manages secrets by
+      design: it reads the runner token Secret and generates runner
+      config Secrets and ConfigMaps for each Runner CR.
+  - id: AVD-KSV-0053
+    paths:
+      - "upstream-render.yaml"
+    statement: >-
+      The operator's generated RBAC (upstream-rendered) needs pods/exec
+      create: the kubernetes executor's job pods exec commands through
+      the runner manager.
+  - id: AVD-KSV-0056
+    paths:
+      - "upstream-render.yaml"
+    statement: >-
+      The operator's generated RBAC (upstream-rendered) creates services,
+      endpoints, and network policies for each Runner CR's manager
+      deployment. Scoped to its watch namespace via WATCH_NAMESPACES.
   - id: AVD-KSV-0056
     paths:
       - "rbac.yaml"

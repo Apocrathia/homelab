@@ -1,0 +1,38 @@
+---
+apiVersion: apps.gitlab.com/v1beta2
+kind: Runner
+metadata:
+  name: homelab
+  namespace: gitlab-runner-system
+spec:
+  gitlabUrl: https://gitlab.com/
+  # Secret name in this namespace (secret.yaml OnePasswordItem); the
+  # operator reads key runner-token for the glrt- authentication token.
+  token: gitlab-runner-token
+  concurrent: 40
+  interval: 60
+  # ConfigMap name; must carry a config.toml key (runner-configmap.yaml).
+  # Its [[runners.kubernetes]] template is merged into the generated
+  # runner config, same semantics as the chart's runners.config.
+  config: gitlab-runner-config
+  # helperImage tag must match runnerImage's version (x86_64-v prefix is
+  # the alpine-flavor helper image).
+  # renovate: datasource=docker depName=gitlab/gitlab-runner versioning=regex:^alpine-v(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$
+  runnerImage: gitlab/gitlab-runner:alpine-v19.6.1
+  # renovate: datasource=docker registryUrl=https://registry.gitlab.com depName=gitlab-org/gitlab-runner/gitlab-runner-helper versioning=regex:^x86_64-v(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$
+  helperImage: registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.6.1
+  # renovate: datasource=docker depName=public.ecr.aws/docker/library/alpine
+  buildImage: public.ecr.aws/docker/library/alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+  # The operator hardcodes KUBERNETES_POLL_TIMEOUT=180 on the manager and
+  # the runner binary lets env win over the config template, so the
+  # template's poll_timeout alone never takes effect. Strategic merge
+  # (containers and env both keyed by name) replaces only that value.
+  podSpec:
+    - name: poll-timeout
+      patchType: strategic
+      patch: |-
+        containers:
+          - name: runner
+            env:
+              - name: KUBERNETES_POLL_TIMEOUT
+                value: "600"

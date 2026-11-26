@@ -1,0 +1,60 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gitlab-runner-config
+  namespace: gitlab-runner-system
+data:
+  config.toml: |
+    [[runners]]
+      executor = "kubernetes"
+      environment = ["FF_USE_LEGACY_KUBERNETES_EXECUTION_STRATEGY=1", "HOME=/home/gitlab-runner"]
+      [runners.kubernetes]
+      namespace = "gitlab-runner-system"
+      # renovate: datasource=docker depName=public.ecr.aws/docker/library/alpine
+      image = "public.ecr.aws/docker/library/alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf"
+      privileged = false
+      # effective value is the KUBERNETES_POLL_TIMEOUT env patch in runner.yaml (env wins over this template)
+      poll_timeout = 600
+      resource_limits = ["cpu=4000m", "memory=4Gi"]
+      resource_requests = ["cpu=100m", "memory=128Mi"]
+      cpu_limit = "4000m"
+      memory_limit = "4Gi"
+      cpu_request = "100m"
+      memory_request = "128Mi"
+
+      [runners.kubernetes.pod_security_context]
+      run_as_non_root = true
+      run_as_user = 1000
+      run_as_group = 1000
+      fs_group = 1000
+
+      # Default container security context (for helper/service containers)
+      [runners.kubernetes.container_security_context]
+      allow_privilege_escalation = false
+      privileged = false
+      read_only_root_filesystem = false
+
+      [runners.kubernetes.container_security_context.capabilities]
+      drop = ["ALL"]
+
+      # DNS configuration: use ClusterFirst policy so Kubernetes injects cluster DNS automatically,
+      # then override only ndots to fix Alpine musl issues with Kubernetes default ndots:5.
+      # CI jobs don't need cluster service resolution, so we don't need explicit search domains.
+      dns_policy = "cluster-first"
+      [runners.kubernetes.dns_config]
+      [[runners.kubernetes.dns_config.options]]
+        name = "ndots"
+        value = "1"
+
+      [[runners.kubernetes.volumes.empty_dir]]
+      name = "git-config"
+      mount_path = "/home/gitlab-runner"
+      medium = "Memory"
+
+      # Docker Hub image pull secret to avoid rate limits
+      # This helps Kubernetes pull pod images
+      image_pull_secrets = ["docker-io-imagepullsecret"]
+
+    [runners.custom_build_dir]
+    enabled = true

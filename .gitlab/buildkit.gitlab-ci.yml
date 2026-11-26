@@ -1,0 +1,43 @@
+---
+# Rootless BuildKit CI build template. Jobs extend `.buildkit-build` and set
+# IMAGE_NAME; the build runs on the in-cluster rootless buildkitd daemon
+# (flux/manifests/03-services/gitlab/runner/buildkit/) and pushes to
+# registry.gitlab.com with the pipeline's CI job token.
+#
+# Usage:
+#
+#   build-image:
+#     extends: .buildkit-build
+#     variables:
+#       IMAGE_NAME: "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHORT_SHA}"
+#
+# The job image is the rootless buildkit image (runs as uid 1000, matching
+# the runner's pod security context) and ships buildctl. Registry auth is
+# client-side: buildkitd has no daemon-side credentials, and buildctl
+# attaches a Docker auth session built from the CI job token, covering both
+# the push and registry.gitlab.com base-image pulls. Docker Hub base-image
+# pulls are anonymous (pin base images from public.ecr.aws mirrors).
+.buildkit-build:
+  stage: deploy
+  image:
+    # renovate: datasource=docker depName=moby/buildkit versioning=regex:^v(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)-rootless$
+    name: moby/buildkit:v0.35.1-rootless@sha256:7d02292556e66feea6d2d89b7ec143503b57e4f59a4efc6b7ece8547e4d3e5be
+    # The image entrypoint is "rootlesskit buildkitd"; clear it so the
+    # runner's shell takes over.
+    entrypoint: [""]
+  variables:
+    BUILDKIT_HOST: tcp://buildkitd.gitlab-runner-system.svc:1234
+    DOCKER_CONFIG: /tmp/.docker
+  before_script:
+    - mkdir -p "${DOCKER_CONFIG}"
+    - |
+      printf '{"auths":{"%s":{"username":"%s","password":"%s"}}}' \
+        "${CI_REGISTRY}" "${CI_REGISTRY_USER}" "${CI_REGISTRY_PASSWORD}" \
+        > "${DOCKER_CONFIG}/config.json"
+  script:
+    - |
+      buildctl build \
+        --frontend dockerfile.v0 \
+        --local context="${CI_PROJECT_DIR}" \
+        --local dockerfile="${CI_PROJECT_DIR}" \
+        --output "type=image,name=${IMAGE_NAME},push=true"

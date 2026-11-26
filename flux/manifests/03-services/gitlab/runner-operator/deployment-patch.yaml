@@ -1,0 +1,9 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gitlab-runner-gitlab-runnercontroller-manager
+  namespace: gitlab-runner-system
+  annotations:
+    ignore-check.kube-linter.io/run-as-non-root: "upstream render; namespace enforces baseline, not restricted"
+    ignore-check.kube-linter.io/no-read-only-root-fs: "upstream render; manager writes runtime state"
