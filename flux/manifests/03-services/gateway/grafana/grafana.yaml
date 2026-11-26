@@ -1,5 +1,5 @@
 ---
-# Coraza WAF dashboard for the main-gateway Envoy fleet (Mimir metrics +
+# Coraza WAF dashboard for the Envoy gateway fleets (Mimir metrics +
 # Loki rule-hit logs). JSON lives in ConfigMap envoy-waf-dashboard
 # (generated from dashboard.json).
 apiVersion: grafana.integreatly.org/v1beta1

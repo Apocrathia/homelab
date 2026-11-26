@@ -1,10 +1,12 @@
 ---
-# Coraza WAF metrics off the main-gateway Envoy fleet. The owning-gateway
-# label scopes the monitor away from the tailnet-gateway proxies; the
-# keep-list exists because the full /stats/prometheus scrape is ~3MB per pod
-# of route-labeled series, and only WAF + wasm-host memory stats belong in
-# Mimir. No release label: kube-prometheus-stack selects PodMonitors from
-# all namespaces (podMonitorSelector: {}).
+# WAF + wasm-host metrics off every Envoy gateway fleet in envoy-system
+# (main-gateway, tailnet-gateway, any future gateway EG creates there).
+# waf_filter_* series exist only where a WAF EnvoyExtensionPolicy attaches
+# (main-gateway today); the other fleets contribute envoy_server_memory_*
+# only. The keep-list exists because the full /stats/prometheus scrape is
+# ~3MB per pod of route-labeled series, and only WAF + wasm-host memory
+# stats belong in Mimir. No release label: kube-prometheus-stack selects
+# PodMonitors from all namespaces (podMonitorSelector: {}).
 apiVersion: monitoring.coreos.com/v1
 kind: PodMonitor
 metadata:
@@ -14,7 +16,6 @@ spec:
   selector:
     matchLabels:
       app.kubernetes.io/name: envoy
-      gateway.envoyproxy.io/owning-gateway-name: main-gateway
   podMetricsEndpoints:
     - port: metrics
       path: /stats/prometheus
