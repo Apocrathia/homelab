@@ -1,5 +1,5 @@
 ---
-# Signage kiosks get the same common baseline plus roles/touchkio
+# Dashboard kiosks get the same common baseline plus roles/touchkio
 # (TouchKio HA dashboard, systemd user unit under the kiosk account).
 #
 # The kiosks get power-cycled, and DNS/known_hosts staging happens after
@@ -9,8 +9,8 @@
 # ansible-check). So: probe play keeps only SSH-reachable hosts; the apply
 # play runs against that subset with no error-swallowing — a
 # reachable-but-broken kiosk still fails the job.
-- name: Discover reachable signage hosts
-  hosts: signage
+- name: Discover reachable dashboard hosts
+  hosts: dashboards
   gather_facts: false
   become: false
   tasks:
@@ -18,18 +18,18 @@
       # raw needs no Python on the target; check_mode: false keeps the
       # probe connecting under CI's --check run.
       ansible.builtin.raw: "true"
-      register: signage_probe
+      register: dashboards_probe
       ignore_unreachable: true
       changed_when: false
       check_mode: false
     - name: Keep only reachable hosts for the apply play
       ansible.builtin.add_host:
         name: "{{ inventory_hostname }}"
-        groups: signage_reachable
-      when: signage_probe.unreachable is not defined
+        groups: dashboards_reachable
+      when: dashboards_probe.unreachable is not defined
 
-- name: Apply common baseline and TouchKio to signage hosts
-  hosts: signage_reachable
+- name: Apply common baseline and TouchKio to dashboard hosts
+  hosts: dashboards_reachable
   gather_facts: true
   become: true
   roles:

@@ -16,5 +16,5 @@
 - name: "Site: ollama hosts"
   ansible.builtin.import_playbook: ollama.yml
 
-- name: "Site: signage kiosks"
-  ansible.builtin.import_playbook: signage.yml
+- name: "Site: dashboard kiosks"
+  ansible.builtin.import_playbook: dashboards.yml

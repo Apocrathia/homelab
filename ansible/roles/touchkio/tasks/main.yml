@@ -7,13 +7,13 @@
 
 - name: Fail loudly when no dashboard URL is set
   ansible.builtin.fail:
-    msg: "touchkio_web_url must be set on {{ inventory_hostname }} (group_vars/signage.yml or host_vars)"
+    msg: "touchkio_web_url must be set on {{ inventory_hostname }} (group_vars/dashboards.yml or host_vars)"
   when: touchkio_web_url | length == 0
   tags:
     - touchkio
 
 - name: Fail loudly when MQTT is enabled without credentials
-  # CI provides them via the onepassword lookup in playbooks/signage.yml;
+  # CI provides them via the onepassword lookup in playbooks/dashboards.yml;
   # local runs pass -e or a vars file. Skipped in check mode so wiring
   # can be validated without secrets.
   ansible.builtin.fail:

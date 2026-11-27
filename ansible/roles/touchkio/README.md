@@ -1,6 +1,6 @@
 # touchkio
 
-TouchKio kiosk (HA dashboards) on the signage pis. The role installs the
+TouchKio kiosk (HA dashboards) on the dashboard pis. The role installs the
 upstream GitHub-release `.deb` (binary lands at `/usr/bin/touchkio`), keeps
 the installed version pinned to what `touchkio_version` asks for, and writes
 the two files upstream's `install.sh` would leave behind for the running
@@ -14,7 +14,7 @@ default).
 
 Same shape as `roles/ollama`: each apply probes the installed version
 (`dpkg-query`) and only downloads and `apt`-installs the `.deb` when it
-differs from the pin. Unlike ollama there is no `"latest"` — signage
+differs from the pin. Unlike ollama there is no `"latest"` — dashboard
 stability prefers a concrete pin Renovate can bump. `allow_downgrade`
 keeps a pin rollback working. The gate compares dpkg's `Version` field
 verbatim against `touchkio_version`, so the pin uses the bare form
@@ -44,7 +44,7 @@ applies never wipe the session.
 ## MQTT credentials
 
 `touchkio_mqtt_user` and `touchkio_mqtt_password` have no defaults on
-purpose. `playbooks/signage.yml` delivers them from 1Password
+purpose. `playbooks/dashboards.yml` delivers them from 1Password
 (`touchkio-secrets` item in the `Secrets` vault, fields `mqtt-user` and
 `mqtt-password`); never in git. With MQTT enabled and credentials
 undefined the role fails fast; the guard is skipped in check mode so
