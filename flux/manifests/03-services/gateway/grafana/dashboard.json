@@ -180,13 +180,24 @@
             "uid": "mimir"
           },
           "editorMode": "code",
-          "expr": "label_replace(sum by (__name__) (rate({__name__=~\"waf_filter_tx_interruptions_ruleid_.*\", job=\"envoy-system/envoy-waf\"}[5m])), \"ruleid\", \"$1\", \"__name__\", \".*ruleid_([0-9]+)_phase.*\")",
-          "legendFormat": "{{ruleid}}",
+          "expr": "sum(rate({__name__=~\"waf_filter_tx_interruptions_ruleid_.*\", job=\"envoy-system/envoy-waf\"}[5m]))",
+          "legendFormat": "total",
           "queryType": "range",
           "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate({__name__=~\"waf_filter_tx_interruptions_ruleid_0_.*\", job=\"envoy-system/envoy-waf\"}[5m]))",
+          "legendFormat": "engine (body/memory limits)",
+          "queryType": "range",
+          "refId": "B"
         }
       ],
-      "title": "WAF interruptions per second, by rule",
+      "title": "WAF interruptions per second (would-have-blocked)",
       "type": "timeseries"
     },
     {
@@ -270,13 +281,13 @@
             "uid": "loki"
           },
           "editorMode": "code",
-          "expr": "sum by (rule_id) (count_over_time({namespace=\"envoy-system\", container=\"envoy\"} |= \"Coraza:\" | regexp `\\[id \"(?P<rule_id>\\d+)\"\\]` [$__auto]))",
-          "legendFormat": "{{rule_id}}",
+          "expr": "sum by (rule_id, msg) (count_over_time({namespace=\"envoy-system\", container=\"envoy\"} |= \"Coraza:\" | regexp `\\[id \"(?P<rule_id>[0-9]+)\"\\].*\\[msg \"(?P<msg>[^\"]+)\"]` [$__auto]))",
+          "legendFormat": "{{rule_id}}: {{msg}}",
           "queryType": "range",
           "refId": "A"
         }
       ],
-      "title": "CRS rule hits by rule id (from logs)",
+      "title": "Which CRS rules fire most (from logs)",
       "type": "timeseries"
     },
     {
