@@ -62,8 +62,3 @@ flux/manifests/03-services/observability/grafana/.agents/skills/**
 fleet/.agents/skills/fleet-gitops/**
 !fleet/.agents/skills/fleet-gitops/SKILL.md
 !fleet/.agents/skills/fleet-gitops/README.md
-
-# Vendored gitlab-runner-operator render: byte-identical kustomize output
-# of upstream config/default at the pinned tag — re-render on upgrade
-# (runner-operator/README.md), never reformat.
-flux/manifests/03-services/gitlab/runner-operator/upstream-render.yaml

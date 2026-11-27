@@ -6,8 +6,10 @@ Flux Kustomization events to GitLab as commit statuses, and `secret.yaml`
 supplies the token through a 1Password Item.
 
 - **`agent/`** - GitLab Agent for Kubernetes
-- **`runner-operator/`** - vendored GitLab runner operator (Runner CRD,
-  `gitlab-runner-system` namespace); applied by its own Flux Kustomization
+- **`runner-operator/`** - GitLab runner operator from the upstream tag
+  (Runner CRD, `gitlab-runner-system` namespace); CRD + RBAC apply from the
+  upstream GitRepository, the manager Deployment is repo-owned, each via its
+  own Flux Kustomization
 - **`runner/`** - Runner CR, executor config, and secrets; applied by its
   own Flux Kustomization
 

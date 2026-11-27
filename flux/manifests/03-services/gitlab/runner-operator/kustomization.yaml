@@ -6,14 +6,4 @@ metadata:
   name: gitlab-runner-operator
 
 resources:
-  - upstream-render.yaml
-
-patches:
-  - path: namespace-patch.yaml
-    target:
-      kind: Namespace
-      name: gitlab-runner-system
-  - path: deployment-patch.yaml
-    target:
-      kind: Deployment
-      name: gitlab-runner-gitlab-runnercontroller-manager
+  - deployment.yaml

@@ -9,8 +9,9 @@ buildah.
 
 ## Architecture
 
-- **Operator** ([`../runner-operator/`](../runner-operator/README.md)): vendored render of upstream
-  `gitlab-runner-operator` v1.55.1, installed by Flux into
+- **Operator** ([`../runner-operator/`](../runner-operator/README.md)): upstream
+  `gitlab-runner-operator` v1.55.1 applied from the git tag via Flux
+  (CRD + RBAC) with a repo-owned manager Deployment, in
   `gitlab-runner-system`. Owns the `Runner` CRD and generates each runner's
   manager deployment, executor RBAC, and config.
 - **Runner CR** (`runner.yaml`): one runner `homelab`, concurrent 40,
@@ -87,7 +88,7 @@ details.
 kubectl get runner -n gitlab-runner-system
 kubectl get pods -n gitlab-runner-system
 # operator logs (CRD/RBAC generation, Runner reconciliation):
-kubectl logs -n gitlab-runner-system deployment/gitlab-runner-gitlab-runnercontroller-manager -c manager
+kubectl logs -n gitlab-runner-system deployment/gitlab-runner-controller-manager -c manager
 # runner manager logs (job scheduling):
 kubectl logs -n gitlab-runner-system deployment/homelab-runner -f
 ```

@@ -1,80 +1,82 @@
 # GitLab Runner Operator
 
-Vendored install of the official GitLab runner operator
+The official GitLab runner operator
 ([gitlab-org/gl-openshift/gitlab-runner-operator](https://gitlab.com/gitlab-org/gl-openshift/gitlab-runner-operator))
-for the cluster. The operator watches `Runner` custom resources in
-`gitlab-runner-system` (its `WATCH_NAMESPACES` is its own namespace) and
-creates the runner manager deployment, executor RBAC, and generated config
-for each.
+for the cluster, applied from the upstream git tag through Flux. The operator
+watches `Runner` custom resources in `gitlab-runner-system` (its
+`WATCH_NAMESPACES` is its own namespace) and creates the runner manager
+deployment, executor RBAC, and generated config for each.
 
 > **Navigation**: [← Back to GitLab README](../README.md)
 
-## What this is
+## Architecture
 
-`upstream-render.yaml` is the `kustomize build config/default` output of
-upstream tag **v1.55.1** with the `kubernetes` component (no OLM, no Helm
-chart): the `Runner` CRD, the manager Deployment (with kube-rbac-proxy
-sidecar), RBAC, and the `gitlab-runner-system` namespace. The two patch files
-in `kustomization.yaml` add namespace labels (pod-security `baseline`, the
-`images/dockerhub` pull-secret injection label) and kube-linter ignore
-annotations for the upstream-rendered container spec.
+Two sources, four Flux objects, split by ownership:
 
-`spec` wiring lives in `../runner/` (Runner CR, secrets); this
-directory only installs the operator.
+- **Upstream (GitRepository `gitlab-runner-operator`, tag `v1.55.1`)**
+  - `services-gitlab-runner-operator-crds`: applies `config/crd` from the
+    tag. Renders standalone as exactly the `Runner` CRD
+    (`runners.apps.gitlab.com`).
+  - `services-gitlab-runner-operator-rbac`: applies `config/rbac` from the
+    tag with `targetNamespace: gitlab-runner-system` and
+    `namePrefix: gitlab-runner-`, which rewrite upstream's `system`
+    placeholders and unprefixed names. Eleven objects: service accounts,
+    roles, cluster roles, bindings, and the metrics Service.
+- **This repo (`services-gitlab-runner-operator` Kustomization)**
+  - `deployment.yaml`: the `gitlab-runner-system` Namespace and the manager
+    Deployment (`gitlab-runner-controller-manager`).
 
-## Why vendored
+The two Flux Kustomizations and the GitRepository are root-wired (applied
+from `flux/manifests/kustomization.yaml`), the same pattern as
+`renovate-operator/config` and `tailscale/config`.
+
+`spec` wiring lives in [`../runner/`](../runner/README.md) (Runner CR,
+secrets, executor config); this directory only installs the operator.
+
+## Why the manager Deployment is ours
 
 Upstream's `config/manager/kustomization.yaml` does not exist as-committed:
 it is generated from `kustomization.tpl.yaml` by the project's `mage`
-template step. Flux cannot `kustomize build` the upstream tag directly, so
-the rendered output is vendored here as a single file.
+template step, so `kustomize build config/manager` fails on a plain tag
+checkout. `config/crd` and `config/rbac` do render standalone, which is why
+they can flow from the tag directly. The manager Deployment is the rendered
+`config/manager/manager.yaml` + `auth_proxy_patch.yaml` spec, carried here
+with house hardening (non-root, read-only rootfs, dropped capabilities,
+`seccompProfile: RuntimeDefault`; both images already run as non-root
+users — manager uid 1001, kube-rbac-proxy uid 65534).
 
-## Upgrades are manual
+Couplings that must stay in sync with the upstream rbac render: the metrics
+Service selects `app.kubernetes.io/name: gitlab-runner-operator` pods and
+targetPort name `https`; `serviceAccountName` is the prefixed name of
+upstream `sa` (`gitlab-runner-sa`).
 
-The image pins in `upstream-render.yaml` are **not** Renovate-managed (the
-`# upstream:` marker at the top of the file names the tag). Upgrading the
-operator is a manual re-render:
+## Upgrades
 
-```bash
-git clone --depth 1 --branch v<X.Y.Z> \
-  https://gitlab.com/gitlab-org/gl-openshift/gitlab-runner-operator.git
-cd gitlab-runner-operator
+Renovate drives the whole path:
 
-go install github.com/magefile/mage@latest
+1. The tag pin in `gitrepository.yaml` (`git-tags` datasource) bumps to a
+   new upstream tag. CRD and RBAC then apply from the new tag on their next
+   reconciliation — no repo change needed for them.
+2. The manager image pin in `deployment.yaml` is a separate `docker` dep
+   and should move with the operator version; the kube-rbac-proxy pin moves
+   when upstream bumps its offline-install table (rare).
+3. On an operator-version bump, diff upstream's `config/manager/manager.yaml`
+   and `config/manager/auth_proxy_patch.yaml` (at the new tag) against our
+   `deployment.yaml` and port any spec change. Name mapping for the diff: upstream's raw
+   `gitlab-runnercontroller-manager` (which their own namePrefix renders as
+   `gitlab-runner-gitlab-runnercontroller-manager`) corresponds to our
+   unprefixed `gitlab-runner-controller-manager`.
 
-mage template:ConfigManifest kubernetes \
-  "GITLAB_RUNNER_OPERATOR_REGISTRY=registry.gitlab.com/gitlab-org/gl-openshift/gitlab-runner-operator \
-  OPERATOR_IMAGE_VERSION=<X.Y.Z> \
-  K8S_RBAC_PROXY_IMAGE_REGISTRY=registry.gitlab.com/gitlab-org/gl-openshift/gitlab-runner-operator/openshift4/ose-kube-rbac-proxy \
-  K8S_RBAC_PROXY_IMAGE_VERSION=4.13.0"
-
-kustomize build config/default > new-render.yaml
-
-# compare against the vendored copy (skip the three # upstream: marker lines)
-diff <(tail -n +4 upstream-render.yaml) new-render.yaml
-```
-
-Recorded image values (must match the render):
-
-- operator:
-  `registry.gitlab.com/gitlab-org/gl-openshift/gitlab-runner-operator/gitlab-runner-operator:v<X.Y.Z>`
-- kube-rbac-proxy:
-  `registry.gitlab.com/gitlab-org/gl-openshift/gitlab-runner-operator/openshift4/ose-kube-rbac-proxy:v4.13.0`
-  (value from the upstream offline-install table; the repo Makefile default
-  differs)
-
-On upgrade: review the diff (CRD and RBAC changes are the risky ones), replace
-`upstream-render.yaml` with the new render, re-add the `# upstream:` marker
-lines, and update the version in them. The bundled runner version
-(`APP_VERSION`) is recorded in the upstream tag's `APP_VERSION` file; the
-Runner CR in `../runner/runner.yaml` overrides it with pinned alpine images.
+The bundled runner version (`APP_VERSION` in the tag) is irrelevant to job
+pods: the Runner CR in `../runner/runner.yaml` overrides runner/helper with
+pinned alpine images.
 
 ## Troubleshooting
 
 ```bash
 kubectl get runner -n gitlab-runner-system
 kubectl get pods -n gitlab-runner-system
-kubectl logs -n gitlab-runner-system deployment/gitlab-runner-gitlab-runnercontroller-manager -c manager
+kubectl logs -n gitlab-runner-system deployment/gitlab-runner-controller-manager -c manager
 ```
 
 ## References

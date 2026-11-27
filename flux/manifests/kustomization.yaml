@@ -31,6 +31,9 @@ resources:
   - 03-services/gateway/flux-kustomization.yaml
   - 03-services/gitlab/flux-kustomization.yaml
   - 03-services/gitlab/runner-operator/flux-kustomization.yaml
+  - 03-services/gitlab/runner-operator/gitrepository.yaml
+  - 03-services/gitlab/runner-operator/flux-kustomization-crds.yaml
+  - 03-services/gitlab/runner-operator/flux-kustomization-rbac.yaml
   - 03-services/gitlab/runner/flux-kustomization.yaml
   - 03-services/headlamp/flux-kustomization.yaml
   - 03-services/housekeeping/flux-kustomization.yaml
