@@ -149,6 +149,42 @@ OSINT Inventory Info, 5001 Inventory Info (new, fleet), 2005 Incident Finding + 
       prefix cleanup, apply DDL, resume, verify.
 - [x] MR opened (feature branch, never merged by an agent).
 
+## Go-all-in cutover sequence (ordered)
+
+One ordered run from merge to everything-on-the-live-platform. Detail
+lives in the two runbooks: deployments/README.md (platform bootstrap)
+and clickhouse/README.md (cluster cutover). Destructive steps are
+operator-run per the runbooks; agents verify, never mutate.
+
+1. Operator merges !6313 (the only step that is the operator's alone;
+   agents never merge).
+2. CI `tenzir-config-sync` fires on the merge and pushes the four
+   config branches (after the empty-branch bootstrap in step 5 below
+   if the branches do not exist yet — bootstrap them BEFORE the first
+   sync lands, per deployments/README).
+3. Operator creates the four deployments on the platform; stages the
+   issued ids into the `--id` args and the keys into the
+   `tenzir-secrets` 1Password item as `<name>-deployment-key`
+   (deployments/README bootstrap steps 1-3: ids, keys, resilience).
+4. Operator sets the platform-managed secrets on the workspace
+   (deployments/README bootstrap step 5).
+5. Operator bootstraps the four empty config branches and sets each
+   deployment's tracker (`tenzir deployment tracker set --branch
+<name> --auto-deploy true`); the CI sync lands the 23 pipelines.
+6. Cluster cutover per the clickhouse README runbook: stop writers,
+   drop both databases on every old pod, delete the old CHI + keeper
+   CRs (Flux prunes on merge), delete the leftover PVCs, wipe the
+   rustfs `tenzir/clickhouse/` and retired `tenzir/ocsf/` prefixes,
+   apply the new CHI (Flux reconcile).
+7. Flux applies the four generic-app HelmReleases; the deployments
+   connect with their keys and start ingesting into empty tables.
+8. Verify: `SHOW TABLES` (ocsf.events + investigations.records
+   fronts), one Distributed SELECT per front, the four deployments
+   green on the platform with all 23 pipelines, Grafana panels render
+   (traffic-bytes Int64/UInt64 hint check), the three live draft
+   dashboards deleted, the attest verify walks silent on the fresh
+   chains.
+
 ## Feedback loop
 
 - `kustomize build flux/manifests/04-apps/security/tenzir/clickhouse`
