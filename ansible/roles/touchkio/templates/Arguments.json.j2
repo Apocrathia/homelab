@@ -3,9 +3,10 @@
   "web_theme": {{ touchkio_web_theme | to_json }},
   "web_zoom": {{ touchkio_web_zoom | to_json }},
   "web_widget": {{ touchkio_web_widget | to_json }},
-  "web_pager": {{ touchkio_web_pager | to_json }}{% if touchkio_mqtt_enabled %},
+  "web_pager": {{ touchkio_web_pager | to_json }},
+  "ozone_platform": {{ touchkio_ozone_platform | to_json }}{% if touchkio_mqtt_enabled %},
   "mqtt_url": {{ touchkio_mqtt_url | to_json }},
   "mqtt_user": {{ touchkio_mqtt_user | default('') | to_json }},
-  "mqtt_password": {{ touchkio_mqtt_password | default('') | to_json }},
+  "mqtt_password": {{ touchkio_mqtt_password_encrypted | default('') | to_json }},
   "mqtt_discovery": {{ touchkio_mqtt_discovery | to_json }}{% endif %}
 }

@@ -4,6 +4,11 @@ After=graphical.target
 Wants=network-online.target
 
 [Service]
+# Upstream's install.sh exports these for interactive launches; the user
+# manager does not inherit them from the autologin session, and the
+# /usr/bin/touchkio wrapper refuses to start without $DISPLAY.
+Environment=DISPLAY=:0
+Environment=WAYLAND_DISPLAY=wayland-0
 ExecStart=/usr/bin/touchkio
 Restart=on-failure
 RestartSec=5s

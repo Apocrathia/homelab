@@ -29,6 +29,31 @@
   tags:
     - touchkio
 
+- name: Read the machine id for Arguments.json encryption
+  # TouchKio derives its AES key from /etc/machine-id; the role encrypts
+  # the MQTT password on the controller with the same recipe so the
+  # templated file parses on the kiosk (plaintext values are rejected
+  # with "Invalid initialization vector").
+  ansible.builtin.slurp:
+    src: /etc/machine-id
+  register: touchkio_machine_id
+  when: touchkio_mqtt_enabled
+  check_mode: false
+  tags:
+    - touchkio
+
+- name: Render the encrypted MQTT password
+  # Deterministic IV (see filter_plugins/touchkio_encrypt.py): the same
+  # password renders the same blob, so applies stay idempotent.
+  ansible.builtin.set_fact:
+    touchkio_mqtt_password_encrypted: >-
+      {{ touchkio_mqtt_password | default('')
+      | touchkio_encrypt(touchkio_machine_id['content'] | b64decode) }}
+  when: touchkio_mqtt_enabled
+  no_log: true
+  tags:
+    - touchkio
+
 - name: Fail loudly on unsupported architecture
   # GitHub release assets are arm64 + x64 only; a 32-bit Pi OS has no build.
   ansible.builtin.fail:

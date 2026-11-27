@@ -33,6 +33,19 @@ run as the kiosk user with `XDG_RUNTIME_DIR=/run/user/<uid>` — become from
 root does not set it, and without it `systemctl --user` cannot find the
 user bus.
 
+The unit sets `Environment=DISPLAY=:0` and
+`Environment=WAYLAND_DISPLAY=wayland-0` (a deliberate deviation from
+upstream's unit): the user manager does not inherit session variables,
+and the `/usr/bin/touchkio` wrapper refuses to start without `$DISPLAY`.
+Upstream's `install.sh` exports the same pair for interactive launches.
+
+## Launch environment
+
+`Arguments.json` carries `ozone_platform: wayland`
+(`touchkio_ozone_platform`, default `wayland`): Electron's X11/XWayland GL
+path fails on trixie Pis (ANGLE reports no backing OpenGL context); the
+native Wayland ozone platform is the verified path under labwc.
+
 ## First-run HA login is manual
 
 The first HA login happens once, in the kiosk's on-screen browser, by the
@@ -51,6 +64,14 @@ undefined the role fails fast; the guard is skipped in check mode so
 wiring can be validated without secrets. The `Arguments.json` task is
 `no_log` — the file carries the MQTT password and `--diff` would print it;
 inspect the rendered file on the host instead.
+
+TouchKio stores `mqtt_password` in `Arguments.json` AES-256-CBC-encrypted
+(plaintext values make the whole file unparseable: "Invalid
+initialization vector", and the app exits). The role reads
+`/etc/machine-id` from the kiosk and renders the encrypted blob on the
+controller via `filter_plugins/touchkio_encrypt.py` (scrypt machine-id
+key, same recipe as upstream; deterministic IV so identical inputs render
+an identical blob and applies stay idempotent).
 
 ## Check-mode shape
 

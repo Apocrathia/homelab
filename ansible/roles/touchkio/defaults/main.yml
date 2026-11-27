@@ -28,6 +28,11 @@ touchkio_web_zoom: "1.25"
 touchkio_web_widget: true
 touchkio_web_pager: true
 
+# Electron ozone platform: native Wayland under labwc. The X11/XWayland GL
+# path fails on trixie Pis (ANGLE "no backing OpenGL context"); wayland is
+# the verified path.
+touchkio_ozone_platform: wayland
+
 # MQTT control channel (HA discovery; restart/reload kiosks from HA).
 # Opt-in; broker URL and discovery are non-secret, credentials are not
 # set anywhere in this file (see the top).
