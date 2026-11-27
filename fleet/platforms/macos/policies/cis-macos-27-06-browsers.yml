@@ -1,0 +1,262 @@
+# macOS 27 (Golden Gate) CIS — Browsers
+# Authored in-house, modeled on the ee/cis/macos-26 policy queries
+# Cross-checked against NIST mSCP (CIS Apple macOS 27 Golden Gate Benchmark v1.0.0, published;
+# aligned to mSCP main's post-release CIS mapping, October 2026)
+# Upstream tracking: https://github.com/fleetdm/fleet/issues/54600
+#
+# The following fields are read-only metadata and are not supported in GitOps.
+# They are preserved for reference and for use by other tooling.
+# Affected fields: purpose, tags, platforms, cis_id, contributors
+# Upstream CIS text/SQL keeps long lines; don't wrap and risk query drift.
+# yamllint disable rule:line-length
+---
+- name: "[macOS 27] CIS - Ensure Automatic Opening of Safe Files in Safari Is Disabled (MDM Required)"
+  # cis_id: "6.3.1"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    Safari will automatically run or execute what it considers safe files. Hackers have taken advantage of this setting via drive-by attacks — an attacker can create a malicious file that will fall within Safari's safe file list and download and execute without user input.
+  resolution: |
+    Profile Method:
+    Create or edit a configuration profile with the following information:
+      - PayloadType: com.apple.Safari
+      - Key: AutoOpenSafeDownloads
+      - Value: <false/>
+  query: |
+    SELECT 1 WHERE
+      EXISTS (
+        SELECT 1 FROM managed_policies WHERE
+          domain = 'com.apple.Safari' AND
+          name = 'AutoOpenSafeDownloads' AND
+          (value = 0 OR value = 'false')
+        AND username = ''
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM managed_policies WHERE
+          domain = 'com.apple.Safari' AND
+          name = 'AutoOpenSafeDownloads' AND
+          (value != 0 AND value != 'false')
+      );
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1
+
+- name: "[macOS 27] CIS - Ensure Warn When Visiting A Fraudulent Website in Safari Is Enabled (MDM Required)"
+  # cis_id: "6.3.3"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    Apple uses the Google Safe Browsing API to check for fraudulent websites and report them to the user attempting to visit one. Attackers use crafted web pages to social engineer users to load unwanted content — warning users prior to loading the content enables better security.
+  resolution: |
+    Profile Method:
+    Create or edit a configuration profile with the following information:
+      - PayloadType: com.apple.Safari
+      - Key: WarnAboutFraudulentWebsites
+      - Value: <true/>
+  query: |
+    SELECT 1 WHERE
+      EXISTS (
+        SELECT 1 FROM managed_policies WHERE
+          domain = 'com.apple.Safari' AND
+          name = 'WarnAboutFraudulentWebsites' AND
+          (value = 1 OR value = 'true')
+        AND username = ''
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM managed_policies WHERE
+          domain = 'com.apple.Safari' AND
+          name = 'WarnAboutFraudulentWebsites' AND
+          (value != 1 AND value != 'true')
+      );
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1
+
+- name: "[macOS 27] CIS - Ensure Prevent Cross-site Tracking in Safari Is Enabled (MDM Required)"
+  # cis_id: "6.3.4"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    There is a vast network of groups that collect, use, and sell user data. Tracking cookies allow information brokers to track web users across visited sites. For better privacy and to provide some resistance to data brokers, prevent cross-tracking.
+
+    Three keys must all be set together for the profile to be effective: `BlockStoragePolicy=2`, `WebKitPreferences.storageBlockingPolicy=1`, and `WebKitStorageBlockingPolicy=1`.
+  resolution: |
+    Profile Method:
+    Create or edit a configuration profile with the following information:
+      - PayloadType: com.apple.Safari
+      - Key: BlockStoragePolicy, Value: <integer>2</integer>
+      - Key: WebKitPreferences.storageBlockingPolicy, Value: <integer>1</integer>
+      - Key: WebKitStorageBlockingPolicy, Value: <integer>1</integer>
+  query: |
+    SELECT 1 WHERE
+      EXISTS (
+        SELECT 1 FROM managed_policies WHERE
+          domain = 'com.apple.Safari' AND name = 'BlockStoragePolicy' AND CAST(value AS INTEGER) = 2
+        AND username = ''
+      )
+      AND EXISTS (
+        SELECT 1 FROM managed_policies WHERE
+          domain = 'com.apple.Safari' AND name = 'WebKitPreferences.storageBlockingPolicy' AND CAST(value AS INTEGER) = 1
+        AND username = ''
+      )
+      AND EXISTS (
+        SELECT 1 FROM managed_policies WHERE
+          domain = 'com.apple.Safari' AND name = 'WebKitStorageBlockingPolicy' AND CAST(value AS INTEGER) = 1
+        AND username = ''
+      )
+      -- SQLite CAST truncates nonnumeric strings ('2x' -> 2), which
+      -- would satisfy the equality arms above; macOS does not enforce a
+      -- non-integer profile value, so any noncanonical row for these
+      -- keys fails closed.
+      AND NOT EXISTS (
+        SELECT 1 FROM managed_policies WHERE
+          domain = 'com.apple.Safari'
+          AND name IN ('BlockStoragePolicy', 'WebKitPreferences.storageBlockingPolicy', 'WebKitStorageBlockingPolicy')
+          AND (value GLOB '*[^0-9]*' OR value = '')
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM managed_policies WHERE
+          domain = 'com.apple.Safari' AND name = 'BlockStoragePolicy' AND CAST(value AS INTEGER) != 2
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM managed_policies WHERE
+          domain = 'com.apple.Safari' AND name = 'WebKitPreferences.storageBlockingPolicy' AND CAST(value AS INTEGER) != 1
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM managed_policies WHERE
+          domain = 'com.apple.Safari' AND name = 'WebKitStorageBlockingPolicy' AND CAST(value AS INTEGER) != 1
+      );
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1
+
+- name: "[macOS 27] CIS - Ensure Advertising Privacy Protection in Safari Is Enabled (MDM Required)"
+  # cis_id: "6.3.6"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    Apple provides a framework that allows advertisers to target Apple users with advertisements. Organizations should manage user privacy settings on managed devices to align with organizational policies and user data protection requirements. Private click measurement is the privacy-preserving mechanism for ad-click attribution.
+  resolution: |
+    Profile Method:
+    Create or edit a configuration profile with the following information:
+      - PayloadType: com.apple.Safari
+      - Key: WebKitPreferences.privateClickMeasurementEnabled
+      - Value: <true/>
+  query: |
+    SELECT 1 WHERE
+      EXISTS (
+        SELECT 1 FROM managed_policies WHERE
+          domain = 'com.apple.Safari' AND
+          name = 'WebKitPreferences.privateClickMeasurementEnabled' AND
+          (value = 1 OR value = 'true')
+        AND username = ''
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM managed_policies WHERE
+          domain = 'com.apple.Safari' AND
+          name = 'WebKitPreferences.privateClickMeasurementEnabled' AND
+          (value != 1 AND value != 'true')
+      );
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1
+
+- name: "[macOS 27] CIS - Ensure Show Full Website Address in Safari Is Enabled (MDM Required)"
+  # cis_id: "6.3.7"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    Attackers use websites with malicious or unwanted content to exploit the user or the computer. Full visibility into what site is being visited is important for privacy and security — the full website address should always be displayed in Safari.
+  resolution: |
+    Profile Method:
+    Create or edit a configuration profile with the following information:
+      - PayloadType: com.apple.Safari
+      - Key: ShowFullURLInSmartSearchField
+      - Value: <true/>
+  query: |
+    SELECT 1 WHERE
+      EXISTS (
+        SELECT 1 FROM managed_policies WHERE
+          domain = 'com.apple.Safari' AND
+          name = 'ShowFullURLInSmartSearchField' AND
+          (value = 1 OR value = 'true')
+        AND username = ''
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM managed_policies WHERE
+          domain = 'com.apple.Safari' AND
+          name = 'ShowFullURLInSmartSearchField' AND
+          (value != 1 AND value != 'true')
+      );
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1
+
+- name: "[macOS 27] CIS - Ensure Show Status Bar Is Enabled (MDM Required)"
+  # cis_id: "6.3.10"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    The Status Bar in Safari shows the full URL of any link on hover. It protects the user from visiting sites where the domain has been obfuscated by allowing the user to review whether the link points to an unexpected location.
+  resolution: |
+    Profile Method:
+    Create or edit a configuration profile with the following information:
+      - PayloadType: com.apple.Safari
+      - Key: ShowOverlayStatusBar
+      - Value: <true/>
+  query: |
+    SELECT 1 WHERE
+      EXISTS (
+        SELECT 1 FROM managed_policies WHERE
+          domain = 'com.apple.Safari' AND
+          name = 'ShowOverlayStatusBar' AND
+          (value = 1 OR value = 'true')
+        AND username = ''
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM managed_policies WHERE
+          domain = 'com.apple.Safari' AND
+          name = 'ShowOverlayStatusBar' AND
+          (value != 1 AND value != 'true')
+      );
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1
+
+- name: "[macOS 27] CIS - Ensure Secure Keyboard Entry Terminal.app Is Enabled (MDM Required)"
+  # cis_id: "6.4.1"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    Secure Keyboard Entry prevents other applications on the system and/or network from detecting and recording what is typed into Terminal. Enabling Secure Keyboard Entry minimizes the risk of a key logger detecting what is entered in Terminal.
+  resolution: |
+    Profile Method:
+    Create or edit a configuration profile with the following information:
+      - PayloadType: com.apple.Terminal
+      - Key: SecureKeyboardEntry
+      - Value: <true/>
+  query: |
+    SELECT 1 WHERE
+      EXISTS (
+        SELECT 1 FROM managed_policies WHERE
+          domain = 'com.apple.Terminal' AND
+          name = 'SecureKeyboardEntry' AND
+          (value = 1 OR value = 'true') AND
+          username = ''
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM managed_policies WHERE
+          domain = 'com.apple.Terminal' AND
+          name = 'SecureKeyboardEntry' AND
+          (value != 1 AND value != 'true')
+      );
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1

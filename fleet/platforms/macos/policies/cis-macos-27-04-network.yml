@@ -1,0 +1,183 @@
+# macOS 27 (Golden Gate) CIS — Network
+# Authored in-house, modeled on the ee/cis/macos-26 policy queries
+# Cross-checked against NIST mSCP (CIS Apple macOS 27 Golden Gate Benchmark v1.0.0, published;
+# aligned to mSCP main's post-release CIS mapping, October 2026)
+# Upstream tracking: https://github.com/fleetdm/fleet/issues/54600
+#
+# The following fields are read-only metadata and are not supported in GitOps.
+# They are preserved for reference and for use by other tooling.
+# Affected fields: purpose, tags, platforms, cis_id, contributors
+# Upstream CIS text/SQL keeps long lines; don't wrap and risk query drift.
+# yamllint disable rule:line-length
+---
+- name: "[macOS 27] CIS - Ensure Bonjour Advertising Services Is Disabled (MDM Required)"
+  # cis_id: "4.1"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    Bonjour is an auto-discovery mechanism for TCP/IP devices which enumerates devices and services within a local subnet. DNS on macOS is integrated with Bonjour and should not be turned off, but the Bonjour advertising service can be disabled.
+
+    Bonjour can simplify device discovery from an internal rogue or compromised host. An attacker could use Bonjour's multicast DNS feature to discover a vulnerable or poorly-configured service or additional information to aid a targeted attack.
+  resolution: |
+    Profile Method:
+    Create or edit a configuration profile with the following information:
+      - PayloadType: com.apple.mDNSResponder
+      - Key: NoMulticastAdvertisements
+      - Value: <true/>
+
+    Note: the query validates the profile-managed state (managed_policies
+    rows), so a manual defaults write to the local plist does not satisfy
+    this policy even though it disables multicast advertisements locally.
+  query: |
+    SELECT 1 WHERE
+      EXISTS (
+        SELECT 1 FROM managed_policies WHERE
+          domain = 'com.apple.mDNSResponder' AND
+          name = 'NoMulticastAdvertisements' AND
+          (value = 1 OR value = 'true') AND
+          username = ''
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM managed_policies WHERE
+          domain = 'com.apple.mDNSResponder' AND
+          name = 'NoMulticastAdvertisements' AND
+          (value != 1 AND value != 'true')
+      );
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level2
+
+- name: "[macOS 27] CIS - Ensure HTTP Server Is Disabled"
+  # cis_id: "4.2"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    Apache is still part of the Operating System and can be easily turned on to share files and provide remote connectivity to an end-user computer. Web serving should not be done from a user desktop — dedicated web servers or appropriate cloud storage should be used. Open ports make it easier to exploit the computer.
+  resolution: |
+    Terminal Method:
+      /usr/bin/sudo /usr/sbin/apachectl stop
+      /usr/bin/sudo /bin/launchctl unload -w /System/Library/LaunchDaemons/org.apache.httpd.plist
+  query: |
+    -- The service must be disabled in launchd, not merely stopped: an
+    -- enabled-but-idle httpd passes a process-only check and can start
+    -- serving again without a configuration change. Stock macOS ships
+    -- org.apache.httpd with Disabled set in the plist; the remediation's
+    -- launchctl unload -w records the disable in launchd_overrides, and
+    -- launchctl disable writes the modern disabled DB. Any one of the
+    -- three signals proves persistent disablement.
+    SELECT 1 WHERE
+      NOT EXISTS (SELECT 1 FROM processes WHERE path = '/usr/sbin/httpd')
+      -- An explicit enable override in either database outranks every
+      -- disable signal (launchctl enable writes Disabled=0, which takes
+      -- precedence over the static plist default and the legacy rows),
+      -- so it vetoes the whole expression rather than only the plist arm.
+      AND NOT EXISTS (
+        SELECT 1 FROM launchd_overrides
+        WHERE key = 'Disabled'
+          AND label = 'org.apache.httpd'
+          AND value IN ('0', 'false')
+          AND uid = 0
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM plist
+        WHERE path = '/var/db/com.apple.xpc.launchd/disabled.plist'
+          AND key = 'org.apache.httpd'
+          AND value IN ('0', 'false')
+      )
+      AND (
+        -- Explicit disable in either override database. Rows are scoped
+        -- to uid=0: only the system-domain override applies to a system
+        -- daemon, and a user-domain row with the same label is unrelated.
+        EXISTS (
+          SELECT 1 FROM launchd_overrides
+          WHERE key = 'Disabled'
+            AND label = 'org.apache.httpd'
+            AND value IN ('1', 'true')
+            AND uid = 0
+        )
+        OR EXISTS (
+          SELECT 1 FROM plist
+          WHERE path = '/var/db/com.apple.xpc.launchd/disabled.plist'
+            AND key = 'org.apache.httpd'
+            AND value IN ('1', 'true')
+        )
+        OR EXISTS (
+          -- Scoped to system daemon plists (see the nfsd arm).
+          SELECT 1 FROM launchd
+          WHERE label = 'org.apache.httpd'
+            AND path LIKE '%/LaunchDaemons/%'
+            AND disabled IN ('1', 'true')
+        )
+      );
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1
+
+- name: "[macOS 27] CIS - Ensure NFS Server Is Disabled"
+  # cis_id: "4.3"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    macOS can act as an NFS fileserver. NFSD is still part of the Operating System and can be easily turned on to export shares and provide remote connectivity to an end-user computer. File serving should not be done from a user desktop — dedicated servers should be used. The `/etc/exports` file contains the list of NFS shared directories; if it exists, it is likely that NFS sharing has been enabled in the past or may be available periodically.
+  resolution: |
+    Terminal Method:
+      /usr/bin/sudo /sbin/nfsd stop
+      /usr/bin/sudo /bin/launchctl disable system/com.apple.nfsd
+      /usr/bin/sudo /bin/rm -rf /etc/exports
+  query: |
+    -- The service must be disabled in launchd, not merely idle: stock macOS
+    -- reports nfsd as enabled, and an enabled-but-idle nfsd with no exports
+    -- would otherwise pass both negative checks. Disabled means an explicit
+    -- Disabled override in either launchd override database (the legacy
+    -- /var/db/launchd.db written by load/unload -w, the modern
+    -- /var/db/com.apple.xpc.launchd written by launchctl disable) or the
+    -- plist's own Disabled key when no explicit enable override outranks
+    -- it. launchd_overrides rows are scoped to uid=0 — only the
+    -- system-domain override applies to a system daemon.
+    SELECT 1 WHERE
+      NOT EXISTS (SELECT 1 FROM processes WHERE path = '/sbin/nfsd')
+      AND NOT EXISTS (SELECT 1 FROM file WHERE path = '/etc/exports')
+      -- An explicit enable override in either database outranks every
+      -- disable signal and vetoes the whole expression (see 4.2).
+      AND NOT EXISTS (
+        SELECT 1 FROM launchd_overrides
+        WHERE key = 'Disabled'
+          AND label = 'com.apple.nfsd'
+          AND value IN ('0', 'false')
+          AND uid = 0
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM plist
+        WHERE path = '/var/db/com.apple.xpc.launchd/disabled.plist'
+          AND key = 'com.apple.nfsd'
+          AND value IN ('0', 'false')
+      )
+      AND (
+        EXISTS (
+          SELECT 1 FROM launchd_overrides
+          WHERE key = 'Disabled'
+            AND label = 'com.apple.nfsd'
+            AND value IN ('1', 'true')
+            AND uid = 0
+        )
+        OR EXISTS (
+          SELECT 1 FROM plist
+          WHERE path = '/var/db/com.apple.xpc.launchd/disabled.plist'
+            AND key = 'com.apple.nfsd'
+            AND value IN ('1', 'true')
+        )
+        OR EXISTS (
+          -- Scoped to system daemon plists: a user LaunchAgent with the
+          -- same label is not the system NFS service.
+          SELECT 1 FROM launchd
+          WHERE label = 'com.apple.nfsd'
+            AND path LIKE '%/LaunchDaemons/%'
+            AND disabled IN ('1', 'true')
+        )
+      );
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1

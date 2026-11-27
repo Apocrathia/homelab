@@ -10,6 +10,20 @@
 policies:
 reports:
 agent_options:
+# Dynamic macOS major-version labels scoping the CIS assessment suites in
+# platforms/macos/policies/ to their hosts (macOS 26: cis-macos-26-l1.yml,
+# macOS 27: cis-macos-27-*.yml, CIS macOS 27 Golden Gate Benchmark v1.0.0).
+labels:
+  - name: macOS 26
+    description: macOS hosts on major version 26 (Tahoe)
+    query: SELECT 1 FROM os_version WHERE major LIKE '26';
+    label_membership_type: dynamic
+    platform: darwin
+  - name: macOS 27
+    description: macOS hosts on major version 27 (Golden Gate)
+    query: SELECT 1 FROM os_version WHERE major LIKE '27';
+    label_membership_type: dynamic
+    platform: darwin
 controls:
   # Require Apple Silicon Macs (macOS 14+) to pass Apple's hardware
   # attestation challenge (ACME) before DEP/ADE enrollment completes.

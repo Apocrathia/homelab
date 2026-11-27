@@ -1,0 +1,281 @@
+# macOS 27 (Golden Gate) CIS — Software Updates
+# Authored in-house, modeled on the ee/cis/macos-26 policy queries
+# Cross-checked against NIST mSCP (CIS Apple macOS 27 Golden Gate Benchmark v1.0.0, published;
+# aligned to mSCP main's post-release CIS mapping, October 2026)
+# Upstream tracking: https://github.com/fleetdm/fleet/issues/54600
+#
+# The following fields are read-only metadata and are not supported in GitOps.
+# They are preserved for reference and for use by other tooling.
+# Affected fields: purpose, tags, platforms, cis_id, contributors
+# Upstream CIS text/SQL keeps long lines; don't wrap and risk query drift.
+# yamllint disable rule:line-length
+---
+- name: "[macOS 27] CIS - Ensure Apple-provided Software Updates Are Installed (Fleetd Required)"
+  # cis_id: "1.1"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    Software vendors release security patches and software updates for their products when security vulnerabilities are discovered. There is no simple way to complete this action without a network connection to an Apple software repository. Please ensure appropriate access for this control. This check is only for what Apple provides through software update.
+  resolution: |
+    Graphical Method:
+    Perform the following to install all available software updates:
+      1. Open System Settings
+      2. Select General
+      3. Select Software Update
+      4. Select Update All
+
+    Terminal Method:
+      /usr/bin/sudo /usr/sbin/softwareupdate -i -a
+  query: SELECT 1 FROM software_update WHERE software_update_required = '0';
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1
+
+- name: "[macOS 27] CIS - Ensure Download New Updates When Available Is Enabled (MDM Required)"
+  # cis_id: "1.2"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    In the GUI, both "Install macOS updates" and "Install app updates from the App Store" are dependent on whether "Download new updates when available" is selected.
+  resolution: |
+    DDM Method:
+    macOS 27 removed the com.apple.SoftwareUpdate profile payload in favor of
+    the com.apple.configuration.softwareupdate.settings declaration. Configure
+    automatic downloads with that declaration in your MDM server:
+      - Key: AutomaticActions.Download
+      - Value: AlwaysOn
+
+    Note: on macOS 27 this control is DDM-enforced only — mSCP 27 audits the
+    DDM persistence state and its fix is the declaration. The System Settings
+    toggle is not a remediation for the audit (a locally toggled setting does
+    not populate SUCoreDDMDeclarationGlobalSettings), so no graphical method
+    is listed.
+  query: |
+    SELECT 1 FROM plist
+    WHERE path = '/var/db/softwareupdate/SoftwareUpdateDDMStatePersistence.plist'
+      AND key = 'SUCorePersistedStatePolicyFields'
+      AND subkey = 'SUCoreDDMDeclarationGlobalSettings/automaticallyDownload'
+      AND (value = '1' OR value = 'true');
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1
+
+- name: "[macOS 27] CIS - Ensure Install of macOS Updates Is Enabled (MDM Required)"
+  # cis_id: "1.3"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    Ensure that macOS updates are installed after they are available from Apple. This setting enables macOS updates to be automatically installed. Some environments will want to approve and test updates before they are delivered. It is best practice to test first where updates can and have caused disruptions to operations. Automatic updates should be turned off where changes are tightly controlled and there are mature testing and approval processes. Automatic updates should not be turned off simply to allow the administrator to contact users in order to verify installation. A dependable, repeatable process involving a patch agent or remote management tool should be in place before auto-updates are turned off.
+  resolution: |
+    DDM Method:
+    macOS 27 removed the com.apple.SoftwareUpdate profile payload in favor of
+    the com.apple.configuration.softwareupdate.settings declaration. Configure
+    automatic macOS update installs with that declaration in your MDM server:
+      - Key: AutomaticActions.InstallOSUpdates
+      - Value: AlwaysOn
+
+    Note: on macOS 27 this control is DDM-enforced only — mSCP 27 audits the
+    DDM persistence state and its fix is the declaration. The System Settings
+    toggle is not a remediation for the audit (a locally toggled setting does
+    not populate SUCoreDDMDeclarationGlobalSettings), so no graphical method
+    is listed.
+  query: |
+    SELECT 1 FROM plist
+    WHERE path = '/var/db/softwareupdate/SoftwareUpdateDDMStatePersistence.plist'
+      AND key = 'SUCorePersistedStatePolicyFields'
+      AND subkey = 'SUCoreDDMDeclarationGlobalSettings/automaticallyInstallOSUpdates'
+      AND (value = '1' OR value = 'true');
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1
+
+- name: "[macOS 27] CIS - Ensure Install Application Updates from the App Store Is Enabled (MDM Required)"
+  # cis_id: "1.4"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    Ensure that application updates are installed after they are available from Apple. These updates do not require reboots or administrator privileges for end users.
+  resolution: |
+    Graphical Method:
+      1. Open System Settings
+      2. Select General
+      3. Select Software Update
+      4. Select the i
+      5. Set Install application updates from the App Store to enabled
+      6. Select Done
+
+    Note: macOS 27 removed the com.apple.SoftwareUpdate profile payload, and
+    the com.apple.configuration.softwareupdate.settings declaration has no App
+    Store update key, so this setting can no longer be enforced via MDM and
+    must be enabled on the device with the graphical method above.
+  query: |
+    -- The App Store toggle persists in com.apple.commerce AutoUpdate.
+    -- AutomaticallyInstallAppUpdates is not consulted: on macOS 27 the
+    -- SoftwareUpdate payload is gone, and a leftover true value would still
+    -- produce a passing row while auto-update is off.
+    -- The effective value follows CFPreferences precedence: a console-user
+    -- override in the user domain wins over the host domain, so the
+    -- graphical remediation (which can land in either domain) passes from
+    -- whichever domain holds it, and a user-domain turn-off vetoes a
+    -- host-domain on. The host domain is read directly from
+    -- /Library/Preferences/com.apple.commerce.plist — the preferences
+    -- table without a username constraint enumerates fleetd's root
+    -- context, not the any-user host domain, so the file is the
+    -- reliable source (verified live: the value reads there while the
+    -- unconstrained preferences lookup does not surface it).
+    -- The user-domain arms follow the foreground console session, not
+    -- any logged-in session: with fast user switching, logged_in_users
+    -- enumerates every utmpx entry and keeps a console row per session,
+    -- so a background user's preference must not pass the control or
+    -- veto the host domain. The kernel chowns /dev/console to the
+    -- foreground session's user on login and on every switch, so the
+    -- arms correlate to that device's owner. At the login window the
+    -- owner is root, which the arms exclude — a stale /var/root
+    -- commerce preference neither passes the control nor vetoes the
+    -- host domain, and the evaluation falls back to the host-domain
+    -- arm (matching the password-hint policy's gating).
+    SELECT 1 WHERE
+      (
+        EXISTS (
+          SELECT 1 FROM plist
+          WHERE path = '/Library/Preferences/com.apple.commerce.plist'
+            AND key = 'AutoUpdate'
+            AND (value = '1' OR value = 'true')
+        )
+        AND NOT EXISTS (
+          SELECT 1
+          FROM users AS u
+          JOIN plist ON plist.path = u.directory || '/Library/Preferences/com.apple.commerce.plist'
+          WHERE u.uid = (SELECT uid FROM file WHERE path = '/dev/console' AND type = 'character')
+            AND u.username != 'root'
+            AND plist.key = 'AutoUpdate'
+            AND (plist.value = '0' OR plist.value = 'false')
+        )
+        -- ByHost outranks the host domain too (see the user-domain arm).
+        AND NOT EXISTS (
+          SELECT 1
+          FROM users AS u4
+          JOIN plist ON plist.path = u4.directory || '/Library/Preferences/ByHost/com.apple.commerce.' || (SELECT uuid FROM system_info) || '.plist'
+          WHERE u4.uid = (SELECT uid FROM file WHERE path = '/dev/console' AND type = 'character')
+            AND u4.username != 'root'
+            AND plist.key = 'AutoUpdate'
+            AND (plist.value = '0' OR plist.value = 'false')
+        )
+      )
+      OR (
+        EXISTS (
+          SELECT 1
+          FROM users AS u
+          JOIN plist ON plist.path = u.directory || '/Library/Preferences/com.apple.commerce.plist'
+          WHERE u.uid = (SELECT uid FROM file WHERE path = '/dev/console' AND type = 'character')
+            AND u.username != 'root'
+            AND plist.key = 'AutoUpdate'
+            AND (plist.value = '1' OR plist.value = 'true')
+        )
+        -- ByHost overrides outrank the ordinary user plist in
+        -- CFPreferences: a console-user ByHost file (keyed by the host
+        -- UUID) with AutoUpdate off is the effective value, so it vetoes
+        -- the ordinary-plist pass and counts as a pass itself when on.
+        AND NOT EXISTS (
+          SELECT 1
+          FROM users AS u2
+          JOIN plist ON plist.path = u2.directory || '/Library/Preferences/ByHost/com.apple.commerce.' || (SELECT uuid FROM system_info) || '.plist'
+          WHERE u2.uid = (SELECT uid FROM file WHERE path = '/dev/console' AND type = 'character')
+            AND u2.username != 'root'
+            AND plist.key = 'AutoUpdate'
+            AND (plist.value = '0' OR plist.value = 'false')
+        )
+      )
+      OR (
+        EXISTS (
+          SELECT 1
+          FROM users AS u3
+          JOIN plist ON plist.path = u3.directory || '/Library/Preferences/ByHost/com.apple.commerce.' || (SELECT uuid FROM system_info) || '.plist'
+          WHERE u3.uid = (SELECT uid FROM file WHERE path = '/dev/console' AND type = 'character')
+            AND u3.username != 'root'
+            AND plist.key = 'AutoUpdate'
+            AND (plist.value = '1' OR plist.value = 'true')
+        )
+      );
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1
+
+- name: "[macOS 27] CIS - Ensure Install Security Responses and System Files Is Enabled (MDM Required)"
+  # cis_id: "1.5"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    Ensure that system and security updates are installed after they are available from Apple. This setting enables definition updates for XProtect and Gatekeeper. With this setting in place, new malware and adware that Apple has added to the list of malware or untrusted software will not execute. These updates do not require reboots or end user admin rights.
+
+    Apple has introduced a security feature that allows for smaller downloads and the installation of security updates when a reboot is not required. This feature is only available when the last regular update has already been applied. This feature emphasizes that a Mac must be up-to-date on patches so that Apple's security tools can be used to quickly patch when a rapid response is necessary.
+  resolution: |
+    DDM Method:
+    macOS 27 removed the com.apple.SoftwareUpdate profile payload in favor of
+    the com.apple.configuration.softwareupdate.settings declaration. Configure
+    automatic security response installs with that declaration in your MDM
+    server:
+      - Key: AutomaticActions.InstallSecurityUpdate
+      - Value: AlwaysOn
+
+    Note: on macOS 27 this control is DDM-enforced only — mSCP 27 audits the
+    DDM persistence state and its fix is the declaration. The System Settings
+    toggle is not a remediation for the audit (a locally toggled setting does
+    not populate SUCoreDDMDeclarationGlobalSettings), so no graphical method
+    is listed.
+  query: |
+    SELECT 1 FROM plist
+    WHERE path = '/var/db/softwareupdate/SoftwareUpdateDDMStatePersistence.plist'
+      AND key = 'SUCorePersistedStatePolicyFields'
+      AND subkey = 'SUCoreDDMDeclarationGlobalSettings/automaticallyInstallSystemAndSecurityUpdates'
+      AND (value = '1' OR value = 'true');
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1
+
+- name: "[macOS 27] CIS - Ensure Software Update Deferment Is Less Than or Equal to 30 Days (MDM Required)"
+  # cis_id: "1.6"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    Apple provides the capability to manage software updates on Apple devices through mobile device management. Part of those capabilities permit organizations to defer software updates and allow for testing. Many organizations have specialized software and configurations that may be negatively impacted by Apple updates. If software updates are deferred, they should not be deferred for more than 30 days. This control only verifies that deferred software updates are not deferred for more than 30 days.
+
+    Note: Software deferment is deprecated by Apple and will be removed in a future OS release/update.
+  resolution: |
+    DDM Method:
+    macOS 27 removed the enforcedSoftwareUpdateDelay profile key. If your
+    organization defers software updates, configure the
+    com.apple.configuration.softwareupdate.settings declaration in your MDM
+    server. Per Apple's software-update declaration schema, macOS uses the
+    per-type keys (CombinedPeriodInDays is not available on macOS); each
+    1-30:
+      - Key: Deferrals.MajorPeriodInDays
+      - Value: <integer> 1-30
+      - Key: Deferrals.MinorPeriodInDays
+      - Value: <integer> 1-30
+      - Key: Deferrals.SystemPeriodInDays
+      - Value: <integer> 1-30
+
+    If your organization does not use a software deferment declaration, the audit passes by default (no deferment is in effect).
+  query: |
+    -- enforcedSoftwareUpdateDelay (the legacy macOS 26 key) is no longer
+    -- applied by macOS 27, so an upgraded Mac's stale row does not count.
+    SELECT 1 WHERE
+      NOT EXISTS (
+        SELECT 1 FROM plist
+        WHERE path = '/var/db/softwareupdate/SoftwareUpdateDDMStatePersistence.plist'
+          -- Match the deferral period keys (Major/Minor/System/Combined
+          -- PeriodInDays) wherever they are nested. A substring such as
+          -- "efer" also matches preference and reference.
+          AND (key LIKE '%PeriodInDays' OR subkey LIKE '%PeriodInDays')
+          AND CAST(value AS INTEGER) > 30
+      );
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1
