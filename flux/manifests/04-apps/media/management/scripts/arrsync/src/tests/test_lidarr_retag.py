@@ -1,19 +1,22 @@
 """Behavior test for arrsync's Lidarr metadata-update (retag) pass.
 
 Runs the real LidarrClient.sync_all code path against a local fake Lidarr
-v1 HTTP API and asserts the retag contracts:
+v1 HTTP API and asserts the bulk-retag contracts:
 
-- after an artist's rename, the pass fetches /api/v1/retag?artistId= and
-  submits ONE RetagFiles command carrying exactly the retag preview's
-  trackFileIds (the API behind the UI's "Write Metadata Tags")
-- an artist with no retag preview entries gets no RetagFiles command, and
-  an artist with no rename entries still gets its retag pass
-- a RetagFiles command that outlives the client-side wait is DELETEd from
-  the queue and the item lands in failed_retag (rename failures skip the
-  retag for that item; the next run retries it)
-- dry-run logs the would-be tag writes and posts nothing
-- Sonarr/Radarr stay no-op for retag: no commands, no HTTP (their APIs
-  have no command that writes metadata into media files)
+- after the LAST rename of the loop, the pass submits ONE RetagArtist
+  command carrying every artist ID - no per-artist /retag previews (the
+  preview re-reads every file's tags over SMB and blew the 30s HTTP
+  timeout on the biggest catalogs), no per-artist RetagFiles commands
+- a RetagArtist that outlives the client-side budget is DELETEd from the
+  queue and the pass degrades loudly via retag_status="incomplete" - it
+  is NOT an item failure, so it can no longer trip the failure-threshold
+  abort that once left half the library untouched
+- an aborted rename loop still fires the bulk retag (artist IDs are
+  stable, so the one command covers the skipped tail)
+- dry-run posts nothing and reports retag_status="dry-run"
+- Sonarr/Radarr stay out of the retag phase entirely (no command, no
+  HTTP - their APIs have no command that writes metadata into media
+  files)
 
 A fake clock replaces arrsync.time so the waits advance without blocking;
 every poll is still a real HTTP round-trip against the fake server.
@@ -95,9 +98,6 @@ class _LidarrHandler(BaseHTTPRequestHandler):
         elif path == "/api/v1/rename":
             artist_id = int(query["artistId"][0])
             self._send_json(self.server.previews.get(artist_id, []))
-        elif path == "/api/v1/retag":
-            artist_id = int(query["artistId"][0])
-            self._send_json(self.server.retag_previews.get(artist_id, []))
         elif path == "/api/v1/command":
             self._send_json([])
         elif path.startswith("/api/v1/command/"):
@@ -106,11 +106,7 @@ class _LidarrHandler(BaseHTTPRequestHandler):
             if name in self.server.stuck_names:
                 status = "queued"
             else:
-                # Scripted commands walk their status sequence, then complete.
-                sequence = self.server.poll_sequence.get(name, [])
-                polls = self.server.poll_counts.get(command_id, 0) + 1
-                self.server.poll_counts[command_id] = polls
-                status = sequence[polls - 1] if polls <= len(sequence) else "completed"
+                status = "completed"
             self._send_json({"id": command_id, "name": name, "status": status})
         else:
             self._send_json({}, status=404)
@@ -133,16 +129,13 @@ class _LidarrHandler(BaseHTTPRequestHandler):
         pass
 
 
-def _start_server(artists, previews, retag_previews, stuck_names=(), poll_sequence=None):
+def _start_server(artists, previews, stuck_names=()):
     server = ThreadingHTTPServer(("127.0.0.1", 0), _LidarrHandler)
     server.requests = []
     server.artists = artists
     server.previews = previews
-    server.retag_previews = retag_previews
     server.commands = {}
     server.stuck_names = set(stuck_names)
-    server.poll_sequence = poll_sequence or {}
-    server.poll_counts = {}
     server.next_command_id = 101
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
@@ -172,142 +165,103 @@ HAKEN = {"id": 8, "artistName": "Haken"}
 GOJIRA_RENAMES = [
     {"trackFileId": 11, "existingPath": "/media/Gojira/01-old.flac", "newPath": "/media/Gojira/01-new.flac"},
 ]
-GOJIRA_RETAGS = [
-    {"trackFileId": 21, "path": "/media/Gojira/01-new.flac", "changes": {"album": ["Old", "New"]}},
-    {"trackFileId": 22, "path": "/media/Gojira/02.flac", "changes": {"title": ["Old", "New"]}},
+HAKEN_RENAMES = [
+    {"trackFileId": 21, "existingPath": "/media/Haken/01-old.flac", "newPath": "/media/Haken/01-new.flac"},
 ]
 
 
-def test_retag_runs_after_rename_with_preview_ids():
-    """One RetagFiles per artist after its rename, carrying the preview's trackFileIds."""
-    server = _start_server(
-        artists=[GOJIRA, HAKEN],
-        previews={7: GOJIRA_RENAMES, 8: []},
-        retag_previews={7: GOJIRA_RETAGS, 8: []},
-    )
+def test_one_bulk_retag_artist_after_the_renames():
+    """ONE RetagArtist with every artist ID, after the last rename; no previews, no RetagFiles."""
+    server = _start_server(artists=[GOJIRA, HAKEN], previews={7: GOJIRA_RENAMES, 8: HAKEN_RENAMES})
     result, messages = _run_sync(server)
 
     assert result.success_count == 2, messages
     assert result.failure_count == 0
-    assert result.renames_needed == 1
-    assert result.renamed_count == 1
-    assert result.retags_needed == 2
-    assert result.retagged_count == 2
+    assert result.renamed_count == 2
+    assert result.retag_status == "completed"
 
-    retags = _posted_commands(server, "RetagFiles")
+    retags = _posted_commands(server, "RetagArtist")
     assert len(retags) == 1
-    assert retags[0]["files"] == [21, 22]
-    assert retags[0]["artistId"] == 7
+    assert retags[0]["artistIds"] == [7, 8]
+    assert _posted_commands(server, "RetagFiles") == []
+    assert not any(request[0] == "GET" and request[1].startswith("/api/v1/retag") for request in server.requests)
 
-    # The retag preview and command both come after that artist's rename command
-    rename_post = next(
+    last_rename = max(
         index
         for index, request in enumerate(server.requests)
         if request[0] == "POST" and request[2]["name"] == "RenameFiles"
     )
-    retag_work = next(
+    retag_post = next(
         index
         for index, request in enumerate(server.requests)
-        if (request[0] == "GET" and request[1].startswith("/api/v1/retag"))
-        or (request[0] == "POST" and request[2]["name"] == "RetagFiles")
+        if request[0] == "POST" and request[2]["name"] == "RetagArtist"
     )
-    assert rename_post < retag_work
+    assert last_rename < retag_post
 
 
-def test_no_retag_preview_means_no_retag_command():
-    """Artists whose tags already match get no RetagFiles; renames still run."""
+def test_retag_timeout_cancels_and_degrades_without_item_failures():
+    """A stuck RetagArtist is DELETEd; the run degrades via retag_status, not item failures."""
     server = _start_server(
         artists=[GOJIRA, HAKEN],
-        previews={7: GOJIRA_RENAMES, 8: GOJIRA_RENAMES},
-        retag_previews={7: [], 8: []},
+        previews={7: GOJIRA_RENAMES, 8: HAKEN_RENAMES},
+        stuck_names={"RetagArtist"},
     )
     result, messages = _run_sync(server)
 
     assert result.success_count == 2, messages
-    assert result.retags_needed == 0
-    assert result.retagged_count == 0
-    assert len(_posted_commands(server, "RenameFiles")) == 2
-    assert _posted_commands(server, "RetagFiles") == []
+    assert result.failure_count == 0  # degradation is not an item failure
+    assert result.renamed_count == 2  # the renames still ran and counted
+    assert result.retag_status == "incomplete"
 
-
-def test_retag_runs_for_artist_without_renames():
-    """An artist with nothing to rename still gets its metadata updated."""
-    server = _start_server(
-        artists=[GOJIRA],
-        previews={7: []},
-        retag_previews={7: GOJIRA_RETAGS},
-    )
-    result, messages = _run_sync(server)
-
-    assert result.success_count == 1, messages
-    assert result.renames_needed == 0
-    assert result.renamed_count == 0
-    assert result.retags_needed == 2
-    assert result.retagged_count == 2
-    assert _posted_commands(server, "RenameFiles") == []
-    retags = _posted_commands(server, "RetagFiles")
-    assert retags[0]["files"] == [21, 22]
-
-
-def test_retag_timeout_cancels_command_and_fails_item():
-    """A RetagFiles stuck in the queue past the client timeout is DELETEd; item fails."""
-    server = _start_server(
-        artists=[GOJIRA],
-        previews={7: GOJIRA_RENAMES},
-        retag_previews={7: GOJIRA_RETAGS},
-        stuck_names={"RetagFiles"},
-    )
-    result, messages = _run_sync(server)
-
-    assert result.failed_retag == ["Gojira"]
-    assert result.failed_rename == []
-    assert result.success_count == 0
-    assert result.renamed_count == 1  # the rename itself succeeded
-
-    retag_ids = [command_id for command_id, name in server.commands.items() if name == "RetagFiles"]
+    retag_ids = [command_id for command_id, name in server.commands.items() if name == "RetagArtist"]
     deletes = [request for request in server.requests if request[0] == "DELETE"]
     assert len(retag_ids) == 1
     assert deletes == [("DELETE", f"/api/v1/command/{retag_ids[0]}")]
 
-    assert any("timed out after 300s" in message for message in messages)
-    assert any("Failed to update metadata: Gojira" in message for message in messages)
+    assert any(f"timed out after {arrsync.LidarrClient.RETAG_TIMEOUT}s" in message for message in messages)
+    assert any("Library retag incomplete" in message for message in messages)
 
 
-def test_rename_failure_skips_retag_for_that_item():
-    """A failed rename counts the item once and skips its retag; no half-processed artist."""
-    server = _start_server(
-        artists=[GOJIRA],
-        previews={7: GOJIRA_RENAMES},
-        retag_previews={7: GOJIRA_RETAGS},
-        stuck_names={"RenameFiles"},
-    )
+def test_aborted_loop_still_retags_the_skipped_tail():
+    """A threshold-aborted rename loop still fires the bulk retag for every artist."""
+    artists = [{"id": i, "artistName": f"Artist {i}"} for i in range(1, 13)]
+    previews = {artist["id"]: GOJIRA_RENAMES for artist in artists}
+    server = _start_server(artists=artists, previews=previews, stuck_names={"RenameFiles"})
     result, messages = _run_sync(server)
 
-    assert result.failed_rename == ["Gojira"]
-    assert result.failed_retag == []
-    assert not any(request[0] == "GET" and request[1].startswith("/api/v1/retag") for request in server.requests)
-    assert _posted_commands(server, "RetagFiles") == []
+    assert result.aborted
+    assert result.failed_rename  # the renames failed up to the threshold
+    retags = _posted_commands(server, "RetagArtist")
+    assert len(retags) == 1
+    assert retags[0]["artistIds"] == [artist["id"] for artist in artists]
+    assert result.retag_status == "completed"
 
 
-def test_dry_run_previews_retag_without_commands():
-    """Dry-run counts and logs the would-be tag writes; nothing is posted."""
-    server = _start_server(
-        artists=[GOJIRA],
-        previews={7: GOJIRA_RENAMES},
-        retag_previews={7: GOJIRA_RETAGS},
-    )
+def test_dry_run_posts_nothing_and_reports_dry_run():
+    """Dry-run sends no commands at all; retag_status reports the dry run."""
+    server = _start_server(artists=[GOJIRA, HAKEN], previews={7: GOJIRA_RENAMES, 8: HAKEN_RENAMES})
     result, messages = _run_sync(server, dry_run=True)
 
-    assert result.success_count == 1, messages
-    assert result.retags_needed == 2
-    assert result.retagged_count == 0
+    assert result.success_count == 2, messages
     assert result.renamed_count == 0
+    assert result.retag_status == "dry-run"
     assert not any(request[0] == "POST" for request in server.requests)
-    assert sum("Would update metadata" in message for message in messages) == 2
+    assert any("[DRY-RUN] Would send command" in message and "RetagArtist" in message for message in messages)
 
 
-def test_sonarr_and_radarr_retag_is_noop():
-    """Sonarr/Radarr keep out of the retag phase: no commands, no HTTP."""
+def test_empty_library_skips_retag():
+    """No artists means no retag command and no retag status."""
+    server = _start_server(artists=[], previews={})
+    result, messages = _run_sync(server)
+
+    assert result.success_count == 0, messages
+    assert result.retag_status is None
+    assert _posted_commands(server, "RetagArtist") == []
+    assert _posted_commands(server, "RenameFiles") == []
+
+
+def test_sonarr_and_radarr_have_no_retag():
+    """Sonarr/Radarr keep out of the retag phase: no command, no HTTP."""
     for client_cls in (arrsync.SonarrClient, arrsync.RadarrClient):
         client = client_cls("http://arr.example", "test-key")
         http_calls = []
@@ -316,20 +270,18 @@ def test_sonarr_and_radarr_retag_is_noop():
             http_calls.append((method, url))
 
         client.session.request = _record
-        assert client.get_retag_previews(1) == []
-        assert client.retag_item(1, []) is True
+        assert client._retag_library([1, 2]) is None
         assert http_calls == []
 
 
 if __name__ == "__main__":
     tests = [
-        test_retag_runs_after_rename_with_preview_ids,
-        test_no_retag_preview_means_no_retag_command,
-        test_retag_runs_for_artist_without_renames,
-        test_retag_timeout_cancels_command_and_fails_item,
-        test_rename_failure_skips_retag_for_that_item,
-        test_dry_run_previews_retag_without_commands,
-        test_sonarr_and_radarr_retag_is_noop,
+        test_one_bulk_retag_artist_after_the_renames,
+        test_retag_timeout_cancels_and_degrades_without_item_failures,
+        test_aborted_loop_still_retags_the_skipped_tail,
+        test_dry_run_posts_nothing_and_reports_dry_run,
+        test_empty_library_skips_retag,
+        test_sonarr_and_radarr_have_no_retag,
     ]
     for test in tests:
         test()

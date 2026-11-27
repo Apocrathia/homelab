@@ -12,9 +12,10 @@ arrSync triggers refresh, rename, and metadata-update operations across all \*ar
 
 1. Rescan files to detect current codec information
 2. Rename files according to the configured naming scheme
-3. Update the metadata stored inside the files (Lidarr only - `RetagFiles`,
-   the API behind the UI's "Write Metadata Tags"; Sonarr/Radarr have no such
-   command, and their database view of each file is already refreshed by step 1)
+3. Update the metadata stored inside the files (Lidarr only - one library-wide
+   `RetagArtist` after the rename loop, the API behind the UI's "Write Metadata
+   Tags"; Sonarr/Radarr have no such command, and their database view of each
+   file is already refreshed by step 1)
 
 Lidarr runs one bulk refresh, then renames, then retags: each per-artist RefreshArtist queues
 a full-library disk rescan of the SMB-mounted music root, and Lidarr blocks all
@@ -24,11 +25,18 @@ RefreshArtist (one full-root scan, ~25-35 min under load, waited out with a
 45-minute budget) ahead of the rename loop. If the bulk refresh times out, it is
 cancelled and the pass falls back to rename-only.
 
-After each artist's rename, the pass also updates the metadata written inside
-the audio files themselves: it fetches the retag preview
-(`/api/v1/retag?artistId=`), and when Lidarr reports tag differences it submits
-one `RetagFiles` command with exactly the preview's track file IDs. Files whose
-tags already match Lidarr's metadata are untouched.
+After the rename loop, the pass updates the metadata written inside the audio
+files themselves with ONE library-wide `RetagArtist` command (the API behind
+the UI's "Write Metadata Tags"). Lidarr diffs each file's tags against its
+metadata server-side and writes only files that changed, so the command is
+idempotent across runs and needs no preview: the per-artist `/retag` preview
+re-reads every file's tags over SMB just to count diffs, which blew the 30s
+HTTP read timeout on the ten biggest catalogs in the 2026-11-25 run. The
+command is waited out with a 60-minute budget (`ARRSYNC_RETAG_TIMEOUT`,
+default 3600); on timeout it is cancelled and the run degrades loudly
+(`retag: incomplete` in the summary) without failing items, and the next run
+retries. It fires even when the rename loop aborted early - artist IDs are
+stable, so the one command covers the skipped tail.
 
 ## Local Development
 
@@ -63,9 +71,9 @@ python arrsync.py all --dry-run
 The dry run queries each service's rename preview without issuing rename commands. Check the final summary for:
 
 - `items: success=... failed=...` for each service
-- `renames: needed=... renamed=0` and `retags: needed=... retagged=0`
-- any `Failed refresh items`, `Failed rename items`, `Failed metadata-update items`, or `Service failure` lines
-- `Would update metadata` lines for files whose embedded tags differ from Lidarr's metadata
+- `renames: needed=... renamed=0`
+- `retag: dry-run` for Lidarr (the `[DRY-RUN] Would send command` line names RetagArtist)
+- any `Failed refresh items`, `Failed rename items`, or `Service failure` lines
 - `Codec rename candidate` lines for existing paths containing `h264`, `x264`, or `H.264`; the proposed path should use the configured HEVC naming
 
 The command exits non-zero after printing the summary if any service fails, a service aborts (its failed items reached `ARRSYNC_FAILURE_THRESHOLD`, default 10), or total item failures exceed the threshold. Sub-threshold item failures are tolerated (exit 0).
