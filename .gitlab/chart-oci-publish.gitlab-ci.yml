@@ -33,15 +33,18 @@ publish-generic-app-chart:
         exit 1
       fi
 
-      CHART_REF="oci://${CI_REGISTRY_IMAGE}/generic-app"
+      # helm push APPENDS the chart name to the oci:// target, so the
+      # push target is the registry root; the pull ref carries the name.
+      REGISTRY_OCI="oci://${CI_REGISTRY_IMAGE}"
+      CHART_OCI_REF="${REGISTRY_OCI}/generic-app"
       echo "Chart version: ${CHART_VERSION}"
 
-      if helm pull "${CHART_REF}" --version "${CHART_VERSION}" --destination /tmp > /dev/null 2>&1; then
-        echo "SKIP: ${CHART_REF}:${CHART_VERSION} already published"
+      if helm pull "${CHART_OCI_REF}" --version "${CHART_VERSION}" --destination /tmp > /dev/null 2>&1; then
+        echo "SKIP: ${CHART_OCI_REF}:${CHART_VERSION} already published"
         exit 0
       fi
 
-      echo "Publishing ${CHART_REF}:${CHART_VERSION}"
+      echo "Publishing ${CHART_OCI_REF}:${CHART_VERSION}"
       helm package helm/generic-app --destination /tmp
 
       # Registry-readiness retries: needs orders this job after tofu-apply on
@@ -50,13 +53,13 @@ publish-generic-app-chart:
       # every default-branch pipeline. Bounded retry, then fail loudly with the
       # likely cause instead of a bare push error.
       for attempt in 1 2 3 4 5; do
-        if helm push "/tmp/generic-app-${CHART_VERSION}.tgz" "${CHART_REF}"; then
+        if helm push "/tmp/generic-app-${CHART_VERSION}.tgz" "${REGISTRY_OCI}"; then
           exit 0
         fi
         echo "push failed (attempt ${attempt}/5): registry may still be enabling; retrying in 30s"
         [ "${attempt}" -lt 5 ] && sleep 30
       done
-      echo "ERROR: could not push ${CHART_REF}:${CHART_VERSION}."
+      echo "ERROR: could not push ${CHART_OCI_REF}:${CHART_VERSION}."
       echo "Is the container registry enabled? Check tofu-apply for the"
       echo "gitlab/homelab stack (container_registry_access_level = private)"
       echo "- a failed apply leaves the registry off until it succeeds."
