@@ -57,6 +57,15 @@
       "groupName": "generic-app chart"
     },
     {
+      "description": "Runner and helper images move in lockstep — helper tag must match runner version",
+      "matchDatasources": ["docker"],
+      "matchDepNames": [
+        "gitlab/gitlab-runner",
+        "gitlab-org/gitlab-runner/gitlab-runner-helper"
+      ],
+      "groupName": "gitlab runner images"
+    },
+    {
       "description": "MySQL stays on the 8.4 LTS lineage — 26.x needs the 9.x LTS stepping stone (lineage rule) and aborts on an 8.4 datadir",
       "matchPackageNames": ["mysql"],
       "matchUpdateTypes": ["major"],
@@ -125,7 +134,7 @@
       "currentValueTemplate": "{{#if currentValue}}{{{currentValue}}}{{else}}latest{{/if}}",
       "autoReplaceStringTemplate": "{{#if currentDigest}}{{{replace \"DIGEST_PLACEHOLDER\" newDigest (replace currentValue newValue (replace currentDigest \"DIGEST_PLACEHOLDER\" replaceString))}}}{{else}}{{#if (containsString replaceString currentValue)}}{{{replace currentValue newValue replaceString}}}{{#if newDigest}}@{{{newDigest}}}{{/if}}{{else}}{{{replaceString}}}:{{{newValue}}}{{#if newDigest}}@{{{newDigest}}}{{/if}}{{/if}}{{/if}}",
       "matchStrings": [
-        "# renovate: datasource=(?<datasource>\\S+)(?: registryUrl=(?<registryUrl>\\S+))?(?: depName=(?<depName>\\S+))?(?: packageName=(?<packageName>\\S+))?(?: versioning=(?<versioning>\\S+))?\\s*\\n(?<indentation>[ \\t]*)(?:image|imageName|baseImage|ateomImage|workerImage):[ \\t]*[\"']?(?:[^\\s\"'@:]+(?:/[^\\s\"'@:]+)*)(?::(?<currentValue>[^\\s\"'@/]+))?(?:@(?<currentDigest>sha256:[0-9a-f]+))?[\"']?",
+        "# renovate: datasource=(?<datasource>\\S+)(?: registryUrl=(?<registryUrl>\\S+))?(?: depName=(?<depName>\\S+))?(?: packageName=(?<packageName>\\S+))?(?: versioning=(?<versioning>\\S+))?\\s*\\n(?<indentation>[ \\t]*)[A-Za-z0-9_]*[iI]mage[A-Za-z0-9_]*:[ \\t]*[\"']?(?:[^\\s\"'@:]+(?:/[^\\s\"'@:]+)*)(?::(?<currentValue>[^\\s\"'@/]+))?(?:@(?<currentDigest>sha256:[0-9a-f]+))?[\"']?",
         "# renovate: datasource=(?<datasource>\\S+)(?: registryUrl=(?<registryUrl>\\S+))?(?: depName=(?<depName>\\S+))?(?: packageName=(?<packageName>\\S+))?(?: versioning=(?<versioning>\\S+))?\\s*\\n(?<indentation>[ \\t]*)name:[ \\t]*[\"']?(?:[^\\s\"'@:]+/[^\\s\"'@:]+(?:/[^\\s\"'@:]+)*)(?::(?<currentValue>[^\\s\"'@/]+))?(?:@(?<currentDigest>sha256:[0-9a-f]+))?[\"']?"
       ]
     },
@@ -154,20 +163,7 @@
     },
     {
       "customType": "regex",
-      "description": "GitLab Runner helper image in config.toml",
-      "managerFilePatterns": [
-        "/^flux/manifests/03-services/gitlab/runner/config\\.toml$/"
-      ],
-      "datasourceTemplate": "docker",
-      "depTypeTemplate": "helper-image",
-      "matchStrings": [
-        "# renovate: datasource=docker (?:registryUrl=(?<registryUrl>\\S+) )?depName=(?<depName>\\S+)\\s*\\n\\s*helper_image = [\"'](?:[^:]+:)?(?<currentValue>x86_64-v[^@\"'\\s]+)(?:@(?<currentDigest>sha256:[0-9a-f]+))?[\"']"
-      ],
-      "extractVersionTemplate": "^x86_64-v(?<version>.*)$"
-    },
-    {
-      "customType": "regex",
-      "description": "Docker images in GitLab Runner config.toml",
+      "description": "Docker images in GitLab Runner config.toml template",
       "managerFilePatterns": [
         "/^flux/manifests/03-services/gitlab/runner/config\\.toml$/"
       ],

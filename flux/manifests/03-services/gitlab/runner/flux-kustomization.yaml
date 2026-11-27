@@ -1,0 +1,20 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: services-gitlab-runner
+  namespace: flux-system
+spec:
+  interval: 10m0s
+  path: ./flux/manifests/03-services/gitlab/runner
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: homelab
+  dependsOn:
+    # The Runner CRD applies from the upstream tag (K-crd).
+    - name: services-gitlab-runner-operator-crds
+    # The operator manager Deployment (this repo) reconciles the Runner CR.
+    - name: services-gitlab-runner-operator
+    # The Runner CR references the OnePasswordItem-created token secret.
+    - name: bootstrap-1password

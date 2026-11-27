@@ -10,24 +10,25 @@ This directory contains the GitLab CI/CD configuration files for the homelab pro
 
 ### Pipeline Components
 
-| File                              | Stage         | Trigger                          | Purpose                                                 |
-| --------------------------------- | ------------- | -------------------------------- | ------------------------------------------------------- |
-| `chart-tag.gitlab-ci.yml`         | deploy        | `Chart.yaml` changes             | Creates Git tags for Helm chart releases                |
-| `chart-oci-publish.gitlab-ci.yml` | deploy        | main (idempotent)                | Publishes generic-app chart to the GitLab OCI registry  |
-| `kustomize-diff.gitlab-ci.yml`    | verify        | MR (manifest changes)            | Posts rendered manifest diffs to MR comments            |
-| `mr-change-summary.gitlab-ci.yml` | verify        | MR (any)                         | Invokes mr-summary-agent (A2A) to post a change summary |
-| `scorecard.gitlab-ci.yml`         | verify        | MR (manifest changes)            | Runs OpenSSF Scorecard on changed dependencies          |
-| `tofu.gitlab-ci.yml`              | verify/deploy | MR/main (terraform changes)      | OpenTofu plan/apply for Proxmox VMs                     |
-| `pages.gitlab-ci.yml`             | deploy        | main/schedule (docs changes)     | Builds and publishes GitLab Pages (MkDocs)              |
-| `fleet/.gitlab-ci.yml`            | deploy        | MR/main/schedule (fleet config)  | Fleet GitOps (`fleetctl gitops`)                        |
-| `ansible/.gitlab-ci.yml`          | test/deploy   | MR/main (`ansible/**` changes)   | Ansible validate/check/apply + nightly drift            |
-| `gitleaks.gitlab-ci.yml`          | test          | MR (all files)                   | Secret scanning on MR commits                           |
-| `kube-linter.gitlab-ci.yml`       | test          | MR (manifest changes)            | Kubernetes manifest security linting                    |
-| `trivy.gitlab-ci.yml`             | test          | MR (IaC changes)                 | IaC security scanning for Terraform and K8s             |
-| `shellcheck.gitlab-ci.yml`        | test          | MR (shell script changes)        | Shell script static analysis                            |
-| `semgrep.gitlab-ci.yml`           | test          | MR (code changes)                | SAST for Python, Go, JS, TS                             |
-| `pre-commit.gitlab-ci.yml`        | test          | MR (any)                         | Runs repo pre-commit hooks on all files                 |
-| `context-links.gitlab-ci.yml`     | test          | MR (AGENTS.md/`.agents` changes) | Checks agent-context markdown links and anchors         |
+| File                              | Stage         | Trigger                          | Purpose                                                               |
+| --------------------------------- | ------------- | -------------------------------- | --------------------------------------------------------------------- |
+| `chart-tag.gitlab-ci.yml`         | deploy        | `Chart.yaml` changes             | Creates Git tags for Helm chart releases                              |
+| `chart-oci-publish.gitlab-ci.yml` | deploy        | main (idempotent)                | Publishes generic-app chart to the GitLab OCI registry                |
+| `buildkit.gitlab-ci.yml`          | deploy        | extended by jobs                 | Daemonless BuildKit image build template (ephemeral in-pod buildkitd) |
+| `kustomize-diff.gitlab-ci.yml`    | verify        | MR (manifest changes)            | Posts rendered manifest diffs to MR comments                          |
+| `mr-change-summary.gitlab-ci.yml` | verify        | MR (any)                         | Invokes mr-summary-agent (A2A) to post a change summary               |
+| `scorecard.gitlab-ci.yml`         | verify        | MR (manifest changes)            | Runs OpenSSF Scorecard on changed dependencies                        |
+| `tofu.gitlab-ci.yml`              | verify/deploy | MR/main (terraform changes)      | OpenTofu plan/apply for Proxmox VMs                                   |
+| `pages.gitlab-ci.yml`             | deploy        | main/schedule (docs changes)     | Builds and publishes GitLab Pages (MkDocs)                            |
+| `fleet/.gitlab-ci.yml`            | deploy        | MR/main/schedule (fleet config)  | Fleet GitOps (`fleetctl gitops`)                                      |
+| `ansible/.gitlab-ci.yml`          | test/deploy   | MR/main (`ansible/**` changes)   | Ansible validate/check/apply + nightly drift                          |
+| `gitleaks.gitlab-ci.yml`          | test          | MR (all files)                   | Secret scanning on MR commits                                         |
+| `kube-linter.gitlab-ci.yml`       | test          | MR (manifest changes)            | Kubernetes manifest security linting                                  |
+| `trivy.gitlab-ci.yml`             | test          | MR (IaC changes)                 | IaC security scanning for Terraform and K8s                           |
+| `shellcheck.gitlab-ci.yml`        | test          | MR (shell script changes)        | Shell script static analysis                                          |
+| `semgrep.gitlab-ci.yml`           | test          | MR (code changes)                | SAST for Python, Go, JS, TS                                           |
+| `pre-commit.gitlab-ci.yml`        | test          | MR (any)                         | Runs repo pre-commit hooks on all files                               |
+| `context-links.gitlab-ci.yml`     | test          | MR (AGENTS.md/`.agents` changes) | Checks agent-context markdown links and anchors                       |
 
 ## Stages
 
@@ -66,7 +67,7 @@ Runs on every MR. Builds a prompt from the MR title, description, changed files,
 
 **Requirements**:
 
-- The runner must be able to reach `kagent-controller.kagent.svc.cluster.local:8083` (in-cluster runner; already true for `gitlab-runner` in the `gitlab-runner` namespace).
+- The runner must be able to reach `kagent-controller.kagent.svc.cluster.local:8083` (in-cluster runner; already true for the runner manager in `gitlab-runner-system`).
 - `mr-summary-agent` must be deployed and have the gitlab-mcp tools `gitlab-get_merge_request` (notes via `include: ["notes"]`), `gitlab-save_note`, `gitlab-save_merge_request_review` whitelisted (LiteLLM prefixes every tool name with the server alias).
 - The official-server token (`litellm-secrets` field `gitlab-mcp-pat`, held by LiteLLM's `mcp_servers.gitlab`) must be a fine-grained PAT with the MCP tool resource and Execute permission; used by the agent to post comments.
 - `AGENT_TOKEN` must be set as a project CI variable with `api` scope.

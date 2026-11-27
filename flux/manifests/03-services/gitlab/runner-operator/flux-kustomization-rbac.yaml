@@ -1,0 +1,23 @@
+---
+# Applies the upstream operator RBAC (config/rbac renders standalone;
+# targetNamespace rewrites the `system` namespace placeholders to
+# gitlab-runner-system, namePrefix prefixes the object names).
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: services-gitlab-runner-operator-rbac
+  namespace: flux-system
+spec:
+  interval: 10m0s
+  path: ./config/rbac
+  prune: true
+  targetNamespace: gitlab-runner-system
+  namePrefix: gitlab-runner-
+  sourceRef:
+    kind: GitRepository
+    name: gitlab-runner-operator
+  # The rbac objects land in gitlab-runner-system, which K-op
+  # (this repo) creates; applying first would fail on the missing
+  # namespace until retried.
+  dependsOn:
+    - name: services-gitlab-runner-operator

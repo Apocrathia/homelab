@@ -1,73 +1,104 @@
-# GitLab Runner Setup Guide
+# GitLab Runner
 
-How to set up the GitLab Runner in your Kubernetes cluster.
+Shared CI runners for gitlab.com projects, built on the official GitLab
+runner operator. All pods run unprivileged; container image builds are
+daemonless (an ephemeral in-pod buildkitd per build job) instead of
+buildah.
 
-> **Navigation**: [← Back to Services README](../../README.md)
+> **Navigation**: [← Back to GitLab README](../README.md)
 
-## Prerequisites
+## Architecture
 
-- Access to your GitLab account with permissions to create runners
-- Access to your 1Password account to store the runner tokens
-- Flux CD installed in your cluster
+- **Operator** ([`../runner-operator/`](../runner-operator/README.md)): upstream
+  `gitlab-runner-operator` v1.55.1 applied from the git tag via Flux
+  (CRD + RBAC) with a repo-owned manager Deployment, in
+  `gitlab-runner-system`. Owns the `Runner` CRD and generates each runner's
+  manager deployment, executor RBAC, and config.
+- **Runner CR** (`runner.yaml`): one runner `homelab`, concurrent 40,
+  glrt- token from 1Password, pinned alpine runner/helper images
+  (19.6.1). The operator provisions the executor ServiceAccount and Role;
+  job pods use the namespace default SA and need no API rights.
+- **Executor config** (`config.toml`, packaged as the generated
+  `gitlab-runner-config` ConfigMap): the template
+  template merged into the generated runner config (same semantics as the
+  old chart's `runners.config`). Kubernetes executor, unprivileged
+  job/helper containers, `ndots=1` DNS fix, `git-config` emptyDir at
+  `/home/gitlab-runner` (jobs keep SSH keys there; ansible/fleet CI depend
+  on it), build-container seccomp Unconfined (daemonless
+  BuildKit requirement; applies to every job's build container — see CI
+  build contract).
 
-## Setup steps
+The namespace runs pod-security `baseline` and carries the
+`images/dockerhub` label (Kyverno injects the Docker Hub imagePullSecret
+for pod pulls).
 
-### 1. Get the Runner Authentication Token from GitLab
+## CI build contract
 
-GitLab removed registration tokens in 16.0; runners authenticate with a
-runner authentication token only.
+Jobs that build container images extend the `.buildkit-build` template
+from [`.gitlab/buildkit.gitlab-ci.yml`](../../../../.gitlab/buildkit.gitlab-ci.yml):
 
-1. In your GitLab project or group, go to **Settings > CI/CD > Runners**
-2. Click **New instance runner** (or the project/group equivalent)
-3. Give it a name, check the **Run untagged jobs** option if desired, and create it
-4. Copy the displayed token: it starts with `glrt-`
+```yaml
+build-image:
+  extends: .buildkit-build
+  variables:
+    IMAGE_NAME: "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHORT_SHA}"
+```
 
-### 2. Store the Token in 1Password
+The template is daemonless: each job launches an ephemeral in-pod
+buildkitd (buildctl-daemonless.sh) and runs `buildctl build` with
+`--output type=image,...,push=true`. There is no standing buildkitd
+Deployment or Service. The runner's build-container security context
+carries seccomp Unconfined (`config.toml`); helper and service
+containers keep the default profile. This is runner-level config, so it
+applies to the build container of every job on this runner, including
+jobs that never build images. Builds are cold-cache: layer state lives on the job container's
+writable layer and dies with the pod. Registry auth is client-side (a
+Docker config written from the CI job token); see the template header for
+details.
 
-1. In 1Password, navigate to the **Secrets** vault
-2. Create a new item called `gitlab-runner-token`
-3. Add this field:
-   - `runner-token`: The `glrt-` runner authentication token
+## Secrets
 
-The 1Password Operator materializes the Kubernetes secret (`secret.yaml`);
-the chart injects the token into the runner config from its `runner-token` key.
+| Secret                      | Source                                                                                           | Used for                                                  |
+| --------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
+| `gitlab-runner-token`       | OnePasswordItem `vaults/Secrets/items/gitlab-runner-token` (`secret.yaml`), field `runner-token` | Runner authentication token (glrt-)                       |
+| `docker-io-imagepullsecret` | ESO from 1Password `docker-credentials` (`docker-externalsecret.yaml`)                           | Docker Hub auth for pod image pulls (injected by Kyverno) |
 
-### 3. Verify the installation
+## What was dropped (vs the old chart install)
 
-Once the runner is deployed, verify it's working:
+- buildah executor config with privileged build containers; image builds
+  moved to daemonless rootless BuildKit
+- the Docker Hub secret volume mount in job pods (it existed for buildah
+  auth)
+- the chart's `HOME` and register workarounds (the operator generates the
+  manager config itself)
+- 4 replica chart managers at concurrent 10 each; now one manager at
+  concurrent 40
 
-1. In GitLab, go to **Settings > CI/CD > Runners**
-2. You should see your runner listed as "online"
-3. Check the runner logs in your cluster:
-   ```bash
-   kubectl logs -n gitlab-runner deployment/gitlab-runner
-   ```
+## Setup / token rotation
 
-## Configuration details
-
-- Runner manager replica count, concurrency, and check interval live in `helmrelease.yaml`
-- Runners use the Kubernetes executor to spawn job pods
-- Job pods run the Alpine image pinned in `config.toml` (Renovate-managed)
-- Build containers run privileged for buildah user namespaces (job containers stay unprivileged); see `config.toml`
-- A Docker Hub image-pull secret (`docker-externalsecret.yaml`) avoids pull rate limits
+1. In GitLab: **Settings > CI/CD > Runners > New instance runner** (or the
+   project/group equivalent), check **Run untagged jobs**, create it
+2. Copy the `glrt-` token into 1Password item `gitlab-runner-token`,
+   field `runner-token`
+3. The OnePasswordItem syncs it into the `gitlab-runner-token` Secret;
+   the operator picks it up on the next reconciliation
 
 ## Troubleshooting
 
-If the runner isn't connecting:
-
-1. Verify the token is correctly stored in 1Password with the exact key name:
-   - `runner-token` (the `glrt-` runner authentication token)
-2. Check the runner logs for connection errors:
-   ```bash
-   kubectl logs -n gitlab-runner -l app=gitlab-runner
-   ```
-3. Ensure your cluster has outbound access to GitLab
-4. Check for mount errors in the pod events:
-   ```bash
-   kubectl describe pod -n gitlab-runner -l app=gitlab-runner
-   ```
+```bash
+kubectl get runner -n gitlab-runner-system
+kubectl get pods -n gitlab-runner-system
+# operator logs (CRD/RBAC generation, Runner reconciliation):
+kubectl logs -n gitlab-runner-system deployment/gitlab-runner-controller-manager -c manager
+# runner manager logs (job scheduling):
+kubectl logs -n gitlab-runner-system deployment/homelab-runner -f
+```
 
 ## References
 
-- **[GitLab Runner Documentation](https://docs.gitlab.com/runner/)** - Primary documentation source
-- **[Kubernetes Executor](https://docs.gitlab.com/runner/executors/kubernetes/)** - Kubernetes executor documentation
+- **[GitLab Runner Documentation](https://docs.gitlab.com/runner/)** - runner
+  configuration reference
+- **[Kubernetes executor](https://docs.gitlab.com/runner/executors/kubernetes/)** -
+  config.toml options carried in `config.toml`
+- **[Runner operator](https://gitlab.com/gitlab-org/gl-openshift/gitlab-runner-operator)** -
+  `Runner` CR spec

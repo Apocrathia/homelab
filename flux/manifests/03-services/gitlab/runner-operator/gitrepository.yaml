@@ -1,0 +1,16 @@
+---
+# Source for the operator CRD + RBAC Flux Kustomizations. The tag pin is
+# Renovate-managed (git-tags); CRD and RBAC changes flow from the tag
+# without a repo change (upgrade procedure in README.md).
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: gitlab-runner-operator
+  namespace: flux-system
+spec:
+  interval: 1h
+  url: https://gitlab.com/gitlab-org/gl-openshift/gitlab-runner-operator
+  ref:
+    # renovate: datasource=git-tags depName=https://gitlab.com/gitlab-org/gl-openshift/gitlab-runner-operator
+    tag: v1.55.1
+  timeout: 3m

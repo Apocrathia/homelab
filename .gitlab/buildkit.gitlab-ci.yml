@@ -1,0 +1,64 @@
+---
+# Daemonless BuildKit CI build template. Jobs extend `.buildkit-build` and
+# set IMAGE_NAME; each job launches an ephemeral in-pod buildkitd via
+# buildctl-daemonless.sh and pushes to registry.gitlab.com with the
+# pipeline's CI job token. No standing buildkitd anywhere.
+#
+# Usage:
+#
+#   build-image:
+#     extends: .buildkit-build
+#     variables:
+#       IMAGE_NAME: "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHORT_SHA}"
+#
+# The job image is the rootless buildkit image (runs as uid 1000, matching
+# the runner's pod security context) and ships buildkitd + buildctl.
+# buildctl-daemonless.sh starts buildkitd directly (ROOTLESSKIT empty: no
+# rootlesskit wrapper) and waits for the socket before running the build.
+# The runner's build-container security context carries seccomp Unconfined
+# for exactly these jobs (see
+# flux/manifests/03-services/gitlab/runner/config.toml);
+# helper/service containers keep the default profile.
+#
+# Registry auth is client-side: buildkitd has no daemon-side credentials,
+# and buildctl attaches a Docker auth session built from the CI job token,
+# covering both the push and registry.gitlab.com base-image pulls. Docker
+# Hub base-image pulls are anonymous (pin base images from public.ecr.aws
+# mirrors).
+#
+# Builds are cold-cache: buildkitd layer state lives on the job container's
+# writable layer (BUILDKITD_FLAGS --root) and is discarded with the pod. No
+# layer reuse between jobs.
+.buildkit-build:
+  stage: deploy
+  image:
+    # renovate: datasource=docker depName=moby/buildkit versioning=regex:^v(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)-rootless$
+    name: moby/buildkit:v0.35.1-rootless@sha256:7d02292556e66feea6d2d89b7ec143503b57e4f59a4efc6b7ece8547e4d3e5be
+    # The image entrypoint is "rootlesskit buildkitd"; clear it so the
+    # runner's shell takes over.
+    entrypoint: [""]
+  variables:
+    # buildctl-daemonless.sh: uid != 0 makes the script use the unix socket
+    # at $XDG_RUNTIME_DIR/buildkit/buildkitd.sock, and the script does not
+    # create that directory itself.
+    XDG_RUNTIME_DIR: /tmp/xdg-runtime
+    # Run buildkitd directly (empty helper; moby's own k8s rootless
+    # example pattern), with the rootless-in-k8s process-sandbox
+    # workaround. State goes on the container's writable layer, not $HOME
+    # (job HOME is a Memory-medium emptyDir).
+    ROOTLESSKIT: ""
+    BUILDKITD_FLAGS: "--oci-worker-no-process-sandbox --root /tmp/buildkit-state"
+    DOCKER_CONFIG: /tmp/.docker
+  before_script:
+    - mkdir -p "${XDG_RUNTIME_DIR}/buildkit" "${DOCKER_CONFIG}"
+    - |
+      printf '{"auths":{"%s":{"username":"%s","password":"%s"}}}' \
+        "${CI_REGISTRY}" "${CI_REGISTRY_USER}" "${CI_REGISTRY_PASSWORD}" \
+        > "${DOCKER_CONFIG}/config.json"
+  script:
+    - |
+      buildctl-daemonless.sh build \
+        --frontend dockerfile.v0 \
+        --local context="${CI_PROJECT_DIR}" \
+        --local dockerfile="${CI_PROJECT_DIR}" \
+        --output "type=image,name=${IMAGE_NAME},push=true"

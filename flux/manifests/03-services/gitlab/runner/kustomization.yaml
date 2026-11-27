@@ -6,30 +6,15 @@ metadata:
   name: gitlab-runner
 
 resources:
-  - namespace.yaml
   - secret.yaml
   - docker-externalsecret.yaml
-  - helmrelease.yaml
+  - runner.yaml
 
 generatorOptions:
   disableNameSuffixHash: true
 
 configMapGenerator:
   - name: gitlab-runner-config
-    namespace: gitlab-runner
+    namespace: gitlab-runner-system
     files:
       - config.toml
-
-replacements:
-  - source:
-      kind: ConfigMap
-      name: gitlab-runner-config
-      fieldPath: data.[config.toml]
-    targets:
-      - select:
-          kind: HelmRelease
-          name: gitlab-runner
-        fieldPaths:
-          - spec.values.runners.config
-        options:
-          create: true

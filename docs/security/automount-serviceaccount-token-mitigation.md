@@ -86,7 +86,7 @@ Add these namespaces to the policy's exclude list:
 | `lws-system`              | lws-controller-manager                     | LeaderWorkerSet controller                       |
 | `pasture-system`          | pasture-operator                           | Custom operator                                  |
 | `system-upgrade`          | tuppr                                      | Manages node upgrades                            |
-| `gitlab-runner`           | gitlab-runner                              | Spawns job pods, needs API access                |
+| `gitlab-runner-system`    | runner operator, runner manager            | Spawns job pods, needs API access                |
 
 #### Can Disable SA Token (Fix via Helm Values)
 
@@ -213,7 +213,7 @@ spec:
           "longhorn-system", "prometheus-system", "postgres-system",
           "otel-system", "trivy-system", "policy-reporter", "grafana-system",
           "onepassword-system", "lws-system", "pasture-system", "system-upgrade",
-          "renovate", "gitlab-runner", "kagent"
+          "renovate", "gitlab-runner-system", "kagent"
         ])
   matchConstraints:
     resourceRules:
