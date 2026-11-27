@@ -40,7 +40,7 @@ Platform services for the homelab cluster.
 - **GitLab Integration** - GitLab Agent, Runner Operator, and Runner
   - [**Agent**](gitlab/agent/README.md) - Kubernetes cluster agent
   - [**Runner Operator**](gitlab/runner-operator/README.md) - vendored GitLab runner operator (Runner CRD)
-  - [**Runner**](gitlab/runner/README.md) - CI/CD runner and rootless BuildKit daemon
+  - [**Runner**](gitlab/runner/README.md) - CI/CD runner and daemonless BuildKit CI builds
 - [**Housekeeping**](housekeeping/README.md) - Cluster maintenance automation
 - [**Renovate Operator**](renovate-operator/README.md) - mogenius Renovate operator for automated dependency updates
 - [**Tuppr**](tuppr/README.md) - Automated Talos Linux and Kubernetes upgrade controller

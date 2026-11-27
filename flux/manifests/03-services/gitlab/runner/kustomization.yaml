@@ -10,4 +10,3 @@ resources:
   - docker-externalsecret.yaml
   - runner-configmap.yaml
   - runner.yaml
-  - buildkit/helmrelease.yaml

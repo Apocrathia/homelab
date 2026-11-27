@@ -19,7 +19,7 @@ in `kustomization.yaml` add namespace labels (pod-security `baseline`, the
 `images/dockerhub` pull-secret injection label) and kube-linter ignore
 annotations for the upstream-rendered container spec.
 
-`spec` wiring lives in `../runner/` (Runner CR, secrets, BuildKit); this
+`spec` wiring lives in `../runner/` (Runner CR, secrets); this
 directory only installs the operator.
 
 ## Why vendored

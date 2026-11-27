@@ -1,8 +1,9 @@
 # GitLab Runner
 
 Shared CI runners for gitlab.com projects, built on the official GitLab
-runner operator. All pods run unprivileged; container image builds go
-through the rootless BuildKit daemon instead of buildah.
+runner operator. All pods run unprivileged; container image builds are
+daemonless (an ephemeral in-pod buildkitd per build job) instead of
+buildah.
 
 > **Navigation**: [← Back to GitLab README](../README.md)
 
@@ -21,9 +22,9 @@ through the rootless BuildKit daemon instead of buildah.
   old chart's `runners.config`). Kubernetes executor, unprivileged
   job/helper containers, `ndots=1` DNS fix, `git-config` emptyDir at
   `/home/gitlab-runner` (jobs keep SSH keys there; ansible/fleet CI depend
-  on it).
-- **BuildKit** ([`buildkit/`](buildkit/README.md)): rootless buildkitd for
-  CI image builds, `tcp://buildkitd.gitlab-runner-system.svc:1234`.
+  on it), build-container seccomp Unconfined (daemonless
+  BuildKit requirement; applies to every job's build container — see CI
+  build contract).
 
 The namespace runs pod-security `baseline` and carries the
 `images/dockerhub` label (Kyverno injects the Docker Hub imagePullSecret
@@ -41,11 +42,17 @@ build-image:
     IMAGE_NAME: "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHORT_SHA}"
 ```
 
-The template sets `BUILDKIT_HOST` to the in-cluster daemon, writes a
-Docker config from the CI job token for `registry.gitlab.com` push/pull
-auth, and runs `buildctl build` with `--output type=image,...,push=true`.
-Registry auth is client-side (buildkitd has no daemon-side credentials);
-see the template header for details.
+The template is daemonless: each job launches an ephemeral in-pod
+buildkitd (buildctl-daemonless.sh) and runs `buildctl build` with
+`--output type=image,...,push=true`. There is no standing buildkitd
+Deployment or Service. The runner's build-container security context
+carries seccomp Unconfined (`runner-configmap.yaml`); helper and service
+containers keep the default profile. This is runner-level config, so it
+applies to the build container of every job on this runner, including
+jobs that never build images. Builds are cold-cache: layer state lives on the job container's
+writable layer and dies with the pod. Registry auth is client-side (a
+Docker config written from the CI job token); see the template header for
+details.
 
 ## Secrets
 
@@ -57,7 +64,7 @@ see the template header for details.
 ## What was dropped (vs the old chart install)
 
 - buildah executor config with privileged build containers; image builds
-  moved to rootless BuildKit
+  moved to daemonless rootless BuildKit
 - the Docker Hub secret volume mount in job pods (it existed for buildah
   auth)
 - the chart's `HOME` and register workarounds (the operator generates the
@@ -83,8 +90,6 @@ kubectl get pods -n gitlab-runner-system
 kubectl logs -n gitlab-runner-system deployment/gitlab-runner-gitlab-runnercontroller-manager -c manager
 # runner manager logs (job scheduling):
 kubectl logs -n gitlab-runner-system deployment/homelab-runner -f
-# buildkit:
-kubectl logs -n gitlab-runner-system deployment/buildkitd -f
 ```
 
 ## References
