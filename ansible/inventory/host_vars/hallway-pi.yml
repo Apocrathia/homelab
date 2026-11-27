@@ -1,7 +1,6 @@
 ---
-# hallway-pi: Pi 4 + official Touch Display 2 7" DSI (backlight dead,
-# replacement on order). Debian trixie 64-bit desktop with labwc autologin
-# as the global username (group_vars/all.yml).
+# hallway-pi: Pi 4 + official Touch Display 2 7" DSI. Debian trixie 64-bit
+# desktop with labwc autologin as the global username (group_vars/all.yml).
 # Day-0 bootstrap connects as the autologin user (no root login).
 bootstrap_user: ianyoung
 
