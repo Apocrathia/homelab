@@ -51,9 +51,9 @@ Enrollment only:
 
 ```bash
 # First enrollment, from the laptop (artifacts are controller-local):
-ansible-playbook playbooks/fleetd.yml --limit game --diff \
+ansible-playbook playbooks/fleetd.yml --limit ians-gaming-pc --diff \
   -e fleetd_enroll_secret=... \
-  -e fleetd_deb_path=$HOME/Downloads/fleet-osquery.deb
+  -e fleetd_rpm_path=$HOME/Downloads/fleet-osquery.rpm
 
 # Steady state: site.yml / CI converge the enroll config; enrolled hosts
 # need neither the artifacts nor a restart.
@@ -62,9 +62,9 @@ ansible-playbook playbooks/fleetd.yml --check --diff
 
 ## Notes
 
-- `fleet` group membership is the opt-in: `game` (Debian) and
-  `ians-gaming-pc` (Fedora) today. The unifi-os appliance and the SteamOS
-  hosts are deliberately outside the group.
+- `fleet` group membership is the opt-in: `ians-gaming-pc` (Fedora)
+  today. The `game` VM, the unifi-os appliance, and the SteamOS hosts are
+  deliberately outside the group (Fleet tracks devices, not VMs).
 - Secret handling: the enroll secret never lands in Git; CI pulls it from
   the `fleetdm-secrets` 1Password item (vault `Secrets`) via
   `ci/fetch_op_secrets.py`, and the env-file task runs under `no_log`.
