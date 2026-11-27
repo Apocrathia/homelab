@@ -15,81 +15,17 @@
 # first sync lands the full tree with no stale pipelines.
 tenzir-config-sync:
   stage: deploy
-  image: alpine:3.21
+  # Job pods run as a nonroot UID (runner config.toml pod_security_context),
+  # so nothing installs at runtime: python:3.13-alpine + stdlib only
+  # (tenzir-config-sync.py). The old alpine + apk add form fails with
+  # "Unable to lock database: Permission denied" under that posture.
+  image: python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e
+  # renovate: datasource=docker depName=python
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       when: never
     - if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH"
       changes:
         - flux/manifests/04-apps/security/tenzir/config/**/*
-  before_script:
-    - apk add --no-cache curl jq python3
   script:
-    - |
-      set -eu
-      API="https://platform.tenzir.com/api"
-      AUTH="x-tenzir-api-key: ${TENZIR_PLATFORM_API_KEY}"
-      CONFIG_DIR="flux/manifests/04-apps/security/tenzir/config"
-      DEPLOYMENTS="core tetragon netflow investigations"
-
-      ACCOUNT=$(curl -sf -H "$AUTH" "$API/account")
-      ORG=$(echo "$ACCOUNT" | jq -r '.policy[0][0].orgId')
-      USER=$(echo "$ACCOUNT" | jq -r '.user.id')
-      WS=$(curl -sf -H "$AUTH" "$API/organizations/$ORG/workspaces" \
-        | jq -r '.[] | select(.slug == "homelab") | .id')
-
-      for DEPLOYMENT in $DEPLOYMENTS; do
-        # Assemble the deployment's configuration: the shared root
-        # (package.yaml, package.lock, packages/) plus the deployment dir
-        # re-rooted at the branch root (pipelines/, contexts/ —
-        # pipeline identity is the file path in the configuration).
-        CHANGES=$(python3 - "$CONFIG_DIR" "$DEPLOYMENT" <<'PY'
-      import json, pathlib, sys
-      root = pathlib.Path(sys.argv[1])
-      deployment = sys.argv[2]
-      files = []
-      for rel in ("package.yaml", "package.lock"):
-          files.append((rel, root / rel))
-      for p in sorted((root / "packages").rglob("*")):
-          if p.is_file():
-              files.append((str(p.relative_to(root)), p))
-      for p in sorted((root / "deployments" / deployment).rglob("*")):
-          if p.is_file():
-              files.append((str(p.relative_to(root / "deployments" / deployment)), p))
-      changes = [
-          {"type": "put", "path": rel, "text": p.read_text()}
-          for rel, p in files
-      ]
-      print(json.dumps(changes))
-      PY
-      )
-
-        # Current head of the config branch; the branch must already
-        # exist (bootstrap once, empty — config/README.md).
-        HEAD=$(curl -sf -H "$AUTH" \
-          "$API/organizations/$ORG/workspaces/homelab/file-tree?branch=$DEPLOYMENT" \
-          | jq -r '.commit')
-
-        SAVE_BODY=$(jq -n \
-          --arg head "$HEAD" \
-          --arg msg "sync $DEPLOYMENT config from homelab repo @ ${CI_COMMIT_SHORT_SHA}" \
-          --argjson changes "$CHANGES" \
-          '{headSha: $head, message: $msg, changes: $changes}')
-
-        SAVE_RESP=$(curl -sf -X POST -H "$AUTH" -H "Content-Type: application/json" \
-          -d "$SAVE_BODY" \
-          "$API/organizations/$ORG/workspaces/$WS/users/$USER/drafts/$DEPLOYMENT/save")
-
-        REVISION=$(echo "$SAVE_RESP" | jq -r '.revision // empty')
-
-        COMMIT_BODY=$([ -n "$REVISION" ] \
-          && jq -n --argjson rev "$REVISION" '{revision: $rev}' \
-          || echo '{}')
-
-        curl -sf -X POST -H "$AUTH" -H "Content-Type: application/json" \
-          -d "$COMMIT_BODY" \
-          "$API/organizations/$ORG/workspaces/$WS/users/$USER/drafts/$DEPLOYMENT/commit" \
-          > /dev/null
-
-        echo "synced $(echo "$CHANGES" | jq length) files to the $DEPLOYMENT branch"
-      done
+    - python3 .gitlab/tenzir-config-sync.py
