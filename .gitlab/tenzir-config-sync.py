@@ -28,9 +28,10 @@ def call(method: str, path: str, body: dict | None = None) -> dict:
         },
         method=method,
     )
-    # nosemgrep: python-lang-security-audit-dynamic-urllib-use-detected
-    # Audited: the URL is the API constant plus platform-returned IDs and
-    # the fixed deployment names; no user input controls scheme or path.
+    # Audited: the URL is the API constant plus platform-returned IDs
+    # and the fixed deployment names; no user input controls scheme or
+    # path.
+    # nosemgrep: dynamic-urllib-use-detected
     with urllib.request.urlopen(req) as resp:
         return json.load(resp)
 
