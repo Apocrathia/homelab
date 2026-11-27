@@ -9,6 +9,18 @@ A generic Helm chart for deploying applications in the homelab environment with 
 - **[Helm Documentation](https://helm.sh/docs/)** - Helm package manager
 - **[Kubernetes Documentation](https://kubernetes.io/docs/)** - Kubernetes resources
 
+## Render surface
+
+The render surface behind the shared app chart: Deployment, Services, Gateway
+API routes (http/tcp/udp), the CNPG cluster with backup and monitoring, Longhorn
+and SMB storage, the Authentik tofu workspace, the kopia backup policy, and the
+Cilium load-balancer pieces. Every block is values-gated; only enabled pieces
+render.
+
+`templates/` deliberately carries no README of its own: Helm parses every file
+in that directory as a manifest, so a prose README breaks `helm template` (the
+2026-11-19 folder-README addition did exactly that until it moved here).
+
 ## Features
 
 - Kubernetes resources: Namespace, Deployment, Service
