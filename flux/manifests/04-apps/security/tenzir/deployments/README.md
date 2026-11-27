@@ -53,11 +53,20 @@ flip.
 
 ## Bootstrap (operator, once)
 
-1. Create the four deployments on platform.tenzir.com (self-hosted
-   flow); replace each deployment's placeholder `--id` in its
-   `helmrelease.yaml` with the platform-issued uuid.
-2. Copy each deployment key into the `tenzir-secrets` 1Password item
-   as `<name>-deployment-key`.
+One workspace API key drives the whole bootstrap (Settings -> API keys
+or `tenzir platform api-key create`; same permissions as the CLI, so
+it can create deployments, mint keys, and set trackers). The runtime
+credential stays per-deployment by platform design — a deployment's
+key is its identity; there is no shared deployment key — but one API
+key plus one pass produces all four.
+
+1. Create the four deployments (app: Deployments -> New deployment ->
+   Self-hosted; CLI: `tenzir deployment create <name>`; API:
+   `POST .../deployments`). Replace each deployment's placeholder
+   `--id` in its `helmrelease.yaml` with the platform-issued uuid.
+2. Mint each deployment's key (`tenzir deployment rotate-key` or the
+   REST `rotate-key` / `key-link` endpoints) and stage it into the
+   `tenzir-secrets` 1Password item as `<name>-deployment-key`.
 3. `tenzir deployment resilience enable` on each (secret buffering
    across platform outages).
 4. Bootstrap the four config branches (`core`, `tetragon`, `netflow`,
