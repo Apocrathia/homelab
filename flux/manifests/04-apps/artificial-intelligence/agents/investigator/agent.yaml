@@ -19,8 +19,9 @@ spec:
     ref:
       name: investigator-agent
   # Replaces the 0.10.x sandbox.network.allowedDomains grant: sandbox egress
-  # is denied by default, so both investigations-node lanes must be granted
-  # here (and on homelab-agent, which compiles the investigator as a shared
-  # subagent into its own runtime).
+  # is denied by default, so the write lane (investigations deployment) and
+  # the query lane (Grafana) must be granted here (and on homelab-agent,
+  # which compiles the investigator as a shared subagent into its own
+  # runtime).
   egressPolicyRefs:
-    - name: investigator-tenzir-egress
+    - name: investigator-egress

@@ -9,10 +9,11 @@ spec:
     name: kagent-default
   # The investigator AgentTemplate compiles into this agent's runtime as a
   # shared subagent; AgentSpec.egressPolicyRefs grant access to the whole
-  # runtime including shared subagents, so the tenzir lanes must be granted
-  # here too (same policy as investigator-agent).
+  # runtime including shared subagents, so the investigator's lanes (tenzir
+  # write, Grafana read) must be granted here too (same policy as
+  # investigator-agent).
   egressPolicyRefs:
-    - name: investigator-tenzir-egress
+    - name: investigator-egress
   template:
     inline:
       description: Homelab tech assistant — Talos Kubernetes, Flux GitOps, Cilium, Gateway API, and general self-hosting topics

@@ -1,14 +1,17 @@
 ---
-# Sandbox egress grant for the investigations node (replaces the 0.10.x
-# Agent.sandbox.network.allowedDomains entry). Write lane: plain HTTP, no
-# auth (node NetworkPolicy scopes callers). Query lane: node REST API behind
-# X-Tenzir-Token — the gateway injects the credential from tenzir-secrets,
-# so the value never reaches the runtime (the 0.10.x file-mount channel is
-# gone in v1alpha3; the runtime sends the header with any placeholder value).
+# Sandbox egress grant for the investigator's lanes (replaces the 0.10.x
+# Agent.sandbox.network.allowedDomains entry). Write lane: plain HTTP to the
+# investigations deployment's ingest Service, no auth (the deployment's
+# NetworkPolicy scopes callers). Query lane: the in-cluster Grafana API —
+# the gateway injects Authorization (the "Bearer " prefix plus the
+# investigator service-account token from grafana-investigator-token,
+# rendered by the OnePasswordItem in secret.yaml), so the value the runtime
+# sends is a placeholder the gateway replaces and the credential never
+# reaches the agent.
 apiVersion: api.kagent.dev/v1alpha3
 kind: EgressPolicy
 metadata:
-  name: investigator-tenzir-egress
+  name: investigator-egress
   namespace: kagent
   labels:
     app.kubernetes.io/name: investigator-agent
@@ -17,9 +20,10 @@ metadata:
 spec:
   destinations:
     - origin: http://tenzir-node-investigations.tenzir.svc.cluster.local:8080
-    - origin: https://tenzir-node-investigations.tenzir.svc.cluster.local:5160
+    - origin: http://kube-prometheus-stack-grafana.prometheus-system.svc.cluster.local:80
       authentication:
-        header: X-Tenzir-Token
+        header: Authorization
+        prefix: "Bearer "
         secretKeyRef:
-          name: tenzir-secrets
-          key: investigations-api-token
+          name: grafana-investigator-token
+          key: token

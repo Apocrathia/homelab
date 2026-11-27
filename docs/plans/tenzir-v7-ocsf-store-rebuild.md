@@ -183,7 +183,9 @@ operator-run per the runbooks; agents verify, never mutate.
    green on the platform with all 23 pipelines, Grafana panels render
    (traffic-bytes Int64/UInt64 hint check), the three live draft
    dashboards deleted, the attest verify walks silent on the fresh
-   chains.
+   chains, and the investigator lane end to end (a findings alert
+   hunts rows through Grafana ds/query and lands a case record with an
+   ocsf.events pin).
 
 ## Feedback loop
 
@@ -234,14 +236,14 @@ operator-run per the runbooks; agents verify, never mutate.
   the CHI would switch distributed processing to `initial_user` mode;
   deliberate non-goal of this rebuild. Detail:
   `clickhouse/README.md` (Users section).
-- **Investigator agent read-path wiring**: the kagent-side follow-up
-  filed as
-  `docs/issues/investigator-ocsf-read-path-grafana.md`: query OCSF
-  through Grafana (ocsf-clickhouse datasource, service account per
-  the grafana-homelab token-sync pattern), not the dead v6 :5160 node
-  endpoint.
-- **raw_data preservation** (parked, operator 2026-11-27): the
-  operator wants to study TQL before deciding how raw payloads
-  survive; the fleet-assets pull currently projects the Fleet row and
-  no feed keeps raw_data end to end. Do not implement raw_data
-  changes until the operator unparks it.
+- **Investigator agent read-path wiring** (shipped in this MR): query
+  OCSF through Grafana (ocsf-clickhouse datasource, Viewer service
+  account, egress-gateway Bearer injection per the grafana-homelab
+  token-sync pattern), not the dead v6 :5160 node endpoint. The
+  follow-up issue was delete-on-ship'd with the wiring.
+- **raw_data preservation** (shipped in this MR): the events table
+  carries `raw_data` Nullable(String) with a 30-day column TTL; six
+  feeds stamp the pre-projection source; the attestation hash inputs
+  exclude it so the early expiry cannot flag fingerprints. The
+  Nullable-vs-DEFAULT '' flip for a future hasToken search lane stays
+  a follow-up.

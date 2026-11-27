@@ -14,6 +14,8 @@ resources:
   - gcx-service-account.yaml
   - push-secret-gcx.yaml
   - push-secret-mcp.yaml
+  - investigator-service-account.yaml
+  - push-secret-investigator.yaml
   - datasources/home-assistant.yaml
   - datasources/ocsf-clickhouse.yaml
   - alerting/

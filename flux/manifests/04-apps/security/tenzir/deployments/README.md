@@ -94,7 +94,7 @@ Also dead by design: the geo-open-loader pipelines (the v7 `geoip`
 context self-loads from the declared URL; see
 [`config/deployments/*/contexts/geo-open.yaml`](../config/deployments/core/contexts/geo-open.yaml))
 and the investigations node's web-api port 5160 (the node REST API has
-no v7 equivalent; the investigator agent's read path needs a redesign
-through the platform — operator decision pending).
+no v7 equivalent; the investigator agent's read path is the Grafana
+datasource-query lane — see the investigator agent's README).
 
 > **Navigation**: [← Back to Tenzir README](../README.md)
