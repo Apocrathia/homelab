@@ -1,0 +1,17 @@
+---
+- name: Restart touchkio
+  # Notified by the unit and Arguments.json templates; daemon_reload in the
+  # same call re-reads a changed unit before the restart. Runs as the kiosk
+  # user (XDG_RUNTIME_DIR is how systemctl --user finds the user bus after
+  # become from root). Handlers run in check mode when their task reported
+  # changed; the user manager does not exist on a not-yet-provisioned host.
+  ansible.builtin.systemd_service:
+    name: touchkio
+    scope: user
+    state: restarted
+    daemon_reload: true
+  become: true
+  become_user: "{{ touchkio_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ touchkio_user_uid.stdout }}"
+  when: not ansible_check_mode

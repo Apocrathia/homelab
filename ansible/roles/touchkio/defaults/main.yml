@@ -1,0 +1,36 @@
+---
+# Overridable defaults; prefer inventory/group_vars for site-wide values.
+# Secrets (touchkio_mqtt_user, touchkio_mqtt_password) are REQUIRED when
+# MQTT is enabled and deliberately have no defaults; playbooks/dashboards.yml
+# supplies them via 1Password lookup. Missing credentials fail the run
+# instead of silently rendering an unauthenticated kiosk.
+
+# Pinned concrete release (dashboard stability; no drift self-update like
+# ollama's latest-tracking). GitHub assets: v<version>/touchkio_<version>_<arch>.deb
+# with the arch (arm64/x64) mapped from host facts.
+# renovate: datasource=github-releases depName=leukipp/touchkio
+touchkio_version: "1.6.0"
+
+# Release asset base URL.
+touchkio_base_url: https://github.com/leukipp/touchkio/releases/download
+
+# Kiosk account: owns the systemd user unit and ~/.config/touchkio.
+# Defaults to the global login user (group_vars/all.yml).
+touchkio_user: "{{ username }}"
+
+# Arguments.json defaults (~/.config/touchkio/Arguments.json): the app's
+# whole config surface. web_url has no sane default; it must come from
+# group_vars/dashboards.yml or host_vars. zoom stays a string; the app parses
+# it as one.
+touchkio_web_url: ""
+touchkio_web_theme: dark
+touchkio_web_zoom: "1.25"
+touchkio_web_widget: true
+touchkio_web_pager: true
+
+# MQTT control channel (HA discovery; restart/reload kiosks from HA).
+# Opt-in; broker URL and discovery are non-secret, credentials are not
+# set anywhere in this file (see the top).
+touchkio_mqtt_enabled: false
+touchkio_mqtt_url: ""
+touchkio_mqtt_discovery: homeassistant

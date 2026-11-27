@@ -1,0 +1,11 @@
+---
+# Dashboard kiosks (hallway-pi, bathroom-pi): TouchKio HA dashboard via
+# roles/touchkio, applied by playbooks/dashboards.yml behind a reachability
+# probe (the pis get power-cycled). Shared kiosk config lives here; per-host
+# overrides (dashboard path, zoom) go in host_vars.
+touchkio_web_url: https://home.services.apocrathia.com:8123
+# MQTT control channel (HA discovery: restart/reload kiosks from HA).
+# Credentials are delivered by CI from 1Password Connect
+# (playbooks/dashboards.yml lookup); never in git.
+touchkio_mqtt_enabled: true
+touchkio_mqtt_url: mqtt://home.services.apocrathia.com:1883
