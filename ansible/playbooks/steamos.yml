@@ -24,9 +24,12 @@
       changed_when: false
       check_mode: false
     - name: Keep only reachable hosts for the apply play
-      ansible.builtin.add_host:
-        name: "{{ inventory_hostname }}"
-        groups: steamos_reachable
+      # add_host in a multi-host play silently processes only the first
+      # host; every other host drops out of the task (verified against
+      # ansible-core 2.19: a reachable sibling of an unreachable host
+      # never reaches the apply play). group_by is per-host and safe.
+      ansible.builtin.group_by:
+        key: steamos_reachable
       when: steamos_probe.unreachable is not defined
 
 - name: Apply common baseline to SteamOS hosts
