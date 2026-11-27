@@ -165,7 +165,7 @@
       "customType": "regex",
       "description": "Docker images in GitLab Runner config.toml template",
       "managerFilePatterns": [
-        "/^flux/manifests/03-services/gitlab/runner/runner-configmap\\.yaml$/"
+        "/^flux/manifests/03-services/gitlab/runner/config\\.toml$/"
       ],
       "datasourceTemplate": "docker",
       "depTypeTemplate": "image",

@@ -8,5 +8,13 @@ metadata:
 resources:
   - secret.yaml
   - docker-externalsecret.yaml
-  - runner-configmap.yaml
   - runner.yaml
+
+generatorOptions:
+  disableNameSuffixHash: true
+
+configMapGenerator:
+  - name: gitlab-runner-config
+    namespace: gitlab-runner-system
+    files:
+      - config.toml

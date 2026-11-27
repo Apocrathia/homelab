@@ -18,7 +18,8 @@ buildah.
   glrt- token from 1Password, pinned alpine runner/helper images
   (19.6.1). The operator provisions the executor ServiceAccount and Role;
   job pods use the namespace default SA and need no API rights.
-- **Executor config** (`runner-configmap.yaml`): the `config.toml`
+- **Executor config** (`config.toml`, packaged as the generated
+  `gitlab-runner-config` ConfigMap): the template
   template merged into the generated runner config (same semantics as the
   old chart's `runners.config`). Kubernetes executor, unprivileged
   job/helper containers, `ndots=1` DNS fix, `git-config` emptyDir at
@@ -47,7 +48,7 @@ The template is daemonless: each job launches an ephemeral in-pod
 buildkitd (buildctl-daemonless.sh) and runs `buildctl build` with
 `--output type=image,...,push=true`. There is no standing buildkitd
 Deployment or Service. The runner's build-container security context
-carries seccomp Unconfined (`runner-configmap.yaml`); helper and service
+carries seccomp Unconfined (`config.toml`); helper and service
 containers keep the default profile. This is runner-level config, so it
 applies to the build container of every job on this runner, including
 jobs that never build images. Builds are cold-cache: layer state lives on the job container's
@@ -98,6 +99,6 @@ kubectl logs -n gitlab-runner-system deployment/homelab-runner -f
 - **[GitLab Runner Documentation](https://docs.gitlab.com/runner/)** - runner
   configuration reference
 - **[Kubernetes executor](https://docs.gitlab.com/runner/executors/kubernetes/)** -
-  config.toml options carried in `runner-configmap.yaml`
+  config.toml options carried in `config.toml`
 - **[Runner operator](https://gitlab.com/gitlab-org/gl-openshift/gitlab-runner-operator)** -
   `Runner` CR spec

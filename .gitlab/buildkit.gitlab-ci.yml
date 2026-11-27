@@ -17,7 +17,7 @@
 # rootlesskit wrapper) and waits for the socket before running the build.
 # The runner's build-container security context carries seccomp Unconfined
 # for exactly these jobs (see
-# flux/manifests/03-services/gitlab/runner/runner-configmap.yaml);
+# flux/manifests/03-services/gitlab/runner/config.toml);
 # helper/service containers keep the default profile.
 #
 # Registry auth is client-side: buildkitd has no daemon-side credentials,

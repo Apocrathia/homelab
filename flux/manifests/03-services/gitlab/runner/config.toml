@@ -1,0 +1,72 @@
+[[runners]]
+  executor = "kubernetes"
+  environment = ["FF_USE_LEGACY_KUBERNETES_EXECUTION_STRATEGY=1", "HOME=/home/gitlab-runner"]
+  [runners.kubernetes]
+  namespace = "gitlab-runner-system"
+  # renovate: datasource=docker depName=public.ecr.aws/docker/library/alpine
+  image = "public.ecr.aws/docker/library/alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf"
+  privileged = false
+  # effective value is the KUBERNETES_POLL_TIMEOUT env patch in runner.yaml (env wins over this template)
+  poll_timeout = 600
+  resource_limits = ["cpu=4000m", "memory=4Gi"]
+  resource_requests = ["cpu=100m", "memory=128Mi"]
+  cpu_limit = "4000m"
+  memory_limit = "4Gi"
+  cpu_request = "100m"
+  memory_request = "128Mi"
+  # Bare keys must precede the first subtable header (TOML scoping):
+  # dns_policy and image_pull_secrets previously sat after subtable
+  # headers and were silently absorbed into other tables.
+  dns_policy = "cluster-first"
+  # Docker Hub image pull secret to avoid rate limits (pod image pulls)
+  image_pull_secrets = ["docker-io-imagepullsecret"]
+
+  [runners.kubernetes.pod_security_context]
+  run_as_non_root = true
+  run_as_user = 1000
+  run_as_group = 1000
+  fs_group = 1000
+
+  # Helper and service container hardening. The old chart config carried
+  # a generic container_security_context block, which is not a real
+  # gitlab-runner field (only the four named variants exist), so it was
+  # silently ignored; these use the real per-container fields.
+  [runners.kubernetes.helper_container_security_context]
+  allow_privilege_escalation = false
+  read_only_root_filesystem = false
+
+    [runners.kubernetes.helper_container_security_context.capabilities]
+    drop = ["ALL"]
+
+  [runners.kubernetes.service_container_security_context]
+  allow_privilege_escalation = false
+  read_only_root_filesystem = false
+
+    [runners.kubernetes.service_container_security_context.capabilities]
+    drop = ["ALL"]
+
+  # Override only ndots to fix Alpine musl issues with Kubernetes default
+  # ndots:5. CI jobs don't need cluster service resolution, so no explicit
+  # search domains. dns_policy (ClusterFirst) sits with the bare keys above.
+  [runners.kubernetes.dns_config]
+  [[runners.kubernetes.dns_config.options]]
+    name = "ndots"
+    value = "1"
+
+  [[runners.kubernetes.volumes.empty_dir]]
+  name = "git-config"
+  mount_path = "/home/gitlab-runner"
+  medium = "Memory"
+
+  # Daemonless BuildKit (see .gitlab/buildkit.gitlab-ci.yml): the ephemeral
+  # buildkitd + runc need user-namespace syscalls that RuntimeDefault seccomp
+  # blocks. Scoped to the BUILD container (the job's main container) —
+  # helper/service containers keep the default profile. Runner-level
+  # config, so every job's build container gets this, including jobs
+  # that never build images.
+  [runners.kubernetes.build_container_security_context]
+    [runners.kubernetes.build_container_security_context.seccomp_profile]
+      type = "Unconfined"
+
+[runners.custom_build_dir]
+enabled = true

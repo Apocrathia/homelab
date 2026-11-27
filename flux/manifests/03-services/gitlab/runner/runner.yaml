@@ -11,7 +11,7 @@ spec:
   token: gitlab-runner-token
   concurrent: 40
   interval: 60
-  # ConfigMap name; must carry a config.toml key (runner-configmap.yaml).
+  # ConfigMap name; generated from config.toml by the kustomize configMapGenerator.
   # Its [[runners.kubernetes]] template is merged into the generated
   # runner config, same semantics as the chart's runners.config.
   config: gitlab-runner-config
