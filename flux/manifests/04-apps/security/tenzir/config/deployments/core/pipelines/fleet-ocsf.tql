@@ -1,6 +1,6 @@
-// fleet osquery → OCSF Base Event, CH-direct (phase 2, stateless):
-// the fork { import } lake leg is gone. In-stream attestation stamps
-// records inside a 60s window, upstream of direct to_clickhouse INSERT.
+// fleet osquery → OCSF Base Event, CH-direct, stateless: in-stream
+// attestation stamps records inside a 60s window, upstream of the
+// direct to_clickhouse INSERT.
 subscribe "fleet.raw"
 homelab::fleet::ocsf::map
 ocsf_derive

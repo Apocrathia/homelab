@@ -1,11 +1,11 @@
 ---
 quiet: true
 ---
-// Bar B parity proof for the detection pipeline: stamp the fixture the
-// attest test stamps (the archive leg verbatim), then apply the
-// ClickHouse round-trip transforms the ocsf.events store applies at
-// write and read-back, and verify — ZERO findings is the pass. This is the exact
-// chain the core node's walk runs post-fix
+// Round-trip parity proof for the detection pipeline: stamp the
+// fixture the attest test stamps, then apply the ClickHouse
+// round-trip transforms the ocsf.events store applies at write and
+// read-back, and verify — ZERO findings is the pass. This is the
+// exact chain the core node's walk runs
 // (homelab::record_integrity::ocsf::read feeds verify the same shape
 // the transform + strip legs below produce):
 //
@@ -16,12 +16,10 @@ quiet: true
 //   not need). An ABSENT field lifts into its column as NULL/default:
 //   the k8s-audit map never writes severity_id, so every API Activity
 //   row's Int8 DEFAULT 0 column reads back as severity_id: 0 (the
-//   artifact that broke EVERY core-chain record's recompute — the
-//   3.5M-fingerprint_mismatch flood, 4,197,949 landed rows all reading
-//   severity_id 0, live count 2026-11-05).
+//   artifact that breaks every core-chain recompute).
 //
 //   read side — from_clickhouse's catch-all reconstruction merges the
-//   columns back (lab-verified byte-identical through
+//   columns back (byte-identical through
 //   record_integrity::ocsf::read's sql-mode rebuild), and
 //   record_integrity::ocsf::strip inverts the artifact injections the
 //   reconstruction adds for fields the pre-INSERT record lacked.
@@ -35,19 +33,14 @@ quiet: true
 // finding's fields ride the round trip as real values, not as
 // artifacts).
 //
-// det-0004 is the REAL-TRAFFIC shape the original fixtures all missed
-// (2026-11-22 canonical-form lap): a Request-level event WITHOUT the
-// optional source fields — no requestObject, no userAgent, no
+// det-0004 is the REAL-TRAFFIC shape: a Request-level event WITHOUT
+// the optional source fields — no requestObject, no userAgent, no
 // objectRef, no user.uid — so the map writes unmapped.request_object,
 // unmapped.object_ref, http_request.user_agent, api.version, and
-// actor.user.uid as NULLS pre-INSERT. The fully-populated best-case
-// fixtures let the null-drop slip: "the row has no nulls" (true — the
-// serializer dropped them) conflated with "the stamp input had no
-// nulls" (false — the map wrote them), and 100% of normal k8s-audit
-// traffic mismatched. The round-trip-stable canonical form (the
-// strip=true hash, serialization "tenzir-sorted-json-snn") is what this
-// fixture proves fixed: the null-carrying record verifies clean through
-// the same round trip as the best-case records.
+// actor.user.uid as NULLS pre-INSERT. The round-trip-stable canonical
+// form (the strip=true hash, serialization "tenzir-sorted-json-snn")
+// is what this fixture proves: the null-carrying record verifies
+// clean through the same round trip as the best-case records.
 from_file env("TENZIR_INPUT") {
   read_json
 }
@@ -126,10 +119,10 @@ merge {
   ocsf_derive
   ocsf_cast
 }
-// Pin the uids the archive leg mints with uuid() when absent: pinned
-// fixtures keep the baseline deterministic (the investigations-test
-// precedent), and the same-second audit pair arrives in REVERSE uid
-// order above so the sort proves the (time, metadata.uid) tie-break.
+// Pin the uids the attest leg mints with uuid() when absent: pinned
+// fixtures keep the baseline deterministic, and the same-second audit
+// pair arrives in REVERSE uid order above so the sort proves the
+// (time, metadata.uid) tie-break.
 if unmapped?.audit_id? == "det-0001" {
   metadata.uid = "core-det-audit-a1"
 }
@@ -158,8 +151,8 @@ homelab::record_integrity::attest authority_uid="tenzir-node-core",
 // write side: Tenzir's serializer omits null-valued keys.
 drop_null_fields
 // write side: the k8s-audit records' absent severity_id lifts into the
-// events table's Int8 DEFAULT 0 column — the artifact every
-// core-chain recompute died on.
+// events table's Int8 DEFAULT 0 column — the artifact
+// record_integrity::ocsf::strip inverts.
 if class_uid? == 6003 {
   severity_id = 0
 }

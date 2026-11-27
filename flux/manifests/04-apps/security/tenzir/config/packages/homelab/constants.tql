@@ -1,4 +1,4 @@
-// The sigma rule set as package constants: the v7 sigma operator takes
+// The sigma rule set as package constants: the sigma operator takes
 // `rules=` (inline constants) because the configuration archive ships no
 // readable filesystem path for package data files — constants.tql is the
 // documented carrier (packages.md: "constants are values that the

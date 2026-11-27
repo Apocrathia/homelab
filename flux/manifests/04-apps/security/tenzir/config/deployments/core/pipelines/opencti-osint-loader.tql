@@ -10,15 +10,12 @@
 //
 // SHAPE CONTRACT (see the intel factory pipelines and the DDL
 // comment in ../../../clickhouse/config/10-startup-scripts.xml): the
-// vendored
-// stix::ocsf::map emits `osint` as a one-element ARRAY, so the table's
-// original dotted typed columns could never bind it; all osint.* typed
-// columns sat NULL on every row while the whole array rode the
-// tenzir:catch_all `event` JSON. The DDL now stores exactly that shape,
-// and this loader reads via SQL-mode projection instead of table mode:
-// 6.19.1 table mode does not reconstruct catch-alls at all, and 6.20
-// table mode reconstructs but re-types IP-shaped indicator values,
-// breaking the string keys the vendored update_context/enrich pair pins.
+// vendored stix::ocsf::map emits `osint` as a one-element ARRAY, which
+// dotted typed columns cannot bind; the array rides the
+// tenzir:catch_all `event` JSON, and the DDL stores exactly that
+// shape. This loader reads via SQL-mode projection instead of table
+// mode: table mode re-types IP-shaped indicator values, breaking the
+// string keys the vendored update_context/enrich pair pins.
 
 every 24h {
   from_clickhouse sql="SELECT `time`, `status_id`, JSONExtractArrayRaw(toString(event), 'osint') AS osint, nullIf(JSONExtractString(toString(event), 'status'), '') AS status FROM ocsf.events WHERE class_uid = 5021 ORDER BY `time` ASC",

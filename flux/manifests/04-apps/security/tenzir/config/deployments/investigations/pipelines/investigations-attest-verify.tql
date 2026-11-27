@@ -4,8 +4,8 @@
 // referencing a predecessor the walk never saw is a deletion),
 // recompute each attestation's fingerprint over the round-trip-stable
 // canonical serialization (the versioned "tenzir-sorted-json-snn"
-// form; pre-2026-11-22-contract rows skip the fingerprint check
-// per-row and ride the skipped-orphan metric below), and walk the
+// form; previous-scheme rows skip the fingerprint check per-row and
+// ride the skipped-orphan metric below), and walk the
 // per-case prev_event chains; a Detection
 // Finding (2004) drops for every break (fingerprint mismatch = content
 // tampered post-stamp, chain-head-missing / link-mismatch = deletion or
@@ -14,10 +14,8 @@
 // operator's sort()-canonicalized serialization is what makes the
 // recompute match what attest stamped.
 //
-// SCHEDULED, hourly; the every wrapper, the loader-pipeline shape
-// (the core node's opencti-osint-loader / fleet-assets-loader): the
-// first walk fires at pipeline start (the previous startup-once
-// behavior, preserved) and every 1h re-walks the store. every waits
+// SCHEDULED, hourly via the every wrapper: the first walk fires at
+// pipeline start and every 1h re-walks the store. every waits
 // for a running walk before starting the next (no concurrent walks);
 // restart-on-error still relaunches the pipeline on a hard failure. The
 // walk cost grows with the TTL-free case store; the documented
@@ -25,7 +23,7 @@
 // dial if that ever matters.
 //
 // TWO legs out per break (docs/issues/
-// tenzir-record-integrity-attestations.md, the scheduled-walk box):
+// tenzir-record-integrity-attestations.md):
 // - stdout: the raw finding as the operator mints it; pod-log
 //   visibility, unchanged.
 // - ocsf.events (Detection Finding 2004): the finding rides
@@ -55,9 +53,9 @@ every 1h {
     tls=false
   homelab::investigations::ocsf::verify
   fork {
-    // The skipped-orphan metric leg (the detection walks' shape):
-    // verify passes pre-2026-11-22-contract rows (fingerprint.
-    // serialization "tenzir-sorted-json") through marked — their
+    // The skipped-orphan metric leg: verify passes previous-scheme
+    // rows (fingerprint.serialization "tenzir-sorted-json") through
+    // marked — their
     // fingerprints were hashed over the null-carrying pre-INSERT shape
     // the ClickHouse round trip drops irrecoverably, so they can never
     // verify from the row (verify.tql's self-describing skip). Count

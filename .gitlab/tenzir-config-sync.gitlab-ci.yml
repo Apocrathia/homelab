@@ -32,7 +32,6 @@ tenzir-config-sync:
       CONFIG_DIR="flux/manifests/04-apps/security/tenzir/config"
       DEPLOYMENTS="core tetragon netflow investigations"
 
-      # Resolve org/workspace/user ids from the account
       ACCOUNT=$(curl -sf -H "$AUTH" "$API/account")
       ORG=$(echo "$ACCOUNT" | jq -r '.policy[0][0].orgId')
       USER=$(echo "$ACCOUNT" | jq -r '.user.id')
@@ -71,7 +70,6 @@ tenzir-config-sync:
           "$API/organizations/$ORG/workspaces/homelab/file-tree?branch=$DEPLOYMENT" \
           | jq -r '.commit')
 
-        # Save the draft
         SAVE_BODY=$(jq -n \
           --arg head "$HEAD" \
           --arg msg "sync $DEPLOYMENT config from homelab repo @ ${CI_COMMIT_SHORT_SHA}" \
@@ -84,7 +82,6 @@ tenzir-config-sync:
 
         REVISION=$(echo "$SAVE_RESP" | jq -r '.revision // empty')
 
-        # Commit the draft
         COMMIT_BODY=$([ -n "$REVISION" ] \
           && jq -n --argjson rev "$REVISION" '{revision: $rev}' \
           || echo '{}')

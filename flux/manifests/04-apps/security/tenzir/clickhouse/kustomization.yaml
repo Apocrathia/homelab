@@ -12,8 +12,8 @@ resources:
 generatorOptions:
   disableNameSuffixHash: true
 
-# Server config extraction (the authentik.tf / chaos-mesh build-time
-# stitch shape): configMapGenerator packages the ClickHouse config.d XML
+# Server config extraction: configMapGenerator packages the ClickHouse
+# config.d XML
 # files and the replacements rules byte-copy them into the CHI's
 # spec.configuration.files map - config/ is the single source of truth
 # for the storage policy and the schema bootstrap, never the placeholder
@@ -29,8 +29,7 @@ configMapGenerator:
 replacements:
   # Copy each generated ConfigMap key into the matching CHI files entry.
   # The CHI files keys are config.d/<file> drop-in paths; the brackets
-  # escape the dots and slashes in the map keys (the data.[authentik.tf]
-  # shape from the tenzir namespace stitch).
+  # escape the dots and slashes in the map keys.
   - source:
       kind: ConfigMap
       name: tenzir-clickhouse-config

@@ -31,11 +31,7 @@ description: |
 
   Every other class writes severity_id (tetragon/netflow/fleet/
   authentik/trivy maps stamp 1..5, sigma and the verify walks' own
-  findings stamp their levels), so no other arm exists. The v6
-  per-class null-artifact arms (process.path, device.hostname,
-  traffic.bytes, actor.process.container.name on their per-class
-  tables) died with those tables: the fields ride the events
-  catch-all now and never materialize on read-back.
+  findings stamp their levels), so no other arm exists.
 
   NOT INVERTIBLE HERE: JSON-borne null-valued fields (non-column paths)
   are dropped by Tenzir's serializer on the write path and leave no

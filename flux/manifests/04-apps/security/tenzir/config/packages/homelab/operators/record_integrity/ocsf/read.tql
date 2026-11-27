@@ -3,8 +3,7 @@ description: |
   The bounded, round-trip-inverting read-back for the ocsf.events
   table: the leg every attest-verify walk reads its window through.
 
-  WHY THIS OPERATOR EXISTS (2026-11-05 detection-plane write outage,
-  .scratch/ocsf-ddl-audit/laps/sre-core-crash-report.md): the walks'
+  WHY THIS OPERATOR EXISTS: the walks'
   old shape — `from_clickhouse table=...` plus a TQL-side
   `where time > now() - 90m` — never reached the server. The
   from_clickhouse pushdown only forwards filters ClickHouse can
@@ -14,10 +13,9 @@ description: |
   computed ahead of time"; now() is not one) — so every walk's every
   retry ran `SELECT * FROM ocsf.<class> WHERE
   event.attestation_list IS NOT NULL ...` as an UNBOUNDED full-table
-  scan (system.query_log, live evidence: Process_Activity = 86.4M
-  rows / 12.9 GiB per attempt; three concurrent scans on one replica
-  at 21:34Z). The replica saturation then 30s-timeout'd every write
-  pipeline in the fleet. Reading through `sql` mode instead pins the
+  scan — enough concurrent scans to saturate the replica and
+  30s-timeout the write pipelines. Reading through `sql` mode instead
+  pins the
   window into the executed query itself (the sql mode contract:
   "Tenzir sends the query as is and does not rewrite it"), and the
   prefilter keeps the attested-rows-only scan shape the walk needs.
@@ -42,9 +40,9 @@ description: |
   second-wins spread), null nullable columns as null fields, JSON
   columns as records. The arm covers the events table's full common
   column set (the DDL in config/../../clickhouse/config/
-  10-startup-scripts.xml): a new typed column pairs with a line here,
-  same lap, or the read-back silently drops the field from verify's
-  hash input. Null fields and the parents they empty are
+  10-startup-scripts.xml): a new typed column pairs with a line here
+  or the read-back silently drops the field from verify's hash
+  input. Null fields and the parents they empty are
   fingerprint-invisible (the canonical form strips them), so a
   nullable column needs no strip arm — only a DEFAULT-bearing
   non-nullable column can inject an artifact, and strip.tql carries
@@ -61,8 +59,7 @@ description: |
   artifacts the catch-all reconstruction injects for fields the
   pre-INSERT record lacked. That inversion is a separate operator so
   the package test harness can drive it with fixtures — this operator
-  needs a live ClickHouse and is proven by the lap's lab evidence
-  instead.
+  needs a live ClickHouse instead.
 
   The json_type_escape_dots_in_keys setting is required in sql mode:
   the catch-all write escapes literal dotted keys, and table mode

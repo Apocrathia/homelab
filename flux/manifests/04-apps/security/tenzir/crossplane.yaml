@@ -9,8 +9,8 @@ spec:
   # the operator creates the 1Password item crossplane-terraform-secrets
   # (vault "Secrets", field authentik-terraform-token), and the OnePassword
   # Connect operator syncs it as the authentik-terraform-token Secret
-  # consumed by the ProviderConfig in this file. Same item as every other
-  # tofu consumer (chaos-mesh, headlamp, ...); the namespace differs.
+  # consumed by the ProviderConfig in this file. Same item as the other
+  # tofu consumers; the namespace differs.
   itemPath: "vaults/Secrets/items/crossplane-terraform-secrets"
 ---
 apiVersion: opentofu.m.upbound.io/v1beta1
@@ -34,7 +34,6 @@ spec:
   # -backend-config at tofu init. The state Secret is
   # tfstate-tenzir-authentik-tenzir in tenzir; deliberately
   # separate from the CI tofu stack (terraform/, GitLab HTTP backend).
-  # Two stacks, two states.
   backendFile: |
     secret_suffix     = "tenzir"
     namespace         = "tenzir"
@@ -49,9 +48,8 @@ spec:
   # Prune guard: crossplane v2 removed deletionPolicy; without the Delete
   # action the provider releases the finalizer WITHOUT running tofu destroy,
   # so a GitOps prune of this object can NEVER destroy the live authentik
-  # objects (v2-native Orphan). Deliberate decommission therefore requires
-  # temporarily restoring ["*"] (or a manual tofu destroy); the guard is
-  # intentional.
+  # objects (v2-native Orphan). Deliberate decommission requires
+  # temporarily restoring ["*"] (or a manual tofu destroy).
   managementPolicies:
     - Observe
     - Create
@@ -66,12 +64,9 @@ spec:
     # authentik.tf are the canonical file pair, and the HCL file is the
     # single source of truth (never render this directory outside
     # kustomize). No varmap: the app values live in the HCL.
-    # FRESH CREATE, NO PARITY: the state Secret starts empty; the retired
-    # blueprint path kept no tofu state, and nothing is imported. The first
-    # apply creates the role, permission, user, and token in authentik.tf;
-    # the blueprint-imported duplicates stay inert until the operator prunes
-    # them (fresh-create ordering, operator-decided). If the state Secret is
-    # ever lost, re-adopt via manual tofu import (no import blocks live in
-    # git).
+    # The state Secret starts empty and nothing is imported: the first
+    # apply creates the role, permission, user, and token in authentik.tf.
+    # If the state Secret is ever lost, re-adopt via manual tofu import
+    # (no import blocks live in git).
     source: Inline
     module: ""

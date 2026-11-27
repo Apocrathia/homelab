@@ -1,7 +1,4 @@
 {
-  "records_checked": 6
-}
-{
   metadata: {
     uid: "attest-break-case-attest-1-case-attest-1-open",
     version: "1.9.0",
@@ -35,6 +32,9 @@
     prev_event_fingerprint: null,
     predecessor_fingerprint: null,
   },
+}
+{
+  "records_checked": 6
 }
 {
   metadata: {

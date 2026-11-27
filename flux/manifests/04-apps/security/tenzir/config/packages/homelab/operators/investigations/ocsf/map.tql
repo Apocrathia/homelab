@@ -4,12 +4,10 @@ description: |
   plane. Agents POST thin JSON envelopes to the investigations node's
   accept_http write path; this operator validates the envelope, stamps
   the OCSF spine, and consumes the envelope-only fields. Case envelopes
-  map to Incident Finding (2005) lifecycle records (Create/Update/Close,
-  the tenzir/library Defender incident mapper's lifecycle idiom);
+  map to Incident Finding (2005) lifecycle records (Create/Update/Close);
   evidence envelopes map to Datastore Activity (6005, Query) carrying
   the pinned query text, its bounded snapshot, and the lake event
-  links, with agent identity stamped per the ai_operation profile (the
-  anthropic/openai library idiom). The ingest pipeline runs ocsf_derive
+  links, with agent identity stamped per the ai_operation profile. The ingest pipeline runs ocsf_derive
   + ocsf_cast after this operator, then the sibling attest operator
   ([`attest.tql`](./attest.tql)) stamps the record_integrity attestation
   over the stored shape, and the to_clickhouse leg INSERTs into the
@@ -80,7 +78,7 @@ match kind? {
         // latest case record first and the envelope is the state carrier.
         // When the envelope omits finding_info_list, the minimal spine
         // (uid is required on finding_info) keeps the record class-valid;
-        // server-side carry of the unchanged required attrs is the P-2
+        // server-side carry of the unchanged required attrs is the
         // upgrade path.
         if finding_info_list? == null {
           finding_info_list = [{uid: case_uid}]

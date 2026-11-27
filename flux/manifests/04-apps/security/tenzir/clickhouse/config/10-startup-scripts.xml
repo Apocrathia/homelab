@@ -6,7 +6,7 @@
              bootstrap mechanism - docs/chi-examples/18-schema-init-02-
              startup-scripts.yaml). Runs on every shard independently:
              per-node idempotent CREATE IF NOT EXISTS, no ON CLUSTER, no
-             coordination - nothing is replicated anymore, and a
+             coordination - nothing is replicated, and a
              Distributed table only resolves its remote
              targets at query time, so shards may boot in any order. A
              shard with a fresh PVC re-CREATEs its local tables: fresh
@@ -15,12 +15,11 @@
 
              Table strategy per docs/plans/tenzir-v7-ocsf-store-rebuild.md:
              ONE ocsf.events table (class is a value, not a DDL object) -
-             the dashboard-hot typed columns consolidated from the old
-             per-class tables, unmapped JSON, and a tenzir:catch_all JSON
-             column absorbing every other field (ocsf_cast schema churn
-             lands there instead of dropping events).
-             investigations.records keeps the single-JSON-column datalake
-             shape (the contract in this directory's README).
+             dashboard-hot typed columns, unmapped JSON, and a
+             tenzir:catch_all JSON column absorbing every other field
+             (ocsf_cast schema churn lands there instead of dropping
+             events). investigations.records keeps the single-JSON-column
+             datalake shape (the contract in this directory's README).
 
              Sharding: the Distributed front tables shard by rand() -
              load spread across the 3 shards. NOT class_uid: the flood
@@ -35,25 +34,19 @@
              second volume exists. ttl_only_drop_parts stays 1 - a
              (class_uid, month) partition is uniform in its class
              horizon, so whole partitions drop. The ONE column-level
-             TTL is raw_data's: toDateTime(time) + INTERVAL 30 DAY,
-             the tutorial's expire-raw-early pattern (the original
-             source document rides 30 days, the normalized event its
-             full class horizon; expiry resets the column to NULL via
-             a part-rewrite merge - honored under ttl_only_drop_parts
-             because that setting only gates row-delete TTLs, CH
-             MergeTreeSettings.cpp: "A column TTL can only be honoured
-             by rewriting the part, so the merges that clear expired
-             columns are still assigned when this setting is
-             enabled"). investigations.
+             TTL is raw_data's: toDateTime(time) + INTERVAL 30 DAY
+             (the original source document rides 30 days, the
+             normalized event its full class horizon; expiry resets the
+             column to NULL via a part-rewrite merge - honored under
+             ttl_only_drop_parts because that setting only gates
+             row-delete TTLs, not column TTLs). investigations.
              records_local has NO TTL by design - a case record is a
              durable audit record (ttl_only_drop_parts rides for
              consistency only, a no-op without a TTL clause). -->
         <!--
           ORDERING IS LOAD-BEARING: startup_scripts executes sequentially
           and aborts at the FIRST failing query (one try/catch wraps the
-          whole loop; verified in ClickHouse Server.cpp loadStartupScripts
-          - the "Failed to parse startup scripts file" boot aborts were
-          this loop). The investigations block runs FIRST so a failing
+          whole loop). The investigations block runs FIRST so a failing
           ocsf CREATE cannot starve investigations.records of its
           bootstrap. Do not reorder. Also: no second config.d
           startup-scripts file - ConfigProcessor merges same-identifier
@@ -70,11 +63,9 @@
              only for fields you filter, sort, or aggregate - the case
              plane types none yet, so the shape is time + JSON alone,
              and envelope or OCSF schema churn lands inside the JSON
-             instead of as DDL/live divergence - a table with no typed
-             columns cannot hit the typed-column trap that aborts this
-             file. The two users' grants live in the users block of
-             cluster.yaml - the investigations.* wildcard covers
-             records_local and records alike. -->
+             instead of as DDL. The two users' grants live in the users
+             block of cluster.yaml - the investigations.* wildcard
+             covers records_local and records alike. -->
         <scripts>
             <query>CREATE DATABASE IF NOT EXISTS investigations</query>
         </scripts>
@@ -99,16 +90,15 @@ ENGINE = Distributed('ocsf', 'investigations', 'records_local', rand())</query>
              Vulnerability Finding, 4001 Network Activity 90d, 1007
              Process Activity, 1001 File System Activity, 5021 OSINT
              Inventory Info, 5001 Inventory Info fleet). Typed columns
-             are the query-hot consolidation of the old per-class
-             tables (dotted column names select nested input paths);
-             everything else rides unmapped or the catch-all. raw_data
-             is the one deliberate duplicate: the original source
-             document every feed map stamps before projection (the
-             OCSF raw_data attribute, "the event data as received from
-             the source"), its own column for its own shorter TTL.
-             Adding a
-             class needs NO DDL - point a pipeline at ocsf.events with
-             the class as a value (the README in this directory). -->
+             are the query-hot set (dotted column names select nested
+             input paths); everything else rides unmapped or the
+             catch-all. raw_data is the one deliberate duplicate: the
+             original source document every feed map stamps before
+             projection (the OCSF raw_data attribute, "the event data
+             as received from the source"), its own column for its own
+             shorter TTL. Adding a class needs NO DDL - point a
+             pipeline at ocsf.events with the class as a value (the
+             README in this directory). -->
         <scripts>
             <query>CREATE DATABASE IF NOT EXISTS ocsf</query>
         </scripts>

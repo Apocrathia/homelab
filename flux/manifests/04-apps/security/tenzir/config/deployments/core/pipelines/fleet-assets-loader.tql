@@ -10,7 +10,7 @@
 // join events and are skipped. every 1h fires at pipeline start, then
 // hourly; a fresh store (empty events table) loads nothing and events
 // pass unenriched until the first successful pull + load (the
-// geo-open context precedent).
+// geo-open loader's behavior).
 every 1h {
   from_clickhouse sql="SELECT `time`, hostname, event FROM (SELECT `time`, `device.hostname` AS hostname, event FROM ocsf.events WHERE class_uid = 5001 ORDER BY `time` DESC LIMIT 1 BY JSONExtractString(toString(event), 'device', 'uid')) ORDER BY `time` ASC SETTINGS json_type_escape_dots_in_keys=1",
     host="clickhouse-tenzir.tenzir.svc.cluster.local",

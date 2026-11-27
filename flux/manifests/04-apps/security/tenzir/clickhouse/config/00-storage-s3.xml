@@ -1,25 +1,22 @@
 <clickhouse>
-    <!-- S3-only storage policy, operator-ratified fallback A
-         (docs/plans/tenzir-v7-ocsf-store-rebuild.md): every part writes
-         straight to the tenzir rustfs bucket - no hot volume, no
-         volume-to-volume TTL moves. Each shard writes its own prefix:
-         the shard macro token in the endpoint is substituted per pod by
-         the Altinity operator (gated by
+    <!-- S3-only storage policy (docs/plans/tenzir-v7-ocsf-store-rebuild.md):
+         every part writes straight to the tenzir rustfs bucket - no hot
+         volume, no volume-to-volume TTL moves. Each shard writes its own
+         prefix: the shard macro token in the endpoint is substituted per
+         pod by the Altinity operator (gated by
          spec.reconcile.macros.sections.files.enabled in cluster.yaml),
          NOT by ClickHouse - server-side macro substitution does not
-         reach disk endpoints (verified against operator release-0.27.4
-         source and the 26.10.3.7 disk code).
+         reach disk endpoints.
 
          rustfs_cache is a bounded LRU read cache on the data PVC:
          writes pass through to rustfs, reads of recently written parts
          are served locally. The S3-disk metadata (the part listings
          that map this shard's rustfs objects) lives on the same PVC
          under /var/lib/clickhouse/disks/rustfs/ - losing the PVC
-         orphans that shard's parts (single-copy trade, ratified).
+         orphans that shard's parts (single-copy trade).
 
-         ClickHouse 26.x is strict about removed disk options
-         (max_single_part_upload_size died with the 26 pin): keep this
-         block to options valid on the running 26.10 line. -->
+         ClickHouse 26.x is strict about removed disk options: keep this
+         block to options valid on the running server line. -->
     <storage_configuration>
         <disks>
             <rustfs>

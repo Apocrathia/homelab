@@ -59,8 +59,8 @@ $ocsf.type_uid = $ocsf.class_uid * 100 + $ocsf.activity_id
 // re-storing the full source event in unmapped duplicated every process
 // object (binary, arguments, the parent's pod, credentials, caps,
 // namespaces) at ~4.8 KB per event of lake cost held for the FULL class
-// horizon (measured live, 2026-10-15 rate diagnosis) - so unmapped stays
-// the projection. raw_data above re-adds the same duplication
+// horizon - so unmapped stays the projection. raw_data above re-adds
+// the same duplication
 // deliberately, but on its own 30-day column TTL: the flood classes pay
 // the raw copy for a month, not for 400 days. The arms above already map process
 // identity, endpoints, files, and containers into OCSF; the residue keeps

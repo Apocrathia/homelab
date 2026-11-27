@@ -5,8 +5,8 @@
 // scope, catch-all rebuild + artifact strip), recompute
 // each record's attestation fingerprint over the round-trip-stable
 // canonical serialization (the versioned "tenzir-sorted-json-snn"
-// form; pre-2026-11-22-contract rows skip the fingerprint check
-// per-row and ride the skipped-orphan metric below), and walk the
+// form; previous-scheme rows skip the fingerprint check per-row and
+// ride the skipped-orphan metric below), and walk the
 // per-node prev_event chain (chain_uid =
 // tenzir-node-netflow); a Detection Finding (2004) drops for every
 // break; content tamper (fingerprint_mismatch), deletion
@@ -15,19 +15,16 @@
 // outside the 90m read, its link checks are skipped, its fingerprint
 // recompute is not).
 //
-// SCHEDULED, hourly; the every wrapper, the loader-pipeline shape
-// (the core node's detection-attest-verify): the first walk fires at
+// SCHEDULED, hourly via the every wrapper: the first walk fires at
 // pipeline start and every 1h re-walks the rolling 90m window; every
 // waits for a running walk before starting the next (no concurrent
 // walks against the store); restart-on-error still relaunches the
-// pipeline on a hard failure. Window dropped from 24h to 90m
-// (tetragon parity, stateless: the shorter window is the
-// direct leg's traffic-light; if a chain breaks at 90m, the leg's
-// straggler drop has been eating records for an hour; find the gap
-// and the leak is contained).
+// pipeline on a hard failure. The 90m window is the direct leg's
+// traffic light: a broken chain means the leg's straggler drop has
+// been eating records for at most an hour before the walk flags it.
 //
-// TWO legs out per break, the core deployment's shape: stdout (pod-log
-// visibility) and an ocsf_derive + ocsf_cast-dressed INSERT into
+// TWO legs out per break: stdout (pod-log visibility) and an
+// ocsf_derive + ocsf_cast-dressed INSERT into
 // ocsf.events (Detection Finding 2004) with the tenzir user; the same
 // table the Grafana tenzir-findings rule reads, so class 2004 +
 // severity 4 land inside the rule's WHERE clauses and tamper evidence
@@ -45,9 +42,8 @@
 // its own chain (the tetragon deployment's own walk returns the favor for
 // the netflow chain). A netflow-side break names chain
 // tenzir-node-netflow in the finding; the chain_uid is the finding's
-// scope, not a duplicate-page bug. At probe flow volume the shared
-// class read is negligible; if the UniFi exporter fix ever floods the
-// class, the window is the operator's dial.
+// scope, not a duplicate-page bug. If the shared class volume ever
+// grows, the window is the operator's dial.
 every 1h {
   homelab::record_integrity::ocsf::read table="ocsf.events",
     scope=" AND class_uid IN (4001)",
@@ -58,9 +54,8 @@ every 1h {
     tls=false
   // Scope to THIS deployment's chain: the 4001 class scope pulls the
   // tetragon deployment's 4001 rows too; reading them back alongside this
-  // deployment's chain breaks the predecessor walk on healthy records (the
-  // review's false-flag finding). The netflow chain alone is
-  // contiguous within the read.
+  // deployment's chain breaks the predecessor walk on healthy records.
+  // The netflow chain alone is contiguous within the read.
   where attestation_list[0].chain_uid == "tenzir-node-netflow"
   homelab::record_integrity::verify product="homelab-detection",
     title="Detection record chain break",
@@ -69,8 +64,8 @@ every 1h {
     windowed=true,
     link="stream"
   fork {
-    // The skipped-orphan metric leg (the core walk's shape): verify
-    // passes pre-2026-11-22-contract rows through marked — their
+    // The skipped-orphan metric leg: verify passes previous-scheme
+    // rows through marked — their
     // fingerprints were hashed over the null-carrying pre-INSERT shape
     // the ClickHouse round trip drops irrecoverably, so they can never
     // verify from the row (verify.tql's self-describing skip). Count

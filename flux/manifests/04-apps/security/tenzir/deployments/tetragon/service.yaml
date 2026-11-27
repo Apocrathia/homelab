@@ -1,10 +1,9 @@
 ---
 # In-cluster ingest front door for the tetragon deployment: the
-# tetragon alloy exporter POSTs its OTLP stream to :4318. The name
-# keeps the v6 chart-rendered Service identity so the exporter keeps
-# working through the flip; only the selector retargets to the
-# generic-app pod labels (the chart cannot name a Service
-# tenzir-node-tetragon, so this stays a kustomize object).
+# tetragon alloy exporter POSTs its OTLP stream to :4318. The chart
+# cannot name a Service tenzir-node-tetragon, so the exporter dials
+# this kustomize object; the selector targets the generic-app pod
+# labels.
 apiVersion: v1
 kind: Service
 metadata:

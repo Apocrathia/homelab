@@ -1,15 +1,15 @@
 // Verification half of the detection-plane record_integrity pipeline: read
 // the last 90 minutes of the core deployment's ocsf.events classes back
-// (tetragon parity: the direct leg's 60s window + 30s tolerance means a
-// straggler is ~90s gone; at 90m the gap is a 1h silent outage, found
-// fast), recompute each record's attestation fingerprint over the
+// (the direct leg's 60s window + 30s tolerance means a straggler is
+// ~90s gone; at 90m the gap is a 1h silent outage, found fast),
+// recompute each record's attestation fingerprint over the
 // round-trip-stable canonical serialization (the versioned
-// "tenzir-sorted-json-snn" form; rows stamped under the pre-2026-11-22
-// contract skip the fingerprint check per-row and ride the
-// skipped-orphan metric below), and walk the per-node prev_event chain;
+// "tenzir-sorted-json-snn" form; previous-scheme rows skip the
+// fingerprint check per-row and ride the skipped-orphan metric below),
+// and walk the per-node prev_event chain;
 // a Detection Finding (2004) drops for every break.
 //
-// SCHEDULED, hourly. Window is 90m (tetragon parity):
+// SCHEDULED, hourly. Window is 90m:
 // the shorter window is the direct leg's traffic-light; if a chain
 // breaks at 90m, the leg's straggler drop has been eating records for
 // an hour; find the gap and the leak is contained.
@@ -49,15 +49,15 @@ every 1h {
     windowed=true,
     link="stream"
   fork {
-    // The skipped-orphan metric leg: verify passes rows stamped under
-    // the pre-2026-11-22 contract (fingerprint.serialization
-    // "tenzir-sorted-json") through marked — their fingerprints were
+    // The skipped-orphan metric leg: verify passes previous-scheme
+    // rows (fingerprint.serialization "tenzir-sorted-json") through
+    // marked — their fingerprints were
     // hashed over the null-carrying pre-INSERT shape the ClickHouse
     // round trip drops irrecoverably, so they can never verify from
     // the row (verify.tql's self-describing skip). Count them per walk
     // and push the metric so the cohort stays visible instead of
-    // silently excluded; the count decays to zero as the rolling
-    // window slides past the cutover.
+    // silently excluded; the rolling window slides the cohort out
+    // over time.
     where _skipped_orphan? == true
     summarize skipped_orphans = count()
     to_prometheus "http://mimir-gateway.mimir-system.svc:80/api/v1/push",

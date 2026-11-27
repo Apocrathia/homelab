@@ -16,8 +16,7 @@ spec:
         name: homelab
         namespace: flux-system
   # The chart cannot set serviceAccountName (no SA support), so the
-  # kustomize ServiceAccount in this dir is bound post-render (fleet
-  # pattern).
+  # kustomize ServiceAccount in this dir is bound post-render.
   postRenderers:
     - kustomize:
         patches:
@@ -69,9 +68,8 @@ spec:
       args:
         - --platform
         - https://platform.tenzir.com
-        # Placeholder until bootstrap: the platform issues the
-        # deployment id at creation; replace with the real uuid
-        # (deployments/README.md).
+        # The platform issues the deployment id at creation
+        # (bootstrap runbook: deployments/README.md).
         - --id
         - a9221dce-5ebe-446c-8a7f-25fb5cd494b5
         - --key-file
@@ -106,9 +104,8 @@ spec:
         secret:
           # subPath pins the exact file path the wrapper reads
           # (--key-file /etc/tenzir/deployment.key) from the shared
-          # tenzir-secrets item; unlike the v6 items-mapping mount,
-          # a subPath mount does not live-rotate (pod restart picks
-          # up a rotated key).
+          # tenzir-secrets item; a subPath mount does not live-rotate
+          # (pod restart picks up a rotated key).
           - name: deployment-key
             mountPath: /etc/tenzir/deployment.key
             subPath: investigations-deployment-key
