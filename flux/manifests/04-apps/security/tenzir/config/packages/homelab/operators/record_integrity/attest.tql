@@ -4,7 +4,7 @@ description: |
   records: attestation_list[0] with a SHA-256 fingerprint over the
   canonical serialization of the stored shape, chained via prev_event.
   Runs AFTER ocsf_derive + ocsf_cast so the fingerprint covers the
-  record exactly as stored — the verification lane (verify.tql) then
+  record exactly as stored — the verification pass (verify.tql) then
   recomputes it from stored read-backs. The canonical form is
   round-trip stable (2026-11-22 canonical-form lap): sorted-key
   strict JSON with null fields, null list elements, and emptied
@@ -33,7 +33,7 @@ description: |
   investigations HTTP ingest: the context write lands inside the
   inter-request gap). Against a fast batch the context reads run
   engine-batches ahead of the writes and every link goes stale — so the
-  batch lanes use `chain="stream"`: the operator chains the stream
+  batch pipelines use `chain="stream"`: the operator chains the stream
   itself in (time, uid) order via its internal lag, the OCSF-specified
   two-attestation shape — attestation_list[0] is the record fingerprint
   (no prev_event: computable per record with no cross-record state, so
@@ -42,7 +42,7 @@ description: |
   carried un-hashed, fingerprint being a recommended-not-required
   attribute — the engine offers no channel to hash it at the link's
   position without reintroducing the ordering wall, so its integrity is
-  enforced by the verify lane's adjacency check instead; link deletion
+  enforced by the verify pass's adjacency check instead; link deletion
   masquerades as a chain restart — the documented limit). The caller's
   `prev_tail` in stream mode is the batch SEAM: the first record of the
   pass links to the previous pass's last record through it (the
@@ -76,10 +76,12 @@ args:
       type: string
       default: caller
       description: caller — the caller supplies every record's tail in
-        prev_tail (paced lanes, the investigations ingest). stream — the
+        prev_tail (paced pipelines, the investigations
+        ingest). stream — the
         operator chains the batch in (time, uid) order itself; prev_tail
         is only the batch seam, the first record of the pass linking to
-        the previous pass's last record (fast batch lanes, the archive
+        the previous pass's last record (fast batch pipelines, the
+        archive
         rule).
 ---
 
@@ -88,7 +90,7 @@ args:
 assert $authority_uid != null, message="attest requires authority_uid: the attesting node identity"
 
 // Idempotence guard: a record that already carries an attestation (e.g.
-// a read-back replayed through the ingest lane) passes through unstamped.
+// a read-back replayed through the ingest path) passes through unstamped.
 if attestation_list? == null {
   if $chain == "stream" {
     // ---- stream mode: the record fingerprint first --------------------------
@@ -117,6 +119,17 @@ if attestation_list? == null {
     // both sides identically. A live probe of the naive shape (hashing
     // the seam in) mismatched every fingerprint on read-back — the
     // null-out is load-bearing, not cosmetic.
+    //
+    // raw_data is nulled the same way (both sides, see the hash input
+    // below): the ocsf.events column carries the original source
+    // document on a 30-DAY column TTL while the fingerprint must verify
+    // for the row's full class horizon (90/400 days) — after day 30 the
+    // column reads back NULL, so a fingerprint that hashed raw_data in
+    // would flag fingerprint_mismatch on every expired row any
+    // full-store walk reads. The normalized event is the attested
+    // content; raw_data is provenance with a shorter memory than the
+    // chain. (The investigations plane needs no such exclusion: its
+    // records carry no raw_data and no TTL.)
     attestation_list = [{
       authority_uid: $authority_uid,
       chain_uid: $chain_uid,
@@ -141,6 +154,7 @@ if attestation_list? == null {
     _hash_input = print_json(({
       ...this,
       prev_tail: null,
+      raw_data: null,
     }).sort(), strip=true)
     attestation_list = attestation_list.map(a => ({
       ...a,
@@ -202,7 +216,7 @@ if attestation_list? == null {
       // which delivers the predecessor's fingerprint AFTER this
       // record's record-fingerprint was hashed; hashing the link would
       // need the link's own fingerprint in the NEXT record's input, the
-      // same ordering wall one level down. The verify lane enforces the
+      // same ordering wall one level down. The verify pass enforces the
       // link by adjacency instead; a deleted link attestation
       // masquerades as a chain restart — the documented limit.
       attestation_list = append(attestation_list, {

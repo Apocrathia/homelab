@@ -45,7 +45,7 @@ production; the NAS is the congruent lab backend.
 **Out of scope:**
 
 - Any data migration or backfill. Everything is expendable.
-- Baselines lanes, new detections, schema work beyond the events table.
+- Baseline pipelines, new detections, schema work beyond the events table.
 - A second copy, replication, or bucket backup (operator accepted
   single-copy on the NAS as the deliberate trade).
 - SSD cache tier (enterprise note only).
@@ -62,7 +62,7 @@ production; the NAS is the congruent lab backend.
 - v7.0.0-rc.8 now, one shot; the v6 maintenance line is skipped.
 - Dashboards consolidate; drafts die; git CRs are the only source.
 - Topology ratified (operator 2026-11-26): four deployments (core with
-  the factory lanes merged, tetragon, netflow, investigations).
+  the factory pipelines merged, tetragon, netflow, investigations).
 - SMT unsupported on our pins (Cloud-only engine, scout-verified
   2026-11-26). Operator ratified fallback A: sharded
   non-replicated MergeTree on an S3-only rustfs policy + Distributed
@@ -70,7 +70,24 @@ production; the NAS is the congruent lab backend.
   metadata PVC per shard). Sharding by rand() for load spread.
 - Investigations read path (operator 2026-11-26): the investigator
   agent queries OCSF through Grafana (the ocsf-clickhouse datasource);
-  the v6 :5160 node query lane dies with the v6 tree.
+  the v6 :5160 node query endpoint dies with the v6 tree.
+- Workload pattern (operator 2026-11-27): the four v7 deployments ride
+  Flux HelmReleases on the shared generic-app chart, named for their
+  deployments (core, tetragon, netflow, investigations; the
+  tenzir-v7-\* names rejected). Runtime contract preserved exactly
+  (image, tenzir-up wrapper, args, AWS env, deployment-key mount,
+  resources); deviations are chart-forced and documented: Recreate
+  rollout (honors one-instance-per-store), subPath key mount (no
+  live rotation), postRenderers SA binding, sender-facing Services
+  and the NetworkPolicy stay kustomize objects. Config dirs rename
+  config/lanes/ -> config/deployments/ (mirrors deployments/ 1:1);
+  "lane" retired from fresh prose (upstream executor-parallelism
+  sense stays).
+- Full v6 kill (operator 2026-11-27): "completely moving everything to
+  v7, killing off everything v6" — the residual v6 packages/ and
+  detections/ trees under the tenzir subtree are deleted now, not
+  parked for a teardown MR; external references retarget to
+  config/packages/.
 
 ## The events table schema (strawman ratified in-session)
 
@@ -171,7 +188,7 @@ OSINT Inventory Info, 5001 Inventory Info (new, fleet), 2005 Incident Finding + 
   diagnostics surface. Gap documented in
   `deployments/README.md`.
 - **Chain-context persist-interval** (possible follow-up): the
-  deployment-local chain contexts (`detection-chains` and the per-lane
+  deployment-local chain contexts (`detection-chains` and the per-deployment
   chain contexts) persist through the platform to the deployment's S3
   store; how often the platform flushes them bounds how much chain
   state a pod loss can drop. Worth measuring before trusting the
@@ -186,4 +203,9 @@ OSINT Inventory Info, 5001 Inventory Info (new, fleet), 2005 Incident Finding + 
   `docs/issues/investigator-ocsf-read-path-grafana.md`: query OCSF
   through Grafana (ocsf-clickhouse datasource, service account per
   the grafana-homelab token-sync pattern), not the dead v6 :5160 node
-  lane.
+  endpoint.
+- **raw_data preservation** (parked, operator 2026-11-27): the
+  operator wants to study TQL before deciding how raw payloads
+  survive; the fleet-assets pull currently projects the Fleet row and
+  no feed keeps raw_data end to end. Do not implement raw_data
+  changes until the operator unparks it.

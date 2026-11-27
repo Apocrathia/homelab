@@ -34,7 +34,17 @@
              There is no TO VOLUME move: the policy is S3-only, no
              second volume exists. ttl_only_drop_parts stays 1 - a
              (class_uid, month) partition is uniform in its class
-             horizon, so whole partitions drop. investigations.
+             horizon, so whole partitions drop. The ONE column-level
+             TTL is raw_data's: toDateTime(time) + INTERVAL 30 DAY,
+             the tutorial's expire-raw-early pattern (the original
+             source document rides 30 days, the normalized event its
+             full class horizon; expiry resets the column to NULL via
+             a part-rewrite merge - honored under ttl_only_drop_parts
+             because that setting only gates row-delete TTLs, CH
+             MergeTreeSettings.cpp: "A column TTL can only be honoured
+             by rewriting the part, so the merges that clear expired
+             columns are still assigned when this setting is
+             enabled"). investigations.
              records_local has NO TTL by design - a case record is a
              durable audit record (ttl_only_drop_parts rides for
              consistency only, a no-op without a TTL clause). -->
@@ -91,7 +101,12 @@ ENGINE = Distributed('ocsf', 'investigations', 'records_local', rand())</query>
              Inventory Info, 5001 Inventory Info fleet). Typed columns
              are the query-hot consolidation of the old per-class
              tables (dotted column names select nested input paths);
-             everything else rides unmapped or the catch-all. Adding a
+             everything else rides unmapped or the catch-all. raw_data
+             is the one deliberate duplicate: the original source
+             document every feed map stamps before projection (the
+             OCSF raw_data attribute, "the event data as received from
+             the source"), its own column for its own shorter TTL.
+             Adding a
              class needs NO DDL - point a pipeline at ocsf.events with
              the class as a value (the README in this directory). -->
         <scripts>
@@ -113,6 +128,7 @@ ENGINE = Distributed('ocsf', 'investigations', 'records_local', rand())</query>
     `dst_endpoint.ip` Nullable(IPv6),
     `uid` Nullable(String),
     `finding_info.title` LowCardinality(Nullable(String)),
+    `raw_data` Nullable(String) CODEC(ZSTD(3)) TTL toDateTime(`time`) + INTERVAL 30 DAY,
     `unmapped` JSON CODEC(ZSTD(3)),
     `event` JSON COMMENT 'tenzir:catch_all' CODEC(ZSTD(3))
 )

@@ -19,6 +19,7 @@ warning: the `ocsf_cast` operator is deprecated
   = hint: use the `ocsf_cast` function instead, preserving any named options
   = docs: https://tenzir.com/docs/reference/functions/ocsf_cast
 {
+  raw_data: "{\"name\":\"siem result-path validation\",\"hostIdentifier\":\"F2C1B0A1-1111-2222-3333-444455556666\",\"unixTime\":1760000400,\"snapshot\":[{\"version\":\"5.23.1\",\"build_platform\":\"darwin\",\"config_hash\":\"abc123\"}]}",
   severity_id: 1,
   time: 2025-10-09T09:00:00Z,
   device: {
@@ -58,6 +59,7 @@ warning: the `ocsf_cast` operator is deprecated
   type_name: "Base Event: Unknown",
 }
 {
+  raw_data: "{\"name\":\"listening-ports\",\"hostIdentifier\":\"F2C1B0A1-1111-2222-3333-444455556666\",\"calendarTime\":\"Fri Oct 10 16:00:40 2026 UTC\",\"unixTime\":1760000040,\"action\":\"added\",\"columns\":{\"address\":\"0.0.0.0\",\"port\":\"2055\",\"protocol\":\"17\"}}",
   severity_id: 1,
   time: 2025-10-09T08:54:00Z,
   device: {

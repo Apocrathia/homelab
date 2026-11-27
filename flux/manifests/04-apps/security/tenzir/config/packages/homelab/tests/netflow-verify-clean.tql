@@ -4,7 +4,7 @@ pre-compare: sort
 from_file env("TENZIR_INPUT") {
   read_json
 }
-// The stored-shape records exactly as the live lane reads them back:
+// The stored-shape records exactly as the live pipeline reads them back:
 // the netflow-attest test's output as strict JSON — what the
 // ocsf.events catch-all column holds, minus the
 // schema-unification null paddings (att[0].prev_event /
@@ -12,7 +12,7 @@ from_file env("TENZIR_INPUT") {
 // anyway. The chain: six Network Activity flows in (time, uid) order,
 // one chain per node (chain_uid = tenzir-node-netflow), the
 // 06:59:38.841Z same-timestamp pair uid-ordered — the tie-break is the
-// NORM on this lane (v5 datagrams stamp whole batches of flows with
+// NORM on this pipeline (v5 datagrams stamp whole batches of flows with
 // one timestamp). Expected: the summary line alone — every record
 // walks silently, zero findings.
 fork {

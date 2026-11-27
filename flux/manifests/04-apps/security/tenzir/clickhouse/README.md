@@ -146,22 +146,34 @@ The vendor's own decision rule governs when to promote a typed column:
 
 The case plane currently filters, sorts, and aggregates on nothing
 beyond time, so the shape types nothing beyond time. When a real query
-lane needs `metadata.correlation_uid` (say) as a typed column, promote
+path needs `metadata.correlation_uid` (say) as a typed column, promote
 it with an operator-led live `ALTER` in the same lap as the DDL edit
 (the pairing gate below).
 
 ### Attestations on every record
 
-Every record both write lanes store carries the OCSF `record_integrity`
+Every record both write paths store carries the OCSF `record_integrity`
 profile: `metadata.profiles` claims it, and `attestation_list[0]` holds
 a SHA-256 fingerprint over the record's canonical serialization,
 sorted-key strict JSON with null fields, null list elements, and
 emptied records/lists stripped (`serialization:
 "tenzir-sorted-json-snn"` — the round-trip-stable form). The
 fingerprint covers the record exactly as stored — minus exactly what
-the write path drops — so a reader can recompute it from the row alone.
+the write path drops — so a reader can recompute it from the row
+alone. `raw_data` is the one deliberate content exclusion on top:
+its column expires at 30 days while the chain must verify for the
+row's full horizon, so both the stamp and the recompute null it out
+(the same treatment `prev_tail` gets) — after day 30 the row's
+`raw_data` is NULL and a fingerprint that hashed it in would flag
+`fingerprint_mismatch` on every expired row a full-store walk reads.
+The normalized event is the attested content; `raw_data` is
+provenance with a shorter memory than the chain. The walk's
+read-back never merges the column back
+([`record_integrity/ocsf/read.tql`](../config/packages/homelab/operators/record_integrity/ocsf/read.tql)),
+and the round-trip tests pin the exclusion end to end (stamp with
+`raw_data`, read back without it, zero findings).
 The generalized operators live in the homelab package
-([`packages/homelab/operators/record_integrity/`](../packages/homelab/operators/record_integrity/README.md));
+([`config/packages/homelab/operators/record_integrity/`](../config/packages/homelab/operators/record_integrity/README.md));
 the chain-scoping detail (per case on the investigations plane, per
 node on the detection plane), the honest limits (node-restart gaps,
 chain-tail deletions), and the verify-walk mechanics are the tenzir
@@ -189,7 +201,12 @@ evolution and OCSF schema churn land inside the JSON where ClickHouse's
 JSON type absorbs them without DDL. `ocsf.events` keeps its tuned typed
 columns (the consolidation of the old per-class tables' query-hot
 columns — it pays the convergence tax for dashboard hot paths), and
-that is now ONE table's worth of tax instead of eleven. The old live
+that is now ONE table's worth of tax instead of eleven. `raw_data` is
+the one typed column that is not query-hot: it carries the original
+source document every feed map stamps before projection (the OCSF
+attribute's own definition — "the event data as received from the
+source"), in its own column because it is bulky, self-contained, and
+expires on its own clock (below). The old live
 convergence residue (per-class drift, the `null` stray, the flood-row
 prune) all dies at the cutover below — the fresh slate re-creates both
 databases from this DDL; the tracking issue
@@ -237,7 +254,15 @@ flowchart LR
   via `TTL time + INTERVAL multiIf(class_uid = 4001, 90, 400) DAY
 DELETE` — 400 days on everything, 90 on Network Activity (netflow +
   tetragon flows). No hot-to-cold move exists (S3-only policy, no
-  second volume). Operator-tunable: change the `INTERVAL` in
+  second volume). One column-level TTL rides on top: `raw_data` keeps
+  the original source document for 30 days only
+  (`TTL toDateTime(time) + INTERVAL 30 DAY`, the tutorial's
+  expire-raw-early pattern), then expires to NULL via a part-rewrite
+  merge — honored under `ttl_only_drop_parts = 1` because that setting
+  only gates row-delete TTLs (ClickHouse `MergeTreeSettings.cpp`: "A
+  column `TTL` can only be honoured by rewriting the part, so the
+  merges that clear expired columns are still assigned when this
+  setting is enabled"). Operator-tunable: change the `INTERVAL`s in
   `config/10-startup-scripts.xml` for fresh installs, `ALTER TABLE ...
 MODIFY TTL` server-side for live tables.
   `investigations.records_local` has NO TTL by design, a case record
@@ -254,6 +279,46 @@ MODIFY TTL` server-side for live tables.
   `TO VOLUME` moves, no per-class tables, no `ocsf.fleet_assets`
   (fleet inventory became OCSF 5001 events in `ocsf.events`), no
   `ocsf.null` stray.
+
+## raw_data: the original document, kept 30 days
+
+Every feed map stamps the original source document into `raw_data`
+before any projection consumes it — the k8s audit event JSON, the
+authentik event JSON, the fleet osquery result row, the Fleet host row
+(stamped in the pull pipeline ahead of its projection), the trivy
+report document, the tetragon export event, and the OpenCTI TAXII
+bundle record (through `homelab::intel::ocsf::normalize`, a wrapper
+around the vendored stix map — vendored packages are never
+hand-edited). The OCSF attribute's own definition is the contract:
+"the event data as received from the source", unparsed, as a string.
+The stamping point is pinned per feed by the package tests
+(`tests/*-raw-data.tql`).
+
+The column is `Nullable(String)`; the tutorial's own table uses
+`String DEFAULT ''` instead, deliberately non-Nullable because token
+and n-gram indexes (`hasToken(raw_data, ...)`) only build on
+non-Nullable columns — flip the column (and add the index) in a
+future lap if that search lane is wanted.
+
+The cost is the tutorial's exact trade: `raw_data` is usually the
+largest field of an event, and it duplicates the source on top of the
+normalized event. On this lake the flood classes pay it — the tetragon
+export event measured ~4.8 KB/event of raw source (live rate
+diagnosis, 2026-10-15), on Network Activity (90-day row horizon) and
+the process/file classes — and the tutorial's sample shows the same
+shape (`raw_data` alone was 17.39 of ~25 MiB compressed; expiring it
+early shrank the table to 16 MiB). The 30-day column TTL is what
+makes the duplication affordable: past a month the column expires to
+NULL (a part-rewrite merge, not a row delete), the normalized event
+keeps its full class horizon, and the flood's raw copy is a month of
+disk, not 400 days.
+
+**The netflow exception**: netflow events carry no `raw_data`. The
+UniFi collector emits parsed flow records and `read_netflow` consumes
+the binary UDP datagram directly — no wire-format line ever exists as
+a document in the pipeline, so there is nothing original to keep;
+re-serializing the parsed flow record would fake a source document
+that never was. The normalized record IS the source on that feed.
 
 ## Schema at a glance
 
@@ -279,6 +344,7 @@ erDiagram
         IPv6 dst_endpoint_ip "dst_endpoint.ip"
         String uid "Nullable"
         String finding_info_title "finding_info.title"
+        String raw_data "Nullable: original source document, 30-day column TTL"
         JSON unmapped "source residue"
         JSON event "tenzir catch-all"
     }
@@ -299,7 +365,7 @@ Inventory Info (fleet).
 No DDL needed — that is the point of the single table. Point a pipeline
 at `ocsf.events` with the class as a value (`class_uid` +
 `class_name`); every other field rides the catch-all. Promote a typed
-column only when a real query lane filters, sorts, or aggregates on it,
+column only when a real query path filters, sorts, or aggregates on it,
 and ship the paired live `ALTER` in the same lap (the pairing gate
 below).
 

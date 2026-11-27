@@ -1,0 +1,18 @@
+// raw_data contract pin (authentik): the original event JSON rides every
+// mapped Authentication / Account Change / Base Event - present after derive
+// + cast, byte-stable, carrying source-only fields and none of the map's
+// own output (stamped before projection).
+from_file env("TENZIR_INPUT") {
+  read_json
+}
+homelab::authentik::ocsf::map
+ocsf_derive
+ocsf_cast
+
+assert raw_data? != null, message="raw_data survives the authentik map"
+_src = parse_json(raw_data)
+assert _src?.user?.email? == "ian@apocrathia.com", message="raw_data carries the source-only user fields"
+assert _src?.client_ip? == 10.100.2.44, message="raw_data carries the pre-cast source value"
+assert _src?.severity_id? == null and _src?.actor? == null, message="raw_data was stamped before the map's own fields"
+assert raw_data == print_ndjson(_src), message="raw_data is the stable single-line JSON serialization"
+drop _src

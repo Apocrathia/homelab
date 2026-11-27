@@ -26,6 +26,11 @@ $ocsf.metadata = {
 }
 $ocsf.severity_id = 1
 
+// The original export event rides every record as raw_data, stamped
+// BEFORE the arms read $input so it captures the pristine source
+// document (print_ndjson: the single-line JSON string).
+$ocsf.raw_data = print_ndjson($input)
+
 if $input.process_exec? != null {
   homelab::tetragon::ocsf::events::process_exec $input.process_exec, $ocsf
 } else if $input.process_exit? != null {
@@ -51,10 +56,13 @@ $ocsf.device.hostname = move $input.node_name?
 $ocsf.type_uid = $ocsf.class_uid * 100 + $ocsf.activity_id
 
 // The unmapped residue is a selected projection, not the raw record:
-// re-storing the full source event duplicated every process object
-// (binary, arguments, the parent's pod, credentials, caps, namespaces) at
-// ~4.8 KB per event of pure self-inflicted lake cost (measured live,
-// 2026-10-15 rate diagnosis). The arms above already map process
+// re-storing the full source event in unmapped duplicated every process
+// object (binary, arguments, the parent's pod, credentials, caps,
+// namespaces) at ~4.8 KB per event of lake cost held for the FULL class
+// horizon (measured live, 2026-10-15 rate diagnosis) - so unmapped stays
+// the projection. raw_data above re-adds the same duplication
+// deliberately, but on its own 30-day column TTL: the flood classes pay
+// the raw copy for a month, not for 400 days. The arms above already map process
 // identity, endpoints, files, and containers into OCSF; the residue keeps
 // only what no OCSF field carries: the pod the process ran in (name and
 // namespace — the container profile holds the container, not the pod) and

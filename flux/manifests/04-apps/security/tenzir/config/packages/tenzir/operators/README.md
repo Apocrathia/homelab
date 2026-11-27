@@ -1,7 +1,7 @@
 # operators — tenzir package operators
 
 Three operator families: `detect/` (agent, behavior, and network detectors),
-`ocsf/` (trim), and `osint/` (lookup-table load and enrich). This lane mounts
+`ocsf/` (trim), and `osint/` (lookup-table load and enrich). This deployment mounts
 only the osint pair.
 
 Vendored from [tenzir/library](https://github.com/tenzir/library) @

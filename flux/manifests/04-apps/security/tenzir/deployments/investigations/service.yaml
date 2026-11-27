@@ -1,9 +1,11 @@
 ---
-# Write lane for the investigations deployment: agents POST
+# Write path for the investigations deployment: agents POST
 # case/evidence envelopes to :8080. The name keeps the v6
 # chart-rendered Service identity so the investigator agent keeps
-# working through the flip; only the selector retargets to the v7 pod
-# labels. The v6 web-api port 5160 dies with the node REST API (no v7
+# working through the flip; only the selector retargets to the
+# generic-app pod labels (the chart cannot name a Service
+# tenzir-node-investigations, so this stays a kustomize object). The
+# v6 web-api port 5160 dies with the node REST API (no v7
 # equivalent; see the deployments README).
 apiVersion: v1
 kind: Service
@@ -21,4 +23,4 @@ spec:
       protocol: TCP
       targetPort: 8080
   selector:
-    app: tenzir-v7-investigations
+    app: investigations

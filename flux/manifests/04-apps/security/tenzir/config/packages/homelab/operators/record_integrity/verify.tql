@@ -1,10 +1,11 @@
 ---
 description: |
-  Verification half of the record_integrity lane: recomputes every stored
+  Verification half of the record_integrity pair: recomputes every stored
   record's attestation fingerprint over the canonical serialization and
   walks the prev_event chains, emitting a Detection Finding (2004) on any
   break. Input is the stored-shape record (post-cast, attested) as read
-  back from the query store; the live lanes read it via from_clickhouse,
+  back from the query store; the live pipelines read it via
+  from_clickhouse,
   the package tests feed the same shape from fixtures. Records without an
   attestation predate the chain epoch and are skipped (docs/issues/
   tenzir-record-integrity-attestations.md: pre-stamping rows are out of
@@ -27,7 +28,7 @@ description: |
   across restarts. Detecting the absent link structurally (the attest
   stamping contract: two attestations on linked records, one on
   restarts) is load-bearing on homogeneous batches — one class table,
-  every node's verify lane — where schema unification types the
+  every verify walk — where schema unification types the
   out-of-bounds link access through the siblings' element schema and
   the string-typed fingerprint path reads as the empty string instead
   of null, which would flag a false chain_link_mismatch on every
@@ -170,7 +171,14 @@ group attestation_list[0].chain_uid {
     // field) in its hash input the same way — the stored record carries
     // no prev_tail, and the stripped canonical form drops the null on
     // both sides identically. The caller shape never sees the field.
+    // raw_data is nulled for the same stamp-side parity: the ocsf.events
+    // column expires it at 30 days (reset to NULL) while the
+    // fingerprint must verify for the row's full horizon, so the
+    // recompute is indifferent to whether the read-back carried the
+    // column's value, its expired NULL, or nothing at all (the walk's
+    // reconstruction never merges the column back — ocsf/read.tql).
     prev_tail: null,
+    raw_data: null,
   }).sort(), strip=true)) if $link == "stream" else hash_sha256(print_json(({
     ...this,
     attestation_list: [
@@ -193,7 +201,7 @@ group attestation_list[0].chain_uid {
   // attestation_list[0]; the stream shape rides it un-hashed in
   // attestation_list[1] (absent on genesis and restart records). The
   // length guard on the stream shape is load-bearing: on a homogeneous
-  // batch — one class table, the shape every node's verify lane reads —
+  // batch — one class table, the shape every verify walk reads —
   // schema unification lets the out-of-bounds attestation_list[1]? on
   // a stripped-link record resolve through the linked siblings'
   // element schema, and the string-typed prev_event fingerprint path
@@ -223,7 +231,7 @@ group attestation_list[0].chain_uid {
   // attestations on linked records and exactly ONE on genesis/restart
   // records, so a length-1 list is the documented no-link shape — and
   // on a homogeneous batch (one class table, the shape every node's
-  // verify lane reads) schema unification lets the siblings' element
+  // verify walk reads) schema unification lets the siblings' element
   // schema type the out-of-bounds link access, so the string-typed
   // fingerprint path would read as "" (the typed-null string) instead
   // of null and flag a false chain_link_mismatch on every post-restart

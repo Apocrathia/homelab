@@ -1,3 +1,0 @@
-{
-  "records_checked": 5
-}

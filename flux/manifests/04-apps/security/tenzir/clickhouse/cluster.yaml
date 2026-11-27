@@ -99,7 +99,7 @@ spec:
       # same reason the tenzir user carries it above:
       # to_clickhouse's table-description refresh runs DESCRIBE on the
       # target table. The grant stays scoped to investigations.*, and no
-      # read pipeline ever runs with this user - the query lane is the
+      # read pipeline ever runs with this user - the query path is the
       # reader.
       investigations-writer/grants/query:
         - GRANT INSERT, SELECT ON investigations.*
@@ -110,7 +110,7 @@ spec:
             key: clickhouse-investigations-reader-password
       investigations-reader/networks/ip:
         - 10.42.0.0/16
-      # The agent query lane: read the case store AND the lake tables
+      # The agent query path: read the case store AND the lake tables
       # (evidence hunts pivot into ocsf.*). GRANT-mode RBAC already yields
       # read-only behavior (with grants present, access is exactly what is
       # granted).

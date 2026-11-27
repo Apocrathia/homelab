@@ -1,18 +1,19 @@
 ---
-# Ingress scope for the investigations write lane: only the agent
+# Ingress scope for the investigations write path: only the agent
 # namespaces may POST envelopes. Recreates the v6 chart's NetworkPolicy
 # (the accept_http listener binds 0.0.0.0, so the wall is the policy,
 # not the listener). Same-namespace traffic stays allowed for
-# debugging.
+# debugging. generic-app has no NetworkPolicy template, so this stays
+# a kustomize object.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: tenzir-v7-investigations
+  name: investigations
   namespace: tenzir
 spec:
   podSelector:
     matchLabels:
-      app: tenzir-v7-investigations
+      app: investigations
   policyTypes:
     - Ingress
   ingress:

@@ -3,7 +3,9 @@
 # OTLP fan-outs POST :4318, the fleet webhook and the trivy
 # report-reader POST :8080. The name keeps the v6 chart-rendered
 # Service identity so every sender keeps working through the flip;
-# only the selector retargets to the v7 pod labels.
+# only the selector retargets to the generic-app pod labels (the
+# chart cannot name a Service tenzir-node-core, so this stays a
+# kustomize object next to the HelmRelease).
 apiVersion: v1
 kind: Service
 metadata:
@@ -28,4 +30,4 @@ spec:
       protocol: TCP
       targetPort: 8080
   selector:
-    app: tenzir-v7-core
+    app: core

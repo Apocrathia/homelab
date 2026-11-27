@@ -2,7 +2,7 @@
 quiet: true
 pre-compare: sort
 ---
-// The DESIGN FORK PIN: the tetragon lanes' pre-INSERT records carry
+// The DESIGN FORK PIN: the tetragon pipelines' pre-INSERT records carry
 // JSON-borne null-valued fields (the map's unmapped literal writes
 // policy_name and the pod fields on every record; exec/exit records
 // get policy_name: null), and Tenzir's serializer OMITS
@@ -61,7 +61,7 @@ homelab::record_integrity::attest authority_uid="tenzir-node-tetragon",
 drop_null_fields
 // write side: the absent typed-column fields lift as NULL — the
 // tetragon maps write process.file.path (never process.path), the
-// kprobe container block only when the process has a pod, and no lane
+// kprobe container block only when the process has a pod, and no pipeline
 // ever wrote traffic.bytes (13,574,131 landed Network Activity rows
 // carry zero traffic objects in the JSON, live count 2026-11-05).
 if class_uid? == 1007 and process?.path? == null {
@@ -73,6 +73,13 @@ if class_uid? == 1001 and actor?.process?.container?.name? == null {
 if class_uid? == 4001 and traffic?.bytes? == null {
   traffic.bytes = null
 }
+// read side: raw_data lifted into its typed column at write and never
+// merged back by the walk's reconstruction (ocsf/read.tql) — its
+// 30-day column TTL resets it to NULL past a month anyway; attest and
+// verify null it on both sides, so the round trip is indifferent to
+// whether the read-back carried it. Dropping it here models the
+// reconstruction the walk actually feeds verify.
+drop raw_data?
 // read side: the artifact strip inverts the injections above.
 homelab::record_integrity::ocsf::strip
 fork {

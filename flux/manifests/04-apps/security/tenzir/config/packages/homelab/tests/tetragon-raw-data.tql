@@ -1,0 +1,19 @@
+// raw_data contract pin (tetragon): the original export event rides every
+// mapped Process/File/Network Activity event, stamped at map entry before
+// the arms read $input - the pristine OTLP-unpacked document.
+from_file env("TENZIR_INPUT") {
+  read_json
+}
+this = {tetragon: this}
+homelab::tetragon::ocsf::map tetragon, ocsf
+this = move ocsf
+ocsf_derive
+ocsf_cast
+drop_null_fields
+
+assert raw_data? != null, message="raw_data survives the tetragon map"
+_src = parse_json(raw_data)
+assert _src?.process_exec?.process?.flags? == "execve clone", message="raw_data carries the source-only process fields"
+assert _src?.category_uid? == null and _src?.process? == null, message="raw_data was stamped before the map's own fields"
+assert raw_data == print_ndjson(_src), message="raw_data is the stable single-line JSON serialization"
+drop _src

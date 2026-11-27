@@ -1,0 +1,17 @@
+// raw_data contract pin (trivy): the full report document (metadata +
+// report + the reader's report_kind) rides every mapped finding, stamped
+// before the metadata move consumes it.
+from_file env("TENZIR_INPUT") {
+  read_json
+}
+homelab::trivy::ocsf::map
+ocsf_derive
+ocsf_cast
+
+assert raw_data? != null, message="raw_data survives the trivy map"
+_src = parse_json(raw_data)
+assert _src?.metadata?.labels?["trivy-operator.resource.kind"]? == "StatefulSet", message="raw_data carries the pre-move CR metadata"
+assert _src?.report?.updateTimestamp? != null, message="raw_data carries the report body"
+assert _src?.finding_info? == null and _src?.trivy_meta? == null, message="raw_data was stamped before the map's own fields"
+assert raw_data == print_ndjson(_src), message="raw_data is the stable single-line JSON serialization"
+drop _src

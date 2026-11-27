@@ -1,0 +1,135 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: core
+  namespace: tenzir
+spec:
+  interval: 15m
+  chart:
+    spec:
+      chart: generic-app
+      # renovate: datasource=docker depName=registry.gitlab.com/apocrathia/homelab/generic-app
+      version: "0.0.91"
+      sourceRef:
+        kind: HelmRepository
+        name: homelab
+        namespace: flux-system
+  # The chart cannot set serviceAccountName (no SA support), so the
+  # kustomize ServiceAccount in this dir is bound post-render (fleet
+  # pattern). Everything else is chart-native.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              version: apps/v1
+              kind: Deployment
+              name: core
+            patch: |-
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: core
+              spec:
+                template:
+                  spec:
+                    serviceAccountName: core
+  values:
+    app:
+      name: core
+      namespace: tenzir
+      # renovate: datasource=docker depName=ghcr.io/tenzir/tenzir
+      image: ghcr.io/tenzir/tenzir:v7.0.0-rc.8-slim@sha256:e23b8d64e62de79b309c055caf603a283bb5a41f9dce4706337c1d4710a7fbff
+      container:
+        name: tenzir-engine
+        # Listener ports (accept_otlp 4317/4318, accept_http 8080 in
+        # config/deployments/core/pipelines/); declarations only, the
+        # sender-facing Service is service.yaml in this dir.
+        port: 4318
+        extraPorts:
+          - containerPort: 4317
+            name: otlp-grpc
+            protocol: TCP
+          - containerPort: 8080
+            name: http-ingest
+            protocol: TCP
+        env:
+          - name: AWS_ACCESS_KEY_ID
+            valueFrom:
+              secretKeyRef:
+                name: tenzir-secrets
+                key: aws-access-key-id
+          - name: AWS_SECRET_ACCESS_KEY
+            valueFrom:
+              secretKeyRef:
+                name: tenzir-secrets
+                key: aws-secret-access-key
+          - name: AWS_REGION
+            value: "us-east-1"
+      # tenzir-up wrapper: exec -a renames the process so `tenzir
+      # deployment` tooling and ps see tenzir-up, not tenzir-engine.
+      command:
+        - /bin/sh
+        - -c
+        - exec -a tenzir-up /opt/tenzir/libexec/tenzir-engine "$@"
+        - tenzir-up
+      args:
+        - --platform
+        - https://platform.tenzir.com
+        # Placeholder until bootstrap: the platform issues the
+        # deployment id at creation; replace with the real uuid
+        # (deployments/README.md).
+        - --id
+        - 01a1ea1b-223e-7003-b440-f8acfcf11951
+        - --key-file
+        - /etc/tenzir/deployment.key
+        - --store
+        - s3://tenzir/deployments/core
+        - --s3-endpoint
+        - http://storage.services.apocrathia.com:9009
+        - --s3-region
+        - us-east-1
+      replicas: 1
+      # Chart default; no-op at one replica, real if replicas ever grow.
+      podAntiAffinity:
+        enabled: true
+      resources:
+        requests:
+          cpu: 500m
+          memory: 2500Mi
+        limits:
+          cpu: "4"
+          memory: 10Gi
+      # Chart service (ClusterIP `core`): an in-cluster alias mirroring
+      # the sender-facing tenzir-node-core ports. The chart cannot name
+      # a Service tenzir-node-core, so senders keep service.yaml.
+      service:
+        type: ClusterIP
+        port: 4318
+        targetPort: 4318
+        portName: otlp-http
+      extraServicePorts:
+        - name: otlp-grpc
+          port: 4317
+          targetPort: 4317
+        - name: http-ingest
+          port: 8080
+          targetPort: 8080
+      volumes:
+        secret:
+          # subPath pins the exact file path the wrapper reads
+          # (--key-file /etc/tenzir/deployment.key) from the shared
+          # tenzir-secrets item; unlike the v6 items-mapping mount,
+          # a subPath mount does not live-rotate (pod restart picks
+          # up a rotated key).
+          - name: deployment-key
+            mountPath: /etc/tenzir/deployment.key
+            subPath: core-deployment-key
+            readOnly: true
+            secretName: tenzir-secrets
+    secrets:
+      enabled: false
+    authentik:
+      enabled: false
+    gatus:
+      enabled: false

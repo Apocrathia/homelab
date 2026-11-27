@@ -2,7 +2,10 @@
 // and Account Change (3001, the account-management class in the node's
 // bundled OCSF catalog); every other action falls back to the Base Event.
 // The source record's non-primary fields ride in `unmapped` for
-// provenance; ocsf_cast converts the client_ip string to an ip.
+// provenance; ocsf_cast converts the client_ip string to an ip. The
+// original event JSON rides every record as raw_data, stamped FIRST so
+// it captures the pristine source document before any projection.
+raw_data = print_ndjson(this)
 severity_id = 1
 time = created
 metadata.version = "1.9.0"

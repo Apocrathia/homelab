@@ -22,10 +22,10 @@ description: |
   set). Only a DEFAULT-bearing non-nullable column injects a non-null
   value the record never carried:
 
-  - 6003 API_Activity: severity_id == 0 — the k8s-audit lane never
+  - 6003 API_Activity: severity_id == 0 — the k8s-audit pipeline never
     writes severity_id, so the Int8 DEFAULT 0 column materializes on
     every read-back row. Stripping fires only when the read-back
-    value equals the artifact signature (0); a lane that WRITES
+    value equals the artifact signature (0); a pipeline that WRITES
     severity_id 0 pre-INSERT on class 6003 would collide and must
     excluded the field from this arm.
 
@@ -53,7 +53,7 @@ description: |
 // fixtures. Keyed on class_uid — ocsf.events read-backs only.
 match class_uid? {
   6003 => {
-    // API Activity: the Int8 DEFAULT 0 artifact (k8s-audit lane never
+    // API Activity: the Int8 DEFAULT 0 artifact (k8s-audit pipeline never
     // writes the field).
     if severity_id? == 0 {
       drop severity_id?

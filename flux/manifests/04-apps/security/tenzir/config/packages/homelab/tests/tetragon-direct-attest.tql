@@ -9,7 +9,7 @@ homelab::tetragon::ocsf::map tetragon, ocsf
 this = move ocsf
 ocsf_derive
 ocsf_cast
-// The direct leg's class gate, verbatim (lanes/tetragon/pipelines/
+// The direct leg's class gate, verbatim (deployments/tetragon/pipelines/
 // tetragon-ocsf.tql): only the three archived classes reach the
 // attest + to_clickhouse leg. The unmapped Base Event fallback
 // (class_uid = 0 — the process_signal line) drops here and never

@@ -6,7 +6,11 @@
 // rescans — every emit is the current scan state of one workload container,
 // so the findings stream is update-shaped. The CR metadata moves aside
 // first: `metadata` is OCSF real estate, and the source record rides in
-// `unmapped` for provenance.
+// `unmapped` for provenance. The full report document (metadata + report +
+// the reader's report_kind stamp) rides every record as raw_data, stamped
+// FIRST - before the move consumes metadata - so it captures the pristine
+// source record.
+raw_data = print_ndjson(this)
 trivy_meta = move metadata
 
 time = report?.updateTimestamp?

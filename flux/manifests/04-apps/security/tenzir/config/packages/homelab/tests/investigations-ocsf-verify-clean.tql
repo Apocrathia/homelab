@@ -4,7 +4,7 @@ pre-compare: sort
 from_file env("TENZIR_INPUT") {
   read_json
 }
-// The stored-shape records exactly as the live lane reads them back:
+// The stored-shape records exactly as the live pipeline reads them back:
 // the fixture is the attest test's write_ndjson output — strict JSON,
 // what the investigations.records catch-all column holds — and read_json
 // re-infers the types the same way from_clickhouse's catch-all

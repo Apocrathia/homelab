@@ -1,8 +1,8 @@
 ---
 # Sync the Tenzir platform config from this repo to the platform's
-# configuration repository, one branch per lane. The homelab repo is
+# configuration repository, one branch per deployment. The homelab repo is
 # the source of truth; the platform repo is the deploy target (same
-# shape as Flux: repo -> cluster). Each deployment tracks its lane
+# shape as Flux: repo -> cluster). Each deployment tracks its config
 # branch (deployments/README.md).
 #
 # Requires the masked CI variable TENZIR_PLATFORM_API_KEY with an API key
@@ -11,7 +11,7 @@
 #
 # The sync is put-only: a file deleted from this repo stays on the
 # branch until removed in the platform UI (draft edit) or the branch is
-# re-created. Bootstrap each lane branch EMPTY (not from main) so the
+# re-created. Bootstrap each config branch EMPTY (not from main) so the
 # first sync lands the full tree with no stale pipelines.
 tenzir-config-sync:
   stage: deploy
@@ -30,7 +30,7 @@ tenzir-config-sync:
       API="https://platform.tenzir.com/api"
       AUTH="x-tenzir-api-key: ${TENZIR_PLATFORM_API_KEY}"
       CONFIG_DIR="flux/manifests/04-apps/security/tenzir/config"
-      LANES="core tetragon netflow investigations"
+      DEPLOYMENTS="core tetragon netflow investigations"
 
       # Resolve org/workspace/user ids from the account
       ACCOUNT=$(curl -sf -H "$AUTH" "$API/account")
@@ -39,24 +39,24 @@ tenzir-config-sync:
       WS=$(curl -sf -H "$AUTH" "$API/organizations/$ORG/workspaces" \
         | jq -r '.[] | select(.slug == "homelab") | .id')
 
-      for LANE in $LANES; do
-        # Assemble the lane's configuration: the shared root
-        # (package.yaml, package.lock, packages/) plus the lane dir
+      for DEPLOYMENT in $DEPLOYMENTS; do
+        # Assemble the deployment's configuration: the shared root
+        # (package.yaml, package.lock, packages/) plus the deployment dir
         # re-rooted at the branch root (pipelines/, contexts/ —
         # pipeline identity is the file path in the configuration).
-        CHANGES=$(python3 - "$CONFIG_DIR" "$LANE" <<'PY'
+        CHANGES=$(python3 - "$CONFIG_DIR" "$DEPLOYMENT" <<'PY'
       import json, pathlib, sys
       root = pathlib.Path(sys.argv[1])
-      lane = sys.argv[2]
+      deployment = sys.argv[2]
       files = []
       for rel in ("package.yaml", "package.lock"):
           files.append((rel, root / rel))
       for p in sorted((root / "packages").rglob("*")):
           if p.is_file():
               files.append((str(p.relative_to(root)), p))
-      for p in sorted((root / "lanes" / lane).rglob("*")):
+      for p in sorted((root / "deployments" / deployment).rglob("*")):
           if p.is_file():
-              files.append((str(p.relative_to(root / "lanes" / lane)), p))
+              files.append((str(p.relative_to(root / "deployments" / deployment)), p))
       changes = [
           {"type": "put", "path": rel, "text": p.read_text()}
           for rel, p in files
@@ -65,22 +65,22 @@ tenzir-config-sync:
       PY
       )
 
-        # Current head of the lane branch; the branch must already
+        # Current head of the config branch; the branch must already
         # exist (bootstrap once, empty — config/README.md).
         HEAD=$(curl -sf -H "$AUTH" \
-          "$API/organizations/$ORG/workspaces/homelab/file-tree?branch=$LANE" \
+          "$API/organizations/$ORG/workspaces/homelab/file-tree?branch=$DEPLOYMENT" \
           | jq -r '.commit')
 
         # Save the draft
         SAVE_BODY=$(jq -n \
           --arg head "$HEAD" \
-          --arg msg "sync $LANE lane from homelab repo @ ${CI_COMMIT_SHORT_SHA}" \
+          --arg msg "sync $DEPLOYMENT config from homelab repo @ ${CI_COMMIT_SHORT_SHA}" \
           --argjson changes "$CHANGES" \
           '{headSha: $head, message: $msg, changes: $changes}')
 
         SAVE_RESP=$(curl -sf -X POST -H "$AUTH" -H "Content-Type: application/json" \
           -d "$SAVE_BODY" \
-          "$API/organizations/$ORG/workspaces/$WS/users/$USER/drafts/$LANE/save")
+          "$API/organizations/$ORG/workspaces/$WS/users/$USER/drafts/$DEPLOYMENT/save")
 
         REVISION=$(echo "$SAVE_RESP" | jq -r '.revision // empty')
 
@@ -91,8 +91,8 @@ tenzir-config-sync:
 
         curl -sf -X POST -H "$AUTH" -H "Content-Type: application/json" \
           -d "$COMMIT_BODY" \
-          "$API/organizations/$ORG/workspaces/$WS/users/$USER/drafts/$LANE/commit" \
+          "$API/organizations/$ORG/workspaces/$WS/users/$USER/drafts/$DEPLOYMENT/commit" \
           > /dev/null
 
-        echo "synced $(echo "$CHANGES" | jq length) files to the $LANE branch"
+        echo "synced $(echo "$CHANGES" | jq length) files to the $DEPLOYMENT branch"
       done

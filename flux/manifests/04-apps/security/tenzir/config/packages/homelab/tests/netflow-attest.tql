@@ -15,7 +15,7 @@ from_file env("TENZIR_INPUT") {
 // above (36.0.61.171 before 114.0.61.171) — the sort below reorders
 // them, proving the (time, metadata.uid) tie-break the chain links
 // follow: v5 exporters emit whole datagrams of same-timestamp flows,
-// so time ties are the NORM on this lane, not the k8s-audit rarity
+// so time ties are the NORM on this pipeline, not the k8s-audit rarity
 // the core node handles.
 if src_endpoint?.ip == 80.0.61.171 {
   metadata.uid = "netflow-attest-a"

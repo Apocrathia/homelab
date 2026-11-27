@@ -6,8 +6,8 @@ platform's config repository is the deploy target.
 
 ## Layout
 
-Four lanes, one branch each — every deployment tracks its lane branch
-(see [../deployments/README.md](../deployments/README.md)):
+Four deployments, one branch each — every deployment tracks its
+config branch (see [../deployments/README.md](../deployments/README.md)):
 
 - `package.yaml` / `package.lock` — the manifest and lock (shared,
   ships on every branch)
@@ -15,23 +15,46 @@ Four lanes, one branch each — every deployment tracks its lane branch
   package (operators, sigma rule constants, tests) and the vendored
   `netflow` / `stix` / `tenzir` runtime copies (shared, ship on every
   branch)
-- `lanes/<lane>/pipelines/` — deployed pipelines (`.tql`, frontmatter
-  for name/disabled); the file path under the lane root is the
-  pipeline identity
-- `lanes/<lane>/contexts/` — the lane's context declarations
-  (`.yaml`); contexts are per-deployment, so every consuming lane
-  declares its own
+- [`deployments/<name>/pipelines/`](./deployments/) — deployed
+  pipelines (`.tql`, frontmatter for name/disabled); the file path
+  under the deployment root is the pipeline identity
+- `deployments/<name>/contexts/` — the deployment's context
+  declarations (`.yaml`); contexts are per-deployment, so every
+  consuming deployment declares its own
 
-Lane contents: `core` (the detection plane plus the enrichment /
-intel / introspection factory lanes), `tetragon`, `netflow`,
-`investigations`.
+Deployment contents: `core` (the detection plane plus the enrichment
+/ intel / introspection factory pipelines), `tetragon`, `netflow`,
+`investigations`. The `deployments/` name mirrors
+[../deployments/](../deployments/README.md) one to one: workload
+manifests and pipeline content for the same deployment live under the
+same name in both trees.
+
+## How the repo maps onto a platform config branch
+
+A Tenzir platform config branch (what `tenzir deployment tracker set
+--branch <name>` points a deployment at) is a plain tree the engine
+clones per deployment. At each branch root the platform expects:
+
+- `pipelines/` — the deployment's pipelines (`.tql`)
+- `contexts/` — the deployment's context declarations (`.yaml`)
+- `packages/` — the packages the configuration resolves
+- `package.yaml` / `package.lock` — the manifest and lock
+
+This repo keeps that shape per deployment under
+[`deployments/<name>/`](./deployments/) (`pipelines/` + `contexts/`),
+while the shared pieces — `packages/`, `package.yaml`,
+`package.lock` — live once at the `config/` root so every deployment
+resolves the same package set. The `tenzir-config-sync` CI job
+assembles a branch at sync time: the shared root plus the deployment
+dir re-rooted at the branch root. Nothing on the platform branch
+exists outside those two sources.
 
 ## Sync
 
 The `tenzir-config-sync` CI job (`.gitlab/tenzir-config-sync.gitlab-ci.yml`)
-assembles the shared root plus each lane dir and pushes one branch per
-lane on merge to main, via the platform REST API (draft save +
-commit). Each deployment auto-deploys from its lane branch.
+assembles the shared root plus each deployment dir and pushes one
+branch per deployment on merge to main, via the platform REST API
+(draft save + commit). Each deployment auto-deploys from its branch.
 
 Branch bootstrap (operator, once): create the four branches — `core`,
 `tetragon`, `netflow`, `investigations` — empty (not from `main`, so
@@ -53,4 +76,4 @@ on the homelab workspace. Rotate it in 1Password
 settings together.
 
 CI sync verified: 2026-11-20T18:00:28.897428Z (single-branch era; the
-lane loop ships with the v7 flip).
+per-deployment loop ships with the v7 flip).

@@ -5,8 +5,8 @@ Anatomy of
 the local TQL package of the `homelab` configuration (resolved as a
 `path` dependency from
 [`config/package.yaml`](../../config/package.yaml); the CI sync ships
-the whole `packages/` tree on every lane branch, so every lane can
-call every operator). Vendored docs: the package
+the whole `packages/` tree on every config branch, so every deployment
+can call every operator). Vendored docs: the package
 [guide](../skills/tenzir/guides/manage-packages.md) (create /
 install / test / publish),
 [`tenzir package add`](../skills/tenzir/reference/cli.md#tenzir-package-add)
@@ -43,8 +43,8 @@ TENZIR_BINARY="uvx tenzir@7.0.0rc8 run" \
   uvx 'tenzir-test<3' config/packages/homelab
 ```
 
-Pin the runner to the deployed engine version (the deployment images
-in `deployments/*/deployment.yaml`; the runner banner confirms the pin
+Pin the runner to the deployed engine version (the images in
+`deployments/*/helmrelease.yaml`; the runner banner confirms the pin
 on every run). All baselines must stay warning-free.
 
 ## Library-first
@@ -56,7 +56,7 @@ leverage its packages wherever possible instead of inventing our own.
 Precedent: the hand-rolled `homelab` netflow map was retired in favor
 of the official library `netflow` package — vendored at
 [`config/packages/netflow/`](../../config/packages/netflow/README.md),
-wired into the netflow lane as `netflow::ocsf::normalize`.
+wired into the netflow deployment as `netflow::ocsf::normalize`.
 
 ## Adding a feed end to end
 
@@ -64,10 +64,10 @@ wired into the netflow lane as `netflow::ocsf::normalize`.
 2. Baselines: `<feed>-parse` and `<feed>-ocsf-map` triplets in
    [`tests/`](../../config/packages/homelab/tests/README.md)
 3. A `README.md` for the new operator folder
-4. The consuming lane's pipeline under
-   [`config/lanes/<lane>/pipelines/`](../../config/README.md) (the CI
-   sync ships the shared `packages/` tree with every branch; no mount
-   wiring exists to forget)
+4. The consuming deployment's pipeline under
+   [`config/deployments/<name>/pipelines/`](../../config/README.md) (the
+   CI sync ships the shared `packages/` tree with every branch; no
+   mount wiring exists to forget)
 
 ## Sources
 
@@ -79,4 +79,4 @@ wired into the netflow lane as `netflow::ocsf::normalize`.
   and the per-feed READMEs — stage taxonomy
 - [`tests/README.md`](../../config/packages/homelab/tests/README.md) —
   runner command and engine-version pin
-- [`config/README.md`](../../config/README.md) — lanes and the sync
+- [`config/README.md`](../../config/README.md) — layout and the sync

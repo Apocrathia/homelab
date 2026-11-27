@@ -5,16 +5,21 @@ metadata:
   name: tenzir-v7-platform
   namespace: tenzir
 resources:
+  # One HelmRelease per deployment on the shared generic-app chart
+  # (image, tenzir-up wrapper, args, env, key mount, resources); the
+  # ServiceAccounts bind post-render, the sender-facing Services and
+  # the investigations NetworkPolicy are kustomize objects the chart
+  # cannot express.
   - core/serviceaccount.yaml
-  - core/deployment.yaml
+  - core/helmrelease.yaml
   - core/service.yaml
   - tetragon/serviceaccount.yaml
-  - tetragon/deployment.yaml
+  - tetragon/helmrelease.yaml
   - tetragon/service.yaml
   - netflow/serviceaccount.yaml
-  - netflow/deployment.yaml
+  - netflow/helmrelease.yaml
   - netflow/service-ingest.yaml
   - investigations/serviceaccount.yaml
-  - investigations/deployment.yaml
+  - investigations/helmrelease.yaml
   - investigations/service.yaml
   - investigations/networkpolicy.yaml

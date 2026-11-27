@@ -3,8 +3,8 @@
 // readable filesystem path for package data files — constants.tql is the
 // documented carrier (packages.md: "constants are values that the
 // operators share"). One rule per list element, verbatim YAML; the
-// sigma-detect pipeline (lanes/core/pipelines/sigma-detect.tql) is the
-// only consumer. Add or edit a rule here and the next lane-branch sync
+// sigma-detect pipeline (deployments/core/pipelines/sigma-detect.tql) is the
+// only consumer. Add or edit a rule here and the next branch sync
 // ships it; no refresh_interval (inline rules reparse on deploy).
 let $sigma_rules = [
 r#"---

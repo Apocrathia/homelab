@@ -12,7 +12,7 @@ JSON, all in the Grafana `Security` folder:
   Mimir, plus the Node Logs and Pipeline Diagnostics rows over node
   stdout and `job=tenzir-diagnostics` Loki lines. Dark since the v7
   flip: v7 has no metrics/diagnostics operators, so the series and the
-  Loki lane went with the v6 nodes (the gap and the bridge options live
+  Loki stream went with the v6 nodes (the gap and the bridge options live
   in `../deployments/README.md`).
 - **Tenzir OCSF Exploration** ([`ocsf-exploration.json`](./ocsf-exploration.json)),
   the cross-class hunt over the ClickHouse OCSF store: event rate

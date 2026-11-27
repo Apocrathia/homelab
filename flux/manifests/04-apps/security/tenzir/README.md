@@ -13,7 +13,7 @@ pod walls ([deployments/](./deployments/README.md)):
   audit, authentik, fleet osquery, and trivy feeds normalized onto one
   OCSF bus, one sigma pass over it, every write attested and INSERTed
   to ClickHouse in-stream. The enrichment, intel, and introspection
-  factory lanes are merged in (fleet host inventory, OpenCTI TAXII
+  factory pipelines are merged in (fleet host inventory, OpenCTI TAXII
   intel, the attest-verify walks): low-frequency pulls sharing the
   detection pod.
 - [tetragon](./deployments/tetragon/): the tetragon export flood
@@ -26,15 +26,14 @@ pod walls ([deployments/](./deployments/README.md)):
   detection plane never shares.
 
 Pipeline content lives in [`config/`](./config/README.md), the source
-of truth: four lanes, one platform branch each, assembled by the
-`tenzir-config-sync` CI job on merge to main; every deployment
-auto-deploys from its lane branch. The v6 world is gone from the
-cluster: the seven-node `nodes/` tree and its HelmReleases are
-deleted (the v6 to v7 migration path upstream is "planned, not
-available yet", so the flip meant fresh v7 deployments, never in-place
-node upgrades). The v6 `packages/` and `detections/` trees remain on
-disk, unreferenced by anything live, awaiting a teardown MR; their
-READMEs carry superseded notes pointing at the v7 sources.
+of truth: four deployment dirs, one platform branch each, assembled by
+the `tenzir-config-sync` CI job on merge to main; every deployment
+auto-deploys from its branch. The v6 world is gone: the seven-node
+`nodes/` tree and its HelmReleases are deleted (the v6 to v7 migration
+path upstream is "planned, not available yet", so the flip meant fresh
+v7 deployments, never in-place node upgrades), and the v6 `packages/`
+and `detections/` trees are deleted with it (the v7 `config/packages/`
+tree carries the live operators).
 
 ## Architecture
 
@@ -59,7 +58,7 @@ rule](../../../03-services/observability/grafana/alerting/tenzir-findings.yaml))
 reach it via the bridge to homelab-agent delegation, and it works
 cases against `investigations.records` + `ocsf.events`. Its read path
 is Grafana (the ocsf-clickhouse datasource), operator decision
-2026-11-26: the v6 node REST query lane died with the v6 tree, and the
+2026-11-26: the v6 node REST query endpoint died with the v6 tree, and the
 wiring follow-up is
 [`docs/issues/investigator-ocsf-read-path-grafana.md`](../../../../../docs/issues/investigator-ocsf-read-path-grafana.md).
 
@@ -67,7 +66,7 @@ wiring follow-up is
 flowchart LR
     SRC["sources"] -->|"OTLP · HTTP · NetFlow"| IN[listener]
 
-    subgraph DEP["tenzir deployment: one per lane"]
+    subgraph DEP["tenzir deployment: one per name"]
         IN --> PARSE["parse (homelab TQL package)"]
         PARSE --> OCSF["normalize to OCSF"]
         OCSF --> BUS["ocsf topic (the bus)"]
@@ -84,7 +83,7 @@ flowchart LR
 The chart is the whole topology for detection: feeders, the bus,
 sigma, the in-stream attest + INSERT write path, and the Grafana query
 plane. No deployment-local storage anywhere; the S3 store prefix per
-deployment (`s3://tenzir/deployments/<lane>`) carries platform state
+deployment (`s3://tenzir/deployments/<name>`) carries platform state
 (secret buffering, contexts), not event data.
 
 ## Secrets
@@ -102,15 +101,15 @@ and the rendered Secret keys match them. Fields the manifests consume:
   for the original provisioning.
 - `core-deployment-key` / `tetragon-deployment-key` /
   `netflow-deployment-key` / `investigations-deployment-key`: the
-  platform deployment keys, one per lane, each mounted read-only at
-  `/etc/tenzir/deployment.key` by its pod.
+  platform deployment keys, one per deployment, each mounted read-only
+  at `/etc/tenzir/deployment.key` by its pod.
 - `clickhouse-password` (the CHI `tenzir` writer),
   `clickhouse-grafana-password` (the CHI `grafana` datasource user),
   `clickhouse-investigations-{writer,reader}-password` (the
   investigations pair): the CHI users block injects these into
   `users.d` ([`clickhouse/cluster.yaml`](./clickhouse/cluster.yaml)).
-- `authentik-events-token`: the ak-tenzir token for the core lane's
-  `authentik-pull` pipeline, minted by the tofu pair
+- `authentik-events-token`: the ak-tenzir token for the core
+  deployment's `authentik-pull` pipeline, minted by the tofu pair
   ([`crossplane.yaml`](./crossplane.yaml) +
   [`authentik.tf`](./authentik.tf)); the operator copies the key into
   the vault after the first apply.
@@ -125,24 +124,22 @@ as workspace secrets (`tenzir secret set`, values staged from the same
 vault item), and pipelines resolve them with `secret(...)`
 platform-side. The v6-era node tokens and the `investigations-api-token`
 field stay on the vault item unrendered by anything live (operator
-state; cleanup rides the v6 teardown).
+state; prune them when convenient).
 
 ## Content
 
-| Path           | Purpose                                                                                                         |
-| -------------- | --------------------------------------------------------------------------------------------------------------- |
-| `config/`      | v7 source of truth: four lane dirs (`lanes/<lane>/pipelines/` + `contexts/`), shared `packages/`, package tests |
-| `deployments/` | The four v7 platform workloads (Deployment + Service + SA per lane, one S3 store prefix each)                   |
-| `clickhouse/`  | The ClickHouse datalake: CHI (3 shards x 1 replica, S3-only rustfs policy), extracted server config             |
-| `grafana/`     | The five Tenzir dashboards over the `ocsf-clickhouse` datasource                                                |
-| `packages/`    | Frozen v6 tree, unreferenced, awaiting teardown MR (superseded note at its README)                              |
-| `detections/`  | Frozen v6 tree, unreferenced, awaiting teardown MR (superseded note at its README)                              |
+| Path           | Purpose                                                                                                 |
+| -------------- | ------------------------------------------------------------------------------------------------------- |
+| `config/`      | v7 source of truth: `deployments/<name>/` pipelines + contexts, shared `packages/`, package tests       |
+| `deployments/` | The four v7 workloads: one HelmRelease each on the shared `generic-app` chart, one S3 store prefix each |
+| `clickhouse/`  | The ClickHouse datalake: CHI (3 shards x 1 replica, S3-only rustfs policy), extracted server config     |
+| `grafana/`     | The five Tenzir dashboards over the `ocsf-clickhouse` datasource                                        |
 
 Sigma rules are package constants
 ([`config/packages/homelab/constants.tql`](./config/packages/homelab/constants.tql)):
 the v7 sigma operator takes `rules=` inline because the configuration
 archive ships no readable filesystem path for package data files.
-Edit a rule there and the next lane-branch sync ships it.
+Edit a rule there and the next branch sync ships it.
 
 ### Running the package tests
 
@@ -153,8 +150,8 @@ TENZIR_BINARY="uvx tenzir@7.0.0rc8 run" \
   uvx 'tenzir-test<3' config/packages/homelab
 ```
 
-Pin the runner to the deployed engine version (the deployment images
-in [`deployments/*/deployment.yaml`](./deployments/) are the source of
+Pin the runner to the deployed engine version (the images in
+[`deployments/*/helmrelease.yaml`](./deployments/) are the source of
 truth; the PyPI version string drops the docker tag's dashes).
 Invocation contracts, the `run` suffix, and baseline regeneration:
 [`config/packages/homelab/tests/README.md`](./config/packages/homelab/tests/README.md).
@@ -177,5 +174,5 @@ ClickHouse layout die at the cutover runbook
 ([`clickhouse/README.md`](./clickhouse/README.md), operator-gated):
 fresh slate, data forfeit by plan.
 
-Detail lives in the lane READMEs
-([`config/lanes/*/README.md`](./config/lanes/)) and the store README.
+Detail lives in the deployment READMEs
+([`config/deployments/*/README.md`](./config/deployments/)) and the store README.

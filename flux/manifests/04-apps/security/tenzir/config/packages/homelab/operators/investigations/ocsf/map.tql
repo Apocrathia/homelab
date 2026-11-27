@@ -2,7 +2,7 @@
 description: |
   Agent case/evidence envelopes -> OCSF records for the investigations
   plane. Agents POST thin JSON envelopes to the investigations node's
-  accept_http write lane; this operator validates the envelope, stamps
+  accept_http write path; this operator validates the envelope, stamps
   the OCSF spine, and consumes the envelope-only fields. Case envelopes
   map to Incident Finding (2005) lifecycle records (Create/Update/Close,
   the tenzir/library Defender incident mapper's lifecycle idiom);
@@ -22,7 +22,7 @@ description: |
 // assert (not where) so a malformed POST drops with a WARNING diagnostic:
 // pollution stays visible in the node's diagnostics stream. The request
 // still completes (accept_http's default 200) — write confirmation is the
-// query-lane read-back, not the POST response.
+// query-path read-back, not the POST response.
 assert kind? == "case" or kind? == "evidence", message="envelope must name kind: case | evidence"
 
 // The case id: carried by update/close/evidence envelopes; minted here on
@@ -114,7 +114,7 @@ match kind? {
     table = {name: table? if table? != null else "events"}
     // The pinned query and its bounded snapshot (query_info shapes per the
     // splunk CIM datastore mapper): the pin is the durable copy of what the
-    // agent already fetched over the query lane, not a re-query.
+    // agent already fetched over the query path, not a re-query.
     query_info = {
       query_string: query_string,
       data: data? if data? != null else [],
@@ -122,7 +122,7 @@ match kind? {
       // the snapshot (truncation disclosure); bytes/query_time/uid ride when
       // the envelope names them — not invented here.
     }
-    // Required class attr: the writer endpoint is the node's write lane.
+    // Required class attr: the writer endpoint is the write path.
     src_endpoint = {hostname: "tenzir-node-investigations"}
     actor = {application: {name: "homelab-investigations"}}
     // ai_operation stamping (anthropic/openai library idiom): the envelope's
@@ -144,7 +144,7 @@ match kind? {
       }
       message_context = {
         name: f"{case_uid} pin",
-        ai_role_id: 3, // Tool — the write lane is the invoked tool
+        ai_role_id: 3, // Tool — the write path is the invoked tool
         prompt_text: agent?.prompt?,
       }
     }
@@ -169,7 +169,7 @@ type_uid = (class_uid * 100) + activity_id
 // The attestation is stamped by the sibling attest operator
 // ([`attest.tql`](./attest.tql)) AFTER this map and the pipeline's
 // ocsf_derive + ocsf_cast legs: the fingerprint covers the record exactly
-// as stored, so the verification lane
+// as stored, so the verification pass
 // ([`verify.tql`](./verify.tql)) can recompute it from
 // investigations.records read-backs. The canonical serialization is
 // print_json over this.sort() — the record-shape work is done; the

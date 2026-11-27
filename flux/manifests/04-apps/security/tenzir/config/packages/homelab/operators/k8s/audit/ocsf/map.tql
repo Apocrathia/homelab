@@ -1,6 +1,10 @@
 // k8s audit event -> OCSF API Activity (6003). The raw audit lines keep
 // flowing to Loki via the shared alloy fan-out; the pivot there is by
-// hand (label + time window), not stamped per event.
+// hand (label + time window). The original audit document also rides
+// every event as raw_data (stamped FIRST, before any projection, so it
+// is the pristine source record; the OCSF attribute is "the event data
+// as received from the source").
+raw_data = print_ndjson(this)
 class_uid = 6003
 category_uid = 6
 activity_id = 1 if verb in ["create"] else 2 if verb in ["get", "list", "watch"] else 3 if verb in ["update", "patch"] else 4 if verb in ["delete", "deletecollection"] else 0

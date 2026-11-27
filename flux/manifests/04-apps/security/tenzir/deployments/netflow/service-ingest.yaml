@@ -6,7 +6,9 @@
 # read_netflow). The Service's selector points at the netflow deployment's
 # pod: name, namespace, pool IP, and the alloy pairing annotations stay
 # identical, so Flux updates the Service in place and only the endpoint
-# set changes.
+# set changes. The chart's loadbalancer block cannot express the shared
+# pool-IP scheme (lbipam annotations, cross-namespace sharing), so this
+# stays a kustomize object.
 apiVersion: v1
 kind: Service
 metadata:
@@ -32,4 +34,4 @@ spec:
       protocol: UDP
       targetPort: 2055
   selector:
-    app: tenzir-v7-netflow
+    app: netflow

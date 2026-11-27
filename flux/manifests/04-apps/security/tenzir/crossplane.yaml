@@ -67,7 +67,7 @@ spec:
     # single source of truth (never render this directory outside
     # kustomize). No varmap: the app values live in the HCL.
     # FRESH CREATE, NO PARITY: the state Secret starts empty; the retired
-    # blueprint lane kept no tofu state, and nothing is imported. The first
+    # blueprint path kept no tofu state, and nothing is imported. The first
     # apply creates the role, permission, user, and token in authentik.tf;
     # the blueprint-imported duplicates stay inert until the operator prunes
     # them (fresh-create ordering, operator-decided). If the state Secret is

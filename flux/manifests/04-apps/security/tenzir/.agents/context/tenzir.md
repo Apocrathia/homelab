@@ -26,7 +26,7 @@ Synthesized from the subtree's READMEs (sources at the bottom):
   deployment](../../deployments/core/README.md) is the detection plane
   (kube-apiserver audit, authentik, fleet osquery, trivy onto one OCSF
   bus, one sigma pass over it, every write INSERTed to ClickHouse
-  in-stream) with the enrichment / intel / introspection factory lanes
+  in-stream) with the enrichment / intel / introspection factory pipelines
   merged in: the hourly Fleet host inventory as OCSF 5001 events, the
   OpenCTI TAXII intel factory, the attest-verify walks. The
   [tetragon deployment](../../deployments/tetragon/README.md) owns only
@@ -39,18 +39,19 @@ Synthesized from the subtree's READMEs (sources at the bottom):
   `investigations.records` on ClickHouse out).
 - Pipeline content lives in
   [`config/`](../../config/README.md) (the source of truth): four
-  lanes, one platform branch each, synced by the `tenzir-config-sync`
-  CI job; each deployment auto-deploys from its lane branch.
+  deployment dirs, one platform branch each, synced by the
+  `tenzir-config-sync` CI job; each deployment auto-deploys from its
+  branch.
 - Three planes (detail in [`architecture.md`](./architecture.md)): live
   detection runs in-deployment; findings and events live in the
   ClickHouse OCSF query store (one `ocsf.events` table, class is a
   value; the record); querying and alerting run in Grafana over its
   ClickHouse datasource. The investigator agent's read path is Grafana
-  too (operator decision 2026-11-26; the v6 node REST query lane is
+  too (operator decision 2026-11-26; the v6 node REST query endpoint is
   gone).
-- The v6 seven-node tree and its HelmReleases are deleted; the v6
-  `packages/` and `detections/` trees remain on disk unreferenced,
-  awaiting a teardown MR.
+- The v6 seven-node tree and its HelmReleases are deleted, and the
+  v6 `packages/` and `detections/` trees with them (the live
+  operators ride `config/packages/`).
 
 ## Library-first
 
@@ -90,8 +91,9 @@ Code-level questions beyond the vendored docs:
 - [`README.md`](../../README.md) — topology, three-plane model, secrets,
   content
 - [`deployments/README.md`](../../deployments/README.md) — the four v7
-  deployments, bootstrap, what went dark without the metrics lanes
-- [`config/README.md`](../../config/README.md) — lanes, branch sync,
+  deployments, bootstrap, what went dark without the metrics
+  pipelines
+- [`config/README.md`](../../config/README.md) — layout, branch sync,
   the CI job
 - [`clickhouse/README.md`](../../clickhouse/README.md) — the 3x1
   S3-only store, `ocsf.events`, cutover runbook

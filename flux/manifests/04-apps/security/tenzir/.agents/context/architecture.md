@@ -1,7 +1,7 @@
 # Tenzir architecture in this homelab
 
 The homelab stack, deployment by deployment and plane by plane. This
-module is the local wiring; the lane and store READMEs are the wiring
+module is the local wiring; the deployment and store READMEs are the wiring
 manifests' narrative. Vendored docs for the general shapes: node
 [configuration](../skills/tenzir/explanations/configuration.md), OCSF
 [mapping](../skills/tenzir/guides/normalize/map-to-ocsf.md),
@@ -13,7 +13,7 @@ the 568c838d refresh; delete-on-ship'd, git history is the archive).
 
 Four Tenzir v7 deployments in namespace `tenzir` (engine pin
 `v7.0.0-rc.8`, one pod each, `replicas: 1` is a contract: one live
-instance per S3 store prefix, `s3://tenzir/deployments/<lane>`), all
+instance per S3 store prefix, `s3://tenzir/deployments/<name>`), all
 registered into the hosted `homelab` workspace on platform.tenzir.com.
 The deployment is the isolation unit: no per-pipeline subprocess walls
 or restart-on-error exist inside one deployment, so the flood and
@@ -22,7 +22,7 @@ blast-radius splits stay as pod walls
 [tetragon](../../deployments/tetragon/README.md),
 [netflow](../../deployments/netflow/README.md),
 [investigations](../../deployments/investigations/README.md); content
-per lane in [`config/lanes/`](../../config/README.md)). Senders keep
+per deployment in [`config/deployments/`](../../config/README.md)). Senders keep
 their v6 Service names (`tenzir-node-core`,
 `tenzir-node-tetragon`, `tenzir-node-investigations`, the netflow
 `tenzir-ingest-lb` pool IP): only the selectors retarget to the v7 pod
@@ -32,7 +32,7 @@ labels.
   planes folded in (enrichment, intel, introspection:
   low-frequency pulls and walks sharing the detection pod). Kube-apiserver
   audit, authentik, fleet osquery, and trivy normalize onto the unified
-  `ocsf` bus and the one sigma pass runs over it; the factory lanes are
+  `ocsf` bus and the one sigma pass runs over it; the factory pipelines are
   the hourly Fleet host-inventory pull (OCSF 5001 into `ocsf.events`),
   the OpenCTI TAXII walk/poll pair (5021), the OSINT loader, and the
   hourly attest-verify walk.
@@ -46,7 +46,7 @@ labels.
   exporters behind `tenzir-ingest-lb`). Network Activity 4001 via the
   vendored library package; the in-stream leg stamps record_integrity
   attestations (`netflow-chains`). The verify walk is chain_uid-scoped:
-  Network Activity is shared with the tetragon lane.
+  Network Activity is shared with the tetragon deployment.
 - **Investigations deployment** — owns the agent investigations plane:
   case/evidence envelopes in, `investigations.records` on ClickHouse
   out — an isolated blast radius the detection plane never shares.
@@ -89,7 +89,7 @@ every row in the `tenzir` bucket, no Keeper, no replication. Retention
 lives in ClickHouse: `(class_uid, month)` partitions with DELETE
 horizons of 400 days (90 for Network Activity, class 4001);
 `investigations.records` has no TTL by design. The fleet host
-inventory is OCSF 5001 events in `ocsf.events`: the factory lane
+inventory is OCSF 5001 events in `ocsf.events`: the factory pipeline
 writes one event per host per pull, and the loader reads
 latest-per-uuid (LIMIT 1 BY over the class-5001 scope) into its
 `fleet_assets` context. Store detail,
@@ -98,9 +98,10 @@ forfeit, operator-gated):
 [`clickhouse/README.md`](../../clickhouse/README.md).
 
 Deployment-local contexts (lookup tables: `detection-chains`,
-`fleet_assets`, `geo-open`, `ocsf-osint`, the per-lane chain contexts)
+`fleet_assets`, `geo-open`, `ocsf-osint`, the per-deployment chain contexts)
 persist through the platform to the deployment's S3 store prefix;
-contexts are per-deployment, so every consuming lane declares its own.
+contexts are per-deployment, so every consuming deployment declares its
+own.
 
 ## SQL plane (Grafana + ClickHouse)
 
@@ -113,7 +114,7 @@ subcolumns of the JSON catch-all) and the single-JSON-column
 other findings egress. The five dashboards live in
 [`grafana/`](../../grafana/README.md). The investigator agent's read
 path is Grafana too (operator decision 2026-11-26): the v6 :5160 node
-REST query lane died with the v6 tree, and the wiring follow-up is
+REST query endpoint died with the v6 tree, and the wiring follow-up is
 filed as
 [`docs/issues/investigator-ocsf-read-path-grafana.md`](../../../../../../../docs/issues/investigator-ocsf-read-path-grafana.md).
 
@@ -124,7 +125,7 @@ pipelines have no v7 operator (the v6 `metrics "pipeline"` and
 `diagnostics` sources do not exist in v7; telemetry flows to the
 platform, not to a local stream). Dark until a platform-API bridge
 lands: the Grafana Node Pipelines dashboard's `tenzir_pipeline_*` and
-`tenzir_sigma_*` Mimir series, the Loki `job=tenzir-diagnostics` lane,
+`tenzir_sigma_*` Mimir series, the Loki `job=tenzir-diagnostics` stream,
 and the `tenzir_attest_skipped_orphans` pushes from the verify walks
 (the metric legs ride `to_prometheus`, which still exists; only the
 pipeline/sigma metrics sources are gone). Pipeline state and
@@ -138,7 +139,8 @@ versus accepting the gap is an open operator call
 - [`deployments/README.md`](../../deployments/README.md) — the four
   deployments, bootstrap, what went dark
 - [`config/README.md`](../../config/README.md) and
-  [`config/lanes/*/README.md`](../../config/lanes/) — lane content
+  [`config/deployments/*/README.md`](../../config/deployments/) —
+  pipeline content
 - [`clickhouse/README.md`](../../clickhouse/README.md) — store shape,
   retention, cutover runbook
 - [`grafana/README.md`](../../grafana/README.md) — dashboards, ClickHouse

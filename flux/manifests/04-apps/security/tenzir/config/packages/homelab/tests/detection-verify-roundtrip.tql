@@ -1,7 +1,7 @@
 ---
 quiet: true
 ---
-// Bar B parity proof for the detection lane: stamp the fixture the
+// Bar B parity proof for the detection pipeline: stamp the fixture the
 // attest test stamps (the archive leg verbatim), then apply the
 // ClickHouse round-trip transforms the ocsf.events store applies at
 // write and read-back, and verify — ZERO findings is the pass. This is the exact
@@ -27,7 +27,7 @@ quiet: true
 //   reconstruction adds for fields the pre-INSERT record lacked.
 //
 // The finding literal carries evidences[0].data.unmapped.object_ref so
-// findings::stamp extracts a REAL subject (the sigma lane's live shape —
+// findings::stamp extracts a REAL subject (the sigma pipeline's live shape —
 // the stamp writes uid/rule_id/subject_* on every finding; uid lifts
 // into the events table's typed column and rule_id/subject_* ride the
 // catch-all, nulls dropped at write exactly like every other field —
@@ -180,6 +180,13 @@ if src_endpoint?.ip? == null { src_endpoint.ip = null }
 if dst_endpoint?.ip? == null { dst_endpoint.ip = null }
 if finding_info?.title? == null { finding_info.title = null }
 if unmapped? == null { unmapped = {} }
+// read side: raw_data lifted into its typed column at write and never
+// merged back by the walk's reconstruction (ocsf/read.tql) — its
+// 30-day column TTL resets it to NULL past a month anyway; attest and
+// verify null it on both sides, so the round trip is indifferent to
+// whether the read-back carried it. Dropping it here models the
+// reconstruction the walk actually feeds verify.
+drop raw_data?
 // read side: the artifact strip (record_integrity::ocsf::read's last
 // leg, exercised here without a live ClickHouse).
 homelab::record_integrity::ocsf::strip
