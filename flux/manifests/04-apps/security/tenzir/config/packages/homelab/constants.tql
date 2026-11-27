@@ -1,0 +1,592 @@
+// The sigma rule set as package constants: the sigma operator takes
+// `rules=` (inline constants) because the configuration archive ships no
+// readable filesystem path for package data files — constants.tql is the
+// documented carrier (packages.md: "constants are values that the
+// operators share"). One rule per list element, verbatim YAML; the
+// sigma-detect pipeline (deployments/core/pipelines/sigma-detect.tql) is the
+// only consumer. Add or edit a rule here and the next branch sync
+// ships it; no refresh_interval (inline rules reparse on deploy).
+let $sigma_rules = [
+r#"---
+title: Kubernetes Pod Port-Forward Started
+id: 5e4b8c2f-9a15-4736-8b1d-3c6d7e2f0002
+status: experimental
+description: |
+  A user opened a port-forward tunnel to a pod. Useful pivot for data
+  exfiltration and bypassing ingress controls in a home cluster. Fields
+  are OCSF API Activity paths: the k8s map composes api.operation as
+  "verb resource/subresource" for subresource requests, so the rule
+  evaluates under the sigma operator's mapping="auto" over the OCSF bus.
+references:
+  - https://microsoft.github.io/Threat-Matrix-for-Kubernetes/techniques/Port%20Forwarding/
+author: homelab
+date: 2026-10-14
+logsource:
+  category: application
+  product: kubernetes
+  service: audit
+detection:
+  selection:
+    api.operation: create pods/portforward
+  condition: selection
+falsepositives:
+  - Legitimate debugging of a local service.
+level: medium
+"#,
+r#"---
+title: Kubernetes Secret Created
+id: 3f2a9b1e-8c44-4d61-9e0f-2b7c5a1d0001
+status: experimental
+description: |
+  A user created a Secret object. Homelab baseline: few workloads create
+  secrets at runtime; check the actor against deployment automation.
+  Fields are OCSF API Activity paths: the k8s map composes
+  api.operation as "verb resource" / "verb resource/subresource", so the
+  rule evaluates under the sigma operator's mapping="auto" over the OCSF
+  bus.
+references:
+  - https://kubernetes.io/docs/concepts/security/secrets-good-practices/
+author: homelab
+date: 2026-10-14
+logsource:
+  category: application
+  product: kubernetes
+  service: audit
+detection:
+  selection:
+    api.operation: create secrets
+  condition: selection
+falsepositives:
+  - CI/CD pipelines rolling secrets.
+  - External Secrets Operator syncing items.
+level: low
+"#,
+r#"title: Kubernetes Admission Controller Modification
+id: eed82177-38f5-4299-8a76-098d50d225ab
+related:
+    - id: 6ad91e31-53df-4826-bd27-0166171c8040
+      type: similar
+status: test
+description: |
+    Detects when a modification (create, update or replace) action is taken that affects mutating or validating webhook configurations, as they can be used by an adversary to achieve persistence or exfiltrate access credentials.
+references:
+    - https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/
+    - https://security.padok.fr/en/blog/kubernetes-webhook-attackers
+author: kelnage
+date: 2024-07-11
+tags:
+    - attack.privilege-escalation
+    - attack.initial-access
+    - attack.persistence
+    - attack.stealth
+    - attack.t1078
+    - attack.credential-access
+    - attack.t1552
+    - attack.t1552.007
+logsource:
+    product: kubernetes
+    service: audit
+detection:
+    selection:
+        objectRef.apiGroup: 'admissionregistration.k8s.io'
+        objectRef.resource:
+            - 'mutatingwebhookconfigurations'
+            - 'validatingwebhookconfigurations'
+        verb:
+            - 'create'
+            - 'delete'
+            - 'patch'
+            - 'replace'
+            - 'update'
+    condition: selection
+falsepositives:
+    - Modifying the Kubernetes Admission Controller may need to be done by a system administrator.
+    - Automated processes may need to take these actions and may need to be filtered.
+level: medium
+"#,
+r#"title: Kubernetes CronJob/Job Modification
+id: 0c9b3bda-41a6-4442-9345-356ae86343dc
+related:
+    - id: cd3a808c-c7b7-4c50-a2f3-f4cfcd436435
+      type: similar
+status: test
+description: |
+    Detects when a Kubernetes CronJob or Job is created or modified.
+    A Kubernetes Job creates one or more pods to accomplish a specific task, and a CronJob creates Jobs on a recurring schedule.
+    An adversary can take advantage of this Kubernetes object to schedule Jobs to run containers that execute malicious code within a cluster, allowing them to achieve persistence.
+references:
+    - https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/
+    - https://www.redhat.com/en/blog/protecting-kubernetes-against-mitre-attck-persistence#technique-33-kubernetes-cronjob
+author: kelnage
+date: 2024-07-11
+tags:
+    - attack.persistence
+    - attack.privilege-escalation
+    - attack.execution
+logsource:
+    product: kubernetes
+    service: audit
+detection:
+    selection:
+        objectRef.apiGroup: 'batch'
+        objectRef.resource:
+            - 'cronjobs'
+            - 'jobs'
+        verb:
+            - 'create'
+            - 'delete'
+            - 'patch'
+            - 'replace'
+            - 'update'
+    condition: selection
+falsepositives:
+    - Modifying a Kubernetes Job or CronJob may need to be done by a system administrator.
+    - Automated processes may need to take these actions and may need to be filtered.
+level: medium
+"#,
+r#"title: Deployment Deleted From Kubernetes Cluster
+id: 40967487-139b-4811-81d9-c9767a92aa5a
+status: test
+description: |
+    Detects the removal of a deployment from a Kubernetes cluster.
+    This could indicate disruptive activity aiming to impact business operations.
+references:
+    - https://microsoft.github.io/Threat-Matrix-for-Kubernetes/techniques/Data%20destruction/
+author: Leo Tsaousis (@laripping)
+date: 2024-03-26
+tags:
+    - attack.t1498
+    - attack.impact
+logsource:
+    category: application
+    product: kubernetes
+    service: audit
+detection:
+    selection:
+        verb: 'delete'
+        objectRef.resource: 'deployments'
+    condition: selection
+falsepositives:
+    - Unknown
+level: low
+"#,
+r#"title: Kubernetes Events Deleted
+id: 3132570d-cab2-4561-9ea6-1743644b2290
+related:
+    - id: 225d8b09-e714-479c-a0e4-55e6f29adf35
+      type: derived
+status: test
+description: |
+    Detects when events are deleted in Kubernetes.
+    An adversary may delete Kubernetes events in an attempt to evade detection.
+references:
+    - https://microsoft.github.io/Threat-Matrix-for-Kubernetes/techniques/Delete%20K8S%20events/
+author: Leo Tsaousis (@laripping)
+date: 2024-03-26
+tags:
+    - attack.stealth
+    - attack.t1070
+logsource:
+    category: application
+    product: kubernetes
+    service: audit
+detection:
+    selection:
+        verb: 'delete'
+        objectRef.resource: 'events'
+    condition: selection
+falsepositives:
+    - Unknown
+level: medium
+"#,
+r#"title: Potential Remote Command Execution In Pod Container
+id: a1b0ca4e-7835-413e-8471-3ff2b8a66be6
+status: test
+description: |
+    Detects attempts to execute remote commands, within a Pod's container using e.g. the "kubectl exec" command.
+references:
+    - https://microsoft.github.io/Threat-Matrix-for-Kubernetes/techniques/Exec%20into%20container/
+author: Leo Tsaousis (@laripping)
+date: 2024-03-26
+tags:
+    - attack.t1609
+    - attack.execution
+logsource:
+    category: application
+    product: kubernetes
+    service: audit
+detection:
+    selection:
+        verb: 'create'
+        objectRef.resource: 'pods'
+        objectRef.subresource: 'exec'
+    condition: selection
+falsepositives:
+    - Legitimate debugging activity. Investigate the identity performing the requests and their authorization.
+level: medium
+"#,
+r#"title: Container With A hostPath Mount Created
+id: 402b955c-8fe0-4a8c-b635-622b4ac5f902
+status: test
+description: |
+    Detects creation of a container with a hostPath mount.
+    A hostPath volume mounts a directory or a file from the node to the container.
+    Attackers who have permissions to create a new pod in the cluster may create one with a writable hostPath volume and chroot to escape to the underlying node.
+references:
+    - https://microsoft.github.io/Threat-Matrix-for-Kubernetes/techniques/Writable%20hostPath%20mount/
+    - https://blog.appsecco.com/kubernetes-namespace-breakout-using-insecure-host-path-volume-part-1-b382f2a6e216
+author: Leo Tsaousis (@laripping)
+date: 2024-03-26
+tags:
+    - attack.t1611
+    - attack.privilege-escalation
+logsource:
+    category: application
+    product: kubernetes
+    service: audit
+detection:
+    selection:
+        verb: 'create'
+        objectRef.resource: 'pods'
+        hostPath: '*' # Note: Add the "exists" when it's implemented in SigmaHQ/Aurora
+    condition: selection
+falsepositives:
+    - The DaemonSet controller creates pods with hostPath volumes within the kube-system namespace.
+level: low
+"#,
+r#"title: Creation Of Pod In System Namespace
+id: a80d927d-ac6e-443f-a867-e8d6e3897318
+status: test
+description: |
+    Detects deployments of pods within the kube-system namespace, which could be intended to imitate system pods.
+    System pods, created by controllers such as Deployments or DaemonSets have random suffixes in their names.
+    Attackers can use this fact and name their backdoor pods as if they were created by these controllers to avoid detection.
+    Deployment of such a backdoor container e.g. named kube-proxy-bv61v, could be attempted in the kube-system namespace alongside the other administrative containers.
+references:
+    - https://microsoft.github.io/Threat-Matrix-for-Kubernetes/techniques/Pod%20or%20container%20name%20similarily/
+author: Leo Tsaousis (@laripping)
+date: 2024-03-26
+tags:
+    - attack.stealth
+    - attack.t1036.005
+logsource:
+    category: application
+    product: kubernetes
+    service: audit
+detection:
+    selection:
+        verb: 'create'
+        objectRef.resource: 'pods'
+        objectRef.namespace: kube-system
+    condition: selection
+falsepositives:
+    - System components such as daemon-set-controller and kube-scheduler also create pods in the kube-system namespace
+level: medium
+"#,
+r#"title: Kubernetes Potential Enumeration Activity
+id: 597a7e84-187d-458b-9e4f-2f5a0e676711
+status: experimental
+description: |
+    Detects potential Kubernetes enumeration or attack activity via the audit log.
+    This includes the execution of common shells, utilities, or specialized tools like 'Rakkess' (access_matrix) and 'TruffleHog' via Kubernetes API requests.
+    Attackers use these methods to perform reconnaissance (enumeration), secret harvesting, or execute code (exec) within a cluster.
+references:
+    - https://www.nccgroup.com/research/detection-engineering-for-kubernetes-clusters/
+    - https://github.com/trufflesecurity/trufflehog
+    - https://github.com/corneliusweig/rakkess
+author: uniqu3-us3r
+date: 2026-04-28
+tags:
+    - attack.execution
+    - attack.discovery
+    - attack.t1609
+    - attack.t1613
+logsource:
+    product: kubernetes
+    service: audit
+detection:
+    selection_status:
+        responseStatus.code: 'ALLOW'
+    selection_request_uri:
+        requestURI|contains:
+            # Shells Encoded
+            - '%2fbin%2fash'
+            - '%2fbin%2fbash'
+            - '%2fbin%2fbusybox'
+            - '%2fbin%2fdash'
+            - '%2fbin%2fsh'
+            - '%2fbin%2fzsh'
+            # Shells Plain
+            - '/bin/ash'
+            - '/bin/bash'
+            - '/bin/busybox'
+            - '/bin/dash'
+            - '/bin/sh'
+            - '/bin/zsh'
+            # Tools Encoded
+            - '%2fusr%2fbin%2fcurl'
+            - '%2fusr%2fbin%2fkubectl'
+            - '%2fusr%2fbin%2fperl'
+            - '%2fusr%2fbin%2fpython'
+            - '%2fusr%2fbin%2fwget'
+            # Tools Plain
+            - '/usr/bin/curl'
+            - '/usr/bin/kubectl'
+            - '/usr/bin/perl'
+            - '/usr/bin/python'
+            - '/usr/bin/wget'
+    selection_request_user_agent:
+        userAgent|contains:
+            - 'access_matrix'  # Rakkess
+            - 'trufflehog'     # Secret scanning tool
+            - 'azurehound'     # Azure/Cloud discovery
+            - 'micro-scanner'  # Vulnerability scanning
+    condition: selection_status and 1 of selection_request_*
+falsepositives:
+    - Authorized administrative maintenance via kubectl
+    - Automated internal infrastructure monitoring and certificate rotation
+    - Security-approved vulnerability or secret scanning in DevSecOps pipelines
+level: medium
+"#,
+r#"title: Privileged Container Deployed
+id: c5cd1b20-36bb-488d-8c05-486be3d0cb97
+status: test
+description: |
+    Detects the creation of a "privileged" container, an action which could be indicative of a threat actor mounting a container breakout attacks.
+    A privileged container is a container that can access the host with all of the root capabilities of the host machine. This allows it to view, interact and modify processes, network operations, IPC calls, the file system, mount points, SELinux configurations etc. as the root user on the host.
+    Various versions of "privileged" containers can be specified, e.g. by setting the securityContext.privileged flag in the resource specification, setting non-standard Linux capabilities, or configuring the hostNetwork/hostPID fields
+references:
+    - https://microsoft.github.io/Threat-Matrix-for-Kubernetes/techniques/Privileged%20container/
+    - https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_finding-types-kubernetes.html#privilegeescalation-kubernetes-privilegedcontainer
+    - https://www.elastic.co/guide/en/security/current/kubernetes-pod-created-with-hostnetwork.html
+    - https://www.elastic.co/guide/en/security/current/kubernetes-container-created-with-excessive-linux-capabilities.html
+author: Leo Tsaousis (@laripping)
+date: 2024-03-26
+tags:
+    - attack.t1611
+    - attack.privilege-escalation
+logsource:
+    category: application
+    product: kubernetes
+    service: audit
+detection:
+    selection:
+        verb: 'create'
+        objectRef.resource: 'pods'
+        capabilities: '*' # Note: Add the "exists" when it's implemented in SigmaHQ/Aurora
+    condition: selection
+falsepositives:
+    - Unknown
+level: low
+"#,
+r#"title: RBAC Permission Enumeration Attempt
+id: 84b777bd-c946-4d17-aa2e-c39f5a454325
+status: test
+description: |
+    Detects identities attempting to enumerate their Kubernetes RBAC permissions.
+    In the early stages of a breach, attackers will aim to list the permissions they have within the compromised environment.
+    In a Kubernetes cluster, this can be achieved by interacting with the API server, and querying the SelfSubjectAccessReview API via e.g. a "kubectl auth can-i --list" command.
+    This will enumerate the Role-Based Access Controls (RBAC) rules defining the compromised user's authorization.
+references:
+    - https://www.elastic.co/guide/en/security/current/kubernetes-suspicious-self-subject-review.html
+author: Leo Tsaousis (@laripping)
+date: 2024-03-26
+tags:
+    - attack.t1069.003
+    - attack.t1087.004
+    - attack.discovery
+logsource:
+    category: application
+    product: kubernetes
+    service: audit
+detection:
+    selection:
+        verb: 'create'
+        apiGroup: 'authorization.k8s.io'
+        objectRef.resource: 'selfsubjectrulesreviews'
+    condition: selection
+falsepositives:
+    - Unknown
+level: low
+"#,
+r#"title: Kubernetes Rolebinding Modification
+id: 10b97915-ec8d-455f-a815-9a78926585f6
+related:
+    - id: 0322d9f2-289a-47c2-b5e1-b63c90901a3e
+      type: similar
+status: test
+description: |
+    Detects when a Kubernetes Rolebinding is created or modified.
+references:
+    - https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/
+    - https://medium.com/@seifeddinerajhi/kubernetes-rbac-privilege-escalation-exploits-and-mitigations-26c07629eeab
+author: kelnage
+date: 2024-07-11
+tags:
+    - attack.privilege-escalation
+logsource:
+    product: kubernetes
+    service: audit
+detection:
+    selection:
+        objectRef.apiGroup: 'rbac.authorization.k8s.io'
+        objectRef.resource:
+            - 'clusterrolebindings'
+            - 'rolebindings'
+        verb:
+            - 'create'
+            - 'delete'
+            - 'patch'
+            - 'replace'
+            - 'update'
+    condition: selection
+falsepositives:
+    - Modifying a Kubernetes Rolebinding may need to be done by a system administrator.
+    - Automated processes may need to take these actions and may need to be filtered.
+level: medium
+"#,
+r#"title: Kubernetes Secrets Enumeration
+id: eeb3e9e1-b685-44e4-9232-6bb701f925b5
+related:
+    - id: 7ee0b4aa-d8d4-4088-b661-20efdf41a04c
+      type: derived
+status: test
+description: Detects enumeration of Kubernetes secrets.
+references:
+    - https://microsoft.github.io/Threat-Matrix-for-Kubernetes/techniques/List%20K8S%20secrets/
+author: Leo Tsaousis (@laripping)
+date: 2024-03-26
+tags:
+    - attack.t1552.007
+    - attack.credential-access
+logsource:
+    category: application
+    product: kubernetes
+    service: audit
+detection:
+    selection:
+        verb: 'list'
+        objectRef.resource: 'secrets'
+    condition: selection
+falsepositives:
+    - The Kubernetes dashboard occasionally accesses the kubernetes-dashboard-key-holder secret
+level: low
+"#,
+r#"title: Kubernetes Secrets Modified or Deleted
+id: 58d31a75-a4f8-4c40-985b-373d58162ca2
+related:
+    - id: 2f0bae2d-bf20-4465-be86-1311addebaa3
+      type: similar
+status: test
+description: |
+    Detects when Kubernetes Secrets are Modified or Deleted.
+references:
+    - https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/
+    - https://commandk.dev/blog/guide-to-audit-k8s-secrets-for-compliance/
+author: kelnage
+date: 2024-07-11
+tags:
+    - attack.credential-access
+logsource:
+    product: kubernetes
+    service: audit
+detection:
+    selection:
+        objectRef.resource: 'secrets'
+        verb:
+            - 'create'
+            - 'delete'
+            - 'patch'
+            - 'replace'
+            - 'update'
+    condition: selection
+falsepositives:
+    - Secrets being modified or deleted may be performed by a system administrator.
+    - Automated processes may need to take these actions and may need to be filtered.
+level: medium
+"#,
+r#"title: New Kubernetes Service Account Created
+id: e31bae15-83ed-473e-bf31-faf4f8a17d36
+related:
+    - id: 12d027c3-b48c-4d9d-8bb6-a732200034b2
+      type: derived
+status: test
+description: |
+    Detects creation of new Kubernetes service account, which could indicate an attacker's attempt to persist within a cluster.
+references:
+    - https://microsoft.github.io/Threat-Matrix-for-Kubernetes/techniques/container%20service%20account/
+author: Leo Tsaousis (@laripping)
+date: 2024-03-26
+tags:
+    - attack.persistence
+    - attack.t1136
+logsource:
+    category: application
+    product: kubernetes
+    service: audit
+detection:
+    selection:
+        verb: 'create'
+        objectRef.resource: 'serviceaccounts'
+    condition: selection
+falsepositives:
+    - Unknown
+level: low
+"#,
+r#"title: Potential Sidecar Injection Into Running Deployment
+id: ad9012a6-e518-4432-9890-f3b82b8fc71f
+status: test
+description: |
+    Detects attempts to inject a sidecar container into a running deployment.
+    A sidecar container is an additional container within a pod, that resides alongside the main container.
+    One way to add containers to running resources like Deployments/DeamonSets/StatefulSets, is via a "kubectl patch" operation.
+    By injecting a new container within a legitimate pod, an attacker can run their code and hide their activity, instead of running their own separated pod in the cluster.
+references:
+    - https://kubernetes.io/docs/tasks/manage-kubernetes-objects/update-api-object-kubectl-patch
+    - https://microsoft.github.io/Threat-Matrix-for-Kubernetes/techniques/Sidecar%20Injection/
+author: Leo Tsaousis (@laripping)
+date: 2024-03-26
+tags:
+    - attack.t1609
+    - attack.execution
+logsource:
+    category: application
+    product: kubernetes
+    service: audit
+detection:
+    selection:
+        verb: 'patch'
+        apiGroup: 'apps'
+        objectRef.resource: 'deployments'
+    condition: selection
+falsepositives:
+    - Unknown
+level: medium
+"#,
+r#"title: Kubernetes Unauthorized or Unauthenticated Access
+id: 0d933542-1f1f-420d-97d4-21b2c3c492d9
+status: test
+description: |
+    Detects when a request to the Kubernetes API is rejected due to lack of authorization or due to an expired authentication token being used.
+    This may indicate an attacker attempting to leverage credentials they have obtained.
+references:
+    - https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/
+    - https://www.datadoghq.com/blog/monitor-kubernetes-audit-logs/#monitor-api-authentication-issues
+author: kelnage
+date: 2024-04-12
+tags:
+    - attack.privilege-escalation
+logsource:
+    product: kubernetes
+    service: audit
+detection:
+    selection:
+        responseStatus.code:
+            - 401 # Unauthorized
+            - 403 # Forbidden
+    condition: selection
+falsepositives:
+    - A misconfigured RBAC policy, a mistake by a valid user, or a wider issue with authentication tokens can also generate these errors.
+level: low
+"#
+]

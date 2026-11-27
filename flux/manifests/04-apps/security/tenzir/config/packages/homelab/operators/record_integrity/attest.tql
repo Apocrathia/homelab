@@ -4,14 +4,14 @@ description: |
   records: attestation_list[0] with a SHA-256 fingerprint over the
   canonical serialization of the stored shape, chained via prev_event.
   Runs AFTER ocsf_derive + ocsf_cast so the fingerprint covers the
-  record exactly as stored — the verification lane (verify.tql) then
+  record exactly as stored — the verification pass (verify.tql) then
   recomputes it from stored read-backs. The canonical form is
-  round-trip stable (2026-11-22 canonical-form lap): sorted-key
+  round-trip stable: sorted-key
   strict JSON with null fields, null list elements, and emptied
   records/lists stripped (print_json's strip=true — exactly what
   Tenzir's ClickHouse serializer keeps in the row), versioned in the
   fingerprint's serialization string ("tenzir-sorted-json-snn"). The
-  pre-cutover contract ("tenzir-sorted-json") hashed the null-carrying
+  previous scheme ("tenzir-sorted-json") hashed the null-carrying
   shape, which the write path drops irrecoverably — those rows can
   never verify from the row alone and verify skips them as orphans
   (the skip is self-describing off the serialization string; see
@@ -26,14 +26,14 @@ description: |
   per node in time order per
   docs/issues/tenzir-record-integrity-attestations.md.
   The chain linkage mode is the caller's too, and the split is
-  load-bearing (live-probed on v6.19.1 against a 100k-record batch):
+  load-bearing:
   `chain="caller"` — the caller supplies EVERY record's tail in
   `prev_tail` (uid, type_uid, fingerprint of the chain's previous
   record). Works when the caller paces records one at a time (the
   investigations HTTP ingest: the context write lands inside the
   inter-request gap). Against a fast batch the context reads run
   engine-batches ahead of the writes and every link goes stale — so the
-  batch lanes use `chain="stream"`: the operator chains the stream
+  batch pipelines use `chain="stream"`: the operator chains the stream
   itself in (time, uid) order via its internal lag, the OCSF-specified
   two-attestation shape — attestation_list[0] is the record fingerprint
   (no prev_event: computable per record with no cross-record state, so
@@ -42,13 +42,13 @@ description: |
   carried un-hashed, fingerprint being a recommended-not-required
   attribute — the engine offers no channel to hash it at the link's
   position without reintroducing the ordering wall, so its integrity is
-  enforced by the verify lane's adjacency check instead; link deletion
+  enforced by the verify pass's adjacency check instead; link deletion
   masquerades as a chain restart — the documented limit). The caller's
   `prev_tail` in stream mode is the batch SEAM: the first record of the
   pass links to the previous pass's last record through it (the
   per-record context read is stale intra-batch, but the first read of a
-  pass always sees the pre-pass state — probed), records 2+ chain via
-  the lag and ignore it.
+  pass always sees the pre-pass state), records 2+ chain via the lag
+  and ignore it.
   A record with no tail at all is chain genesis when the caller's
   `genesis` expression says so; any other no-tail record is the
   documented node-restart case (chain state is per-node-lifetime
@@ -76,11 +76,11 @@ args:
       type: string
       default: caller
       description: caller — the caller supplies every record's tail in
-        prev_tail (paced lanes, the investigations ingest). stream — the
+        prev_tail (paced pipelines, the investigations
+        ingest). stream — the
         operator chains the batch in (time, uid) order itself; prev_tail
         is only the batch seam, the first record of the pass linking to
-        the previous pass's last record (fast batch lanes, the archive
-        rule).
+        the previous pass's last record (fast batch pipelines).
 ---
 
 // The attesting identity must name a party: a null authority_uid would
@@ -88,7 +88,7 @@ args:
 assert $authority_uid != null, message="attest requires authority_uid: the attesting node identity"
 
 // Idempotence guard: a record that already carries an attestation (e.g.
-// a read-back replayed through the ingest lane) passes through unstamped.
+// a read-back replayed through the ingest path) passes through unstamped.
 if attestation_list? == null {
   if $chain == "stream" {
     // ---- stream mode: the record fingerprint first --------------------------
@@ -103,8 +103,8 @@ if attestation_list? == null {
     // fingerprint and signatures" — is what forbids the simpler
     // single-attestation shape here: prev_event rides INSIDE the hash, so
     // a chained single attestation is strictly sequential and the engine
-    // has no cross-position state channel for that; probed live, the
-    // context version of this mis-links every record of a fast batch).
+    // has no cross-position state channel for that; the context
+    // version of this mis-links every record of a fast batch).
     //
     // The claim that the record carries this profile rides BEFORE the hash
     // input is captured, so the claim itself is covered by the fingerprint.
@@ -114,22 +114,32 @@ if attestation_list? == null {
     // it out explicitly: the verify recompute nulls the same field the
     // same way (the stored record carries no prev_tail — attest drops it
     // below), and the stripped canonical form below drops the null on
-    // both sides identically. A live probe of the naive shape (hashing
-    // the seam in) mismatched every fingerprint on read-back — the
-    // null-out is load-bearing, not cosmetic.
+    // both sides identically. Hashing the seam in mismatches every
+    // fingerprint on read-back — the null-out is load-bearing, not
+    // cosmetic.
+    //
+    // raw_data is nulled the same way (both sides, see the hash input
+    // below): the ocsf.events column carries the original source
+    // document on a 30-DAY column TTL while the fingerprint must verify
+    // for the row's full class horizon (90/400 days) — after day 30 the
+    // column reads back NULL, so a fingerprint that hashed raw_data in
+    // would flag fingerprint_mismatch on every expired row any
+    // full-store walk reads. The normalized event is the attested
+    // content; raw_data is provenance with a shorter memory than the
+    // chain. (The investigations plane needs no such exclusion: its
+    // records carry no raw_data and no TTL.)
     attestation_list = [{
       authority_uid: $authority_uid,
       chain_uid: $chain_uid,
     }]
-    // The canonical form is ROUND-TRIP STABLE (2026-11-22 canonical-form
-    // lap, .scratch/ledger-clearout/tenzir-fingerprint-parity.md): the
-    // pre-INSERT record carries null-valued fields the maps write for
-    // absent source fields (k8s-audit: unmapped.request_object on every
-    // Request-level event, 11.57M rows/day), and Tenzir's serializer
-    // omits null object fields and null list elements recursively when
-    // writing the JSON columns — irrecoverably, the row keeps no trace
-    // of them, so hashing the null-carrying shape orphaned 100% of
-    // normal traffic (0/134 probe rows verified). strip=true removes
+    // The canonical form is ROUND-TRIP STABLE: the pre-INSERT record
+    // carries null-valued fields the maps write for absent source
+    // fields (k8s-audit: unmapped.request_object on every
+    // Request-level event), and Tenzir's serializer omits null object
+    // fields and null list elements recursively when writing the JSON
+    // columns — irrecoverably, the row keeps no trace of them, so
+    // hashing the null-carrying shape orphans every such row.
+    // strip=true removes
     // exactly what the write path removes (null fields, null list
     // elements, emptied records/lists, recursively — the serializer's
     // row-side semantics), so the verify recompute over the read-back
@@ -141,6 +151,7 @@ if attestation_list? == null {
     _hash_input = print_json(({
       ...this,
       prev_tail: null,
+      raw_data: null,
     }).sort(), strip=true)
     attestation_list = attestation_list.map(a => ({
       ...a,
@@ -159,8 +170,8 @@ if attestation_list? == null {
         // carrier (serialization_id stays 99 = Other, source-defined —
         // the enum has no slot for a v2 of a source-defined scheme), and
         // it is what makes the skip self-describing: verify reads it per
-        // row and excludes the pre-cutover contract ("tenzir-sorted-
-        // json", the null-carrying shape) from fingerprint checking.
+        // row and excludes the previous scheme ("tenzir-sorted-json",
+        // the null-carrying shape) from fingerprint checking.
         serialization: "tenzir-sorted-json-snn",
         value: hash_sha256(_hash_input),
       },
@@ -202,7 +213,7 @@ if attestation_list? == null {
       // which delivers the predecessor's fingerprint AFTER this
       // record's record-fingerprint was hashed; hashing the link would
       // need the link's own fingerprint in the NEXT record's input, the
-      // same ordering wall one level down. The verify lane enforces the
+      // same ordering wall one level down. The verify pass enforces the
       // link by adjacency instead; a deleted link attestation
       // masquerades as a chain restart — the documented limit.
       attestation_list = append(attestation_list, {
@@ -271,7 +282,7 @@ if attestation_list? == null {
         serialization_id: 99,
         // The versioned scheme name (see the stream-mode comment): the
         // string carries the canonical-form version; verify reads it per
-        // row to skip the pre-cutover contract.
+        // row to skip the previous scheme.
         serialization: "tenzir-sorted-json-snn",
         value: hash_sha256(_hash_input),
       },

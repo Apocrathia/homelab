@@ -1,20 +1,19 @@
 ---
 description: |
-  Verification half of the record_integrity lane: recomputes every stored
+  Verification half of the record_integrity pair: recomputes every stored
   record's attestation fingerprint over the canonical serialization and
   walks the prev_event chains, emitting a Detection Finding (2004) on any
   break. Input is the stored-shape record (post-cast, attested) as read
-  back from the query store; the live lanes read it via from_clickhouse,
+  back from the query store; the live pipelines read it via
+  from_clickhouse,
   the package tests feed the same shape from fixtures. Records without an
   attestation predate the chain epoch and are skipped (docs/issues/
   tenzir-record-integrity-attestations.md: pre-stamping rows are out of
-  scope). Records stamped under the pre-2026-11-22 contract
-  (fingerprint.serialization "tenzir-sorted-json") are SKIPPED the same
-  per-row, self-describing way — their fingerprints were hashed over the
-  null-carrying pre-INSERT shape, which the ClickHouse round trip drops
-  irrecoverably, so no row-side recompute can ever reproduce them (the
-  universal mismatch, 100% of normal k8s-audit traffic; the skip replaced
-  a would-be ~11.5M findings/day flood at the cutover). A skipped row
+  scope). Rows stamped under the serialization "tenzir-sorted-json" are
+  SKIPPED the same per-row, self-describing way — their fingerprints were
+  hashed over the null-carrying pre-INSERT shape, which the ClickHouse
+  round trip drops irrecoverably, so no row-side recompute can ever
+  reproduce them. A skipped row
   still walks the chain (the adjacency check compares stored
   fingerprints, scheme-independent) and passes through MARKED with
   _skipped_orphan: true instead of dying silently — the caller's metric
@@ -24,15 +23,12 @@ description: |
   chain-restart case (the attest operator warned at write time when the
   node lost its in-memory chain state) and is not a break: the
   per-record fingerprint recompute still catches content tampering
-  across restarts. Detecting the absent link structurally (the attest
-  stamping contract: two attestations on linked records, one on
-  restarts) is load-bearing on homogeneous batches — one class table,
-  every node's verify lane — where schema unification types the
-  out-of-bounds link access through the siblings' element schema and
-  the string-typed fingerprint path reads as the empty string instead
-  of null, which would flag a false chain_link_mismatch on every
-  post-restart record (probed on the netflow node's fixture,
-  v6.19.1).
+  across restarts. The link access must stay structural (length()): on
+  homogeneous batches — one class table, every verify walk — schema
+  unification types the out-of-bounds link access through the
+  siblings' element schema and the string-typed fingerprint path
+  reads as the empty string instead of null, which would flag a false
+  chain_link_mismatch on every post-restart record.
   Chains are walked per attestation_list[0].chain_uid — the OCSF chain
   identifier (objects/attestation.md: "querying events whose
   attestation.chain_uid matches retrieves the full chain") — which is
@@ -44,8 +40,8 @@ description: |
   Detection Finding — the finding_info.title / finding_info.uid typed
   columns and the alert rule's finding-label coalesce read it), so the
   scheduled verify pipelines can ocsf_derive + ocsf_cast the finding
-  and write it into ocsf.Detection_Finding to ride the existing alert
-  rails. `windowed` covers bounded read-backs (rolling-window
+  and write it into ocsf.events (Detection Finding 2004) to ride the
+  existing alert rails. `windowed` covers bounded read-backs (rolling-window
   detection walks): the walk cannot see the predecessor of the first
   record it visits, so that record's link checks are skipped — its
   per-record fingerprint recompute still runs. `link` selects the chain
@@ -102,15 +98,14 @@ args:
 where attestation_list? != null
 sort time, metadata.uid
 group attestation_list[0].chain_uid {
-  // ---- the old-contract skip (the self-describing seam exclusion) ----------
+  // ---- the previous-scheme skip (the self-describing seam exclusion) ------
   // A row whose attestation_list[0].fingerprint.serialization is the
-  // pre-cutover contract ("tenzir-sorted-json") was stamped over the
+  // previous scheme ("tenzir-sorted-json") was stamped over the
   // null-carrying shape — the fingerprints reproduce only under the
   // map-null-restoring reconstruction, which no read-side inversion can
   // derive from the row (Tenzir's serializer drops null object fields
-  // and null list elements recursively at write; 100% of normal
-  // k8s-audit traffic, 0/134 probe rows verified, 2026-11-22 canonical-
-  // form lap). Skipping is per-row off the stored serialization string
+  // and null list elements recursively at write). Skipping is per-row
+  // off the stored serialization string
   // — no time-window hack, no deploy-seam guess — and the skipped row
   // still walks the chain below: the adjacency check compares STORED
   // fingerprints on both sides, scheme-independent, so deletions and
@@ -134,9 +129,9 @@ group attestation_list[0].chain_uid {
   // true) drops null fields, null list elements, and emptied
   // records/lists recursively — exactly what Tenzir's serializer drops
   // writing the JSON columns, so the read-back reproduces the stamp
-  // input byte-for-byte (2026-11-22 canonical-form lap; the versioned
-  // scheme name "tenzir-sorted-json-snn" in the stored fingerprint is
-  // what the orphan skip above keys on). A null field and a missing
+  // input byte-for-byte. The versioned scheme name
+  // "tenzir-sorted-json-snn" in the stored fingerprint is what the
+  // orphan skip above keys on. A null field and a missing
   // field are now the same bytes on both sides, so the recompute is
   // indifferent to which reconstruction produced them. Stream-mode
   // records carry the un-hashed chain link in attestation_list[1]: it
@@ -145,15 +140,14 @@ group attestation_list[0].chain_uid {
   // existed.
   // Orphans skip the recompute entirely — not a verdict, an exclusion
   // (hashing the row to compare against a fingerprint it can never
-  // reproduce would only ever fire, 100% of the cohort; the probe
-  // evidence is in the skip comment above). The null also keeps the
+  // reproduce would only ever fire). The null also keeps the
   // finding evidence honest: an orphan that breaks on its CHAIN checks
   // still emits a finding, with computed_fingerprint: null — not
   // recomputed, because it cannot be.
   // NB: the explicit parentheses are load-bearing — TQL conditional
   // expressions chain LEFT-associatively, so a bare three-arm chain
   // would route stream-mode orphans into the caller-form recompute
-  // instead of the null (probed on 6.20.1).
+  // instead of the null.
   _recomputed = null if attestation_list[0]?.fingerprint?.serialization? == "tenzir-sorted-json" else (hash_sha256(print_json(({
     ...this,
     attestation_list: [
@@ -170,7 +164,14 @@ group attestation_list[0].chain_uid {
     // field) in its hash input the same way — the stored record carries
     // no prev_tail, and the stripped canonical form drops the null on
     // both sides identically. The caller shape never sees the field.
+    // raw_data is nulled for the same stamp-side parity: the ocsf.events
+    // column expires it at 30 days (reset to NULL) while the
+    // fingerprint must verify for the row's full horizon, so the
+    // recompute is indifferent to whether the read-back carried the
+    // column's value, its expired NULL, or nothing at all (the walk's
+    // reconstruction never merges the column back — ocsf/read.tql).
     prev_tail: null,
+    raw_data: null,
   }).sort(), strip=true)) if $link == "stream" else hash_sha256(print_json(({
     ...this,
     attestation_list: [
@@ -193,14 +194,14 @@ group attestation_list[0].chain_uid {
   // attestation_list[0]; the stream shape rides it un-hashed in
   // attestation_list[1] (absent on genesis and restart records). The
   // length guard on the stream shape is load-bearing: on a homogeneous
-  // batch — one class table, the shape every node's verify lane reads —
+  // batch — one class table, the shape every verify walk reads —
   // schema unification lets the out-of-bounds attestation_list[1]? on
   // a stripped-link record resolve through the linked siblings'
   // element schema, and the string-typed prev_event fingerprint path
   // then reads as "" (the typed-null string) instead of null, flagging
-  // a false chain_link_mismatch on the documented restart shape
-  // (probed on the netflow node's fixture, v6.19.1). length() is the
-  // structural truth the padding cannot touch: attest stamps exactly
+  // a false chain_link_mismatch on the documented restart shape.
+  // length() is the structural truth the padding cannot touch: attest
+  // stamps exactly
   // one attestation on genesis/restart records, two on linked ones.
   _link_att = attestation_list[0] if $link == "caller" else (attestation_list[1]? if length(attestation_list) > 1 else null)
 
@@ -223,13 +224,13 @@ group attestation_list[0].chain_uid {
   // attestations on linked records and exactly ONE on genesis/restart
   // records, so a length-1 list is the documented no-link shape — and
   // on a homogeneous batch (one class table, the shape every node's
-  // verify lane reads) schema unification lets the siblings' element
+  // verify walk reads) schema unification lets the siblings' element
   // schema type the out-of-bounds link access, so the string-typed
   // fingerprint path would read as "" (the typed-null string) instead
   // of null and flag a false chain_link_mismatch on every post-restart
-  // record (probed on the netflow node's fixture, v6.19.1). A
-  // kept-but-tampered link (length 2, the fingerprint edited to ""
-  // post-stamp) takes the else branch and still mismatches loudly.
+  // record. A kept-but-tampered link (length 2, the fingerprint edited
+  // to "" post-stamp) takes the else branch and still mismatches
+  // loudly.
   // NB: the guard must be the explicit if-else form — a bare
   // `x = null if c` is an if-expression with an implicit null else,
   // and would null the stored fingerprint on EVERY record.

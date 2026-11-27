@@ -46,16 +46,22 @@ description: >
   source. Valid shapes: `GRAFANA_TOKEN` (+ `GRAFANA_SERVER`) env vars; a saved
   gcx context (macOS: `gcx login` stores the token in the OS keychain, config
   holds only a reference); in-cluster, a k8s Secret's token in env vars.
-- Two GrafanaServiceAccounts exist here: `mcp-server` (Admin, for the Grafana
-  MCP server) and `gcx` (Editor — least privilege; the paste source for
-  `gcx login` on laptops). grafana-operator writes each token to a k8s Secret
-  in `prometheus-system` (`mcp-server-token`, `gcx-token`).
-- ESO PushSecrets mirror both tokens to 1Password: `push-secret-mcp.yaml`
-  (Secret `mcp-server-token` → item `grafana-mcp-service-account`) and
-  `push-secret-gcx.yaml` (Secret `gcx-token` → item `homelab-gcx-token`),
-  vault `Secrets`, field `token`, refresh `168h`. The gcx item is pre-created
-  `API_CREDENTIAL` (the PushSecret create path would hardcode `SERVER`; the
-  update path preserves category).
+- Three GrafanaServiceAccounts exist here: `mcp-server` (Admin, for the
+  Grafana MCP server), `gcx` (Editor — least privilege; the paste source for
+  `gcx login` on laptops), and `investigator` (Viewer — the security
+  investigator agent's datasource-query read path). grafana-operator writes
+  each token to a k8s Secret in `prometheus-system` (`mcp-server-token`,
+  `gcx-token`, `investigator-token`).
+- ESO PushSecrets mirror all three tokens to 1Password:
+  `push-secret-mcp.yaml` (Secret `mcp-server-token` → item
+  `grafana-mcp-service-account`), `push-secret-gcx.yaml` (Secret
+  `gcx-token` → item `homelab-gcx-token`), and
+  `push-secret-investigator.yaml` (Secret `investigator-token` → item
+  `grafana-investigator-service-account`), vault `Secrets`, field
+  `token`, refresh `168h`. The gcx and investigator items are
+  pre-created `API_CREDENTIAL` with a placeholder token value (the
+  PushSecret create path would hardcode `SERVER`; the update path
+  preserves category and overwrites the placeholder).
 - **Bump mechanics (why 168h):** ESO v2.12 PushSecret PUTs the provider item
   on every reconcile even when the value is unchanged, which bumps the item
   `updatedAt` in 1Password — the refresh interval IS the bump frequency.

@@ -1,0 +1,19 @@
+// raw_data contract pin (fleet osquery): the original osquery result row
+// rides every mapped Base Event, stamped at map entry - the row as the
+// webhook envelope unrolled it, before the map projects host and time out
+// of it.
+from_file env("TENZIR_INPUT") {
+  read_json
+}
+homelab::fleet::parse
+homelab::fleet::ocsf::map
+ocsf_derive
+ocsf_cast
+
+assert raw_data? != null, message="raw_data survives the fleet osquery map"
+_src = parse_json(raw_data)
+assert _src?.unixTime? == 1760000400, message="raw_data carries the source-only row time"
+assert _src?.timestamp? == null, message="raw_data is the row, not the webhook envelope"
+assert _src?.device? == null and _src?.metadata? == null, message="raw_data was stamped before the map's own fields"
+assert raw_data == print_ndjson(_src), message="raw_data is the stable single-line JSON serialization"
+drop _src

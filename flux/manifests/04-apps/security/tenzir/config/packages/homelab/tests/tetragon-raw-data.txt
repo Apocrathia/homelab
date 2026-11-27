@@ -1,0 +1,64 @@
+warning: the `ocsf_derive` operator is deprecated
+  --> tests/tetragon-raw-data.tql:10:1
+   |
+10 | ocsf_derive
+   | ~~~~~~~~~~~
+   |
+   = note: the function returns `null` for unresolved events instead of dropping them
+   = hint: use the `ocsf_derive` function instead
+   = docs: https://tenzir.com/docs/reference/functions/ocsf_derive
+
+warning: the `ocsf_cast` operator is deprecated
+  --> tests/tetragon-raw-data.tql:11:1
+   |
+11 | ocsf_cast
+   | ~~~~~~~~~
+   |
+   = note: the function returns `null` for unresolved events instead of dropping them
+   = note: the function does not assign `@name` and also validates required fields and constraints
+   = hint: use the `ocsf_cast` function instead, preserving any named options
+   = docs: https://tenzir.com/docs/reference/functions/ocsf_cast
+{
+  metadata: {
+    version: "1.9.0",
+    product: {
+      name: "tetragon",
+      vendor_name: "cilium",
+    },
+  },
+  severity_id: 1,
+  raw_data: "{\"process_exec\":{\"process\":{\"exec_id\":\"dGFsb3MtMDE6NDM3NTc3MDM5OTQ1MTA5OjEzMDUz\",\"pid\":13053,\"uid\":0,\"cwd\":\"/run/containerd/io.containerd.runtime.v2.task/k8s.io/1d7b857551cb672b35618fe9fc7126720f904323282f79d172a9f2a3f593b205\",\"binary\":\"/usr/bin/runc\",\"arguments\":\"--root /run/containerd/runc/k8s.io --log /run/containerd/io.containerd.runtime.v2.task/k8s.io/346fa7cd6ede36144d1ccf3803b0779e129fbf66901de06d04d22fd42a16791b/log.json --log-format json exec --process /run/runc-process1942642318 --detach --pid-file /run/containerd/io.containerd.runtime.v2.task/k8s.io/346fa7cd6ede36144d1ccf3803b0779e129fbf66901de06d04d22fd42a16791b/3bfcfeef8d7bfda8f6f6440a385dee03ff4a7b6c36eb106060851db3bfe1d5d5.pid 346fa7cd6ede36144d1ccf3803b0779e129fbf66901de06d04d22fd42a16791b\",\"flags\":\"execve clone\",\"start_time\":\"2026-10-10T05:05:32.825311267Z\",\"auid\":4294967295,\"parent_exec_id\":\"dGFsb3MtMDE6NzczOTI1MDA0MTY2NjY6MTEyOTkx\",\"cap\":{\"permitted\":[\"CAP_CHOWN\",\"DAC_OVERRIDE\",\"CAP_DAC_READ_SEARCH\"],\"effective\":[\"CAP_CHOWN\",\"DAC_OVERRIDE\",\"CAP_DAC_READ_SEARCH\"]},\"ns\":{\"uts\":{\"inum\":4026531838,\"is_host\":true},\"ipc\":{\"inum\":4026531839,\"is_host\":true},\"mnt\":{\"inum\":4026531832,\"is_host\":true},\"pid\":{\"inum\":4026531836,\"is_host\":true},\"pid_for_children\":{\"inum\":4026531836,\"is_host\":true},\"net\":{\"inum\":4026531833,\"is_host\":true},\"time\":{\"inum\":4026531834,\"is_host\":true},\"time_for_children\":{\"inum\":4026531834,\"is_host\":true},\"cgroup\":{\"inum\":4026531835,\"is_host\":true},\"user\":{\"inum\":4026531837,\"is_host\":true}},\"tid\":13053,\"process_credentials\":{\"uid\":0,\"gid\":0,\"euid\":0,\"egid\":0,\"suid\":0,\"sgid\":0,\"fsuid\":0,\"fsgid\":0},\"in_init_tree\":false},\"parent\":{\"exec_id\":\"dGFsb3MtMDE6NzczOTI1MDA0MTY2NjY6MTEyOTkx\",\"pid\":112991,\"uid\":0,\"cwd\":\"/run/containerd/io.containerd.runtime.v2.task/k8s.io/1d7b857551cb672b35618fe9fc7126720f904323282f79d172a9f2a3f593b205\",\"binary\":\"/usr/bin/containerd-shim-runc-v2\",\"arguments\":\"-namespace k8s.io -id 1d7b857551cb672b35618fe9fc7126720f904323282f79d172a9f2a3f593b205 -address /run/containerd/containerd.sock\",\"flags\":\"execve clone\",\"start_time\":\"2026-10-06T01:02:28.285782715Z\",\"auid\":4294967295,\"parent_exec_id\":\"dGFsb3MtMDE6NzczOTI0OTU2NzQ5Mzg6MTEyOTgz\",\"cap\":{\"permitted\":[\"CAP_CHOWN\",\"DAC_OVERRIDE\",\"CAP_DAC_READ_SEARCH\"],\"effective\":[\"CAP_CHOWN\",\"DAC_OVERRIDE\",\"CAP_DAC_READ_SEARCH\"]},\"ns\":{\"uts\":{\"inum\":4026531838,\"is_host\":true},\"ipc\":{\"inum\":4026531839,\"is_host\":true},\"mnt\":{\"inum\":4026531832,\"is_host\":true},\"pid\":{\"inum\":4026531836,\"is_host\":true},\"pid_for_children\":{\"inum\":4026531836,\"is_host\":true},\"net\":{\"inum\":4026531833,\"is_host\":true},\"time\":{\"inum\":4026531834,\"is_host\":true},\"time_for_children\":{\"inum\":4026531834,\"is_host\":true},\"cgroup\":{\"inum\":4026531835,\"is_host\":true},\"user\":{\"inum\":4026531837,\"is_host\":true}},\"tid\":112991,\"process_credentials\":{\"uid\":0,\"gid\":0,\"euid\":0,\"egid\":0,\"suid\":0,\"sgid\":0,\"fsuid\":0,\"fsgid\":0},\"in_init_tree\":false}},\"node_name\":\"talos-01\",\"time\":\"2026-10-10T05:05:32.825311158Z\",\"node_labels\":{\"beta.kubernetes.io/arch\":\"amd64\",\"beta.kubernetes.io/os\":\"linux\"}}",
+  category_uid: 1,
+  class_uid: 1007,
+  activity_id: 1,
+  process: {
+    pid: 13053,
+    tid: 13053,
+    uid: "0",
+    path: "/usr/bin/runc",
+    file: {
+      path: "/usr/bin/runc",
+    },
+    cmd_line: "/usr/bin/runc --root /run/containerd/runc/k8s.io --log /run/containerd/io.containerd.runtime.v2.task/k8s.io/346fa7cd6ede36144d1ccf3803b0779e129fbf66901de06d04d22fd42a16791b/log.json --log-format json exec --process /run/runc-process1942642318 --detach --pid-file /run/containerd/io.containerd.runtime.v2.task/k8s.io/346fa7cd6ede36144d1ccf3803b0779e129fbf66901de06d04d22fd42a16791b/3bfcfeef8d7bfda8f6f6440a385dee03ff4a7b6c36eb106060851db3bfe1d5d5.pid 346fa7cd6ede36144d1ccf3803b0779e129fbf66901de06d04d22fd42a16791b",
+    working_directory: "/run/containerd/io.containerd.runtime.v2.task/k8s.io/1d7b857551cb672b35618fe9fc7126720f904323282f79d172a9f2a3f593b205",
+    created_time: 2026-10-10T05:05:32.825311267Z,
+    parent_process: {
+      pid: 112991,
+      path: "/usr/bin/containerd-shim-runc-v2",
+      cmd_line: "/usr/bin/containerd-shim-runc-v2 -namespace k8s.io -id 1d7b857551cb672b35618fe9fc7126720f904323282f79d172a9f2a3f593b205 -address /run/containerd/containerd.sock",
+    },
+  },
+  time: 2026-10-10T05:05:32.825311158Z,
+  device: {
+    hostname: "talos-01",
+  },
+  type_uid: 100701,
+  unmapped: {
+    pod: {},
+  },
+  activity_name: "Launch",
+  category_name: "System Activity",
+  class_name: "Process Activity",
+  severity: "Informational",
+  type_name: "Process Activity: Launch",
+}

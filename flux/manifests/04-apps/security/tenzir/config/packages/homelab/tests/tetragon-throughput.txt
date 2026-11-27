@@ -1,7 +1,7 @@
 warning: the `ocsf_derive` operator is deprecated
-  --> tests/tetragon-throughput.tql:42:1
+  --> tests/tetragon-throughput.tql:23:1
    |
-42 | ocsf_derive
+23 | ocsf_derive
    | ~~~~~~~~~~~
    |
    = note: the function returns `null` for unresolved events instead of dropping them
@@ -9,9 +9,9 @@ warning: the `ocsf_derive` operator is deprecated
    = docs: https://tenzir.com/docs/reference/functions/ocsf_derive
 
 warning: the `ocsf_cast` operator is deprecated
-  --> tests/tetragon-throughput.tql:43:1
+  --> tests/tetragon-throughput.tql:24:1
    |
-43 | ocsf_cast
+24 | ocsf_cast
    | ~~~~~~~~~
    |
    = note: the function returns `null` for unresolved events instead of dropping them
@@ -20,9 +20,9 @@ warning: the `ocsf_cast` operator is deprecated
    = docs: https://tenzir.com/docs/reference/functions/ocsf_cast
 
 warning: the `ocsf_derive` operator is deprecated
-  --> tests/tetragon-throughput.tql:42:1
+  --> tests/tetragon-throughput.tql:23:1
    |
-42 | ocsf_derive
+23 | ocsf_derive
    | ~~~~~~~~~~~
    |
    = note: the function returns `null` for unresolved events instead of dropping them
@@ -30,9 +30,9 @@ warning: the `ocsf_derive` operator is deprecated
    = docs: https://tenzir.com/docs/reference/functions/ocsf_derive
 
 warning: the `ocsf_cast` operator is deprecated
-  --> tests/tetragon-throughput.tql:43:1
+  --> tests/tetragon-throughput.tql:24:1
    |
-43 | ocsf_cast
+24 | ocsf_cast
    | ~~~~~~~~~
    |
    = note: the function returns `null` for unresolved events instead of dropping them

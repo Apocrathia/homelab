@@ -10,20 +10,22 @@ mold — adversarial, evidence-first, homelab-calibrated.
 
 ## Overview
 
-Investigations are a workflow over two surfaces of the
-[investigations node](../../../security/tenzir/nodes/investigations/README.md)
-(`tenzir-node-investigations`, in-cluster only):
+Investigations are a workflow over two surfaces:
 
-- **Write lane** (`:8080`) — case open/update/close and evidence-pin envelopes
-  into ClickHouse `investigations.records` (append-only; the map operator
+- **Write lane** (`:8080` on the `tenzir-node-investigations` Service, the v7
+  [investigations
+  deployment](../../../security/tenzir/deployments/investigations/README.md),
+  in-cluster only) — case open/update/close and evidence-pin envelopes into
+  ClickHouse `investigations.records` (append-only; the map operator
   validates and stamps the OCSF spine).
-- **Query lane** (`:5160`, `X-Tenzir-Token`) — bounded `from_clickhouse`
-  pipelines over `investigations.records` and the `ocsf.*` lake tables with the
-  SELECT-only `investigations-reader` user. ClickHouse credentials never reach
-  the agent; the node resolves `secret(...)` node-side.
+- **Query lane** (Grafana HTTP API, `/api/ds/query` over the
+  `ocsf-clickhouse` datasource) — SQL over `ocsf.events` and
+  `investigations.records` as the SELECT-only `grafana` ClickHouse user.
+  ClickHouse credentials never reach the agent: Grafana holds them, and the
+  service-account token is gateway-injected.
 
-The full playbook (endpoints, envelope contract, launch/serve examples, the
-single-JSON read trap, verdict/status IDs, report format) lives in the Agent CR
+The full playbook (endpoints, envelope contract, query examples, the
+single-JSON read shape, verdict/status IDs, report format) lives in the Agent CR
 system prompt — the prompt is the skill.
 
 ## Configuration
@@ -37,15 +39,16 @@ The agent is defined by the `Agent` CR in `agent.yaml`; model wiring in
 ```mermaid
 sequenceDiagram
     autonumber
-    participant G as Grafana (findings alert)
+    participant G as Grafana
     participant BR as alert-agent-invoke bridge
     participant HA as homelab-agent
     participant IA as investigator-agent
-    participant N as tenzir-node-investigations
-    G->>BR: webhook (agent_invoke: "true")
+    participant N as investigations deployment
+    G->>BR: findings alert webhook (agent_invoke: "true")
     BR->>HA: A2A (alert context prompt)
     HA->>IA: delegate (security alert)
-    IA->>N: query lane (lake hunts) + write lane (case, pins, close)
+    IA->>G: query lane (lake hunts via /api/ds/query)
+    IA->>N: write lane (case open, pins, close)
     IA-->>HA: Discord-ready investigation report
 ```
 
@@ -59,31 +62,36 @@ sequenceDiagram
 
 ## Why it lives in the `kagent` namespace
 
-The investigations node's NetworkPolicy allows ingress from the `kagent` and
-`hermes-agent` namespaces only (the investigations design's in-cluster callers)
-— the investigator was designed to land in one of those, so it deploys next to
-homelab-agent rather than in a dedicated `agent-*` namespace. No cluster
-manifest change was needed on the tenzir side.
+The investigations deployment's NetworkPolicy allows ingress from the `kagent`
+and `hermes-agent` namespaces only (the investigations design's in-cluster
+callers) — the investigator was designed to land in one of those, so it deploys
+next to homelab-agent rather than in a dedicated `agent-*` namespace. No
+cluster manifest change was needed on the tenzir side.
 
-## How the token reaches the node
+## How the token reaches Grafana
 
-The agent never holds the credential. Its runtime sends the query-lane header
-`X-Tenzir-Token` with a placeholder value, and the egress gateway (the
-EgressPolicy in `egresspolicy.yaml`) replaces it with the real token from the
-`tenzir-secrets` Secret (`investigations-api-token` field, rendered
-in-namespace by the OnePasswordItem in `secret.yaml`). The same policy pins
-sandbox egress to the investigations node's two Service DNS names (kagent
-denies sandbox egress by default); the write lane needs no auth (the node
+The agent never holds the credential. grafana-operator provisions the
+`investigator` service account on the Grafana instance and writes its token to
+Secret `investigator-token` (ns `prometheus-system`); the ESO
+[PushSecret](../../../../03-services/observability/grafana/push-secret-investigator.yaml)
+mirrors it into the 1Password item `grafana-investigator-service-account`
+(vault `Secrets`, field `token`); the OnePasswordItem in `secret.yaml` renders
+it back in-cluster as Secret `grafana-investigator-token` (ns `kagent`). The
+agent's runtime sends the query-lane header `Authorization` with a placeholder
+value, and the egress gateway (the EgressPolicy in `egresspolicy.yaml`)
+replaces it with `Bearer <token>`. The same policy pins sandbox egress to the
+investigations deployment's ingest Service and the in-cluster Grafana Service
+(kagent denies sandbox egress by default); the write lane needs no auth (the
 NetworkPolicy scopes callers).
 
 ## Secrets bootstrap
 
 Two 1Password items (fields named here; values added by the operator):
 
-| Item (`vaults/Secrets/items/…`) | Field                      | Consumer                                                                       |
-| ------------------------------- | -------------------------- | ------------------------------------------------------------------------------ |
-| `investigator-agent-secrets`    | `litellm-api-key`          | ModelConfig → cluster LiteLLM                                                  |
-| `tenzir-secrets`                | `investigations-api-token` | the node web-API token (node README bootstrap step 4-5; node state on the PVC) |
+| Item (`vaults/Secrets/items/…`)        | Field             | Consumer                                                                                                                                                                             |
+| -------------------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `investigator-agent-secrets`           | `litellm-api-key` | ModelConfig → cluster LiteLLM                                                                                                                                                        |
+| `grafana-investigator-service-account` | `token`           | EgressPolicy → Grafana query-lane Authorization (pre-create as `API_CREDENTIAL` with any placeholder value; the ESO PushSecret overwrites it with the grafana-operator-minted token) |
 
 ## Access
 
@@ -102,19 +110,19 @@ kubectl logs --namespace kagent -l ate.dev/worker-pool=kagent-default --prefix
 
 # EgressPolicy + its backing secret (the gateway reads the token from it;
 # injection only happens inside the agent's own sandboxed egress path)
-kubectl get egresspolicy investigator-tenzir-egress -n kagent
-kubectl get secret tenzir-secrets -n kagent \
-  -o jsonpath='{.data.investigations-api-token}' | base64 -d | wc -c
+kubectl get egresspolicy investigator-egress -n kagent
+kubectl get secret grafana-investigator-token -n kagent \
+  -o jsonpath='{.data.token}' | base64 -d | wc -c
 ```
 
-Assert-WARNINGS from dropped envelopes surface in the node's diagnostics; the
-findings alert lane surfaces alert-invocation failures in the bridge logs
-(`alert-agent-invoke`, namespace `agent-tasks`).
+Assert-WARNINGS from dropped envelopes surface in the investigations
+deployment's diagnostics; the findings alert lane surfaces alert-invocation
+failures in the bridge logs (`alert-agent-invoke`, namespace `agent-tasks`).
 
 ## Known limitations
 
-- **Static bearer token, no per-caller identity** — the platform's accepted
-  residual risk (investigations design); attribution is record-level via the
+- **Static Grafana service-account token, no per-caller identity** — the
+  token is Viewer-scoped (query-only), and attribution is record-level via the
   envelope `agent` object.
 - **High-severity case re-trigger**: case opens with `severity_id >= 4` match
   the findings alert too; the playbook's dedupe step (continue, never re-open)
@@ -122,5 +130,7 @@ findings alert lane surfaces alert-invocation failures in the bridge logs
 
 ## References
 
-- **[Investigations node README](../../../security/tenzir/nodes/investigations/README.md)** — envelope contract, bootstrap, containment
+- **[Investigations deployment README](../../../security/tenzir/deployments/investigations/README.md)** — write-lane workload, Service, NetworkPolicy, bootstrap
+- **[Investigations OCSF map](../../../security/tenzir/config/packages/homelab/operators/investigations/ocsf/README.md)** — envelope → OCSF contract
+- **[grafana-homelab skill](../../../../03-services/observability/grafana/.agents/skills/grafana-homelab/SKILL.md)** — service accounts and token-to-1Password sync
 - **[kagent Agent CRD](https://kagent.dev/docs/kagent/crds)** — Declarative agent schema

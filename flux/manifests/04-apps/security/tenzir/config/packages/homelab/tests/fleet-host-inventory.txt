@@ -1,0 +1,154 @@
+warning: the `ocsf_derive` operator is deprecated
+ --> tests/fleet-host-inventory.tql:5:1
+  |
+5 | ocsf_derive
+  | ~~~~~~~~~~~
+  |
+  = note: the function returns `null` for unresolved events instead of dropping them
+  = hint: use the `ocsf_derive` function instead
+  = docs: https://tenzir.com/docs/reference/functions/ocsf_derive
+
+warning: the `ocsf_cast` operator is deprecated
+ --> tests/fleet-host-inventory.tql:6:1
+  |
+6 | ocsf_cast
+  | ~~~~~~~~~
+  |
+  = note: the function returns `null` for unresolved events instead of dropping them
+  = note: the function does not assign `@name` and also validates required fields and constraints
+  = hint: use the `ocsf_cast` function instead, preserving any named options
+  = docs: https://tenzir.com/docs/reference/functions/ocsf_cast
+{
+  raw_data: "{\"uuid\":\"host-uuid-full\",\"hostname\":\"talos-01\",\"display_name\":\"Ian's Talos node\",\"primary_ip\":\"10.100.1.10\",\"primary_mac\":\"aa:bb:cc:dd:ee:ff\",\"platform\":\"ubuntu\",\"os_version\":\"Ubuntu 22.04.4 LTS\",\"osquery_version\":\"5.12.1\",\"hardware_serial\":\"SER123\",\"hardware_model\":\"OptiPlex 7090\",\"hardware_vendor\":\"Dell Inc.\",\"computer_name\":\"talos-01\",\"status\":\"online\",\"seen_time\":\"2026-11-26T20:00:00Z\",\"refetch_requested\":false,\"display_text\":\"Ian's Talos node (ubuntu)\"}",
+  severity_id: 1,
+  time: 2026-11-26T20:00:00Z,
+  activity_id: 2,
+  category_uid: 5,
+  class_uid: 5001,
+  type_uid: 500102,
+  metadata: {
+    version: "1.9.0",
+    product: {
+      name: "fleet",
+      vendor_name: "fleetdm",
+    },
+  },
+  device: {
+    uid: "host-uuid-full",
+    type_id: 0,
+    hostname: "talos-01",
+    name: "talos-01",
+    ip: 10.100.1.10,
+    mac: "aa:bb:cc:dd:ee:ff",
+    os: {
+      name: "Ubuntu 22.04.4 LTS",
+      type_id: 200,
+      type: "Linux",
+    },
+    hw_info: {
+      serial_number: "SER123",
+      vendor_name: "Dell Inc.",
+    },
+    type: "Unknown",
+  },
+  unmapped: {
+    display_name: "Ian's Talos node",
+    platform: "ubuntu",
+    osquery_version: "5.12.1",
+    hardware_model: "OptiPlex 7090",
+    status: "online",
+  },
+  activity_name: "Collect",
+  category_name: "Discovery",
+  class_name: "Device Inventory Info",
+  severity: "Informational",
+  type_name: "Device Inventory Info: Collect",
+}
+{
+  raw_data: "{\"uuid\":\"host-uuid-bare\",\"hostname\":\"lab-mini\",\"display_name\":null,\"primary_ip\":null,\"primary_mac\":null,\"platform\":\"darwin\",\"os_version\":\"macOS 15.1\",\"osquery_version\":\"5.12.1\",\"hardware_serial\":null,\"hardware_model\":null,\"hardware_vendor\":null,\"computer_name\":null,\"status\":\"offline\",\"seen_time\":\"2026-11-20T03:00:00Z\",\"refetch_requested\":false,\"display_text\":\"lab-mini (darwin)\"}",
+  severity_id: 1,
+  time: 2026-11-20T03:00:00Z,
+  activity_id: 2,
+  category_uid: 5,
+  class_uid: 5001,
+  type_uid: 500102,
+  metadata: {
+    version: "1.9.0",
+    product: {
+      name: "fleet",
+      vendor_name: "fleetdm",
+    },
+  },
+  device: {
+    uid: "host-uuid-bare",
+    type_id: 0,
+    hostname: "lab-mini",
+    name: null,
+    ip: null,
+    mac: null,
+    os: {
+      name: "macOS 15.1",
+      type_id: 300,
+      type: "macOS",
+    },
+    hw_info: {
+      serial_number: null,
+      vendor_name: null,
+    },
+    type: "Unknown",
+  },
+  unmapped: {
+    display_name: null,
+    platform: "darwin",
+    osquery_version: "5.12.1",
+    hardware_model: null,
+    status: "offline",
+  },
+  activity_name: "Collect",
+  category_name: "Discovery",
+  class_name: "Device Inventory Info",
+  severity: "Informational",
+  type_name: "Device Inventory Info: Collect",
+}
+{
+  raw_data: "{\"uuid\":\"host-uuid-noos\",\"hostname\":\"pi-04\",\"display_name\":\"greenhouse sensor\",\"primary_ip\":\"10.100.1.44\",\"primary_mac\":\"dc:a6:32:11:22:33\",\"platform\":\"linux\",\"os_version\":null,\"osquery_version\":null,\"hardware_serial\":\"SER456\",\"hardware_model\":\"Raspberry Pi 5\",\"hardware_vendor\":\"Raspberry Pi Ltd\",\"computer_name\":\"pi-04\",\"status\":\"online\",\"seen_time\":\"2026-11-26T20:05:00Z\",\"refetch_requested\":false,\"display_text\":\"greenhouse sensor (linux)\"}",
+  severity_id: 1,
+  time: 2026-11-26T20:05:00Z,
+  activity_id: 2,
+  category_uid: 5,
+  class_uid: 5001,
+  type_uid: 500102,
+  metadata: {
+    version: "1.9.0",
+    product: {
+      name: "fleet",
+      vendor_name: "fleetdm",
+    },
+  },
+  device: {
+    uid: "host-uuid-noos",
+    type_id: 0,
+    hostname: "pi-04",
+    name: "pi-04",
+    ip: 10.100.1.44,
+    mac: "dc:a6:32:11:22:33",
+    os: null,
+    hw_info: {
+      serial_number: "SER456",
+      vendor_name: "Raspberry Pi Ltd",
+    },
+    type: "Unknown",
+  },
+  unmapped: {
+    display_name: "greenhouse sensor",
+    platform: "linux",
+    osquery_version: null,
+    hardware_model: "Raspberry Pi 5",
+    status: "online",
+  },
+  activity_name: "Collect",
+  category_name: "Discovery",
+  class_name: "Device Inventory Info",
+  severity: "Informational",
+  type_name: "Device Inventory Info: Collect",
+}

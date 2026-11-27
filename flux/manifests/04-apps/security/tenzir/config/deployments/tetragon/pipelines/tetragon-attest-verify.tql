@@ -1,0 +1,101 @@
+// Verification half of the tetragon deployment's record_integrity
+// pipeline:
+// read the last 90 minutes of the tetragon deployment's ocsf.events classes
+// back (the three archived classes, class-scoped server-side via
+// record_integrity::ocsf::read; the per-node chain crosses classes, so the
+// classes ride one read), recompute each record's
+// attestation fingerprint over the round-trip-stable canonical
+// serialization (the versioned "tenzir-sorted-json-snn" form;
+// previous-scheme rows skip the fingerprint check per-row and
+// ride the skipped-orphan metric below), and walk
+// the per-node prev_event chain (chain_uid = tenzir-node-tetragon); a
+// Detection Finding (2004) drops for every break; content tamper
+// (fingerprint_mismatch), deletion (chain_link_mismatch), or splice;
+// while the windowed walk tolerates its own edge (the first record's
+// predecessor lives outside the 90m read, its link checks are
+// skipped, its fingerprint recompute is not).
+//
+// SCHEDULED, hourly via the every wrapper: the first walk fires at
+// pipeline start and every 1h re-walks the rolling 90m window; every
+// waits for a running walk before starting the next (no concurrent
+// walks against the store); restart-on-error still relaunches the
+// pipeline on a hard failure.
+//
+// TWO legs out per break: stdout (pod-log visibility) and an
+// ocsf_derive + ocsf_cast-dressed INSERT into ocsf.events (Detection
+// Finding 2004) with the tenzir user; the same table the Grafana
+// tenzir-findings rule reads, so class 2004 + severity 4 land inside
+// the rule's WHERE clauses and tamper evidence pages through the
+// agent_invoke bridge. The written findings carry no attestation and
+// the read's attestation prefilter excludes them, so this walk covers
+// only its three archived classes and the deployment never
+// self-feeds. While a break persists, each hourly walk re-emits its
+// finding (append-only evidence) and the rule re-pages until the
+// tamper is remediated.
+//
+// The read-back is windowed (90m) because the walk sorts the merged
+// stream in memory and this node's flood classes are the fleet's
+// biggest volume: the window keeps the sort's working set inside the
+// pod's memory limit. 90m, not 60m: the window must OVERLAP the 1h
+// walk cadence, not tile with it — at exactly 60m == cadence the
+// stamping leg can land a record up to ~90s after a walk's SELECT
+// snapshot, and its event time then excludes it from every later
+// walk, a permanent late-write band where in-place content tamper is
+// never caught (deletion in the band still falls to adjacency); the
+// 30m overlap gives every record 1-2 covering walks. The stored
+// records come back through the catch-all reconstruction
+// (homelab::record_integrity::ocsf::read's sql-mode bound + rebuild +
+// strip: a client-side `where time > now() - 90m` never reaches the
+// server, so it walks as an unbounded full-table scan). The operators'
+// sort()-canonicalized serialization plus the strip's artifact
+// inversion is what makes the recompute match what the stamping leg
+// stamped: the stamp side hashes the strip-nulls canonical form — the
+// same shape the serializer's row keeps — so the null-carrying records
+// (the tetragon maps' unmapped nulls) verify clean through the same
+// round trip (pinned by tetragon-verify-roundtrip-fork).
+every 1h {
+  homelab::record_integrity::ocsf::read table="ocsf.events",
+    scope=" AND class_uid IN (1007, 1001, 4001)",
+    host="clickhouse-tenzir.tenzir.svc.cluster.local",
+    port=9000,
+    user="tenzir",
+    password=secret("clickhouse-password"),
+    tls=false
+  homelab::record_integrity::verify product="homelab-detection",
+    title="Detection record chain break",
+    uid_prefix="detection",
+    scope_word="chain",
+    windowed=true,
+    link="stream"
+  fork {
+    // The skipped-orphan metric leg: verify passes previous-scheme
+    // rows through marked — their fingerprints were hashed over the
+    // null-carrying pre-INSERT shape
+    // the ClickHouse round trip drops irrecoverably, so they can never
+    // verify from the row (verify.tql's self-describing skip). Count
+    // them per walk and push the metric so the cohort stays visible
+    // instead of silently excluded.
+    where _skipped_orphan? == true
+    summarize skipped_orphans = count()
+    to_prometheus "http://mimir-gateway.mimir-system.svc:80/api/v1/push",
+      name="tenzir_attest_skipped_orphans",
+      value=skipped_orphans,
+      labels={pipeline_name: "tetragon-attest-verify", node: "tetragon"}
+  }
+  // Findings leg: marked orphans are not breaks — they never reach the
+  // finding rails.
+  where _skipped_orphan? != true
+  fork {
+    to_stdout { write_json }
+  }
+  ocsf_derive
+  ocsf_cast
+  to_clickhouse table="ocsf.events",
+    host="clickhouse-tenzir.tenzir.svc.cluster.local",
+    port=9000,
+    user="tenzir",
+    password=secret("clickhouse-password"),
+    tls=false,
+    mode="append",
+    max_batch_rows=65536
+}

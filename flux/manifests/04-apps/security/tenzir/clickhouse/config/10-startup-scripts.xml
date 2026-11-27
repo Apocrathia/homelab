@@ -4,403 +4,133 @@
         <!-- Schema bootstrap: ClickHouse startup_scripts (server-side SQL
              run at every start, in order; the Altinity-documented
              bootstrap mechanism - docs/chi-examples/18-schema-init-02-
-             startup-scripts.yaml). Runs on every replica independently:
-             per-node idempotent CREATE IF NOT EXISTS with the
-             operator-provided {installation}/{cluster}/{shard}/
-             {database}/{table}/{replica} macros; no ON CLUSTER. A replica
-             with a fresh PVC re-CREATEs and re-attaches to its existing
-             Keeper replica path, recovering from siblings.
+             startup-scripts.yaml). Runs on every shard independently:
+             per-node idempotent CREATE IF NOT EXISTS, no ON CLUSTER, no
+             coordination - nothing is replicated, and a
+             Distributed table only resolves its remote
+             targets at query time, so shards may boot in any order. A
+             shard with a fresh PVC re-CREATEs its local tables: fresh
+             table UUIDs under its own rustfs endpoint prefix, so it
+             never collides with another shard's parts.
 
-             Table strategy per the rollout plan (D3): the ocsf tables
-             keep one table per OCSF class, typed hot columns only for
-             dashboard hot paths (dotted column names select nested
-             input paths), unmapped JSON, and a `tenzir:catch_all` JSON
-             column absorbing every other field (ocsf_cast schema churn
-             lands there instead of dropping events). investigations.
-             records is the single-JSON-column datalake shape (see the
-             README in this directory).
+             Table strategy per docs/plans/tenzir-v7-ocsf-store-rebuild.md:
+             ONE ocsf.events table (class is a value, not a DDL object) -
+             dashboard-hot typed columns, unmapped JSON, and a
+             tenzir:catch_all JSON column absorbing every other field
+             (ocsf_cast schema churn lands there instead of dropping
+             events). investigations.records keeps the single-JSON-column
+             datalake shape (the contract in this directory's README).
 
-             TTL (operator-tunable):
-               - 7 DAY TO VOLUME 'cold': move parts to the rustfs tier
-                  (was 90 DAY; the relocation wipe re-created every
-                  table with the 7-day window - no live ALTERs needed
-                  for that cutover)
-               - DELETE horizon cap (change it here, then ALTER
-                 per-table server-side for already-created tables):
-                  400 DAY, 90 DAY for ocsf.Network_Activity (operator
-                  decision).
-             SETTINGS ttl_only_drop_parts keeps the DELETE cap a cheap
-             partition drop. Class tables partition monthly, PARTITION
-              BY toYYYYMM(`time`) - changed from daily toDate(`time`)
-              for part-count pressure (live convergence plan:
-             docs/plans/ocsf-monthly-partition-cutover.md). -->
+             Sharding: the Distributed front tables shard by rand() -
+             load spread across the 3 shards. NOT class_uid: the flood
+             class (4001) would pin one shard. rand() also scatters a
+             case's rows; the attest chains reconstruct order in the
+             verify-walk queries (ORDER BY), never from storage
+             locality.
+
+             TTL (operator-tunable): DELETE-only horizons on
+             ocsf.events_local - multiIf(class_uid = 4001, 90, 400) DAY.
+             There is no TO VOLUME move: the policy is S3-only, no
+             second volume exists. ttl_only_drop_parts stays 1 - a
+             (class_uid, month) partition is uniform in its class
+             horizon, so whole partitions drop. The ONE column-level
+             TTL is raw_data's: toDateTime(time) + INTERVAL 30 DAY
+             (the original source document rides 30 days, the
+             normalized event its full class horizon; expiry resets the
+             column to NULL via a part-rewrite merge - honored under
+             ttl_only_drop_parts because that setting only gates
+             row-delete TTLs, not column TTLs). investigations.
+             records_local has NO TTL by design - a case record is a
+             durable audit record (ttl_only_drop_parts rides for
+             consistency only, a no-op without a TTL clause). -->
         <!--
           ORDERING IS LOAD-BEARING: startup_scripts executes sequentially
           and aborts at the FIRST failing query (one try/catch wraps the
-          whole loop; verified in ClickHouse 25.8 Server.cpp
-          loadStartupScripts - the "Failed to parse startup scripts file"
-          boot aborts were this loop). The investigations block runs FIRST
-          so a failing ocsf CREATE (see
-          docs/issues/ocsf-clickhouse-ddl-convergence-and-broken-parts.md)
-          cannot starve investigations.records of its bootstrap. Do not
-          reorder below the ocsf section until the ocsf DDL/live
-          convergence lands. Also: no second config.d startup-scripts
-          file - ConfigProcessor merges same-identifier <scripts>
-          pairwise, so a separate file would overwrite ocsf CREATEs.
+          whole loop). The investigations block runs FIRST so a failing
+          ocsf CREATE cannot starve investigations.records of its
+          bootstrap. Do not reorder. Also: no second config.d
+          startup-scripts file - ConfigProcessor merges same-identifier
+          scripts pairwise, so a separate file would overwrite the ocsf
+          CREATEs.
         -->
-        <!-- Investigations case/evidence store (tenzir/nodes/
-             investigations/): one database, one table - every
-             OCSF record the investigations plane writes (case
-             lifecycle rows, incident_finding 2005; evidence
-             pins, datastore_activity 6005) lands as one JSON
-             document in `event`. DATALAKE SHAPE (the contract in
-             this directory's README): typed columns only for
-             fields you filter, sort, or aggregate - the case
-             plane types none yet, so the shape is time + JSON
-             alone, and envelope or OCSF schema churn lands
-             inside the JSON instead of as DDL/live divergence -
-             a table with no typed columns cannot hit the
-             typed-column trap that aborts this file (see the
-             README). Same idempotent per-replica CREATE IF NOT
-             EXISTS + macros as the ocsf tables; NO TTL by
-             design - a case record is a durable audit record,
-             and no TTL clause ever moves or deletes a part
-             (ttl_only_drop_parts rides for consistency with
-             the ocsf tables). The two users' grants live in
-             the users block above - the authoritative grant
-             mechanism. -->
+        <!-- Investigations case/evidence store (the investigations
+             deployment's write lane): one database, one local table and
+             its Distributed front - every OCSF record the
+             investigations plane writes (case lifecycle rows,
+             incident_finding 2005; evidence pins, datastore_activity
+             6005) lands as one JSON document in event. DATALAKE SHAPE
+             (the contract in this directory's README): typed columns
+             only for fields you filter, sort, or aggregate - the case
+             plane types none yet, so the shape is time + JSON alone,
+             and envelope or OCSF schema churn lands inside the JSON
+             instead of as DDL. The two users' grants live in the users
+             block of cluster.yaml - the investigations.* wildcard
+             covers records_local and records alike. -->
         <scripts>
             <query>CREATE DATABASE IF NOT EXISTS investigations</query>
         </scripts>
         <scripts>
-            <query>CREATE TABLE IF NOT EXISTS investigations.records
+            <query>CREATE TABLE IF NOT EXISTS investigations.records_local
 (
     `time` DateTime64(9, 'UTC') CODEC(Delta, ZSTD),
     `event` JSON COMMENT 'tenzir:catch_all' CODEC(ZSTD(3))
 )
-ENGINE = ReplicatedMergeTree('/clickhouse/{installation}/{cluster}/tables/{shard}/investigations/records', '{replica}')
+ENGINE = MergeTree
 PARTITION BY toYYYYMM(time)
 ORDER BY (time)
-SETTINGS storage_policy = 'tiered', ttl_only_drop_parts = 1</query>
+SETTINGS storage_policy = 's3_only', ttl_only_drop_parts = 1</query>
         </scripts>
+        <scripts>
+            <query>CREATE TABLE IF NOT EXISTS investigations.records AS investigations.records_local
+ENGINE = Distributed('ocsf', 'investigations', 'records_local', rand())</query>
+        </scripts>
+        <!-- The OCSF lake: one events table for every class the fleet
+             archives (6003 API Activity, 3002 Authentication, 3001
+             Account Change, 0 Base Event, 2004 Detection Finding, 2002
+             Vulnerability Finding, 4001 Network Activity 90d, 1007
+             Process Activity, 1001 File System Activity, 5021 OSINT
+             Inventory Info, 5001 Inventory Info fleet). Typed columns
+             are the query-hot set (dotted column names select nested
+             input paths); everything else rides unmapped or the
+             catch-all. raw_data is the one deliberate duplicate: the
+             original source document every feed map stamps before
+             projection (the OCSF raw_data attribute, "the event data
+             as received from the source"), its own column for its own
+             shorter TTL. Adding a class needs NO DDL - point a
+             pipeline at ocsf.events with the class as a value (the
+             README in this directory). -->
         <scripts>
             <query>CREATE DATABASE IF NOT EXISTS ocsf</query>
         </scripts>
         <scripts>
-            <query>CREATE TABLE IF NOT EXISTS ocsf.Base_Event
+            <query>CREATE TABLE IF NOT EXISTS ocsf.events_local
 (
     `time` DateTime64(9, 'UTC') CODEC(Delta, ZSTD),
     `class_uid` Int32 DEFAULT 0,
     `class_name` LowCardinality(Nullable(String)),
-    `activity_id` Nullable(Int8),
-    `severity_id` Int8 DEFAULT 0,
-    `metadata.product.name` LowCardinality(Nullable(String)),
-    `device.hostname` LowCardinality(Nullable(String)),
-    `unmapped` JSON CODEC(ZSTD(3)),
-    `event` JSON COMMENT 'tenzir:catch_all' CODEC(ZSTD(3))
-)
-ENGINE = ReplicatedMergeTree('/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}', '{replica}')
-PARTITION BY toYYYYMM(`time`)
-ORDER BY (class_uid, `time`)
-TTL `time` + INTERVAL 7 DAY TO VOLUME 'cold', `time` + INTERVAL 400 DAY DELETE
-SETTINGS storage_policy = 'tiered', ttl_only_drop_parts = 1</query>
-        </scripts>
-        <scripts>
-            <query>CREATE TABLE IF NOT EXISTS ocsf.`null`
-(
-    `time` DateTime64(9, 'UTC') CODEC(Delta, ZSTD),
-    `class_uid` Int32 DEFAULT 0,
-    `class_name` LowCardinality(Nullable(String)),
-    `activity_id` Nullable(Int8),
-    `severity_id` Int8 DEFAULT 0,
-    `metadata.product.name` LowCardinality(Nullable(String)),
-    `device.hostname` LowCardinality(Nullable(String)),
-    `unmapped` JSON CODEC(ZSTD(3)),
-    `event` JSON COMMENT 'tenzir:catch_all' CODEC(ZSTD(3))
-)
-ENGINE = ReplicatedMergeTree('/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}', '{replica}')
-PARTITION BY toYYYYMM(`time`)
-ORDER BY (class_uid, `time`)
-TTL `time` + INTERVAL 7 DAY TO VOLUME 'cold', `time` + INTERVAL 400 DAY DELETE
-SETTINGS storage_policy = 'tiered', ttl_only_drop_parts = 1</query>
-        </scripts>
-        <scripts>
-            <query>CREATE TABLE IF NOT EXISTS ocsf.API_Activity
-(
-    `time` DateTime64(9, 'UTC') CODEC(Delta, ZSTD),
-    `class_uid` Int32 DEFAULT 0,
-    `severity_id` Int8 DEFAULT 0,
-    `actor.user.name` LowCardinality(Nullable(String)),
-    `api.operation` LowCardinality(Nullable(String)),
-    `metadata.product.name` LowCardinality(Nullable(String)),
-    `src_endpoint.ip` Nullable(IPv6),
-    `unmapped` JSON CODEC(ZSTD(3)),
-    `event` JSON COMMENT 'tenzir:catch_all' CODEC(ZSTD(3))
-)
-ENGINE = ReplicatedMergeTree('/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}', '{replica}')
-PARTITION BY toYYYYMM(`time`)
-ORDER BY (class_uid, `time`)
-TTL `time` + INTERVAL 7 DAY TO VOLUME 'cold', `time` + INTERVAL 400 DAY DELETE
-SETTINGS storage_policy = 'tiered', ttl_only_drop_parts = 1</query>
-        </scripts>
-        <scripts>
-            <query>CREATE TABLE IF NOT EXISTS ocsf.Authentication
-(
-    `time` DateTime64(9, 'UTC') CODEC(Delta, ZSTD),
-    `class_uid` Int32 DEFAULT 0,
     `severity_id` Int8 DEFAULT 0,
     `status_id` Nullable(Int8),
+    `activity_id` Nullable(Int8),
     `actor.user.name` LowCardinality(Nullable(String)),
-    `src_endpoint.ip` Nullable(IPv6),
     `metadata.product.name` LowCardinality(Nullable(String)),
-    `unmapped` JSON CODEC(ZSTD(3)),
-    `event` JSON COMMENT 'tenzir:catch_all' CODEC(ZSTD(3))
-)
-ENGINE = ReplicatedMergeTree('/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}', '{replica}')
-PARTITION BY toYYYYMM(`time`)
-ORDER BY (class_uid, `time`)
-TTL `time` + INTERVAL 7 DAY TO VOLUME 'cold', `time` + INTERVAL 400 DAY DELETE
-SETTINGS storage_policy = 'tiered', ttl_only_drop_parts = 1</query>
-        </scripts>
-        <scripts>
-            <query>CREATE TABLE IF NOT EXISTS ocsf.Account_Change
-(
-    `time` DateTime64(9, 'UTC') CODEC(Delta, ZSTD),
-    `class_uid` Int32 DEFAULT 0,
-    `severity_id` Int8 DEFAULT 0,
-    `actor.user.name` LowCardinality(Nullable(String)),
-    `src_endpoint.ip` Nullable(IPv6),
-    `metadata.product.name` LowCardinality(Nullable(String)),
-    `unmapped` JSON CODEC(ZSTD(3)),
-    `event` JSON COMMENT 'tenzir:catch_all' CODEC(ZSTD(3))
-)
-ENGINE = ReplicatedMergeTree('/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}', '{replica}')
-PARTITION BY toYYYYMM(`time`)
-ORDER BY (class_uid, `time`)
-TTL `time` + INTERVAL 7 DAY TO VOLUME 'cold', `time` + INTERVAL 400 DAY DELETE
-SETTINGS storage_policy = 'tiered', ttl_only_drop_parts = 1</query>
-        </scripts>
-        <scripts>
-            <query>CREATE TABLE IF NOT EXISTS ocsf.Detection_Finding
-(
-    `time` DateTime64(9, 'UTC') CODEC(Delta, ZSTD),
-    `class_uid` Int32 DEFAULT 0,
-    `severity_id` Int8 DEFAULT 0,
-    `status_id` Nullable(Int8),
-    `uid` Nullable(String),
-    `rule_id` Nullable(String),
-    `subject_kind` LowCardinality(Nullable(String)),
-    `subject_name` Nullable(String),
-    `subject_namespace` Nullable(String),
-    `finding_info.title` Nullable(String),
-    `finding_info.uid` Nullable(String),
-    `metadata.product.name` LowCardinality(Nullable(String)),
-    `unmapped` JSON CODEC(ZSTD(3)),
-    `event` JSON COMMENT 'tenzir:catch_all' CODEC(ZSTD(3))
-)
-ENGINE = ReplicatedMergeTree('/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}', '{replica}')
-PARTITION BY toYYYYMM(`time`)
-ORDER BY (class_uid, `time`)
-TTL `time` + INTERVAL 7 DAY TO VOLUME 'cold', `time` + INTERVAL 400 DAY DELETE
-SETTINGS storage_policy = 'tiered', ttl_only_drop_parts = 1</query>
-        </scripts>
-        <scripts>
-            <query>CREATE TABLE IF NOT EXISTS ocsf.Vulnerability_Finding
-(
-    `time` DateTime64(9, 'UTC') CODEC(Delta, ZSTD),
-    `class_uid` Int32 DEFAULT 0,
-    `severity_id` Int8 DEFAULT 0,
-    `finding_info.title` Nullable(String),
-    `metadata.product.name` LowCardinality(Nullable(String)),
-    `unmapped` JSON CODEC(ZSTD(3)),
-    `event` JSON COMMENT 'tenzir:catch_all' CODEC(ZSTD(3))
-)
-ENGINE = ReplicatedMergeTree('/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}', '{replica}')
-PARTITION BY toYYYYMM(`time`)
-ORDER BY (class_uid, `time`)
-TTL `time` + INTERVAL 7 DAY TO VOLUME 'cold', `time` + INTERVAL 400 DAY DELETE
-SETTINGS storage_policy = 'tiered', ttl_only_drop_parts = 1</query>
-        </scripts>
-        <scripts>
-            <query>CREATE TABLE IF NOT EXISTS ocsf.Network_Activity
-(
-    `time` DateTime64(9, 'UTC') CODEC(Delta, ZSTD),
-    `class_uid` Int32 DEFAULT 0,
-    `severity_id` Int8 DEFAULT 0,
+    `device.hostname` LowCardinality(Nullable(String)),
     `src_endpoint.ip` Nullable(IPv6),
     `dst_endpoint.ip` Nullable(IPv6),
-    `traffic.bytes` Nullable(UInt64),
-    `metadata.product.name` LowCardinality(Nullable(String)),
+    `uid` Nullable(String),
+    `finding_info.title` LowCardinality(Nullable(String)),
+    `raw_data` Nullable(String) CODEC(ZSTD(3)) TTL toDateTime(`time`) + INTERVAL 30 DAY,
     `unmapped` JSON CODEC(ZSTD(3)),
     `event` JSON COMMENT 'tenzir:catch_all' CODEC(ZSTD(3))
 )
-ENGINE = ReplicatedMergeTree('/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}', '{replica}')
-PARTITION BY toYYYYMM(`time`)
+ENGINE = MergeTree
+PARTITION BY (class_uid, toYYYYMM(`time`))
 ORDER BY (class_uid, `time`)
-TTL `time` + INTERVAL 7 DAY TO VOLUME 'cold', `time` + INTERVAL 90 DAY DELETE
-SETTINGS storage_policy = 'tiered', ttl_only_drop_parts = 1</query>
+TTL `time` + INTERVAL multiIf(class_uid = 4001, 90, 400) DAY DELETE
+SETTINGS storage_policy = 's3_only', ttl_only_drop_parts = 1</query>
         </scripts>
         <scripts>
-            <query>CREATE TABLE IF NOT EXISTS ocsf.Process_Activity
-(
-    `time` DateTime64(9, 'UTC') CODEC(Delta, ZSTD),
-    `class_uid` Int32 DEFAULT 0,
-    `severity_id` Int8 DEFAULT 0,
-    `activity_id` Nullable(Int8),
-    `process.path` Nullable(String),
-    `device.hostname` LowCardinality(Nullable(String)),
-    `metadata.product.name` LowCardinality(Nullable(String)),
-    `unmapped` JSON CODEC(ZSTD(3)),
-    `event` JSON COMMENT 'tenzir:catch_all' CODEC(ZSTD(3))
-)
-ENGINE = ReplicatedMergeTree('/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}', '{replica}')
-PARTITION BY toYYYYMM(`time`)
-ORDER BY (class_uid, `time`)
-TTL `time` + INTERVAL 7 DAY TO VOLUME 'cold', `time` + INTERVAL 400 DAY DELETE
-SETTINGS storage_policy = 'tiered', ttl_only_drop_parts = 1</query>
-        </scripts>
-        <scripts>
-            <query>CREATE TABLE IF NOT EXISTS ocsf.File_System_Activity
-(
-    `time` DateTime64(9, 'UTC') CODEC(Delta, ZSTD),
-    `class_uid` Int32 DEFAULT 0,
-    `severity_id` Int8 DEFAULT 0,
-    `file.path` Nullable(String),
-    `file.xattributes.permission` Nullable(String),
-    `actor.process.path` Nullable(String),
-    `actor.process.container.name` LowCardinality(Nullable(String)),
-    `device.hostname` LowCardinality(Nullable(String)),
-    `metadata.product.name` LowCardinality(Nullable(String)),
-    `unmapped` JSON CODEC(ZSTD(3)),
-    `event` JSON COMMENT 'tenzir:catch_all' CODEC(ZSTD(3))
-)
-ENGINE = ReplicatedMergeTree('/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}', '{replica}')
-PARTITION BY toYYYYMM(`time`)
-ORDER BY (class_uid, `time`)
-TTL `time` + INTERVAL 7 DAY TO VOLUME 'cold', `time` + INTERVAL 400 DAY DELETE
-SETTINGS storage_policy = 'tiered', ttl_only_drop_parts = 1</query>
-        </scripts>
-        <!-- OSINT inventory lookup table (tenzir/nodes/intel +
-             nodes/core): the intel factory's first row. The
-             intel node's opencti-taxii-factory-walk / -poll pair
-             appends the OpenCTI TAXII collection's current
-             state on every walk (daily full walk +
-             added_after polls; the vendored stix package's
-              fetch operator needs the 6.20 engine line the
-              whole fleet runs), so
-             the table accumulates per-walk snapshots
-             rather than unique rows; the loader reads them
-             back sorted by time (the indicator's STIX
-             modified time), newest state per key last.
-             `time` is the indicator's modified time, not
-             the insert time, so the standard TTL caps
-             history at 400 days of indicator age and the
-             monthly partitions drop whole (ttl_only_drop_parts).
-             SHAPE CONTRACT: the vendored stix::ocsf::map emits
-             `osint` as a ONE-ELEMENT ARRAY, so the dotted
-             typed columns this table originally declared
-             (`osint.value` & co) could never bind it; an
-             array does not surface at a dotted scalar path;
-             and sat NULL on every row while the whole array
-              rode the tenzir:catch_all `event` JSON. No
-              JSON column can hold the array
-             itself either; ClickHouse JSON accepts objects at
-             the top level; so the catch-all is the array's
-             only store and the shape contract is
-             factory-inserted shape == catch-all-round-tripped
-             shape. The consumer loaders (core + netflow
-             opencti-osint-loader) therefore read via SQL-mode
-             projection: JSONExtractArrayRaw over the
-             catch-all; which is uniform across engines:
-             6.19.1 table mode does not reconstruct catch-alls
-             at all, and 6.20 table mode reconstructs but
-             re-types IP-shaped indicator values, breaking the
-             string keys the vendored update_context/enrich
-             pair pins. MIGRATION NOTE: CREATE IF NOT EXISTS
-             does not alter an existing table; the live table
-             keeps the four dead typed osint.* columns until a
-             one-time operator ALTER TABLE ... DROP COLUMN (see
-             the intel node README; the columns are inert;
-             NULL on old rows, ignored by the loaders). Same
-             engine/DDL shape as the event tables above for the
-             remaining typed columns; the tenzir user's
-             INSERT/SELECT grant covers it via the existing
-             GRANT ON ocsf.* wildcard. -->
-        <scripts>
-            <query>CREATE TABLE IF NOT EXISTS ocsf.OSINT_Inventory_Info
-(
-    `time` DateTime64(9, 'UTC') CODEC(Delta, ZSTD),
-    `class_uid` Int32 DEFAULT 0,
-    `severity_id` Int8 DEFAULT 0,
-    `status_id` Nullable(Int8),
-    `metadata.product.name` LowCardinality(Nullable(String)),
-    `unmapped` JSON CODEC(ZSTD(3)),
-    `event` JSON COMMENT 'tenzir:catch_all' CODEC(ZSTD(3))
-)
-ENGINE = ReplicatedMergeTree('/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}', '{replica}')
-PARTITION BY toYYYYMM(`time`)
-ORDER BY (class_uid, `time`)
-TTL `time` + INTERVAL 7 DAY TO VOLUME 'cold', `time` + INTERVAL 400 DAY DELETE
-SETTINGS storage_policy = 'tiered', ttl_only_drop_parts = 1</query>
-        </scripts>
-        <!-- Fleet asset inventory (tenzir/nodes/enrichment/):
-             the reference table the enrichment node's
-             fleet-assets-pull factory pipeline writes and the
-             core node's fleet-assets-loader reads. Deliberately
-             NOT a per-class ocsf.<Class_Name> table - it is
-             the tenzir-skill asset-inventory pattern (lookup
-             source material, not an archived OCSF event class),
-             so it takes the lowercase name. Engine grounding:
-             the pull re-inserts every host on each hourly run,
-             so a plain ReplicatedMergeTree would accumulate one
-             row per host per pull; ReplicatedReplacingMergeTree
-             keyed on the Fleet host uuid (the stable host
-             identity across hostname/IP churn) with last_seen as
-             the version column keeps exactly the newest row per
-             host at merge, and the loader's SELECT ... FINAL
-             collapses on read before a merge lands. Single-
-             writer convention: ONLY the enrichment node's
-             fleet-assets-pull INSERTs this table (core reads it;
-             both connect as the shared `tenzir` user, so the
-             convention is documentation, not RBAC). No
-             PARTITION BY: a current-state table, one row per
-             host - time partitions would fragment the replace
-             key across partitions. TTL mirrors the store's default
-             400 DAY retention cap on last_seen so a host deleted
-             from Fleet ages out - but WITHOUT
-             ttl_only_drop_parts: that setting would only drop
-             fully-expired parts, and the hourly pulls create
-             mixed-age snapshot parts whose live rows would pin a
-             decommissioned host's stale rows forever; row-level
-             expiry on merge is the correct mode for an
-             unpartitioned state table (the event tables above
-             use ttl_only_drop_parts only because they ARE
-             monthly-partitioned). storage_policy rides for volume
-             consistency; no TO VOLUME clause ever fires (asset
-             rows are bytes; cold-tiering is pointless). -->
-        <scripts>
-            <query>CREATE TABLE IF NOT EXISTS ocsf.fleet_assets
-(
-    `uuid` String,
-    `hostname` LowCardinality(Nullable(String)),
-    `display_name` Nullable(String),
-    `primary_ip` Nullable(IPv6),
-    `primary_mac` Nullable(String),
-    `platform` LowCardinality(Nullable(String)),
-    `os_version` Nullable(String),
-    `osquery_version` Nullable(String),
-    `hardware_serial` Nullable(String),
-    `hardware_model` Nullable(String),
-    `hardware_vendor` Nullable(String),
-    `computer_name` Nullable(String),
-    `status` LowCardinality(Nullable(String)),
-    `last_seen` DateTime64(9, 'UTC') CODEC(Delta, ZSTD),
-    `event` JSON COMMENT 'tenzir:catch_all' CODEC(ZSTD(3))
-)
-ENGINE = ReplicatedReplacingMergeTree('/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}', '{replica}', last_seen)
-ORDER BY uuid
-TTL last_seen + INTERVAL 400 DAY DELETE
-SETTINGS storage_policy = 'tiered'</query>
+            <query>CREATE TABLE IF NOT EXISTS ocsf.events AS ocsf.events_local
+ENGINE = Distributed('ocsf', 'ocsf', 'events_local', rand())</query>
         </scripts>
     </startup_scripts>
 </clickhouse>

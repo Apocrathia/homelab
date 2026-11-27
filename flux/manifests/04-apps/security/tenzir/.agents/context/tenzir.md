@@ -6,56 +6,52 @@ guidance lives.
 ## The product
 
 Tenzir is a security data pipeline platform: TQL pipelines turn telemetry
-into normalized events. Nodes are standalone processes — each with its
-own pipelines; there is no distributed mode. (The product gives each node
-a local lake; this homelab runs them stateless — no node-local storage,
-every write INSERTs to ClickHouse in-stream.)
+into normalized events. In v7 the platform-managed unit is the
+deployment: a pod running the engine against a platform workspace,
+its configuration tracked from a branch of the workspace's config
+repository (pipelines, contexts, packages). There is no distributed
+mode and no per-pipeline process isolation inside a deployment; the
+platform holds the state (secrets, buffering, context persistence) and
+the pod runs the pipelines. (The product gives each deployment an
+S3 store; this homelab writes no event data there. Every write INSERTs
+to ClickHouse in-stream.)
 
 ## This homelab
 
 Synthesized from the subtree's READMEs (sources at the bottom):
 
-- Seven standalone nodes in namespace `tenzir`: the
-  [core node](../../nodes/core/README.md) is the detection plane — it
-  normalizes kube-apiserver audit, authentik, fleet, and trivy feeds onto
-  a unified OCSF bus, runs the one sigma pass over it, and INSERTs every
-  write to ClickHouse in-stream. The [tetragon node](../../nodes/tetragon/README.md) owns only
-  the tetragon export flood, and the [netflow
-  node](../../nodes/netflow/README.md) owns only the NetFlow collector
-  (UniFi exporters behind `tenzir-ingest-lb`), so neither feed's behavior
-  can starve detection. The [investigations
-  node](../../nodes/investigations/README.md) owns the agent
-  investigations plane (case/evidence envelopes in,
-  `investigations.records` on ClickHouse out). The [enrichment
-  node](../../nodes/enrichment/README.md) is the internal-reference-data
-  factory: it builds curated lookup tables — fleet assets, baselines —
-  into ClickHouse for the other nodes' loaders; lap 2 shipped its
-  first lane, `fleet_assets` (hourly Fleet host inventory into
-  `ocsf.fleet_assets`; the core node's loader consumes it) — no
-  ingest, and live-event enrichment stays in-stream at the ingress
-  nodes. The [introspection
-  node](../../nodes/introspection/README.md) is the introspection
-  plane: every node ships its own diagnostics lane pair (B1 — the
-  introspection node's pair covers its own pipelines, the central
-  poller retired), and the node's charter direction is scheduled
-  inward-detection passes over the `ocsf.*` tables (post-GA). The
-  [intel
-  node](../../nodes/intel/README.md) is the CTI factory plane: its
-  opencti-taxii-factory-walk / -poll pipelines pull external threat intel from
-  OpenCTI's TAXII 2.1 indicator collection, normalizes it to OCSF 5021,
-  and appends it to the ClickHouse OCSF store, from where the core
-  node's opencti-osint-loader pulls it into its node-local
-  `ocsf-osint` context.
+- Four v7 deployments (engine pin `v7.0.0-rc.8`, one pod each) in
+  namespace `tenzir`, registered into the hosted `homelab` workspace
+  on platform.tenzir.com. The [core
+  deployment](../../deployments/core/README.md) is the detection plane
+  (kube-apiserver audit, authentik, fleet osquery, trivy onto one OCSF
+  bus, one sigma pass over it, every write INSERTed to ClickHouse
+  in-stream) with the enrichment / intel / introspection factory pipelines
+  merged in: the hourly Fleet host inventory as OCSF 5001 events, the
+  OpenCTI TAXII intel factory, the attest-verify walks. The
+  [tetragon deployment](../../deployments/tetragon/README.md) owns only
+  the tetragon export flood and the [netflow
+  deployment](../../deployments/netflow/README.md) only the NetFlow
+  collector (UniFi exporters behind `tenzir-ingest-lb`), so neither
+  feed's behavior can starve detection. The [investigations
+  deployment](../../deployments/investigations/README.md) owns the
+  agent investigations plane (case/evidence envelopes in,
+  `investigations.records` on ClickHouse out).
+- Pipeline content lives in
+  [`config/`](../../config/README.md) (the source of truth): four
+  deployment dirs, one platform branch each, synced by the
+  `tenzir-config-sync` CI job; each deployment auto-deploys from its
+  branch.
 - Three planes (detail in [`architecture.md`](./architecture.md)): live
-  detection runs in-node; findings and events live in the ClickHouse OCSF
-  query store (per-class `ocsf.<Class_Name>` tables — the record);
-  querying and alerting run in Grafana over its ClickHouse datasource
-  reading the `ocsf.*` tables directly.
-- All seven nodes register into one hosted Tenzir Platform workspace
-  (app.tenzir.com) over a single outbound WebSocket; pipelines run
-  entirely on the nodes and never route events through the platform.
-- Content ships as ConfigMaps from this folder (the `homelab` TQL package
-  and the sigma rules) and mounts read-only into the nodes' pods.
+  detection runs in-deployment; findings and events live in the
+  ClickHouse OCSF query store (one `ocsf.events` table, class is a
+  value; the record); querying and alerting run in Grafana over its
+  ClickHouse datasource. The investigator agent's read path is Grafana
+  too (operator decision 2026-11-26; the v6 node REST query endpoint is
+  gone).
+- The v6 seven-node tree and its HelmReleases are deleted, and the
+  v6 `packages/` and `detections/` trees with them (the live
+  operators ride `config/packages/`).
 
 ## Library-first
 
@@ -87,24 +83,19 @@ Code-level questions beyond the vendored docs:
 - [Vendored OCSF reference](../skills/tenzir-ocsf/SKILL.md) — classes,
   objects, profiles, versions
 - [Upstream docs](https://tenzir.com/docs/)
-- [App folder](../../README.md) — topology, secrets, content wiring
+- [App folder](../../README.md) — topology, three-plane model, secrets,
+  content
 
 ## Sources
 
 - [`README.md`](../../README.md) — topology, three-plane model, secrets,
   content
-- [`nodes/core/README.md`](../../nodes/core/README.md) — detection plane
-  pipelines, sizing, retention
-- [`nodes/tetragon/README.md`](../../nodes/tetragon/README.md) — flood
-  node, residue projection
-- [`nodes/netflow/README.md`](../../nodes/netflow/README.md) — collector
-  node, template-datagram ordering
-- [`nodes/investigations/README.md`](../../nodes/investigations/README.md) —
-  agent investigations plane, isolated blast radius
-- [`nodes/enrichment/README.md`](../../nodes/enrichment/README.md) —
-  internal-reference-data factory; first factory lane (fleet_assets)
-  shipped in lap 2
-- [`nodes/intel/README.md`](../../nodes/intel/README.md) — CTI factory
-  plane, OpenCTI TAXII threat intel into ClickHouse
-- [`detections/README.md`](../../detections/README.md) — bus semantics,
-  sigma mapping, class taxonomy
+- [`deployments/README.md`](../../deployments/README.md) — the four v7
+  deployments, bootstrap, what went dark without the metrics
+  pipelines
+- [`config/README.md`](../../config/README.md) — layout, branch sync,
+  the CI job
+- [`clickhouse/README.md`](../../clickhouse/README.md) — the 3x1
+  S3-only store, `ocsf.events`, cutover runbook
+- [`grafana/README.md`](../../grafana/README.md) — the five dashboards
+  over `ocsf.events` and `investigations.records`

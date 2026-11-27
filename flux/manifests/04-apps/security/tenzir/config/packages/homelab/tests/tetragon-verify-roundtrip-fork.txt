@@ -1,7 +1,7 @@
 warning: the `ocsf_derive` operator is deprecated
-  --> tests/tetragon-verify-roundtrip-fork.tql:34:1
+  --> tests/tetragon-verify-roundtrip-fork.tql:28:1
    |
-34 | ocsf_derive
+28 | ocsf_derive
    | ~~~~~~~~~~~
    |
    = note: the function returns `null` for unresolved events instead of dropping them
@@ -9,9 +9,9 @@ warning: the `ocsf_derive` operator is deprecated
    = docs: https://tenzir.com/docs/reference/functions/ocsf_derive
 
 warning: the `ocsf_cast` operator is deprecated
-  --> tests/tetragon-verify-roundtrip-fork.tql:35:1
+  --> tests/tetragon-verify-roundtrip-fork.tql:29:1
    |
-35 | ocsf_cast
+29 | ocsf_cast
    | ~~~~~~~~~
    |
    = note: the function returns `null` for unresolved events instead of dropping them
@@ -20,9 +20,9 @@ warning: the `ocsf_cast` operator is deprecated
    = docs: https://tenzir.com/docs/reference/functions/ocsf_cast
 
 warning: the `ocsf_derive` operator is deprecated
-  --> tests/tetragon-verify-roundtrip-fork.tql:34:1
+  --> tests/tetragon-verify-roundtrip-fork.tql:28:1
    |
-34 | ocsf_derive
+28 | ocsf_derive
    | ~~~~~~~~~~~
    |
    = note: the function returns `null` for unresolved events instead of dropping them
@@ -30,9 +30,9 @@ warning: the `ocsf_derive` operator is deprecated
    = docs: https://tenzir.com/docs/reference/functions/ocsf_derive
 
 warning: the `ocsf_cast` operator is deprecated
-  --> tests/tetragon-verify-roundtrip-fork.tql:35:1
+  --> tests/tetragon-verify-roundtrip-fork.tql:29:1
    |
-35 | ocsf_cast
+29 | ocsf_cast
    | ~~~~~~~~~
    |
    = note: the function returns `null` for unresolved events instead of dropping them

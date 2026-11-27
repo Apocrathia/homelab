@@ -12,7 +12,8 @@ INSERTs into investigations.records on ClickHouse, append-only; nothing
 ever updates or deletes a row.
 
 [`attest.tql`](./attest.tql) / [`verify.tql`](./verify.tql): thin
-investigations-plane scope wrappers over the shared generalized lane
+investigations-plane scope wrappers over the shared generalized
+operators
 ([`../../record_integrity/`](../../record_integrity/README.md)), which
 owns the stamping and walk mechanics. The scope bindings: one chain
 per case (`chain_uid` = the case spine), genesis is the case open

@@ -19,6 +19,7 @@ warning: the `ocsf_cast` operator is deprecated
   = hint: use the `ocsf_cast` function instead, preserving any named options
   = docs: https://tenzir.com/docs/reference/functions/ocsf_cast
 {
+  raw_data: "{\"user\":{\"pk\":5,\"username\":\"ian\",\"email\":\"ian@apocrathia.com\",\"name\":\"Ian\",\"is_active\":true},\"app\":\"authentik_core\",\"context\":{\"http_request\":{\"path\":\"/api/v3/flows/executor/default-authentication-flow/\",\"user_agent\":\"Mozilla/5.0\"}},\"client_ip\":\"10.100.2.44\",\"created\":\"2026-10-10T20:15:00.123456Z\",\"expires\":\"2026-10-11T20:15:00.123456Z\",\"brand\":{\"pk\":1,\"slug\":\"default\",\"name\":\"Default\"},\"pk\":\"5f1c2b30-0000-4000-8000-000000000001\",\"action\":\"login\"}",
   severity_id: 1,
   time: 2026-10-10T20:15:00.123456Z,
   metadata: {
@@ -67,6 +68,7 @@ warning: the `ocsf_cast` operator is deprecated
   type_name: "Authentication: Logon",
 }
 {
+  raw_data: "{\"user\":{\"pk\":5,\"username\":\"ian\",\"email\":\"ian@apocrathia.com\",\"name\":\"Ian\",\"is_active\":true},\"app\":\"authentik_core\",\"context\":{\"http_request\":{\"path\":\"/api/v3/flows/executor/default-authentication-flow/\",\"user_agent\":\"Mozilla/5.0\"}},\"client_ip\":\"10.100.2.44\",\"created\":\"2026-10-10T20:15:00.123456Z\",\"expires\":\"2026-10-11T20:15:00.123456Z\",\"brand\":{\"pk\":1,\"slug\":\"default\",\"name\":\"Default\"},\"pk\":\"5f1c2b30-0000-4000-8000-000000000002\",\"action\":\"login_failed\"}",
   severity_id: 2,
   time: 2026-10-10T20:15:00.123456Z,
   metadata: {
@@ -115,6 +117,7 @@ warning: the `ocsf_cast` operator is deprecated
   type_name: "Authentication: Logon",
 }
 {
+  raw_data: "{\"user\":{\"pk\":5,\"username\":\"ian\",\"email\":\"ian@apocrathia.com\",\"name\":\"Ian\",\"is_active\":true},\"app\":\"authentik_core\",\"context\":{\"http_request\":{\"path\":\"/api/v3/flows/executor/default-authentication-flow/\",\"user_agent\":\"Mozilla/5.0\"}},\"client_ip\":\"10.100.2.44\",\"created\":\"2026-10-10T20:15:00.123456Z\",\"expires\":\"2026-10-11T20:15:00.123456Z\",\"brand\":{\"pk\":1,\"slug\":\"default\",\"name\":\"Default\"},\"pk\":\"5f1c2b30-0000-4000-8000-000000000003\",\"action\":\"logout\"}",
   severity_id: 1,
   time: 2026-10-10T20:15:00.123456Z,
   metadata: {
@@ -161,6 +164,7 @@ warning: the `ocsf_cast` operator is deprecated
   type_name: "Authentication: Logoff",
 }
 {
+  raw_data: "{\"user\":{\"pk\":5,\"username\":\"ian\",\"email\":\"ian@apocrathia.com\",\"name\":\"Ian\",\"is_active\":true},\"app\":\"authentik_core\",\"context\":{\"model\":{\"pk\":6,\"username\":\"newuser\",\"email\":\"new@apocrathia.com\"}},\"client_ip\":\"10.100.2.44\",\"created\":\"2026-10-10T20:15:00.123456Z\",\"expires\":\"2026-10-11T20:15:00.123456Z\",\"brand\":{\"pk\":1,\"slug\":\"default\",\"name\":\"Default\"},\"pk\":\"5f1c2b30-0000-4000-8000-000000000004\",\"action\":\"user_write\"}",
   severity_id: 1,
   time: 2026-10-10T20:15:00.123456Z,
   metadata: {
@@ -208,6 +212,7 @@ warning: the `ocsf_cast` operator is deprecated
   type_name: "Account Change: Unknown",
 }
 {
+  raw_data: "{\"user\":{\"pk\":5,\"username\":\"ian\",\"email\":\"ian@apocrathia.com\",\"name\":\"Ian\",\"is_active\":true},\"app\":\"authentik_core\",\"context\":{\"http_request\":{\"path\":\"/api/v3/flows/executor/default-authentication-flow/\",\"user_agent\":\"Mozilla/5.0\"}},\"client_ip\":\"10.100.2.44\",\"created\":\"2026-10-10T20:15:00.123456Z\",\"expires\":\"2026-10-11T20:15:00.123456Z\",\"brand\":{\"pk\":1,\"slug\":\"default\",\"name\":\"Default\"},\"pk\":\"5f1c2b30-0000-4000-8000-000000000005\",\"action\":\"password_set\"}",
   severity_id: 1,
   time: 2026-10-10T20:15:00.123456Z,
   metadata: {
@@ -254,6 +259,7 @@ warning: the `ocsf_cast` operator is deprecated
   type_name: "Account Change: Password Reset",
 }
 {
+  raw_data: "{\"user\":{\"pk\":6,\"username\":\"newuser\"},\"app\":\"authentik_core\",\"context\":{\"http_request\":{\"path\":\"/api/v3/flows/executor/default-authentication-flow/\",\"user_agent\":\"Mozilla/5.0\"}},\"client_ip\":\"10.100.2.44\",\"created\":\"2026-10-10T20:15:00.123456Z\",\"expires\":\"2026-10-11T20:15:00.123456Z\",\"brand\":{\"pk\":1,\"slug\":\"default\",\"name\":\"Default\"},\"pk\":\"5f1c2b30-0000-4000-8000-000000000006\",\"action\":\"user_offboarded\"}",
   severity_id: 1,
   time: 2026-10-10T20:15:00.123456Z,
   metadata: {
@@ -300,6 +306,7 @@ warning: the `ocsf_cast` operator is deprecated
   type_name: "Account Change: Delete",
 }
 {
+  raw_data: "{\"user\":{\"pk\":5,\"username\":\"ian\",\"email\":\"ian@apocrathia.com\",\"name\":\"Ian\",\"is_active\":true},\"app\":\"authentik_core\",\"context\":{\"model\":{\"pk\":\"d34dbeef\",\"model\":\"Policy\",\"name\":\"test-policy\"}},\"client_ip\":\"10.100.2.44\",\"created\":\"2026-10-10T20:15:00.123456Z\",\"expires\":\"2026-10-11T20:15:00.123456Z\",\"brand\":{\"pk\":1,\"slug\":\"default\",\"name\":\"Default\"},\"pk\":\"5f1c2b30-0000-4000-8000-000000000007\",\"action\":\"model_created\"}",
   severity_id: 1,
   time: 2026-10-10T20:15:00.123456Z,
   metadata: {

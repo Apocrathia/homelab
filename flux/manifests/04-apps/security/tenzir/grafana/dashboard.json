@@ -195,7 +195,7 @@
         "type": "prometheus",
         "uid": "${mimir}"
       },
-      "description": "Green 'reporting' = the pipeline pushed metrics within the trailing 3m (10s push cadence). Rows are generated dynamically: every pipeline with samples in the dashboard range gets a lane \u2014 nothing is pinned, so new and renamed pipelines appear without dashboard changes. A pipeline that stops reporting mid-range shows a gap in its lane \u2014 never red; the only red is the guard lane's DOWN row, which appears up to 3m late (the staleness window). The unnamed red DOWN lane is the all-down guard: it appears only when NO pipeline pushed samples in the trailing 3m (the guard arm yields nothing whenever any lane reports, so it never pollutes the per-pipeline rows) \u2014 one red row instead of a blank panel. Residual limit: a pipeline absent longer than the dashboard range renders no lane at all (PromQL cannot enumerate nonexistent series) \u2014 node-level absence is caught by the guard lane and the metric/stdout panels.",
+      "description": "Green 'reporting' = the pipeline pushed metrics within the trailing 3m (10s push cadence). Rows are generated dynamically: every pipeline with samples in the dashboard range gets a row \u2014 nothing is pinned, so new and renamed pipelines appear without dashboard changes. A pipeline that stops reporting mid-range shows a gap in its row \u2014 never red; the only red is the guard row's DOWN entry, which appears up to 3m late (the staleness window). The unnamed red DOWN row is the all-down guard: it appears only when NO pipeline pushed samples in the trailing 3m (the guard arm yields nothing whenever any pipeline reports, so it never pollutes the per-pipeline rows) \u2014 one red row instead of a blank panel. Residual limit: a pipeline absent longer than the dashboard range renders no row at all (PromQL cannot enumerate nonexistent series) \u2014 node-level absence is caught by the guard row and the metric/stdout panels.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -600,7 +600,7 @@
         "type": "prometheus",
         "uid": "${mimir}"
       },
-      "description": "Warning-severity pipeline diagnostics (value 1 per warning, pipeline labels), shipped by each node's own error-diagnostics-to-mimir lane alongside the errors stat; dark while no warnings fire.",
+      "description": "Warning-severity pipeline diagnostics (value 1 per warning, pipeline labels), shipped by each node's own error-diagnostics-to-mimir pipeline alongside the errors stat; dark while no warnings fire.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -681,7 +681,7 @@
         "type": "loki",
         "uid": "${loki}"
       },
-      "description": "Per-pipeline diagnostics from the tenzir node diagnostics stores. Live entries ship via each node's own diagnostics-to-loki lane (job=tenzir-diagnostics; labels: pipeline, severity, node \u2014 the referenced fields are consumed out of the shipped body, which keeps the rest of the record verbatim). Filter by node, then pipeline, then severity. Lines are JSON.",
+      "description": "Per-pipeline diagnostics from the tenzir node diagnostics stores. Live entries ship via each node's own diagnostics-to-loki pipeline (job=tenzir-diagnostics; labels: pipeline, severity, node \u2014 the referenced fields are consumed out of the shipped body, which keeps the rest of the record verbatim). Filter by node, then pipeline, then severity. Lines are JSON.",
       "gridPos": {
         "h": 10,
         "w": 24,

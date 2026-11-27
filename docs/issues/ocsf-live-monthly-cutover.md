@@ -1,7 +1,7 @@
 ---
 title: "ocsf cutover residue: flood-residue prune (operator-gated) + per-replica spot-check"
 kind: feature
-status: open
+status: closed
 severity: medium
 source: agent
 found_at: 2026-10-29
@@ -10,6 +10,18 @@ slice: hitl
 ---
 
 # ocsf cutover residue: flood-residue prune (operator-gated) + per-replica spot-check
+
+> **Closed as superseded (2026-11-26).** Successor:
+> [`docs/plans/tenzir-v7-ocsf-store-rebuild.md`](../plans/tenzir-v7-ocsf-store-rebuild.md).
+> The plan's fresh-slate cutover (drop the `ocsf` and `investigations`
+> databases, wipe the old rustfs prefixes, re-create everything from the
+> new DDL on the 3x1 sharded store) makes every open residue item moot:
+> the ~3.5M chain-break flood rows die with the dropped database (no
+> prune needed), the per-replica spot-check has no replicas left to
+> check (the 1x3 ReplicatedMergeTree cluster and Keeper are torn down),
+> and the ``ocsf.`null` `` stray dies with the drop. The core-node
+> stability gate is moot too: the v6 nodes are deleted, the v7
+> deployments run the attest-verify walks.
 
 ## Problem / desired state
 

@@ -7,7 +7,7 @@ from {i: 1}, {i: 2}
 // every nesting level, built by conditional assignment because a read_json
 // batch unifies same-shaped records into one schema layout — the
 // divergence this test exists for would never reach the operator through a
-// shared fixture file. The read-back lane cannot reproduce field order
+// shared fixture file. The read-back path cannot reproduce field order
 // anyway (ClickHouse sorts the keys of stored JSON values;
 // reference/operators/from_clickhouse.md), so attest's
 // print_json(this.sort()) must be insertion-order-independent for the

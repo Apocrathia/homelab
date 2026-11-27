@@ -1,18 +1,17 @@
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/Altinity/clickhouse-operator/master/deploy/helm/clickhouse-operator/crds/CustomResourceDefinition-clickhouseinstallations.clickhouse.altinity.com.yaml
-# ClickHouse OCSF query store. Altinity operator shape (operator
-# decision, supersedes the generic-app shape in the old plan draft):
-# 1 shard x 3 replicas of clickhouse-server behind a Keeper ensemble
-# (keeper.yaml) - ReplicatedMergeTree tables, replication for pod/PVC-loss
-# resilience, rolling updates orchestrated by the operator.
+# ClickHouse OCSF query store: 3 shards x 1 replica of clickhouse-server,
+# plain MergeTree per shard on the S3-only rustfs policy, a Distributed
+# front table per store. No replication and no Keeper: one copy of every
+# row in rustfs, durability is the object store's job. Sharding key is
+# rand() (class_uid would pin the flood class onto one shard). Design
+# rationale: docs/plans/tenzir-v7-ocsf-store-rebuild.md.
 #
 # In-cluster endpoints (operator-created Services; pattern prefixes are
 # fixed by the operator namer):
 #   clickhouse-tenzir.tenzir.svc.cluster.local  - CR-level service,
-#     load-balanced across all hosts (real ClusterIP via the CHI-level
-#     serviceTemplate below: kube-proxy per-connection spread),
-#     HTTP 8123 + native 9000
-#   chi-tenzir-ocsf-<shard>-<replica>...                   - per-host services
+#     load-balanced across all shards, HTTP 8123 + native 9000
+#   chi-tenzir-ocsf-<shard>-<replica>...        - per-shard services
 #   The {cluster} macro value is "ocsf" (the single cluster below).
 apiVersion: clickhouse.altinity.com/v1
 kind: ClickHouseInstallation
@@ -20,29 +19,32 @@ metadata:
   name: tenzir
   namespace: tenzir
 spec:
-  configuration:
-    # Keeper reference: the operator resolves the per-replica endpoints of
-    # the ClickHouseKeeperInstallation named tenzir (keeper.yaml) and
-    # renders the zookeeper config itself; it also waits for keeper pods to
-    # be Running before reconciling this CHI.
-    zookeeper:
-      keeper:
-        name: tenzir
+  # Operator-side macro substitution in spec.configuration.files content
+  # (off by default; CRD: spec.reconcile.macros.sections.files.enabled).
+  # Required for the per-shard rustfs endpoint prefix in
+  # config/00-storage-s3.xml: ClickHouse does not expand server macros
+  # inside disk endpoints, so the operator substitutes the shard token
+  # per pod.
+  reconcile:
+    macros:
+      sections:
+        files:
+          enabled: true
 
-    # ClickHouse users, rendered by the operator into users.d
-    # (chop-generated-users). Passwords arrive as env vars the operator
-    # injects from the tenzir-secrets Secret (the same OnePasswordItem
-    # the S3 env and the Tenzir nodes read) - no secret values in git,
-    # ever.
-    # The operator also merges in localhost networks + a host_regexp for the
-    # CHI's own service FQDNs on every user; networks below add the cilium
-    # pod CIDR so in-cluster writers/readers connect from their pod IPs.
-    # grants are users.xml-level RBAC (ClickHouse <grants> config): with
-    # grants present, access is exactly what is granted.
+  configuration:
+    # ClickHouse users, rendered by the operator into users.d. Passwords
+    # arrive from the tenzir-secrets Secret (the same OnePasswordItem
+    # the S3 env reads). The operator merges localhost networks + a
+    # host_regexp for the CHI's own service FQDNs on every user; the
+    # networks below add the cilium pod CIDR so in-cluster clients
+    # connect from their pod IPs. grants are users.xml-level RBAC: with
+    # grants present, access is exactly what is granted; the ocsf.* /
+    # investigations.* wildcards cover the Distributed front tables and
+    # their _local tables alike.
     users:
-      # Live writer + backfill user (Tenzir to_clickhouse).
-      # SELECT is required by to_clickhouse's table-description refresh
-      # (DESCRIBE) and the live-leg validation queries.
+      # Live writer + backfill user (Tenzir to_clickhouse). SELECT is
+      # required by to_clickhouse's table-description refresh (DESCRIBE)
+      # and the live-leg validation queries.
       tenzir/password:
         valueFrom:
           secretKeyRef:
@@ -53,10 +55,8 @@ spec:
       tenzir/grants/query:
         - GRANT INSERT, SELECT ON ocsf.*
       # Grafana datasource user, SELECT-only. ocsf.* serves the OCSF
-      # dashboards; investigations.* extends the operator's examine surface
-      # to the case store (the investigations-cases /
-      # investigations-case-detail dashboards over investigations.records).
-      # Read-only like everything this user holds.
+      # dashboards; investigations.* serves the investigations-cases /
+      # investigations-case-detail dashboards over investigations.records.
       grafana/password:
         valueFrom:
           secretKeyRef:
@@ -67,13 +67,11 @@ spec:
       grafana/grants/query:
         - GRANT SELECT ON ocsf.*
         - GRANT SELECT ON investigations.*
-      # Investigations-plane users (tenzir/nodes/investigations/). The
-      # standing ingest pipeline writes with investigations-writer;
-      # API-launched from_clickhouse pipelines read with
-      # investigations-reader. Neither user can ALTER, TRUNCATE, or DROP
-      # anything - wipe is not a permitted operation on this database;
-      # the residual risk floor is append-only pollution (visible,
-      # attributed, recoverable), not destruction.
+      # Investigations-plane users: the standing ingest pipeline writes
+      # with investigations-writer, API-launched from_clickhouse
+      # pipelines read with investigations-reader. Neither can ALTER,
+      # TRUNCATE, or DROP: the failure mode is append-only pollution,
+      # not destruction.
       investigations-writer/password:
         valueFrom:
           secretKeyRef:
@@ -81,12 +79,8 @@ spec:
             key: clickhouse-investigations-writer-password
       investigations-writer/networks/ip:
         - 10.42.0.0/16
-      # INSERT-only is the design intent, but SELECT rides along for the
-      # same reason the tenzir user carries it above:
-      # to_clickhouse's table-description refresh runs DESCRIBE on the
-      # target table. The grant stays scoped to investigations.*, and no
-      # read pipeline ever runs with this user - the query lane is the
-      # reader.
+      # SELECT rides along for to_clickhouse's DESCRIBE on the target
+      # table; the read path is investigations-reader.
       investigations-writer/grants/query:
         - GRANT INSERT, SELECT ON investigations.*
       investigations-reader/password:
@@ -96,56 +90,48 @@ spec:
             key: clickhouse-investigations-reader-password
       investigations-reader/networks/ip:
         - 10.42.0.0/16
-      # The agent query lane: read the case store AND the lake tables
-      # (evidence hunts pivot into ocsf.*). GRANT-mode RBAC already yields
-      # read-only behavior (with grants present, access is exactly what is
-      # granted).
+      # The agent query path: read the case store AND the lake tables
+      # (evidence hunts pivot into ocsf.*).
       investigations-reader/grants/query:
         - GRANT SELECT ON investigations.*
         - GRANT SELECT ON ocsf.*
 
     files:
-      # Placeholder keys, stitched at kustomize build time (the
-      # authentik.tf / chaos-mesh build-time stitch shape):
+      # Placeholder keys, stitched at kustomize build time:
       # kustomization.yaml's configMapGenerator packages the XML files
       # in config/ and the replacements rules copy their bytes into
-      # these fields - config/00-storage-tiered.xml and
-      # config/10-startup-scripts.xml are the single sources of truth;
-      # never render this directory outside kustomize.
-      config.d/00-storage-tiered.xml: ""
+      # these fields - never render this directory outside kustomize.
+      config.d/00-storage-s3.xml: ""
       config.d/10-startup-scripts.xml: ""
 
     clusters:
       - name: ocsf
         layout:
-          shardsCount: 1
-          replicasCount: 3
+          # Each shard is an independent MergeTree node writing its own
+          # rustfs prefix; the Distributed front tables fan reads out
+          # and shard inserts by rand(). One replica per shard means no
+          # replication machinery (no zookeeper section).
+          shardsCount: 3
+          replicasCount: 1
 
   defaults:
     templates:
       podTemplate: clickhouse-pod
       dataVolumeClaimTemplate: data
       # The CR-level service renders from the chi-service template
-      # below; without this reference the template exists but nothing
-      # selects it and the operator never renders it (found live:
-      # the service stayed headless until the reference
-      # landed, then rendered a real ClusterIP with the operator's
-      # ready-gated selector within a minute).
+      # below; without this reference nothing selects the template and
+      # the operator never renders it.
       serviceTemplate: chi-service
 
   templates:
-    # The CR-level service (clickhouse-tenzir) is the fleet's
-    # load-balanced front door: the operator renders it from this
-    # template as a real ClusterIP, so kube-proxy spreads every
-    # connection across the replicas (per-connection random) instead of
-    # the headless-DNS per-resolution latching that piled the hourly
-    # record_integrity walks onto one replica (~1270m of its 2000m CPU
-    # while the siblings idled). A dead replica drops out of the
-    # endpoint list on its own. Operator-native shape:
-    # .spec.templates.serviceTemplates (custom_resource_explained.md);
-    # generateName keeps the rendered name the pipelines already dial.
-    # NOTE (operator docs): serviceTemplates[].spec is NOT merged with
-    # operator defaults - the ports must be stated.
+    # The CR-level service (clickhouse-tenzir) is the load-balanced
+    # front door: a real ClusterIP with the operator's ready-gated
+    # selector, so kube-proxy spreads connections across the shards
+    # instead of headless-DNS per-resolution latching onto one node. A
+    # dead shard drops out of the endpoint list on its own.
+    # generateName keeps the rendered name the pipelines dial.
+    # serviceTemplates[].spec is NOT merged with operator defaults -
+    # the ports must be stated.
     serviceTemplates:
       - name: chi-service
         generateName: "clickhouse-{chi}"
@@ -159,9 +145,9 @@ spec:
     podTemplates:
       - name: clickhouse-pod
         spec:
-          # Replication covers data safety, but co-located replicas turn
-          # a single node crash into a multi-replica loss; require spread
-          # across hosts (3 replicas, 4 nodes).
+          # One shard per host: with 3 shards on 4 nodes a single node
+          # crash takes exactly one shard's availability (its data
+          # survives in rustfs; the pod reschedules and reattaches).
           affinity:
             podAntiAffinity:
               requiredDuringSchedulingIgnoredDuringExecution:
@@ -179,10 +165,8 @@ spec:
             fsGroup: 101
           containers:
             - name: clickhouse
-              # Official image (prototype-validated build: rustfs multipart,
-              # tiered storage, JSON types, startup_scripts all verified on
-              # 25.8.33.6). The operator's own default is the same repo at
-              # :latest - pin instead, renovate bumps.
+              # Pin the image: the operator's own default is the same
+              # repo at :latest.
               # renovate: datasource=docker depName=clickhouse/clickhouse-server
               image: clickhouse/clickhouse-server:26.10.3.7@sha256:739e099abd1157390960a59e4532d21781d8fde57e6e4151cb920ea02c30b1ce
               ports:
@@ -190,17 +174,15 @@ spec:
                   containerPort: 8123
                 - name: client
                   containerPort: 9000
-                # interserver HTTP: part fetches between replicas
+                # interserver HTTP: shard-to-shard data exchange during
+                # Distributed query processing
                 - name: interserver
                   containerPort: 9009
               env:
-                # rustfs creds for the cold S3 disk (from_env in
-                # 00-storage-tiered.xml); tenzir-bucket-scoped keys from
+                # rustfs creds for the S3 disk (from_env in
+                # 00-storage-s3.xml); tenzir-bucket-scoped keys from
                 # the tenzir-secrets item, rendered in this (tenzir)
-                # namespace by ../secret.yaml - the same render the
-                # Tenzir nodes read (the CHI moved into the tenzir
-                # namespace; its old clickhouse-namespace render of the
-                # item is gone - one render per item now).
+                # namespace by ../secret.yaml.
                 - name: CH_S3_ACCESS_KEY_ID
                   valueFrom:
                     secretKeyRef:
@@ -212,15 +194,9 @@ spec:
                       name: tenzir-secrets
                       key: aws-secret-access-key
               resources:
-                # Rightsized from an earlier 2Gi/6Gi shape: the big
-                # Process_Activity/API_Activity partition merges kept failing
-                # MEMORY_LIMIT_EXCEEDED at the 0.9-ratio server cap (5.4GiB of
-                # the old 6Gi limit), every ~35s, occasionally liveness-
-                # killing the pod. 12Gi limit => 10.8GiB server cap, 2x the
-                # failing cap; 4Gi requests cover the observed 1.4-1.9GiB
-                # steady usage. ClickHouse 25.12 has no merge-spill setting
-                # (external sort/group-by are query-level only), so the cap
-                # is the fix.
+                # Memory is headroom for partition merges: the server
+                # caps at 0.9 of the limit, and big-class merges
+                # exceed smaller caps with MEMORY_LIMIT_EXCEEDED.
                 requests:
                   cpu: 500m
                   memory: 4Gi
@@ -250,10 +226,10 @@ spec:
           storageClassName: longhorn
           resources:
             requests:
-              # Hot tier per replica (~7d): each replica holds a full copy
-              # of the data (replication), so the cluster reserves 3x this
-              # cap; Longhorn grows on demand, so this is a ceiling.
-              # Steady state at the observed ~9.4 GiB/day per replica is
-              # ~66 GiB per 7d hot window - fits on 100Gi with headroom.
-              # No resize.
-              storage: 100Gi
+              # S3-only shape: the PVC holds no parts - it holds the
+              # S3-disk metadata (/var/lib/clickhouse/disks/rustfs/),
+              # the bounded 5Gi rustfs_cache read cache, table DDL,
+              # and distributed-send scratch. Losing it orphans that
+              # shard's rustfs parts (single-copy trade). 10Gi is a
+              # ceiling; Longhorn grows on demand.
+              storage: 10Gi

@@ -1,0 +1,17 @@
+---
+description: |
+  OpenCTI TAXII indicator -> OCSF OSINT Inventory Info with the
+  raw_data contract. Wraps the vendored `stix::ocsf::normalize` (the
+  stix package is vendored byte-for-byte and never hand-edited) and
+  lifts the original TAXII bundle record - the STIX indicator exactly
+  as fetched - onto the event's `raw_data`, the OCSF attribute for
+  "the event data as received from the source". The ocsf.events column
+  carries it on its own 30-day TTL.
+---
+
+// The stash rides the record through the vendored normalize: the
+// source record survives exactly one place, the map's unmapped residue,
+// so the capture parks there and lifts back out to the top level here.
+_raw = print_ndjson(this)
+stix::ocsf::normalize
+raw_data = move unmapped._raw

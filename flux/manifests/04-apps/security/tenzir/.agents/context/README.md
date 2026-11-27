@@ -7,35 +7,28 @@ is the subtree-local mirror, scoped to tenzir work only.
 
 ## What this is
 
-Seven standalone Tenzir nodes in namespace `tenzir` — Tenzir has no
-distributed mode, so each node is a process with its own pipelines —
-stateless here: no node-local storage, every write attests and INSERTs to
-ClickHouse in-stream. The core node is the detection plane; the tetragon node owns
-the export flood; the netflow node owns the NetFlow collector; the
-investigations node owns the agent investigations plane; the enrichment
-node is the internal-reference-data factory (fleet-assets and baselines
-lookup tables into ClickHouse for the other nodes' loaders; its first
-lane, the hourly Fleet asset pull into `ocsf.fleet_assets`, shipped in
-lap 2 — no ingest); the introspection node is the introspection plane
-(its local diagnostics pair covers its own pipelines — every node
-ships its own pair since B1 and the central poller is retired); and
-the intel node is the CTI factory plane (OpenCTI
-TAXII threat intel into ClickHouse; core's opencti-osint-loader is
-the consumer half). Telemetry
-normalizes onto one OCSF bus, sigma evaluates live, and everything
-INSERTs to the ClickHouse OCSF query store (per-class `ocsf.*` tables)
-that Grafana queries over its ClickHouse datasource. Full topology and
-secrets: the app folder's [`README.md`](../../README.md).
+Four Tenzir v7 deployments in namespace `tenzir` (engine pin
+`v7.0.0-rc.8`, one pod each) on the hosted `homelab` workspace at
+platform.tenzir.com; the deployment is the isolation unit. Core is the
+detection plane with the enrichment / intel / introspection factory
+pipelines merged in; tetragon owns the export flood; netflow owns the
+NetFlow collector; investigations owns the agent case/evidence plane.
+Pipeline content lives in `config/` (four deployment dirs, one
+platform branch each, synced by the `tenzir-config-sync` CI job). Telemetry normalizes
+onto one OCSF bus, sigma evaluates live, and everything INSERTs to the
+ClickHouse OCSF query store (one `ocsf.events` table, class is a
+value) that Grafana queries over its ClickHouse datasource. Full
+topology and secrets: the app folder's [`README.md`](../../README.md).
 
 ## Shape of the subtree
 
-| Path              | What lives there                                                            |
-| ----------------- | --------------------------------------------------------------------------- |
-| `nodes/`          | The seven node HelmReleases + READMEs (pipelines, sizing, stateless shape)  |
-| `packages/`       | The `homelab` TQL package: parse / OCSF map / findings operators + tests    |
-| `detections/`     | Sigma rules (homelab + vendored SigmaHQ/YARA) and the bus semantics         |
-| `grafana/`        | The five Tenzir dashboards (OCSF + investigations panels over ClickHouse)   |
-| `.agents/skills/` | Vendored tenzir + tenzir-ocsf doc skills (generated upstream, never edited) |
+| Path              | What lives there                                                                   |
+| ----------------- | ---------------------------------------------------------------------------------- |
+| `config/`         | v7 source of truth: `deployments/<name>/` pipelines + contexts, shared `packages/` |
+| `deployments/`    | The four v7 workloads: one HelmRelease each on the shared generic-app chart        |
+| `clickhouse/`     | The ClickHouse datalake: 3x1 shards on the S3-only rustfs policy, the OCSF lake    |
+| `grafana/`        | The five Tenzir dashboards (OCSF + investigations panels over ClickHouse)          |
+| `.agents/skills/` | Vendored tenzir + tenzir-ocsf doc skills (generated upstream, never edited)        |
 
 ## Module map
 

@@ -5,7 +5,7 @@ from_file env("TENZIR_INPUT") {
   read_json
 }
 // The same stored-shape fixture with three post-stamp mutations applied
-// in the store — the verification lane's threat model, one per break
+// in the store — the verification pass's threat model, one per break
 // type. (1) The case-attest-1 open record's desc was edited after
 // stamping with its attestation left stale: the per-record fingerprint
 // recompute must flag it. (2) The case-attest-1 evidence record was

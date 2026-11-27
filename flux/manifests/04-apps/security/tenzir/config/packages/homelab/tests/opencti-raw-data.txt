@@ -1,0 +1,85 @@
+warning: the `ocsf_derive` operator is deprecated
+ --> tests/opencti-raw-data.tql:9:1
+  |
+9 | ocsf_derive
+  | ~~~~~~~~~~~
+  |
+  = note: the function returns `null` for unresolved events instead of dropping them
+  = hint: use the `ocsf_derive` function instead
+  = docs: https://tenzir.com/docs/reference/functions/ocsf_derive
+
+warning: the `ocsf_cast` operator is deprecated
+  --> tests/opencti-raw-data.tql:10:1
+   |
+10 | ocsf_cast
+   | ~~~~~~~~~
+   |
+   = note: the function returns `null` for unresolved events instead of dropping them
+   = note: the function does not assign `@name` and also validates required fields and constraints
+   = hint: use the `ocsf_cast` function instead, preserving any named options
+   = docs: https://tenzir.com/docs/reference/functions/ocsf_cast
+
+warning: found invalid value for `osint[].detection_pattern_type`
+ --> tests/opencti-raw-data.tql:9:1
+  |
+9 | ocsf_derive
+  | ~~~~~~~~~~~
+  |
+  = note: got "stix"
+{
+  activity_id: 2,
+  actor: {
+    app_name: "Tenzir",
+  },
+  category_uid: 5,
+  class_uid: 5021,
+  metadata: {
+    product: {
+      name: "STIX",
+    },
+    version: "1.9.0",
+  },
+  osint: [
+    {
+      category: null,
+      confidence_id: 2,
+      created_time: 2026-10-01T00:00:00Z,
+      creator: {
+        uid: "identity--aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      },
+      desc: "test indicator",
+      detection_pattern: "[ipv4-addr:value = '192.0.2.1']",
+      detection_pattern_type: "stix",
+      detection_pattern_type_id: 1,
+      expiration_time: null,
+      external_uid: "indicator--11111111-2222-3333-4444-555555555555",
+      labels: [
+        "malicious-activity",
+      ],
+      modified_time: 2026-10-20T00:00:00Z,
+      references: null,
+      risk_score: 80,
+      tlp: null,
+      type_id: 1,
+      value: "192.0.2.1",
+      confidence: "Medium",
+      type: "IP Address",
+    },
+  ],
+  severity_id: 1,
+  status: null,
+  status_id: null,
+  time: 2026-10-20T00:00:00Z,
+  type_uid: 502102,
+  unmapped: {
+    type: "indicator",
+    spec_version: "2.1",
+    valid_from: 2026-10-01T00:00:00Z,
+  },
+  raw_data: "{\"type\":\"indicator\",\"spec_version\":\"2.1\",\"id\":\"indicator--11111111-2222-3333-4444-555555555555\",\"created\":\"2026-10-01T00:00:00Z\",\"modified\":\"2026-10-20T00:00:00Z\",\"pattern\":\"[ipv4-addr:value = '192.0.2.1']\",\"pattern_type\":\"stix\",\"valid_from\":\"2026-10-01T00:00:00Z\",\"labels\":[\"malicious-activity\"],\"confidence\":55,\"x_opencti_score\":80,\"created_by_ref\":\"identity--aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee\",\"description\":\"test indicator\"}",
+  activity_name: "Collect",
+  category_name: "Discovery",
+  class_name: "OSINT Inventory Info",
+  severity: "Informational",
+  type_name: "OSINT Inventory Info: Collect",
+}

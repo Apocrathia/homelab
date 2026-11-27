@@ -44,7 +44,7 @@ node.
 
 The tenzir pipelines filter this stream on
 `resource.attributes["service.name"] == "tetragon-export"`
-([`homelab::tetragon::parse`](../../../../04-apps/security/tenzir/packages/homelab/operators/tetragon/parse.tql))
+([`homelab::tetragon::parse`](../../../../04-apps/security/tenzir/config/packages/homelab/operators/tetragon/parse.tql))
 and map it to OCSF (Process / File / Network Activity); see the
 [Tenzir README](../../../../04-apps/security/tenzir/).
 

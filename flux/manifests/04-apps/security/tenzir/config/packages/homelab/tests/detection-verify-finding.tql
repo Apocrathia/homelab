@@ -4,8 +4,8 @@ pre-compare: sort
 from_file env("TENZIR_INPUT") {
   read_json
 }
-// The finding-rail proof, half the scheduled-verify lap: the record the
-// verify pipelines write into ocsf.Detection_Finding must (1) pass
+// The finding-rail proof: the record the verify pipelines write into
+// ocsf.events (Detection Finding 2004) must (1) pass
 // ocsf_derive + ocsf_cast clean (class 2004 schema-native — the cast
 // gate the pipeline rides before the to_clickhouse INSERT) and (2) land
 // inside the Grafana tenzir-findings rule's WHERE clauses

@@ -6,7 +6,11 @@
 // rescans — every emit is the current scan state of one workload container,
 // so the findings stream is update-shaped. The CR metadata moves aside
 // first: `metadata` is OCSF real estate, and the source record rides in
-// `unmapped` for provenance.
+// `unmapped` for provenance. The full report document (metadata + report +
+// the reader's report_kind stamp) rides every record as raw_data, stamped
+// FIRST - before the move consumes metadata - so it captures the pristine
+// source record.
+raw_data = print_ndjson(this)
 trivy_meta = move metadata
 
 time = report?.updateTimestamp?
@@ -29,7 +33,7 @@ match report_kind? {
       // metav1.Time dates reach the node as RFC3339 strings, but read_json
       // already parses the common shapes to `time`; time() is a no-op cast
       // on those and parses any string stragglers, so ocsf_cast always sees
-      // native time and stops warning (live RC5 diagnostic).
+      // native time and stops warning.
       first_seen_time: time(v?.publishedDate?),
       last_seen_time: time(v?.lastModifiedDate?),
       cve: {uid: v?.vulnerabilityID?},

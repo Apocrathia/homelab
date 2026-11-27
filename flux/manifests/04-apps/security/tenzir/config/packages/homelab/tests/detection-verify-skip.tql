@@ -4,21 +4,15 @@ pre-compare: sort
 from_file env("TENZIR_INPUT") {
   read_json
 }
-// The old-contract skip pin (2026-11-22 canonical-form lap): rows whose
-// attestation_list[0].fingerprint.serialization is the pre-cutover
-// "tenzir-sorted-json" can never verify from the row (their fingerprints
-// were hashed over the null-carrying pre-INSERT shape the ClickHouse
-// round trip drops irrecoverably; see verify.tql), so the walk skips
-// their fingerprint check — a1's stored fingerprint is deliberately NOT
-// any contract's hash of its content, and it must NOT flag — and passes
-// them through MARKED (_skipped_orphan: true) for the caller's metric
-// leg instead of dying silently. The skipped row still walks the chain:
-// a2 (new contract) verifies clean with a1 as its adjacency
-// predecessor — stored fingerprints, scheme-independent. And an orphan
-// with a real chain break still finds: b's prev_event references a
-// fingerprint that is not its walked predecessor, the chain check fires
-// with computed_fingerprint: null (honestly not recomputed — it cannot
-// be). Expected: the summary line, the marked a1 pass-through, and the
+// Rows stamped under the previous fingerprint scheme
+// ("tenzir-sorted-json") can never verify from the stored row; the walk
+// skips their fingerprint check and passes them through MARKED
+// (_skipped_orphan: true) for the caller's metric leg. a1 is such a
+// row: its stored fingerprint is not any contract's hash of its content
+// and must NOT flag. The skipped row still walks the chain — a2
+// verifies clean with a1 as its adjacency predecessor, and b's
+// prev_event mismatch fires with computed_fingerprint: null. Expected:
+// the summary line, the marked a1 pass-through, and the
 // chain_link_mismatch finding on b. Nothing else.
 fork {
   summarize records_checked = count()

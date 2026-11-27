@@ -1,0 +1,18 @@
+// raw_data contract pin (opencti/TAXII): the original STIX indicator
+// object - the TAXII bundle record as fetched - rides every mapped OSINT
+// Inventory Info event, captured by the homelab wrapper ahead of the
+// vendored map's moves and lifted onto raw_data after.
+from_file env("TENZIR_INPUT") {
+  read_json
+}
+homelab::intel::ocsf::normalize
+ocsf_derive
+ocsf_cast
+assert raw_data? != null, message="raw_data survives the opencti wrapper + vendored map"
+assert unmapped?._raw? == null, message="the stash lifted out of unmapped"
+_src = parse_json(raw_data)
+assert _src?.pattern? == "[ipv4-addr:value = '192.0.2.1']", message="raw_data carries the pre-move pattern field"
+assert _src?.x_opencti_score? == 80, message="raw_data carries the opencti extension fields"
+assert _src?.osint? == null and _src?.actor? == null, message="raw_data was stamped before the map's own fields"
+assert raw_data == print_ndjson(_src), message="raw_data is the stable single-line JSON serialization"
+drop _src

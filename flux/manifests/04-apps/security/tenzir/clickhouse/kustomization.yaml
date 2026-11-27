@@ -7,14 +7,13 @@ metadata:
   namespace: tenzir
 
 resources:
-  - keeper.yaml
   - cluster.yaml
 
 generatorOptions:
   disableNameSuffixHash: true
 
-# Server config extraction (the authentik.tf / chaos-mesh build-time
-# stitch shape): configMapGenerator packages the ClickHouse config.d XML
+# Server config extraction: configMapGenerator packages the ClickHouse
+# config.d XML
 # files and the replacements rules byte-copy them into the CHI's
 # spec.configuration.files map - config/ is the single source of truth
 # for the storage policy and the schema bootstrap, never the placeholder
@@ -24,24 +23,23 @@ configMapGenerator:
   - name: tenzir-clickhouse-config
     namespace: tenzir
     files:
-      - 00-storage-tiered.xml=config/00-storage-tiered.xml
+      - 00-storage-s3.xml=config/00-storage-s3.xml
       - 10-startup-scripts.xml=config/10-startup-scripts.xml
 
 replacements:
   # Copy each generated ConfigMap key into the matching CHI files entry.
   # The CHI files keys are config.d/<file> drop-in paths; the brackets
-  # escape the dots and slashes in the map keys (the data.[authentik.tf]
-  # shape from the tenzir namespace stitch).
+  # escape the dots and slashes in the map keys.
   - source:
       kind: ConfigMap
       name: tenzir-clickhouse-config
-      fieldPath: data.[00-storage-tiered.xml]
+      fieldPath: data.[00-storage-s3.xml]
     targets:
       - select:
           kind: ClickHouseInstallation
           name: tenzir
         fieldPaths:
-          - spec.configuration.files.[config.d/00-storage-tiered.xml]
+          - spec.configuration.files.[config.d/00-storage-s3.xml]
   - source:
       kind: ConfigMap
       name: tenzir-clickhouse-config

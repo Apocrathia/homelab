@@ -1,4 +1,39 @@
 {
+  metadata: {
+    uid: "attest-break-case-attest-1-case-attest-1-open",
+    version: "1.9.0",
+    correlation_uid: "case-attest-1",
+    product: {
+      name: "homelab-investigations",
+      vendor_name: "apocrathia",
+      version: "0.1.0",
+    },
+  },
+  time: 2026-10-17T11:00:00Z,
+  category_uid: 2,
+  class_uid: 2004,
+  activity_id: 1,
+  severity_id: 4,
+  status_id: 1,
+  type_uid: 200401,
+  finding_info: {
+    uid: "investigations-attest-case-attest-1",
+    title: "Investigations record chain break",
+    created_time: 2026-10-17T09:00:00Z,
+    desc: "fingerprint_mismatch on record case-attest-1-open of case case-attest-1",
+  },
+  unmapped: {
+    break: "fingerprint_mismatch",
+    chain_uid: "case-attest-1",
+    record_uid: "case-attest-1-open",
+    record_time: 2026-10-17T09:00:00Z,
+    stored_fingerprint: "7b475e28326c7cb50f3dedaceccbf46a0aa0bf540029b816c4545a7e3b3f9043",
+    computed_fingerprint: "20dcc352156fc91c2d9bbffb870632cfdb57c10789d9678beaabab847dcee88b",
+    prev_event_fingerprint: null,
+    predecessor_fingerprint: null,
+  },
+}
+{
   "records_checked": 6
 }
 {
@@ -38,41 +73,6 @@
 }
 {
   metadata: {
-    uid: "attest-break-case-attest-1-case-attest-1-open",
-    version: "1.9.0",
-    correlation_uid: "case-attest-1",
-    product: {
-      name: "homelab-investigations",
-      vendor_name: "apocrathia",
-      version: "0.1.0",
-    },
-  },
-  time: 2026-10-17T11:00:00Z,
-  category_uid: 2,
-  class_uid: 2004,
-  activity_id: 1,
-  severity_id: 4,
-  status_id: 1,
-  type_uid: 200401,
-  finding_info: {
-    uid: "investigations-attest-case-attest-1",
-    title: "Investigations record chain break",
-    created_time: 2026-10-17T09:00:00Z,
-    desc: "fingerprint_mismatch on record case-attest-1-open of case case-attest-1",
-  },
-  unmapped: {
-    break: "fingerprint_mismatch",
-    chain_uid: "case-attest-1",
-    record_uid: "case-attest-1-open",
-    record_time: 2026-10-17T09:00:00Z,
-    stored_fingerprint: "7b475e28326c7cb50f3dedaceccbf46a0aa0bf540029b816c4545a7e3b3f9043",
-    computed_fingerprint: "20dcc352156fc91c2d9bbffb870632cfdb57c10789d9678beaabab847dcee88b",
-    prev_event_fingerprint: null,
-    predecessor_fingerprint: null,
-  },
-}
-{
-  metadata: {
     uid: "attest-break-case-attest-1-case-attest-1-close",
     version: "1.9.0",
     correlation_uid: "case-attest-1",
@@ -100,9 +100,9 @@
     chain_uid: "case-attest-1",
     record_uid: "case-attest-1-close",
     record_time: 2026-10-17T10:00:00Z,
-    stored_fingerprint: "406d286d45883d199c422c5e05fd7c0a835658d1a1b04cc097faa3277339a76b",
-    computed_fingerprint: "406d286d45883d199c422c5e05fd7c0a835658d1a1b04cc097faa3277339a76b",
-    prev_event_fingerprint: "f466ddd183947c5f59d54ae6556354f1e284783a498993a825a9172c886cd759",
+    stored_fingerprint: "9800c528e3e572d71d0d3ff451744dda759ea10b945deff3efc68f0fdfbea324",
+    computed_fingerprint: "9800c528e3e572d71d0d3ff451744dda759ea10b945deff3efc68f0fdfbea324",
+    prev_event_fingerprint: "2fbf7379feab1d7c28c386da32c6d3cc96f1fec18ae95eac2b4fc443dd00cc65",
     predecessor_fingerprint: "7b475e28326c7cb50f3dedaceccbf46a0aa0bf540029b816c4545a7e3b3f9043",
   },
 }

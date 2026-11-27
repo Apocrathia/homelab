@@ -9,8 +9,8 @@ description: |
   deletion), and findings dress as the investigations product over the
   per-case chains (chain_uid = metadata.correlation_uid). The
   investigations-attest-verify pipeline calls this hourly (the every
-  wrapper) and writes break findings into ocsf.Detection_Finding to ride
-  the Grafana rails (docs/issues/
+  wrapper) and writes break findings into ocsf.events (Detection
+  Finding 2004) to ride the Grafana rails (docs/issues/
   tenzir-record-integrity-attestations.md, landed).
 ---
 

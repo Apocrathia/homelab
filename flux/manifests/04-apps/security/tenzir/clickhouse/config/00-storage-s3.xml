@@ -1,0 +1,45 @@
+<clickhouse>
+    <!-- S3-only storage policy (docs/plans/tenzir-v7-ocsf-store-rebuild.md):
+         every part writes straight to the tenzir rustfs bucket - no hot
+         volume, no volume-to-volume TTL moves. Each shard writes its own
+         prefix: the shard macro token in the endpoint is substituted per
+         pod by the Altinity operator (gated by
+         spec.reconcile.macros.sections.files.enabled in cluster.yaml),
+         NOT by ClickHouse - server-side macro substitution does not
+         reach disk endpoints.
+
+         rustfs_cache is a bounded LRU read cache on the data PVC:
+         writes pass through to rustfs, reads of recently written parts
+         are served locally. The S3-disk metadata (the part listings
+         that map this shard's rustfs objects) lives on the same PVC
+         under /var/lib/clickhouse/disks/rustfs/ - losing the PVC
+         orphans that shard's parts (single-copy trade).
+
+         ClickHouse 26.x is strict about removed disk options: keep this
+         block to options valid on the running server line. -->
+    <storage_configuration>
+        <disks>
+            <rustfs>
+                <type>s3</type>
+                <endpoint>http://storage.services.apocrathia.com:9009/tenzir/clickhouse/{shard}/</endpoint>
+                <access_key_id from_env="CH_S3_ACCESS_KEY_ID"/>
+                <secret_access_key from_env="CH_S3_SECRET_ACCESS_KEY"/>
+            </rustfs>
+            <rustfs_cache>
+                <type>cache</type>
+                <disk>rustfs</disk>
+                <path>/var/lib/clickhouse/disks/rustfs_cache/</path>
+                <max_size>5Gi</max_size>
+            </rustfs_cache>
+        </disks>
+        <policies>
+            <s3_only>
+                <volumes>
+                    <rustfs>
+                        <disk>rustfs_cache</disk>
+                    </rustfs>
+                </volumes>
+            </s3_only>
+        </policies>
+    </storage_configuration>
+</clickhouse>

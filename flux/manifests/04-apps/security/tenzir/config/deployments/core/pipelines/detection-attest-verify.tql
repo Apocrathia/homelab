@@ -1,0 +1,84 @@
+// Verification half of the detection-plane record_integrity pipeline: read
+// the last 90 minutes of the core deployment's ocsf.events classes back
+// (the direct leg's 60s window + 30s tolerance means a straggler is
+// ~90s gone; at 90m the gap is a 1h silent outage, found fast),
+// recompute each record's attestation fingerprint over the
+// round-trip-stable canonical serialization (the versioned
+// "tenzir-sorted-json-snn" form; previous-scheme rows skip the
+// fingerprint check per-row and ride the skipped-orphan metric below),
+// and walk the per-node prev_event chain;
+// a Detection Finding (2004) drops for every break.
+//
+// SCHEDULED, hourly. Window is 90m:
+// the shorter window is the direct leg's traffic-light; if a chain
+// breaks at 90m, the leg's straggler drop has been eating records for
+// an hour; find the gap and the leak is contained.
+//
+// TWO legs out per break: stdout (pod-log visibility) and
+// ocsf.events (Detection Finding 2004) via ocsf_derive + ocsf_cast →
+// the Grafana tenzir-findings rule pages through the agent_invoke
+// bridge.
+//
+// READ PATH: the walk reads through
+// homelab::record_integrity::ocsf::read: sql mode pins the 90-minute
+// bound, the attestation prefilter, and the core deployment's class set
+// INTO the executed query (a client-side `where time > now() - 90m`
+// never reaches the server, so it walks as an unbounded full-table
+// scan; an unscoped read would pull every deployment's rows — the tetragon
+// flood alone dwarfs this walk's whole class set), then rebuilds the
+// catch-all record exactly as table mode would and strips the
+// round-trip column artifacts; the records verify sees are the
+// pre-INSERT shapes its recompute needs. The class set is the core
+// deployment's own (6003 k8s-audit, 3002/3001 authentik, 2004 sigma + trivy
+// findings, 2002 trivy, 0 fleet osquery); every attested row in it is
+// chain tenzir-node-core, and the unattested findings this walk (and
+// the sibling walks) write never pass the attestation prefilter — the
+// deployment cannot self-feed.
+every 1h {
+  homelab::record_integrity::ocsf::read table="ocsf.events",
+    scope=" AND class_uid IN (6003, 3002, 3001, 2004, 2002, 0)",
+    host="clickhouse-tenzir.tenzir.svc.cluster.local",
+    port=9000,
+    user="tenzir",
+    password=secret("clickhouse-password"),
+    tls=false
+  homelab::record_integrity::verify product="homelab-detection",
+    title="Detection record chain break",
+    uid_prefix="detection",
+    scope_word="chain",
+    windowed=true,
+    link="stream"
+  fork {
+    // The skipped-orphan metric leg: verify passes previous-scheme
+    // rows (fingerprint.serialization "tenzir-sorted-json") through
+    // marked — their fingerprints were
+    // hashed over the null-carrying pre-INSERT shape the ClickHouse
+    // round trip drops irrecoverably, so they can never verify from
+    // the row (verify.tql's self-describing skip). Count them per walk
+    // and push the metric so the cohort stays visible instead of
+    // silently excluded; the rolling window slides the cohort out
+    // over time.
+    where _skipped_orphan? == true
+    summarize skipped_orphans = count()
+    to_prometheus "http://mimir-gateway.mimir-system.svc:80/api/v1/push",
+      name="tenzir_attest_skipped_orphans",
+      value=skipped_orphans,
+      labels={pipeline_name: "detection-attest-verify", node: "core"}
+  }
+  // Findings leg: marked orphans are not breaks — they never reach the
+  // finding rails.
+  where _skipped_orphan? != true
+  fork {
+    to_stdout { write_json }
+  }
+  ocsf_derive
+  ocsf_cast
+  to_clickhouse table="ocsf.events",
+    host="clickhouse-tenzir.tenzir.svc.cluster.local",
+    port=9000,
+    user="tenzir",
+    password=secret("clickhouse-password"),
+    tls=false,
+    mode="append",
+    max_batch_rows=65536
+}

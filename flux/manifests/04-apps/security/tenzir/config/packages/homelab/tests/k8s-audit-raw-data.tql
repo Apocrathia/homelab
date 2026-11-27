@@ -1,0 +1,18 @@
+// raw_data contract pin (k8s audit): the original audit document rides
+// every mapped API Activity event - present after derive + cast, byte-stable
+// as the single-line JSON serialization, carrying the source-only fields the
+// map consumes and none of the map's own output (stamped before projection).
+from_file env("TENZIR_INPUT") {
+  read_json
+}
+homelab::k8s::audit::ocsf::map
+ocsf_derive
+ocsf_cast
+
+assert raw_data? != null, message="raw_data survives the k8s audit map"
+_src = parse_json(raw_data)
+assert _src?.kind? == "Event", message="raw_data carries the source-only kind field"
+assert _src?.requestReceivedTimestamp? != null, message="raw_data carries the source-only timestamps"
+assert _src?.class_uid? == null and _src?.metadata? == null, message="raw_data was stamped before the map's own fields"
+assert raw_data == print_ndjson(_src), message="raw_data is the stable single-line JSON serialization"
+drop _src

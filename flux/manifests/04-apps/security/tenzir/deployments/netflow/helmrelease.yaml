@@ -1,0 +1,128 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: netflow
+  namespace: tenzir
+spec:
+  interval: 15m
+  chart:
+    spec:
+      chart: generic-app
+      # renovate: datasource=docker depName=registry.gitlab.com/apocrathia/homelab/generic-app
+      version: "0.0.92"
+      sourceRef:
+        kind: HelmRepository
+        name: homelab
+        namespace: flux-system
+  # The chart cannot set serviceAccountName (no SA support), so the
+  # kustomize ServiceAccount in this dir is bound post-render.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              version: apps/v1
+              kind: Deployment
+              name: netflow
+            patch: |-
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: netflow
+              spec:
+                template:
+                  spec:
+                    serviceAccountName: netflow
+  values:
+    app:
+      name: netflow
+      namespace: tenzir
+      # renovate: datasource=docker depName=ghcr.io/tenzir/tenzir
+      image: ghcr.io/tenzir/tenzir:v7.0.0-rc.8-slim@sha256:e23b8d64e62de79b309c055caf603a283bb5a41f9dce4706337c1d4710a7fbff
+      container:
+        name: tenzir-engine
+        # Listener port (accept_udp 2055 in
+        # config/deployments/netflow/pipelines/); the real door is
+        # the tenzir-ingest-lb LoadBalancer (service-ingest.yaml).
+        port: 2055
+        extraPorts:
+          - containerPort: 2055
+            name: netflow
+            protocol: UDP
+        env:
+          - name: AWS_ACCESS_KEY_ID
+            valueFrom:
+              secretKeyRef:
+                name: tenzir-secrets
+                key: aws-access-key-id
+          - name: AWS_SECRET_ACCESS_KEY
+            valueFrom:
+              secretKeyRef:
+                name: tenzir-secrets
+                key: aws-secret-access-key
+          - name: AWS_REGION
+            value: "us-east-1"
+      # tenzir-up wrapper: exec -a renames the process so `tenzir
+      # deployment` tooling and ps see tenzir-up, not tenzir-engine.
+      command:
+        - /bin/sh
+        - -c
+        - exec -a tenzir-up /opt/tenzir/libexec/tenzir-engine "$@"
+        - tenzir-up
+      args:
+        - --platform
+        - https://platform.tenzir.com
+        # The platform issues the deployment id at creation
+        # (bootstrap runbook: deployments/README.md).
+        - --id
+        - 250aa2c2-a3c5-479e-9d11-04aa170ef37d
+        - --key-file
+        - /etc/tenzir/deployment.key
+        - --store
+        - s3://tenzir/deployments/netflow
+        - --s3-endpoint
+        - http://storage.services.apocrathia.com:9009
+        - --s3-region
+        - us-east-1
+      replicas: 1
+      # Chart default; no-op at one replica, real if replicas ever grow.
+      podAntiAffinity:
+        enabled: true
+      resources:
+        requests:
+          cpu: 200m
+          memory: 1Gi
+        limits:
+          cpu: "2"
+          memory: 4Gi
+      # Chart service (ClusterIP `netflow`): an in-cluster alias.
+      # The chart's main service port is TCP-only, so the UDP leg
+      # rides extraServicePorts; the sender-facing door stays
+      # tenzir-ingest-lb (service-ingest.yaml).
+      service:
+        type: ClusterIP
+        port: 2055
+        targetPort: 2055
+        portName: netflow-tcp
+      extraServicePorts:
+        - name: netflow
+          port: 2055
+          targetPort: 2055
+          protocol: UDP
+      volumes:
+        secret:
+          # subPath pins the exact file path the wrapper reads
+          # (--key-file /etc/tenzir/deployment.key) from the shared
+          # tenzir-secrets item; a subPath mount does not live-rotate
+          # (pod restart picks up a rotated key).
+          - name: deployment-key
+            mountPath: /etc/tenzir/deployment.key
+            subPath: netflow-deployment-key
+            readOnly: true
+            secretName: tenzir-secrets
+    secrets:
+      enabled: false
+    authentik:
+      enabled: false
+    gatus:
+      enabled: false

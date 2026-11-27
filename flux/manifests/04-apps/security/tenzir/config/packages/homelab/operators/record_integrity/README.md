@@ -3,7 +3,8 @@
 > **Navigation**: [← Operators](../README.md)
 
 [`attest.tql`](./attest.tql) and [`verify.tql`](./verify.tql): the
-generalized OCSF `record_integrity` lane both planes stamp, the shared
+generalized OCSF `record_integrity` operators both planes stamp, the
+shared
 engine behind the investigations plane's scope wrappers
 ([`../investigations/ocsf/`](../investigations/ocsf/README.md)) and the
 detection plane's direct calls (the core, tetragon, and netflow nodes'
@@ -18,7 +19,12 @@ stripped — `print_json`'s `strip=true`, the round-trip-stable form;
 `serialization: "tenzir-sorted-json-snn"`, proven
 insertion-order-independent by the investigations determinism test),
 covering the record exactly as stored upstream of the INSERT — minus
-exactly what the write path drops — so the
+exactly what the write path drops, and minus `raw_data` by deliberate
+exclusion (both stamp and recompute null it, the same treatment
+`prev_tail` gets: the ocsf.events column expires it at 30 days while
+the chain must verify for the row's full horizon, so a fingerprint
+that hashed it in would flag every expired row a full-store walk
+reads) — so the
 verifier recomputes it from read-backs alone. The chain scope and
 linkage mode are parameters: `chain_uid` (per case on the
 investigations plane, per node (the chart-rendered identity), on the
@@ -27,7 +33,7 @@ per-record expression that separates a legitimate chain start from the
 documented restart case), and `chain`:
 
 - `caller` (the investigations shape): the caller supplies every
-  record's tail in `prev_tail`, viable for paced lanes (the HTTP
+  record's tail in `prev_tail`, viable for paced pipelines (the HTTP
   ingest, one envelope in flight at a time), where the node-resident
   lookup-table context keeps the chain state. One attestation per
   record, prev_event inside its hash.
@@ -66,7 +72,8 @@ finding's dressing (product, title, uid prefix, scope word) is the
 caller's plane identity; the record is schema-native class 2004
 (`finding_info` singular, required by the class; severity 4), so both
 planes' scheduled verify pipelines dress it through `ocsf_derive` +
-`ocsf_cast` and INSERT it into `ocsf.Detection_Finding`, riding the
+`ocsf_cast` and INSERT it into `ocsf.events` (Detection Finding
+2004), riding the
 Grafana tenzir-findings alert rails; `windowed=true` covers bounded
 read-backs
 (the rolling-window detection walks: the walk's first record may
@@ -89,8 +96,8 @@ artifacts the reconstruction injects for fields the pre-INSERT record
 lacked (severity_id's DEFAULT 0 on API Activity, the null nullable
 columns, the emptied parents) so verify's recompute sees the shape
 the stamp hashed. The strip's per-class matrix is evidence-anchored to
-the landed lanes and pairs with the store's hand-DDL: a new typed
-column or a new lane re-audits its arm.
+the landed pipelines and pairs with the store's hand-DDL: a new typed
+column or a new pipeline re-audits its arm.
 
 **The design fork, closed by the 2026-11-22 canonical-form lap**
 (was: pinned by `tetragon-verify-roundtrip-fork`):
@@ -106,7 +113,7 @@ netflow vendor map's fields, the trivy vulnerability lists,
 findings/stamp's subject nulls where they do not lift to columns, and
 — the one that made it universal — the k8s-audit map's nulls for
 absent optional source fields: `unmapped.request_object` on every
-Request-level event, 100% of the lane's traffic) leaves no trace in
+Request-level event, 100% of the pipeline's traffic) leaves no trace in
 the row, so no read-side inversion can reproduce its hash input. The
 parity probe (2026-11-22, `.scratch/ledger-clearout/
 tenzir-fingerprint-parity.md`) proved it universal: 0/134 normal
@@ -142,7 +149,8 @@ null-drop, the severity_id DEFAULT-0 artifact injection), strip, and
 verify to ZERO findings, the k8s-audit mass's exact chain — including
 a Request-level fixture WITHOUT the optional source fields
 (requestObject, userAgent, objectRef, user.uid all absent, the
-real-traffic shape whose map-written nulls broke 100% of the lane;
+real-traffic shape whose map-written nulls broke 100% of the
+pipeline;
 the original fixtures were fully-populated best cases and let the
 null-drop slip);
 `tetragon-verify-roundtrip-fork` pins the design fork's CLOSURE on
@@ -159,16 +167,17 @@ class 2004 schema-native (`finding_info` singular), passing
 `ocsf_derive` + `ocsf_cast` clean, with severity 4 + class 2004 +
 `finding_info.title` landing inside the Grafana tenzir-findings rule's
 WHERE clauses (the scheduled verify pipelines write these findings
-into `ocsf.Detection_Finding` to ride the existing alert rails); and
+into `ocsf.events` (Detection Finding 2004) to ride the existing
+alert rails); and
 the 100k throughput harness measures the stamping cost
 (`detection-throughput`). The tetragon and netflow baselines pin the
-two remaining node lanes the same way:
+two remaining deployments the same way:
 `tetragon-attest`/`-verify-clean`/`-verify-tamper` (the cross-class
 1007→1001→4001 chain at flood scale, with `tetragon-throughput` timing
 the 100k-record leg on the flood's own class) and
 `netflow-attest`/`-verify-clean`/`-verify-tamper` (the single-class
 chain with the same-timestamp v5 flow ties that make the (time, uid)
-tie-break the NORM on that lane). The netflow tamper fixture is the
+tie-break the NORM on that pipeline). The netflow tamper fixture is the
 one that exposed the homogeneous-batch restart hole in the verify
 operator (schema unification typing the out-of-bounds link access as
 the empty string instead of null, a false `chain_link_mismatch` on

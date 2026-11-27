@@ -1,7 +1,7 @@
 warning: the `ocsf_derive` operator is deprecated
-  --> tests/detection-verify-roundtrip.tql:56:1
+  --> tests/detection-verify-roundtrip.tql:49:1
    |
-56 | ocsf_derive
+49 | ocsf_derive
    | ~~~~~~~~~~~
    |
    = note: the function returns `null` for unresolved events instead of dropping them
@@ -9,9 +9,9 @@ warning: the `ocsf_derive` operator is deprecated
    = docs: https://tenzir.com/docs/reference/functions/ocsf_derive
 
 warning: the `ocsf_cast` operator is deprecated
-  --> tests/detection-verify-roundtrip.tql:57:1
+  --> tests/detection-verify-roundtrip.tql:50:1
    |
-57 | ocsf_cast
+50 | ocsf_cast
    | ~~~~~~~~~
    |
    = note: the function returns `null` for unresolved events instead of dropping them
@@ -20,9 +20,9 @@ warning: the `ocsf_cast` operator is deprecated
    = docs: https://tenzir.com/docs/reference/functions/ocsf_cast
 
 warning: the `ocsf_derive` operator is deprecated
-   --> tests/detection-verify-roundtrip.tql:127:3
+   --> tests/detection-verify-roundtrip.tql:120:3
     |
-127 |   ocsf_derive
+120 |   ocsf_derive
     |   ~~~~~~~~~~~
     |
     = note: the function returns `null` for unresolved events instead of dropping them
@@ -30,9 +30,9 @@ warning: the `ocsf_derive` operator is deprecated
     = docs: https://tenzir.com/docs/reference/functions/ocsf_derive
 
 warning: the `ocsf_cast` operator is deprecated
-   --> tests/detection-verify-roundtrip.tql:128:3
+   --> tests/detection-verify-roundtrip.tql:121:3
     |
-128 |   ocsf_cast
+121 |   ocsf_cast
     |   ~~~~~~~~~
     |
     = note: the function returns `null` for unresolved events instead of dropping them
@@ -41,9 +41,9 @@ warning: the `ocsf_cast` operator is deprecated
     = docs: https://tenzir.com/docs/reference/functions/ocsf_cast
 
 warning: the `ocsf_derive` operator is deprecated
-  --> tests/detection-verify-roundtrip.tql:56:1
+  --> tests/detection-verify-roundtrip.tql:49:1
    |
-56 | ocsf_derive
+49 | ocsf_derive
    | ~~~~~~~~~~~
    |
    = note: the function returns `null` for unresolved events instead of dropping them
@@ -51,9 +51,9 @@ warning: the `ocsf_derive` operator is deprecated
    = docs: https://tenzir.com/docs/reference/functions/ocsf_derive
 
 warning: the `ocsf_cast` operator is deprecated
-  --> tests/detection-verify-roundtrip.tql:57:1
+  --> tests/detection-verify-roundtrip.tql:50:1
    |
-57 | ocsf_cast
+50 | ocsf_cast
    | ~~~~~~~~~
    |
    = note: the function returns `null` for unresolved events instead of dropping them
@@ -62,9 +62,9 @@ warning: the `ocsf_cast` operator is deprecated
    = docs: https://tenzir.com/docs/reference/functions/ocsf_cast
 
 warning: the `ocsf_derive` operator is deprecated
-   --> tests/detection-verify-roundtrip.tql:127:3
+   --> tests/detection-verify-roundtrip.tql:120:3
     |
-127 |   ocsf_derive
+120 |   ocsf_derive
     |   ~~~~~~~~~~~
     |
     = note: the function returns `null` for unresolved events instead of dropping them
@@ -72,9 +72,9 @@ warning: the `ocsf_derive` operator is deprecated
     = docs: https://tenzir.com/docs/reference/functions/ocsf_derive
 
 warning: the `ocsf_cast` operator is deprecated
-   --> tests/detection-verify-roundtrip.tql:128:3
+   --> tests/detection-verify-roundtrip.tql:121:3
     |
-128 |   ocsf_cast
+121 |   ocsf_cast
     |   ~~~~~~~~~
     |
     = note: the function returns `null` for unresolved events instead of dropping them
