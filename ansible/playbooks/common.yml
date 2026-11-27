@@ -1,8 +1,10 @@
 ---
-- name: Apply common baseline to non-SteamOS hosts
+- name: Apply common baseline to non-SteamOS, non-signage hosts
   # SteamOS runs the same role via steamos.yml with the gates in
   # group_vars/steamos.yml (immutable root; durable surfaces only).
-  hosts: all:!steamos
+  # Signage kiosks run it via signage.yml behind a reachability probe
+  # (the pis get power-cycled; an offline kiosk must not fail CI).
+  hosts: all:!steamos:!signage
   gather_facts: true
   become: true
   roles:

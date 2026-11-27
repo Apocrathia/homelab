@@ -1,0 +1,9 @@
+---
+# bathroom-pi: Pi 5 4GB + 55" HDMI TV (1080p). Same trixie desktop image
+# and labwc autologin as hallway-pi.
+# Day-0 bootstrap connects as the autologin user (no root login).
+bootstrap_user: ianyoung
+
+# Dashboard shown on the kiosk; bathroom equivalent of hallway-pi's
+# dashboard path (operator: mirror of dashboard-hallway).
+touchkio_web_url: https://home.services.apocrathia.com:8123/dashboard-bathroom/0

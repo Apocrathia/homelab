@@ -1,0 +1,12 @@
+---
+galaxy_info:
+  role_name: touchkio
+  author: apocrathia
+  description: TouchKio HA-dashboard kiosk via GitHub-release .deb; systemd user unit and Arguments.json per upstream install.sh.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - all
+dependencies: []

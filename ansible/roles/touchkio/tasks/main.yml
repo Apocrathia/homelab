@@ -1,0 +1,170 @@
+---
+# Deployment strategy: GitHub-release .deb installed via apt (binary at
+# /usr/bin/touchkio), then the two files upstream's install.sh would write
+# for the running user: the systemd USER unit and Arguments.json, both
+# under the kiosk user's ~/.config. The role owns the whole install; the
+# app's session state (first-run HA login) stays untouched.
+
+- name: Fail loudly when no dashboard URL is set
+  ansible.builtin.fail:
+    msg: "touchkio_web_url must be set on {{ inventory_hostname }} (group_vars/signage.yml or host_vars)"
+  when: touchkio_web_url | length == 0
+  tags:
+    - touchkio
+
+- name: Fail loudly when MQTT is enabled without credentials
+  # CI provides them via the onepassword lookup in playbooks/signage.yml;
+  # local runs pass -e or a vars file. Skipped in check mode so wiring
+  # can be validated without secrets.
+  ansible.builtin.fail:
+    msg: >-
+      touchkio_mqtt_user/touchkio_mqtt_password are empty on {{ inventory_hostname }}:
+      CI: is the touchkio-secrets item readable via 1Password Connect?
+      Local: pass -e touchkio_mqtt_user=... -e touchkio_mqtt_password=...
+  when:
+    - touchkio_mqtt_enabled
+    - not ansible_check_mode
+    - (touchkio_mqtt_user | default('')) | length == 0
+      or (touchkio_mqtt_password | default('')) | length == 0
+  tags:
+    - touchkio
+
+- name: Fail loudly on unsupported architecture
+  # GitHub release assets are arm64 + x64 only; a 32-bit Pi OS has no build.
+  ansible.builtin.fail:
+    msg: "touchkio ships arm64 + x64 .debs only; {{ inventory_hostname }} is {{ ansible_facts['architecture'] }}"
+  when: ansible_facts['architecture'] not in ['aarch64', 'x86_64']
+  tags:
+    - touchkio
+
+- name: Resolve the touchkio .deb architecture
+  ansible.builtin.set_fact:
+    touchkio_deb_arch: "{{ 'arm64' if ansible_facts['architecture'] == 'aarch64' else 'x64' }}"
+  tags:
+    - touchkio
+
+- name: Check installed touchkio version
+  # Read-only probe; force-run under --check so the gate below evaluates
+  # against the real installed version. Absent package exits non-zero with
+  # empty stdout; that must not fail the run, the gate installs.
+  ansible.builtin.command:
+    cmd: "dpkg-query --showformat='${Version}' --show touchkio"
+  register: touchkio_version_check
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  tags:
+    - touchkio
+
+- name: Install touchkio when the installed version differs from desired
+  when: touchkio_version != touchkio_version_check.stdout | default('')
+  tags:
+    - touchkio
+  block:
+    - name: Fetch the touchkio release .deb
+      ansible.builtin.get_url:
+        url: "{{ touchkio_base_url }}/v{{ touchkio_version }}/touchkio_{{ touchkio_version }}_{{ touchkio_deb_arch }}.deb"
+        dest: "/tmp/touchkio_{{ touchkio_version }}_{{ touchkio_deb_arch }}.deb"
+        mode: "0644"
+
+    - name: Install the touchkio .deb
+      # Local-file apt install with dependency resolution. Skipped in check
+      # mode: get_url does not download under --check, so the file the
+      # module would read is not there yet (same check-mode shape as
+      # ollama's install script; the version gate already reported the
+      # drift). allow_downgrade keeps a pin rollback working.
+      ansible.builtin.apt:
+        deb: "/tmp/touchkio_{{ touchkio_version }}_{{ touchkio_deb_arch }}.deb"
+        state: present
+        allow_downgrade: true
+      when: not ansible_check_mode
+
+- name: Resolve the kiosk user uid
+  # The user manager's runtime dir is /run/user/<uid>; systemctl --user
+  # after become from root needs XDG_RUNTIME_DIR pointed there explicitly.
+  ansible.builtin.command:
+    cmd: "id -u {{ touchkio_user }}"
+  register: touchkio_user_uid
+  changed_when: false
+  check_mode: false
+  tags:
+    - touchkio
+
+- name: Enable lingering for the kiosk user
+  # The unit is a systemd USER unit: lingering starts the user manager at
+  # boot without a login (the pis autologin anyway; linger keeps the unit
+  # independent of the session state). enable-linger creates the sentinel
+  # file, which makes the task idempotent.
+  ansible.builtin.command:
+    cmd: "loginctl enable-linger {{ touchkio_user }}"
+    creates: "/var/lib/systemd/linger/{{ touchkio_user }}"
+  tags:
+    - touchkio
+
+- name: Ensure the kiosk systemd user directory exists
+  ansible.builtin.file:
+    path: "/home/{{ touchkio_user }}/.config/systemd/user"
+    state: directory
+    owner: "{{ touchkio_user }}"
+    group: "{{ touchkio_user }}"
+    mode: "0755"
+  tags:
+    - touchkio
+
+- name: Ensure the kiosk config directory exists
+  # Holds Arguments.json with the MQTT password; no group/world access.
+  ansible.builtin.file:
+    path: "/home/{{ touchkio_user }}/.config/touchkio"
+    state: directory
+    owner: "{{ touchkio_user }}"
+    group: "{{ touchkio_user }}"
+    mode: "0700"
+  tags:
+    - touchkio
+
+- name: Install the touchkio systemd user unit
+  # Faithful to upstream install.sh's unit; ExecStart takes no arguments
+  # because the app reads its config from Arguments.json.
+  ansible.builtin.template:
+    src: touchkio.service.j2
+    dest: "/home/{{ touchkio_user }}/.config/systemd/user/touchkio.service"
+    owner: "{{ touchkio_user }}"
+    group: "{{ touchkio_user }}"
+    mode: "0644"
+  notify:
+    - Restart touchkio
+  tags:
+    - touchkio
+
+- name: Configure touchkio (Arguments.json)
+  # The app's whole config surface; a change restarts the user unit.
+  # no_log: the file carries the MQTT password and --diff would print it.
+  ansible.builtin.template:
+    src: Arguments.json.j2
+    dest: "/home/{{ touchkio_user }}/.config/touchkio/Arguments.json"
+    owner: "{{ touchkio_user }}"
+    group: "{{ touchkio_user }}"
+    mode: "0600"
+  notify:
+    - Restart touchkio
+  no_log: true
+  tags:
+    - touchkio
+
+- name: Enable and start the touchkio user unit
+  # Runs as the kiosk user; XDG_RUNTIME_DIR is how systemctl --user finds
+  # the user bus after become from root. Check mode skips: the unit file
+  # and the user manager converge only in a real apply (same check-mode
+  # shape as ollama's service task).
+  ansible.builtin.systemd_service:
+    name: touchkio
+    scope: user
+    enabled: true
+    state: started
+  become: true
+  become_user: "{{ touchkio_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ touchkio_user_uid.stdout }}"
+  when: not ansible_check_mode
+  tags:
+    - touchkio

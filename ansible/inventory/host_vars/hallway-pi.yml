@@ -1,0 +1,9 @@
+---
+# hallway-pi: Pi 4 + official Touch Display 2 7" DSI (backlight dead,
+# replacement on order). Debian trixie 64-bit desktop with labwc autologin
+# as the global username (group_vars/all.yml).
+# Day-0 bootstrap connects as the autologin user (no root login).
+bootstrap_user: ianyoung
+
+# Dashboard shown on the kiosk (HA new-style dashboard path, view 0).
+touchkio_web_url: https://home.services.apocrathia.com:8123/dashboard-hallway/0
