@@ -74,7 +74,7 @@ spec:
           - name: SLSKD_DOWNLOADS_DIR
             value: "/downloads/Music"
           # In-progress downloads must NOT land in APP_DIR (the slskd-data PVC,
-          # only 10Gi) - stage them in the existing Incomplete/Music folder on
+          # only 20Gi) - stage them in the existing Incomplete/Music folder on
           # the SMB Downloads share, matching the share's per-category staging
           # convention. Without this the PVC fills up and Grafana fires
           # slskd/slskd-data above 80% capacity
@@ -307,7 +307,7 @@ spec:
         numberOfReplicas: 1
         volumes:
           - name: data
-            capacity: 10Gi
+            capacity: 20Gi
       smb:
         enabled: true
         volumes:
