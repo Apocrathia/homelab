@@ -85,6 +85,11 @@ Drop `.keep` when you add real content.
   [`ee/cis/macos-26/test/profiles`](https://github.com/fleetdm/fleet/tree/main/ee/cis/macos-26/test/profiles)).
   Vendored only; add under `apple_settings.configuration_profiles` in Home
   controls when ready to enforce.
+- **macOS CIS (macOS 27 Golden Gate)** →
+  `platforms/macos/policies/cis-macos-27-*.yml` (6 files; CIS Apple macOS 27
+  Golden Gate Benchmark v1.0.0; upstream tracking
+  https://github.com/fleetdm/fleet/issues/54600). Assessment only; scoped to
+  the macOS 27 label (both version labels declared in `default.yml`).
 
 Secrets and tokens are never committed. Enroll secrets live in 1Password
 `fleetdm-secrets` and matching GitLab CI variables:

@@ -7,6 +7,8 @@
 # fleetctl gitops "separate file" array format; upstream source is a single queries file.
 # Assessment only; many checks require MDM profiles to pass.
 # FileVault: pair with controls.enable_disk_encryption on the Home team.
+# Scoped to the "macOS 26" label (declared in fleet/default.yml) so the
+# macOS 27 suite takes over on Golden Gate hosts.
 #
 # Upstream CIS text/SQL keeps long lines; don't wrap and risk query drift.
 # yamllint disable rule:line-length
@@ -30,6 +32,8 @@
       /usr/bin/sudo /usr/sbin/softwareupdate -i -a
   query: SELECT 1 FROM software_update WHERE software_update_required = '0';
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Download New Updates When Available Is Enabled (MDM Required)
   description:
@@ -66,6 +70,8 @@
           (value != 1 AND value != 'true')
       );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Install of macOS Updates Is Enabled (MDM Required)
   description:
@@ -109,6 +115,8 @@
           (value != 1 AND value != 'true')
       );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name:
     CIS - Ensure Install Application Updates from the App Store Is Enabled (MDM
@@ -147,6 +155,8 @@
           (value != 1 AND value != 'true')
       );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Install Security Responses and System Files Is Enabled (MDM Required)
   description: |-
@@ -196,6 +206,8 @@
           (value != 1 AND value != 'true')
       );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name:
     CIS - Ensure Software Update Deferment Is Less Than or Equal to 30 Days (MDM
@@ -220,6 +232,8 @@
         CAST(value AS INTEGER) > 30
     );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Screen Sharing Is Disabled
   description: |-
@@ -241,6 +255,8 @@
       SELECT 1 FROM listening_ports WHERE port = 5900 AND protocol = 6
     );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure File Sharing Is Disabled
   description: |-
@@ -262,6 +278,8 @@
       SELECT 1 FROM listening_ports WHERE port = 445 AND protocol = 6
     );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Printer Sharing Is Disabled
   description:
@@ -284,6 +302,8 @@
         AND address NOT IN ('127.0.0.1', '::1', '')
     );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Remote Login Is Disabled
   description:
@@ -306,6 +326,8 @@
       SELECT 1 FROM listening_ports WHERE port = 22 AND protocol = 6
     );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Remote Management Is Disabled
   description: |-
@@ -326,6 +348,8 @@
       SELECT 1 FROM processes WHERE name = 'ARDAgent'
     );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Remote Apple Events Is Disabled
   description: |-
@@ -346,6 +370,8 @@
       SELECT 1 FROM listening_ports WHERE port = 3031 AND protocol = 6
     );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Internet Sharing Is Disabled
   description: |-
@@ -371,6 +397,8 @@
       SELECT 1 FROM sharing_preferences WHERE internet_sharing = 1
     );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Bluetooth Sharing Is Disabled
   description: |-
@@ -391,6 +419,8 @@
       SELECT 1 FROM sharing_preferences WHERE bluetooth_sharing = 1
     );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name:
     CIS - Ensure AirDrop Is Disabled When Not Actively Transferring Files (MDM
@@ -422,6 +452,8 @@
           (value != 0 AND value != 'false')
       );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure AirPlay Receiver Is Disabled (MDM Required)
   description:
@@ -454,6 +486,8 @@
           (value != 0 AND value != 'false')
       );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Set Time and Date Automatically Is Enabled
   description: |-
@@ -477,6 +511,8 @@
     WHERE path = '/private/etc/ntp.conf'
       AND size > 0;
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure the Time Service Is Enabled
   description: |-
@@ -489,6 +525,8 @@
       /usr/bin/sudo /bin/launchctl bootstrap system /System/Library/LaunchDaemons/com.apple.timed.plist
   query: SELECT 1 FROM launchd WHERE label = 'com.apple.timed';
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Time Machine Volumes Are Encrypted If Time Machine Is Enabled
   description: |-
@@ -523,6 +561,8 @@
           AND m.path LIKE '/Volumes/%'
       );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure External Intelligence Extensions Is Disabled (MDM Required)
   description:
@@ -571,6 +611,8 @@
           (value != 0 AND value != 'false')
       );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Writing Tools Is Disabled (MDM Required)
   description: |-
@@ -598,6 +640,8 @@
           (value != 0 AND value != 'false')
       );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Mail Summarization Is Disabled (MDM Required)
   description: |-
@@ -625,6 +669,8 @@
           (value != 0 AND value != 'false')
       );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Notes Summarization Is Disabled (MDM Required)
   description: |-
@@ -666,6 +712,8 @@
           (value != 0 AND value != 'false')
       );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Siri Is Disabled (MDM Required)
   description: |-
@@ -695,6 +743,8 @@
           (value != 0 AND value != 'false')
       );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Firewall Is Enabled
   description: |-
@@ -720,6 +770,8 @@
       (must be in the same profile as EnableStealthMode — see 2.2.2)
   query: SELECT 1 FROM alf WHERE global_state >= 1;
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Firewall Stealth Mode Is Enabled
   description: |-
@@ -745,6 +797,8 @@
     Note: This key must be set in the same configuration profile as EnableFirewall (policy 2.2.1). Setting it in its own profile will fail.
   query: SELECT 1 FROM alf WHERE stealth_enabled = 1;
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Share Mac Analytics Is Disabled (MDM Required)
   description:
@@ -774,6 +828,8 @@
           (value != 0 AND value != 'false')
       );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Improve Siri & Dictation Is Disabled (MDM Required)
   description:
@@ -803,6 +859,8 @@
           CAST(value AS INTEGER) != 2
       );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Improve Assistive Voice Features Is Disabled (MDM Required)
   description:
@@ -834,6 +892,8 @@
           (value != 0 AND value != 'false')
       );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure 'Share with app developers' Is Disabled (MDM Required)
   description:
@@ -863,6 +923,8 @@
           (value != 0 AND value != 'false')
       );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Limit Ad Tracking Is Enabled (MDM Required)
   description: |-
@@ -891,6 +953,8 @@
           (value != 0 AND value != 'false')
       );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Gatekeeper Is Enabled
   description:
@@ -916,6 +980,8 @@
     SELECT 1 FROM gatekeeper WHERE assessments_enabled = 1 AND dev_id_enabled
     = 1;
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure FileVault Is Enabled (MDM Required)
   description:
@@ -958,6 +1024,8 @@
           filevault_status = 'on'
       );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name:
     CIS - Ensure an Administrator Password Is Required to Access System-Wide Preferences
@@ -996,6 +1064,8 @@
         )
     );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name:
     CIS - Ensure an Inactivity Interval of 15 Minutes Or Less for the Screen Saver
@@ -1029,6 +1099,8 @@
           (CAST(value AS INTEGER) = 0 OR CAST(value AS INTEGER) > 900)
       );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name:
     CIS - Ensure Require Password After Screen Saver Begins or Display Is Turned
@@ -1075,6 +1147,8 @@
           CAST(value AS INTEGER) > 5
       );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure a Custom Message for the Login Screen Is Enabled
   description:
@@ -1104,6 +1178,8 @@
     SELECT 1 FROM plist WHERE path = '/Library/Preferences/com.apple.loginwindow.plist'
     AND key = 'LoginwindowText' AND LENGTH(value) > 0;
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Login Window Displays as Name and Password Is Enabled
   description:
@@ -1130,6 +1206,8 @@
     SELECT 1 FROM plist WHERE path = '/Library/Preferences/com.apple.loginwindow.plist'
     AND key = 'SHOWFULLNAME' AND value = 1;
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Show Password Hints Is Disabled
   description: |-
@@ -1154,6 +1232,8 @@
     SELECT 1 FROM plist WHERE path = '/Library/Preferences/com.apple.loginwindow.plist'
     AND key = 'RetriesUntilHint' AND value = 0;
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Guest Account Is Disabled
   description:
@@ -1201,6 +1281,8 @@
         )
       );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Guest Access to Shared Folders Is Disabled
   description:
@@ -1226,6 +1308,8 @@
         value = 1
     );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Automatic Login Is Disabled
   description:
@@ -1263,6 +1347,8 @@
           username = ''
       );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Power Nap Is Disabled for Intel Macs (Fleetd Required)
   description:
@@ -1285,6 +1371,8 @@
         AND powernap_ac != '1'
     );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Wake for Network Access Is Disabled (Fleetd Required)
   description:
@@ -1307,6 +1395,8 @@
         AND womp_ac != '1'
     );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Users' Accounts Do Not Have a Password Hint (Fleetd Required)
   description:
@@ -1326,6 +1416,8 @@
       /usr/bin/sudo /usr/bin/dscl . -delete /Users/<username> hint
   query: SELECT 1 FROM user_login_settings WHERE password_hint_enabled = 0;
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Help Apple Improve Search Is Disabled (MDM Required)
   description:
@@ -1356,6 +1448,8 @@
           CAST(value AS INTEGER) != 2
       );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure On-Device Dictation Is Enabled (MDM Required)
   description:
@@ -1387,6 +1481,8 @@
           (value != 1 AND value != 'true')
       );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Security Auditing Is Enabled
   description:
@@ -1409,6 +1505,8 @@
         AND l.program_arguments = p.cmdline
     );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure install.log Is Retained for 365 or More Days and No Maximum Size
   description:
@@ -1437,6 +1535,8 @@
           AND line LIKE '%all_max=%'
       );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Security Auditing Retention Is Enabled
   description:
@@ -1459,6 +1559,8 @@
         AND size >= 5
     );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Access to Audit Records Is Controlled
   description:
@@ -1498,6 +1600,8 @@
         AND (uid != 0 OR gid != 0 OR mode NOT IN ('0440', '0400'))
       );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure HTTP Server Is Disabled
   description:
@@ -1511,6 +1615,8 @@
       /usr/bin/sudo /bin/launchctl unload -w /System/Library/LaunchDaemons/org.apache.httpd.plist
   query: SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM processes WHERE path = '/usr/sbin/httpd');
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure NFS Server Is Disabled
   description:
@@ -1529,6 +1635,8 @@
       NOT EXISTS (SELECT 1 FROM processes WHERE path = '/sbin/nfsd')
       AND NOT EXISTS (SELECT 1 FROM file WHERE path = '/etc/exports');
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Home Folders Are Secure
   description:
@@ -1548,6 +1656,8 @@
         AND mode NOT IN ('0700', '0701', '0710', '0711')
     );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure System Integrity Protection Status (SIP) Is Enabled
   description:
@@ -1564,6 +1674,8 @@
       4. Reboot
   query: SELECT 1 FROM sip_config WHERE config_flag = 'sip' AND enabled = 1;
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Apple Mobile File Integrity (AMFI) Is Enabled (Fleetd Required)
   description: |-
@@ -1575,6 +1687,8 @@
       /usr/bin/sudo /usr/sbin/nvram boot-args=""
   query: SELECT 1 FROM nvram_info WHERE amfi_enabled = '1';
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Signed System Volume (SSV) Is Enabled (Fleetd Required)
   description:
@@ -1587,6 +1701,8 @@
     a known good operating system.
   query: SELECT 1 FROM csrutil_info WHERE ssv_enabled = '1';
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Appropriate Permissions Are Enabled for System Wide Applications
   description:
@@ -1606,6 +1722,8 @@
         AND CAST(SUBSTRING(file.mode, -1) AS INTEGER) & 2 != 0
     );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name:
     CIS - Ensure No World Writable Folders Exist in the System Folder (Fleetd
@@ -1630,6 +1748,8 @@
         AND path NOT LIKE '%locks%'
     );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Password Account Lockout Threshold Is Configured (Fleetd Required)
   description:
@@ -1644,6 +1764,8 @@
       - Value: <integer>5</integer> (or any value ≤ 5)
   query: SELECT 1 FROM pwd_policy WHERE max_failed_attempts <= 5;
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Password Minimum Length Is Configured (Fleetd Required)
   description:
@@ -1664,6 +1786,8 @@
       AND minlength >= 15
     );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Password Age Is Configured (Fleetd Required)
   description:
@@ -1681,6 +1805,8 @@
       EXISTS (SELECT 1 FROM pwd_policy WHERE expires_every_n_days > 0 AND expires_every_n_days <= 365)
       OR EXISTS (SELECT 1 FROM pwd_policy WHERE days_to_expiration > 0 AND days_to_expiration <= 365);
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Password History Is Set to at Least 24 (Fleetd Required)
   description:
@@ -1695,6 +1821,8 @@
       - Value: <integer>24</integer> (or any value ≥ 24)
   query: SELECT 1 FROM pwd_policy WHERE history_depth >= 24;
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure the Sudo Timeout Period Is Set to Zero (Fleetd Required)
   description:
@@ -1717,6 +1845,8 @@
         WHERE tstamp = '0.0 minutes'
       );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name:
     CIS - Ensure a Separate Timestamp Is Enabled for Each User/tty Combo (Fleetd
@@ -1736,6 +1866,8 @@
       WHERE ttype = 'tty'
     );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure the "root" Account Is Disabled (Fleetd Required)
   description:
@@ -1751,6 +1883,8 @@
     SELECT 1 FROM dscl WHERE command = 'read' AND path = '/Users/root' AND key
     = 'AuthenticationAuthority' AND value = '';
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name:
     CIS - Ensure an Administrator Account Cannot Login to Another User's Active
@@ -1771,6 +1905,8 @@
         AND rule NOT LIKE '%authenticate-session-owner-or-admin%'
     );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure the Guest Home Folder Does Not Exist
   description:
@@ -1783,6 +1919,8 @@
       /usr/bin/sudo /bin/rm -R /Users/Guest
   query: SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM file WHERE path = '/Users/Guest');
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure XProtect Is Running and Updated
   description: |-
@@ -1800,6 +1938,8 @@
       WHERE name IN ('xprotectd', 'XProtectPluginService') AND uid = 0
     ) = 2;
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Logging Is Enabled for Sudo (Fleetd Required)
   description:
@@ -1817,6 +1957,8 @@
       WHERE json_type(json_result, '$.Log when a command is allowed by sudoers') IS NOT NULL
     );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Automatic Opening of Safe Files in Safari Is Disabled (MDM Required)
   description:
@@ -1845,6 +1987,8 @@
           (value != 0 AND value != 'false')
       );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name:
     CIS - Ensure Warn When Visiting A Fraudulent Website in Safari Is Enabled
@@ -1875,6 +2019,8 @@
           (value != 1 AND value != 'true')
       );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Prevent Cross-site Tracking in Safari Is Enabled (MDM Required)
   description: |-
@@ -1907,6 +2053,8 @@
           domain = 'com.apple.Safari' AND name = 'BlockStoragePolicy' AND CAST(value AS INTEGER) != 2
       );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Advertising Privacy Protection in Safari Is Enabled (MDM Required)
   description:
@@ -1936,6 +2084,8 @@
           (value != 1 AND value != 'true')
       );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Show Full Website Address in Safari Is Enabled (MDM Required)
   description:
@@ -1964,6 +2114,8 @@
           (value != 1 AND value != 'true')
       );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Show Status Bar Is Enabled (MDM Required)
   description:
@@ -1991,6 +2143,8 @@
           (value != 1 AND value != 'true')
       );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false
 - name: CIS - Ensure Secure Keyboard Entry Terminal.app Is Enabled (MDM Required)
   description:
@@ -2019,4 +2173,6 @@
           (value != 1 AND value != 'true')
       );
   platform: darwin
+  labels_include_any:
+    - "macOS 26"
   critical: false

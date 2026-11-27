@@ -1,0 +1,725 @@
+# macOS 27 (Golden Gate) CIS — Logging and Auditing
+# Authored in-house, modeled on the ee/cis/macos-26 policy queries
+# Cross-checked against NIST mSCP (CIS Apple macOS 27 Golden Gate Benchmark v1.0.0, published;
+# aligned to mSCP main's post-release CIS mapping, October 2026)
+# Upstream tracking: https://github.com/fleetdm/fleet/issues/54600
+#
+# The following fields are read-only metadata and are not supported in GitOps.
+# They are preserved for reference and for use by other tooling.
+# Affected fields: purpose, tags, platforms, cis_id, contributors
+# Upstream CIS text/SQL keeps long lines; don't wrap and risk query drift.
+# yamllint disable rule:line-length
+---
+- name: "[macOS 27] CIS - Ensure Security Auditing Is Enabled"
+  # cis_id: "3.1"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    macOS's audit facility, auditd, receives notifications from the kernel when certain system calls, such as open, fork, and exit, are made. These notifications are captured and written to an audit log. Apple has deprecated auditd as of macOS 11.0 Big Sur. In macOS 14.0 Sonoma it is no longer enabled by default, but until auditd is removed from macOS completely, running the binary is the best way to collect native OS logging.
+  resolution: |
+    Terminal Method:
+      # -n only writes the file when it is absent, so an existing
+      # audit_control (organizational flags, retention, audit dirs) is
+      # preserved instead of clobbered by the example file.
+      /usr/bin/sudo /bin/cp -n /etc/security/audit_control.example /etc/security/audit_control
+      /usr/bin/sudo /bin/launchctl enable system/com.apple.auditd
+      /usr/bin/sudo /bin/launchctl bootstrap system /System/Library/LaunchDaemons/com.apple.auditd.plist
+      /usr/bin/sudo /usr/sbin/audit -i
+
+    Note: create the configuration before enabling the daemon, and
+    reinitialize auditing with audit -i so a freshly bootstrapped auditd
+    actually audits. launchctl load -w is the deprecated legacy form; the
+    bootstrap subcommand is the supported enable path on current macOS, and
+    the policy passes once the daemon's launchd row and running process both
+    appear.
+  query: |
+    -- com.apple.auditd sets ProgramArguments only. osquery fills
+    -- launchd.program from the Program key, so that column is empty and
+    -- cannot match processes.path. program_arguments is the argv launchd
+    -- execs, which processes.cmdline records for the running daemon.
+    SELECT 1 WHERE
+      EXISTS (
+        SELECT 1 FROM file
+        WHERE path = '/etc/security/audit_control'
+          AND type = 'regular'
+      )
+      AND EXISTS (
+        SELECT 1
+        FROM launchd AS l
+        INNER JOIN processes AS p ON l.program_arguments = p.cmdline
+        WHERE l.label = 'com.apple.auditd'
+          AND l.program_arguments != ''
+          -- cmdline is argv and can be forged; path is the executed
+          -- binary, so the daemon itself must be running.
+          AND p.path = '/usr/sbin/auditd'
+      )
+      -- launchctl disable persists across boots and is separate from
+      -- stopping the running process: a disabled-but-still-running auditd
+      -- must not pass. Either override database recording a system-domain
+      -- disable fails the control.
+      AND NOT EXISTS (
+        SELECT 1 FROM launchd_overrides
+        WHERE key = 'Disabled'
+          AND label = 'com.apple.auditd'
+          AND value IN ('1', 'true')
+          AND uid = 0
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM plist
+        WHERE path = '/var/db/com.apple.xpc.launchd/disabled.plist'
+          AND key = 'com.apple.auditd'
+          AND value IN ('1', 'true')
+      );
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1
+
+- name: "[macOS 27] CIS - Ensure Security Auditing Flags For User-Attributable Events Are Configured Per Local Organizational Requirements"
+  # cis_id: "3.2"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    Auditing is the capture and maintenance of information about security-related events. Auditable events often depend on differing organizational requirements. Maintaining an audit trail of system activity logs can help identify configuration errors, troubleshoot service disruptions, and analyze compromises or attacks that have occurred.
+
+    The Benchmark requires the following flags: `aa` (authorization/authentication), `ad` (administrative), `-ex` (failed program execution), `-fm` (failed file attribute modification), `-fr` (failed reads), `-fw` (failed writes), `lo` (login/logout). `-all` may substitute for the failed-event flags.
+  resolution: |
+    Terminal Method:
+      Edit /etc/security/audit_control and ensure the `flags:` line includes aa, ad, -ex, -fm, -fr, -fw, lo (or substitute -all for -ex, -fm, -fr, -fw).
+      /usr/bin/sudo /usr/sbin/audit -s
+
+    Note: editing the file alone does not change what a running auditd
+    audits. audit -s suspends auditing and re-reads audit_control, so
+    the new event mask takes effect without waiting for a daemon
+    restart.
+  query: |
+    -- OpenBSM splits flag values on commas only (getauditflagsbin) and
+    -- rejects unknown combined tokens, so no space normalization is
+    -- applied: a space-delimited value is a rejected configuration and
+    -- fails here rather than being rewritten into compliance. The token
+    -- list normalizes only the directive name separator, which the parser
+    -- itself treats as the value start, and right-trims spaces and tabs
+    -- from the line as the parser does before splitting. The directive
+    -- name itself is compared case-sensitively (strcmp in
+    -- getstrfromtype_locked), so the selector is GLOB and an uppercase
+    -- FLAGS: line is just an unrecognized directive the parser skips,
+    -- never the flags value.
+    SELECT 1 WHERE EXISTS (
+      SELECT line
+      FROM file_lines
+      WHERE path = '/etc/security/audit_control'
+        AND line GLOB 'flags:*'
+        AND rowid = (
+          SELECT rowid FROM file_lines
+          WHERE path = '/etc/security/audit_control'
+            AND line GLOB 'flags:*'
+          ORDER BY rowid LIMIT 1
+        )
+        -- Every token must resolve to a class the local
+        -- /etc/security/audit_class defines (OpenBSM's parser errors on
+        -- the first unknown token); site-defined custom classes are as
+        -- valid as the stock set. A missing or unreadable audit_class
+        -- fails closed.
+        AND EXISTS (
+          SELECT 1 FROM file_lines
+          WHERE path = '/etc/security/audit_class'
+            AND line NOT LIKE '#%'
+            AND line LIKE '%:%'
+        )
+        AND NOT EXISTS (
+          SELECT 1
+          FROM json_each(
+            '["' || replace(
+              replace(rtrim(line, ' ' || char(9)), 'flags:', ''),
+              ',',
+              '","'
+            ) || '"]'
+          ) AS tok
+          -- OpenBSM's grammar allows at most one caret and one sign,
+          -- then the whole remainder of the token is the class name:
+          -- getauclassnam_r resolves it by exact string match against
+          -- /etc/security/audit_class, and bsm_class.c takes any
+          -- colon-free name shorter than AU_CLASS_NAME_MAX (8) —
+          -- ORG is a valid site class, an eight-character name such
+          -- as org_auth is not. The token name is therefore any
+          -- non-empty run without the token separator (comma) or the
+          -- audit_class field separator (colon); everything else,
+          -- including the length bounds, is decided by the class
+          -- lookup exactly as the parser does. strtok_r collapses
+          -- empty tokens, so they are skipped here rather than
+          -- rejected.
+          WHERE tok.value != ''
+            AND (
+              regex_match(tok.value, '^\^?[+-]?([^,:]+)$', 1) IS NULL
+              OR NOT EXISTS (
+                -- Only a hash at the first byte is a comment
+                -- (bsm_class.c checks linestr[0]); an indented hash
+                -- line is not a comment — it fails classfromstr and
+                -- terminates the enumeration, so it is malformed for
+                -- this scan too. Active class definitions resolve a
+                -- token.
+                -- bsm_class.c extracts the three fields with
+                -- strtok_r, which collapses adjacent colons and skips
+                -- leading ones: the name is the second NON-EMPTY
+                -- colon-free run and the description the third (a
+                -- colon later in the row ends neither, and text after
+                -- the third run is ignored), so '0x1:aa::auth' is a
+                -- valid row whose description is 'auth'. The row is
+                -- rejected unless the name is shorter than
+                -- AU_CLASS_NAME_MAX (8) and the description present
+                -- and shorter than AU_CLASS_DESC_MAX (72), measured in
+                -- bytes as strlen does — an eight-character name such
+                -- as org_auth defines no class and never resolves a
+                -- token, and a multibyte description is rejected at
+                -- the same byte bound the parser enforces.
+                SELECT 1 FROM file_lines AS fl
+                WHERE fl.path = '/etc/security/audit_class'
+                  AND fl.line NOT LIKE '#%'
+                  AND LENGTH(CAST(regex_match(fl.line, '^\:*([^:]+):*([^:]+):*([^:]*)', 2) AS BLOB)) < 8
+                  AND LENGTH(CAST(regex_match(fl.line, '^\:*([^:]+):*([^:]+):*([^:]*)', 3) AS BLOB)) BETWEEN 1 AND 71
+                  AND regex_match(fl.line, '^\:*([^:]+):*([^:]+):*([^:]*)', 2) =
+                      regex_match(tok.value, '^\^?[+-]?([^,:]+)$', 1)
+                  -- getauclassnam_r rewinds and returns the FIRST
+                  -- matching name, so a later duplicate cannot rescue
+                  -- a token: only the first valid row defining the
+                  -- name resolves it (the malformed-row guard below
+                  -- already ensures every earlier active row is
+                  -- valid, so an earlier same-name row alone shadows
+                  -- this one).
+                  AND NOT EXISTS (
+                    SELECT 1 FROM file_lines AS dup
+                    WHERE dup.path = '/etc/security/audit_class'
+                      AND dup.rowid < fl.rowid
+                      AND dup.line NOT LIKE '#%'
+                      AND regex_match(dup.line, '^\:*([^:]+):*([^:]+):*([^:]*)', 2) =
+                          regex_match(fl.line, '^\:*([^:]+):*([^:]+):*([^:]*)', 2)
+                  )
+                  -- classfromstr stores the mask with strtoul on the
+                  -- flag field in base 0, and a first-match row whose
+                  -- flag parses to zero audits nothing: the token it
+                  -- resolves contributes no events and must not
+                  -- count. Base-0 parsing means a 0x prefix reads
+                  -- hex, a leading zero reads octal and stops at the
+                  -- first non-octal digit (08 and 09 are zero), and
+                  -- anything else reads decimal; empty and unparsable
+                  -- fields parse as 0.
+                  AND (
+                    (
+                      regex_match(regex_match(fl.line, '^\:*([^:]+):*([^:]+):*([^:]*)', 1), '^[ \t]*[+-]?0[xX]([0-9a-fA-F]*)', 1) IS NOT NULL
+                      AND regex_match(regex_match(fl.line, '^\:*([^:]+):*([^:]+):*([^:]*)', 1), '^[ \t]*[+-]?0[xX]([0-9a-fA-F]*)', 1) GLOB '*[1-9a-fA-F]*'
+                    )
+                    OR (
+                      regex_match(regex_match(fl.line, '^\:*([^:]+):*([^:]+):*([^:]*)', 1), '^[ \t]*[+-]?0[xX]([0-9a-fA-F]*)', 1) IS NULL
+                      AND regex_match(regex_match(fl.line, '^\:*([^:]+):*([^:]+):*([^:]*)', 1), '^[ \t]*[+-]?0([0-7]*)', 1) IS NOT NULL
+                      AND regex_match(regex_match(fl.line, '^\:*([^:]+):*([^:]+):*([^:]*)', 1), '^[ \t]*[+-]?0([0-7]*)', 1) GLOB '*[1-7]*'
+                    )
+                    OR (
+                      regex_match(regex_match(fl.line, '^\:*([^:]+):*([^:]+):*([^:]*)', 1), '^[ \t]*[+-]?0[xX]([0-9a-fA-F]*)', 1) IS NULL
+                      AND regex_match(regex_match(fl.line, '^\:*([^:]+):*([^:]+):*([^:]*)', 1), '^[ \t]*[+-]?0([0-7]*)', 1) IS NULL
+                      AND regex_match(regex_match(fl.line, '^\:*([^:]+):*([^:]+):*([^:]*)', 1), '^[ \t]*[+-]?([0-9]*)', 1) GLOB '*[1-9]*'
+                    )
+                  )
+                  AND NOT EXISTS (
+                    -- A rejected row terminates the parser's
+                    -- enumeration (getauclassent_r returns NULL and
+                    -- getauclassnam_r stops), so a class defined
+                    -- after any malformed active row is unreachable
+                    -- and must not resolve a token.
+                    SELECT 1 FROM file_lines AS prev
+                    WHERE prev.path = '/etc/security/audit_class'
+                      AND prev.rowid < fl.rowid
+                      AND prev.line NOT LIKE '#%'
+                      AND (
+                        regex_match(prev.line, '^\:*([^:]+):*([^:]+):*([^:]*)', 2) IS NULL
+                        OR LENGTH(CAST(regex_match(prev.line, '^\:*([^:]+):*([^:]+):*([^:]*)', 2) AS BLOB)) >= 8
+                        OR LENGTH(CAST(regex_match(prev.line, '^\:*([^:]+):*([^:]+):*([^:]*)', 3) AS BLOB)) IS NULL
+                        OR LENGTH(CAST(regex_match(prev.line, '^\:*([^:]+):*([^:]+):*([^:]*)', 3) AS BLOB)) NOT BETWEEN 1 AND 71
+                      )
+                  )
+              )
+            )
+        )
+        AND (
+          (
+            -- OpenBSM resolves class names case-sensitively (strcmp in
+            -- getauclassnam_r), and SQLite LIKE folds ASCII case, so a
+            -- custom class named AA must not satisfy the required
+            -- lowercase aa: the containment checks use GLOB, which is
+            -- case-sensitive.
+            (',' || replace(rtrim(line, ' ' || char(9)), ':', ',') || ',') GLOB '*,aa,*'
+            AND (',' || replace(rtrim(line, ' ' || char(9)), ':', ',') || ',') GLOB '*,ad,*'
+            AND (',' || replace(rtrim(line, ' ' || char(9)), ':', ',') || ',') GLOB '*,-ex,*'
+            AND (',' || replace(rtrim(line, ' ' || char(9)), ':', ',') || ',') GLOB '*,-fm,*'
+            AND (',' || replace(rtrim(line, ' ' || char(9)), ':', ',') || ',') GLOB '*,-fr,*'
+            AND (',' || replace(rtrim(line, ' ' || char(9)), ':', ',') || ',') GLOB '*,-fw,*'
+            AND (',' || replace(rtrim(line, ' ' || char(9)), ':', ',') || ',') GLOB '*,lo,*'
+            -- A caret token subtracts its resolved class mask from
+            -- the effective mask (OpenBSM applies SUB_FROM_MASK in
+            -- order), and a custom class whose mask overlaps a
+            -- required class removes those event bits by value, not
+            -- by name — SQL cannot evaluate the hex mask arithmetic,
+            -- so ANY caret subtraction is rejected rather than
+            -- mask-evaluated: the sanctioned flags forms use the
+            -- minus exclusions only.
+            AND regex_match(rtrim(line, ' ' || char(9)), '(^|:|,)\^', 0) IS NULL
+          )
+          OR
+          (
+            (',' || replace(rtrim(line, ' ' || char(9)), ':', ',') || ',') GLOB '*,-all,*'
+            AND (',' || replace(rtrim(line, ' ' || char(9)), ':', ',') || ',') GLOB '*,aa,*'
+            AND (',' || replace(rtrim(line, ' ' || char(9)), ':', ',') || ',') GLOB '*,ad,*'
+            AND (',' || replace(rtrim(line, ' ' || char(9)), ':', ',') || ',') GLOB '*,lo,*'
+            AND regex_match(rtrim(line, ' ' || char(9)), '(^|:|,)\^', 0) IS NULL
+          )
+        )
+    );
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level2
+
+- name: "[macOS 27] CIS - Ensure install.log Is Retained for 365 or More Days and No Maximum Size"
+  # cis_id: "3.3"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    macOS writes information pertaining to system-related events to the file /var/log/install.log and has a configurable retention policy for this file. The default logging setting limits the file size of the logs and the maximum size for all logs. Archiving and retaining install.log for at least a year is beneficial in the event of an incident as it will allow the user to view the various changes to the system along with the date and time they occurred.
+  resolution: |
+    Terminal Method:
+      Edit /etc/asl/com.apple.install and add or modify the ttl value to 365 or greater on the file line. Also remove the all_max= setting and value from the file line.
+  query: |
+    -- The ttl is only meaningful on the install.log file-action line
+    -- (retention options apply to the output file whose rule carries
+    -- them), so the scan requires the ttl-bearing line to be that
+    -- action; a ttl on an unrelated output rule does not satisfy the
+    -- control.
+    -- ASL takes a file's options from its FIRST matching action line
+    -- (asl.conf(5)), so only the first install.log action is evaluated:
+    -- a later duplicate with a longer ttl does not override an earlier
+    -- short one. The path matcher treats the path as a complete token
+    -- and only matches file-producing actions: the '>' output-config
+    -- prefix (which may abut the path with no whitespace) or a 'file'
+    -- action token (optionally after the '*' set-all prefix). The
+    -- action keyword is matched case-insensitively (asl_common.c
+    -- compares it with strcaseeq) while the path stays case-sensitive.
+    -- Option keys are case-insensitive and an option token may be
+    -- wrapped in whole-token quotes, which ASL strips in
+    -- next_word_from_string before matching, so the ttl and all_max
+    -- patterns run on lower(line) and allow one leading quote. The
+    -- destination path token follows the same quote-aware tokenizer
+    -- (next_word_from_string strips whole-token quotes from it too),
+    -- so the path matcher accepts the token with or without a pair
+    -- of surrounding quotes — and only a PAIR of the same character:
+    -- the tokenizer terminates a quoted token with the quote that
+    -- opened it, so a mismatched ' / " pair does not delimit the
+    -- path at all. Query
+    -- actions ('?') such as 'ignore' never produce the file, so their
+    -- options do not apply to it. Tokens split on spaces and tabs, and
+    -- a longer path merely ending in /var/log/install.log is a
+    -- different file.
+    SELECT 1 WHERE
+      EXISTS (
+        SELECT line,
+               -- ttl is a whitespace-separated ASL option token, so a
+               -- substring inside another option's value (e.g.
+               -- dest=/tmp/ttl=365) must not match. ASL applies an
+               -- action's options sequentially and each ttl=
+               -- assignment replaces the previous one, so a greedy
+               -- prefix extracts the LAST ttl on the line — the
+               -- effective retention.
+               CAST(regex_match(lower(line), '.*(?:^|[ \t])["'']?ttl=([0-9]+)', 1) AS INTEGER) AS val
+        FROM file_lines
+        WHERE path = '/etc/asl/com.apple.install'
+          AND ltrim(line) NOT LIKE '#%'
+          AND regex_match(
+            line,
+            '(?:^[ \t]*>[ \t]*|(?:^|[ \t])\*?[ \t]*[fF][iI][lL][eE][ \t]+)(?:"/var/log/install\.log"|''/var/log/install\.log''|/var/log/install\.log)(?:[ \t]|$)',
+            0
+          ) IS NOT NULL
+          AND rowid = (
+            SELECT rowid FROM file_lines
+            WHERE path = '/etc/asl/com.apple.install'
+              AND ltrim(line) NOT LIKE '#%'
+              AND regex_match(
+                line,
+                '(?:^[ \t]*>[ \t]*|(?:^|[ \t])\*?[ \t]*[fF][iI][lL][eE][ \t]+)(?:"/var/log/install\.log"|''/var/log/install\.log''|/var/log/install\.log)(?:[ \t]|$)',
+                0
+              ) IS NOT NULL
+            ORDER BY rowid LIMIT 1
+          )
+          AND val >= 365
+      )
+      AND NOT EXISTS (
+        SELECT line
+        FROM file_lines
+        WHERE path = '/etc/asl/com.apple.install'
+          AND ltrim(line) NOT LIKE '#%'
+          AND regex_match(
+            line,
+            '(?:^[ \t]*>[ \t]*|(?:^|[ \t])\*?[ \t]*[fF][iI][lL][eE][ \t]+)(?:"/var/log/install\.log"|''/var/log/install\.log''|/var/log/install\.log)(?:[ \t]|$)',
+            0
+          ) IS NOT NULL
+          AND rowid = (
+            SELECT rowid FROM file_lines
+            WHERE path = '/etc/asl/com.apple.install'
+              AND ltrim(line) NOT LIKE '#%'
+              AND regex_match(
+                line,
+                '(?:^[ \t]*>[ \t]*|(?:^|[ \t])\*?[ \t]*[fF][iI][lL][eE][ \t]+)(?:"/var/log/install\.log"|''/var/log/install\.log''|/var/log/install\.log)(?:[ \t]|$)',
+                0
+              ) IS NOT NULL
+            ORDER BY rowid LIMIT 1
+          )
+          AND regex_match(lower(line), '(?:^|[ \t])["'']?all_max=', 0) IS NOT NULL
+      );
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1
+
+- name: "[macOS 27] CIS - Ensure Security Auditing Retention Is Enabled"
+  # cis_id: "3.4"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    The macOS audit capability contains important information to investigate security or operational issues. This resource is only completely useful if it is retained long enough to allow technical staff to find the root cause of anomalies in the records. Retention should respect both size and longevity — at least 60 days or 5 gigabytes of audit records.
+  resolution: |
+    Terminal Method:
+      Edit /etc/security/audit_control so that expire-after: is at least 60d OR 5G.
+  query: |
+    -- expire-after:Xd OR YG drops records when either limit is hit, so a
+    -- lone 60d or lone 5G is enough and, with OR, each present operand
+    -- must meet its threshold (1d OR 5G does not pass). With AND,
+    -- records are retained until both limits are hit, so either
+    -- operand meeting its threshold already guarantees retention:
+    -- 60d AND 1G and 1d AND 5G both pass. regex_match yields NULL when
+    -- a token is absent.
+    --
+    -- audit_control(5) permits s/h/d/y for the age and B/K/M/G for the
+    -- size, so each token is normalized to days / GiB by its unit
+    -- before the thresholds apply; a 1y or 5120M line is equivalent to
+    -- 365d or 5G and must not parse as NULL. A suffixless value is
+    -- bytes, not days — OpenBSM's parser defaults a missing multiplier
+    -- to 'B' (bsm_control.c), so expire-after:60 is 60 bytes and fails.
+    -- Unit casing is significant and preserved: OpenBSM routes uppercase
+    -- multipliers to the size parser and lowercase to the time parser
+    -- (bsm_control.c setexpirecond), so only lowercase s/h/d/y and
+    -- uppercase B/K/M/G are valid; an invalid-case suffix like 60D or 5g
+    -- is a rejected configuration and fails (the capture class omits it,
+    -- leaving the bytes default).
+    SELECT 1 WHERE EXISTS (
+      SELECT line,
+             -- OpenBSM writes both operands into the same output: a second
+             -- age-typed operand overwrites the first (and likewise for
+             -- size), so the LAST operand of each kind is the effective
+             -- one — expire-after:60d OR 1d retains for one day.
+             CASE
+               WHEN unit2 IN ('s', 'h', 'd', 'y') THEN days2
+               ELSE days1
+             END AS days,
+             CASE
+               WHEN unit2 IN ('B', 'K', 'M', 'G') THEN size2
+               ELSE size1
+             END AS size
+      FROM (
+        SELECT
+          CASE unit1
+            WHEN 's' THEN num1 / 86400.0
+            WHEN 'h' THEN num1 / 24.0
+            WHEN 'y' THEN num1 * 365.0
+            WHEN 'd' THEN num1
+          END AS days1,
+          CASE unit1
+            WHEN 'B' THEN num1 / 1073741824.0
+            WHEN 'K' THEN num1 / 1048576.0
+            WHEN 'M' THEN num1 / 1024.0
+            WHEN 'G' THEN num1
+          END AS size1,
+          CASE unit2
+            WHEN 's' THEN num2 / 86400.0
+            WHEN 'h' THEN num2 / 24.0
+            WHEN 'y' THEN num2 * 365.0
+            WHEN 'd' THEN num2
+          END AS days2,
+          CASE unit2
+            WHEN 'B' THEN num2 / 1073741824.0
+            WHEN 'K' THEN num2 / 1048576.0
+            WHEN 'M' THEN num2 / 1024.0
+            WHEN 'G' THEN num2
+          END AS size2,
+          unit2,
+          line
+        FROM (
+          SELECT
+            line,
+            -- Only whitespace may sit between the directive and the
+            -- number: OpenBSM trims whitespace alone, so leading garbage
+            -- like 'expire-after:garbage60d' is an invalid configuration
+            -- and must not parse as 60 days. The operand regexes accept
+            -- an optional plus sign because sscanf's %lu conversions
+            -- consume one, so '+60d' is 60 days.
+            CAST(regex_match(line, '^expire-after:\s*\+?([0-9]+)', 1) AS REAL) AS num1,
+            -- The unit class is restricted to the spellings audit_control(5)
+            -- defines with OpenBSM's casing — lowercase s/h/d/y and
+            -- uppercase B/K/M/G: an unrestricted [A-Za-z] capture would eat
+            -- the O in OR after a suffixless number, and case folding would
+            -- accept invalid configurations OpenBSM rejects.
+            -- The suffix must be directly attached: OpenBSM's sscanf
+            -- consumes a space after the number as the multiplier and
+            -- rejects the configuration, so '60 d' is invalid, not 60
+            -- days.
+            COALESCE(regex_match(line, '^expire-after:\s*\+?[0-9]+([shdyBKMG])', 1), 'B') AS unit1,
+            -- The second operand is captured as part of the directive
+            -- parse (anchored from expire-after: through the first operand
+            -- and the operator), so operands in trailing comments are
+            -- never read.
+            CAST(regex_match(line, '^expire-after:\s*\+?[0-9]+[shdyBKMG]?\s*(?:[Oo][Rr]|[Aa][Nn][Dd])\s*\+?([0-9]+)', 1) AS REAL) AS num2,
+            -- '' when the second operand is absent (so the overwrite CASE
+            -- keeps the first operand), 'B' when present but suffixless
+            -- (OpenBSM's bytes default).
+            CASE
+              WHEN regex_match(line, '^expire-after:\s*\+?[0-9]+[shdyBKMG]?\s*(?:[Oo][Rr]|[Aa][Nn][Dd])\s*\+?([0-9]+)', 1) IS NULL THEN ''
+              ELSE COALESCE(regex_match(line, '^expire-after:\s*\+?[0-9]+[shdyBKMG]?\s*(?:[Oo][Rr]|[Aa][Nn][Dd])\s*\+?[0-9]+([shdyBKMG])', 1), 'B')
+            END AS unit2
+          FROM file_lines
+          WHERE path = '/etc/security/audit_control'
+            AND rowid = (
+              SELECT rowid FROM file_lines
+              WHERE path = '/etc/security/audit_control'
+                -- OpenBSM compares directive names without trimming
+                -- and case-sensitively (strcmp), so an indented or
+                -- uppercase expire-after is ignored by the parser;
+                -- only column-zero lowercase lines are selected and
+                -- parsed.
+                AND line GLOB 'expire-after:*'
+              ORDER BY rowid LIMIT 1
+            )
+        )
+        WHERE
+          -- OpenBSM multiplies the parsed u_long into a 64-bit size_t
+          -- or time_t with no overflow check, so an operand above the
+          -- unit's 64-bit product bound wraps and can leave the
+          -- effective retention far below the threshold; operands
+          -- beyond the bound — or beyond unsigned 64-bit range, which
+          -- strtoul would saturate — are rejected here rather than
+          -- wrap- or saturation-modeled. A minus sign is likewise
+          -- rejected outright: sscanf accepts it by wrapping the
+          -- unsigned parse, which is pathological configuration.
+          (num1 IS NULL OR num1 <= CASE unit1
+             WHEN 's' THEN 9223372036854775807.0
+             WHEN 'h' THEN 2562047788015215.0
+             WHEN 'd' THEN 106751991167300.0
+             WHEN 'y' THEN 292471208.0
+             WHEN 'B' THEN 18446744073709551615.0
+             WHEN 'K' THEN 18014398509481983.0
+             WHEN 'M' THEN 17592186044415.0
+             WHEN 'G' THEN 17179869183.0
+           END)
+          AND (num2 IS NULL OR num2 <= CASE unit2
+             WHEN 's' THEN 9223372036854775807.0
+             WHEN 'h' THEN 2562047788015215.0
+             WHEN 'd' THEN 106751991167300.0
+             WHEN 'y' THEN 292471208.0
+             WHEN 'B' THEN 18446744073709551615.0
+             WHEN 'K' THEN 18014398509481983.0
+             WHEN 'M' THEN 17592186044415.0
+             WHEN 'G' THEN 17179869183.0
+           END)
+      )
+      WHERE CASE
+              -- The operator is captured as part of the directive parse,
+              -- anchored from expire-after: through the first operand to
+              -- the second: a trailing comment containing numeric AND
+              -- expressions must not turn an OR configuration into the
+              -- more permissive AND rule. osquery's regex engine rejects
+              -- (?i) inline flags, so case-insensitivity is spelled with
+              -- character classes.
+              WHEN regex_match(line, '^expire-after:\s*\+?[0-9]+[shdyBKMG]?\s*([Aa][Nn][Dd])\s*\+?[0-9]', 1) IS NOT NULL
+                THEN (days >= 60 OR size >= 5)
+              ELSE (days >= 60 OR days IS NULL)
+                AND (size >= 5 OR size IS NULL)
+            END
+        AND (days IS NOT NULL OR size IS NOT NULL)
+        -- The directive must be fully consumed: a single operand with only
+        -- trailing whitespace, or the two-operand form. Trailing garbage
+        -- makes OpenBSM's sscanf report three conversions, which the
+        -- parser rejects.
+        AND (
+          -- After the second operand, OpenBSM ignores any remaining
+          -- text (sscanf completes five conversions), so a trailing
+          -- comment is fine. The second operand requires its
+          -- multiplier: OpenBSM's two-operand scan yields four
+          -- conversions without one and getacexpire rejects the line,
+          -- so a bare second number is malformed, not a defaulted
+          -- value.
+          -- A lone operand: sscanf consumes exactly one character
+          -- after the number as the multiplier, so end-of-line
+          -- yields one conversion (bytes assumed), a valid unit or a
+          -- single space yields two, and setexpirecond converts. The
+          -- operator scanset %[ \tadnorADNOR] fails only when it
+          -- matches zero characters, so text whose first character
+          -- cannot start the operator charset right after the unit or
+          -- the single space is trailing junk the parser ignores —
+          -- '60d#retention' is 60 days and '6000000000 garbage' is
+          -- six billion bytes — while an operator-charset run needs
+          -- a valid operator and second operand or the line is
+          -- rejected ('60d garbage' is three conversions). Any other
+          -- character directly after a suffixless number — '#', a
+          -- tab, an invalid letter — is consumed as the multiplier
+          -- and setexpirecond rejects it, so '6000000000#retention'
+          -- is malformed, not six billion bytes.
+          regex_match(line, '^expire-after:\s*\+?[0-9]+[shdyBKMG]?\s*(?:[Oo][Rr]|[Aa][Nn][Dd])\s*\+?[0-9]+[shdyBKMG].*$', 0) IS NOT NULL
+          OR regex_match(line, '^expire-after:\s*\+?[0-9]+($|(?:[shdyBKMG]|[ ])(?:$|[^ 0-9\tadnorADNOR].*$))', 0) IS NOT NULL
+        )
+        -- An attached letter that is not a valid unit is an invalid
+        -- configuration — OpenBSM routes it to the wrong-kind parser and
+        -- rejects it — so it fails here rather than falling to the bytes
+        -- default (a large invalid-suffix value like 6000000000D must not
+        -- parse as 5.6 GiB). The default 'd' is a valid unit and only
+        -- stands in for an absent suffix or a spaced operator.
+        AND COALESCE(
+          regex_match(line, '^expire-after:\s*[0-9]+([A-Za-z])', 1),
+          'd'
+        ) IN ('s', 'h', 'd', 'y', 'B', 'K', 'M', 'G')
+        AND COALESCE(
+          regex_match(line, '^expire-after:\s*[0-9]+[shdyBKMG]?\s*(?:[Oo][Rr]|[Aa][Nn][Dd])\s*[0-9]+([A-Za-z])', 1),
+          'd'
+        ) IN ('s', 'h', 'd', 'y', 'B', 'K', 'M', 'G')
+    );
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1
+
+- name: "[macOS 27] CIS - Ensure Access to Audit Records Is Controlled"
+  # cis_id: "3.5"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    The audit system on macOS writes important operational and security information that can be both useful for an attacker and a place for an attacker to attempt to obfuscate unwanted changes that were recorded. As part of defense-in-depth, the /etc/security/audit_control configuration and the audit log directory (default /var/audit) should be owned by root:wheel with mode 440 and no ACLs.
+
+    Note: the osquery file table exposes uid, gid, and mode but no ACL columns, so the query verifies ownership and mode only; the remediation clears ACLs explicitly to cover the part the audit cannot see.
+  resolution: |
+    Terminal Method:
+      /usr/bin/sudo /usr/sbin/chown -R root:wheel /etc/security/audit_control
+      # Ownership must also be repaired across every configured audit
+      # tree and the default /var/audit — otherwise the ownership
+      # predicates keep failing after remediation. The dir: directive
+      # is matched exactly so a directive that merely starts with dir
+      # cannot feed its operand to these commands.
+      /usr/bin/sudo /usr/sbin/chown -R root:wheel /var/audit $(/usr/bin/grep '^dir:' /etc/security/audit_control | /usr/bin/awk -F: '{print $2}')
+      /usr/bin/sudo /bin/chmod -R 440 /etc/security/audit_control
+      # Directories need execute permission for root to traverse them —
+      # chmod the files 0440 and the directories 0750 separately. The
+      # query audits every descendant directory's mode, not only the
+      # configured roots, so the directory repair is recursive too.
+      /usr/bin/sudo /bin/chmod 0750 /var/audit $(/usr/bin/grep '^dir:' /etc/security/audit_control | /usr/bin/awk -F: '{print $2}')
+      /usr/bin/sudo /bin/find /var/audit $(/usr/bin/grep '^dir:' /etc/security/audit_control | /usr/bin/awk -F: '{print $2}') -type f -exec /bin/chmod 0440 {} +
+      /usr/bin/sudo /bin/find /var/audit $(/usr/bin/grep '^dir:' /etc/security/audit_control | /usr/bin/awk -F: '{print $2}') -type d -exec /bin/chmod 0750 {} +
+      # The query requires the default /var/audit tree even when a custom
+      # dir: is configured, so the remediation must repair both.
+      # The control also requires no ACLs. osquery exposes no ACL columns
+      # for arbitrary paths, so the query cannot verify them — clear ACLs
+      # here so remediation covers what the audit cannot see.
+      /usr/bin/sudo /bin/chmod -N /etc/security/audit_control
+      /usr/bin/sudo /bin/chmod -R -N /var/audit $(/usr/bin/grep '^dir:' /etc/security/audit_control | /usr/bin/awk -F: '{print $2}')
+  query: |
+    SELECT 1 WHERE
+      EXISTS (
+        SELECT 1 FROM file
+        WHERE path = '/etc/security/audit_control'
+          AND type = 'regular'
+      )
+      AND EXISTS (
+        SELECT 1 FROM file
+        WHERE path = '/var/audit'
+          AND type = 'directory'
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM file
+        WHERE path = '/etc/security/audit_control'
+          AND (type != 'regular' OR uid != 0 OR gid != 0 OR mode NOT IN ('0440', '0400'))
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM file
+        WHERE path = '/var/audit'
+          AND (type != 'directory' OR uid != 0 OR gid != 0 OR mode NOT IN ('0750', '0700'))
+      )
+      AND NOT EXISTS (
+        -- auditd keeps a `current` symlink (mode 0777) in the audit
+        -- directory while it is running. Its mode is not the trail file's
+        -- mode; the target is a separate row. Child directories use the
+        -- same modes as the audit directory itself. The tree is listed
+        -- with find so hidden children are included — a %% glob seeds
+        -- traversal from an ordinary dot-omitting glob.
+        SELECT 1
+        FROM find_cmd AS fc
+        JOIN file ON file.path = fc.path
+        WHERE fc.directory = '/var/audit'
+          AND (
+            file.uid != 0 OR file.gid != 0
+            OR (
+              file.type != 'symlink'
+              AND (
+                (file.type = 'directory' AND file.mode NOT IN ('0750', '0700'))
+                OR (file.type != 'directory' AND file.mode NOT IN ('0440', '0400'))
+              )
+            )
+          )
+      )
+      AND NOT EXISTS (
+        SELECT 1
+        FROM (
+          -- Three pattern shapes per configured tree: recursive (%%),
+          -- top-level hidden (.%), and hidden at depth under visible
+          -- ancestors (%%/.%) — find_cmd cannot take a runtime directory,
+          -- so the glob patterns are the available enumeration, and each
+          -- covers one gap of ordinary globbing. Descendants of hidden
+          -- directories inside a custom tree are the documented residual:
+          -- reaching them needs a second-level recursive glob seeded from
+          -- a hidden entry, which also matches the . and .. path
+          -- components and escapes the tree (verified: the expansion
+          -- cannot be bounded safely). The default /var/audit arm has no
+          -- such gap — find recurses fully there.
+          SELECT CONCAT(ltrim(rtrim(regex_match(line, '^dir:(.+)', 1), ' ' || char(9)), ' ' || char(9)), shape) AS dir
+          FROM file_lines, (
+            SELECT '/%%' AS shape
+            UNION ALL SELECT '/.%'
+            UNION ALL SELECT '/%%/.%'
+          ) AS shapes
+          WHERE path = '/etc/security/audit_control'
+            AND line GLOB 'dir:*'
+        ) AS dirs
+        JOIN file ON file.path LIKE dirs.dir
+        WHERE file.uid != 0 OR file.gid != 0
+          OR (
+            file.type != 'symlink'
+            AND (
+              (file.type = 'directory' AND file.mode NOT IN ('0750', '0700'))
+              OR (file.type != 'directory' AND file.mode NOT IN ('0440', '0400'))
+            )
+          )
+      )
+      AND NOT EXISTS (
+        -- Each configured audit directory itself must exist and be
+        -- root:wheel with a directory-appropriate mode. The LEFT JOIN keeps
+        -- the directive row when a configured directory is missing so the
+        -- policy fails instead of passing vacuously.
+        SELECT 1
+        FROM (
+          SELECT ltrim(rtrim(regex_match(line, '^dir:(.+)', 1), ' ' || char(9)), ' ' || char(9)) AS dir
+          FROM file_lines
+          WHERE path = '/etc/security/audit_control'
+            AND line GLOB 'dir:*'
+        ) AS dirs
+        LEFT JOIN file ON file.path = dirs.dir
+        WHERE file.path IS NULL
+          OR file.type != 'directory'
+          OR file.uid != 0
+          OR file.gid != 0
+          OR file.mode NOT IN ('0750', '0700')
+      );
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1

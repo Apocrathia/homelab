@@ -1,0 +1,1232 @@
+# macOS 27 (Golden Gate) CIS — System Access, Authentication and Authorization
+# Authored in-house, modeled on the ee/cis/macos-26 policy queries
+# Cross-checked against NIST mSCP (CIS Apple macOS 27 Golden Gate Benchmark v1.0.0, published;
+# aligned to mSCP main's post-release CIS mapping, October 2026)
+# Upstream tracking: https://github.com/fleetdm/fleet/issues/54600
+#
+# The following fields are read-only metadata and are not supported in GitOps.
+# They are preserved for reference and for use by other tooling.
+# Affected fields: purpose, tags, platforms, cis_id, contributors
+# Upstream CIS text/SQL keeps long lines; don't wrap and risk query drift.
+# yamllint disable rule:line-length
+---
+- name: "[macOS 27] CIS - Ensure Home Folders Are Secure"
+  # cis_id: "5.1.1"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    By default, macOS allows all valid users into the top level of every other user's home folder and restricts access to the Apple default folders within. Home folders should be restricted to access only by the user. Either no access or execute-only for group or others is acceptable.
+  resolution: |
+    Terminal Method:
+      /usr/bin/sudo /bin/chmod og-rwx /Users/<username>
+      (or `og-rw` if execute rights are required)
+  query: |
+    -- Every top-level directory under /Users is audited, including
+    -- orphaned homes of deleted accounts and hidden entries — the users
+    -- table alone misses both (mSCP issue #258), and ordinary globbing
+    -- omits leading-dot entries, so the hidden pattern is added
+    -- explicitly and the . / .. entries it also matches are excluded.
+    -- /Users/Shared is not a user home and stays excluded.
+    -- A second enumeration checks each interactive account's configured
+    -- home from the users table directly — the /Users scan expands only
+    -- one path level, so a nested home such as /Users/engineering/alice
+    -- and a home outside /Users are visible only here; a top-level home
+    -- is checked twice, harmlessly. uid_signed >= 500 is the macOS
+    -- interactive-user line: system accounts sit below it, and nobody is
+    -- uid_signed -2 (unsigned uid 4294967294), so /var/empty (mode 555)
+    -- and /var/root do not fail the control.
+    SELECT 1 WHERE NOT EXISTS (
+      SELECT 1 FROM file
+      WHERE (
+          path LIKE '/Users/%'
+          OR path LIKE '/Users/.%'
+        )
+        AND type = 'directory'
+        AND path NOT IN ('/Users/Shared', '/Users/Shared/', '/Users/.', '/Users/..', '/Users/./', '/Users/../')
+        -- Only the group and other access bits matter for this control:
+        -- the owner's own permissions are not a sharing risk, and the
+        -- setuid/setgid/sticky bits do not grant group or other access.
+        AND SUBSTR(mode, -2) NOT IN ('00', '01', '10', '11')
+    )
+    AND NOT EXISTS (
+      SELECT 1
+      FROM users AS u
+      JOIN file ON file.path = u.directory
+      WHERE u.uid_signed >= 500
+        AND file.type = 'directory'
+        AND SUBSTR(file.mode, -2) NOT IN ('00', '01', '10', '11')
+    );
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1
+
+- name: "[macOS 27] CIS - Ensure System Integrity Protection Status (SIP) Is Enabled"
+  # cis_id: "5.1.2"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    System Integrity Protection (SIP) restricts access to System domain locations and restricts runtime attachment to system processes. Any attempt to inspect or attach to a system process will fail. Running without SIP on a production system runs the risk of modification of system binaries or code injection of system processes that would otherwise be protected.
+  resolution: |
+    Terminal Method (from Recovery):
+      1. Reboot into the Recovery Partition
+      2. Open Utilities > Terminal
+      3. /usr/bin/csrutil enable
+      4. Reboot
+  query: SELECT 1 FROM sip_config WHERE config_flag = 'sip' AND enabled = 1;
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1
+
+- name: "[macOS 27] CIS - Ensure Apple Mobile File Integrity (AMFI) Is Enabled (Fleetd Required)"
+  # cis_id: "5.1.3"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    Apple Mobile File Integrity (AMFI) blocks attempts to run unsigned code. AMFI uses launchd, code signatures, certificates, entitlements, and provisioning profiles to enforce code-signing and library validation.
+
+    Note: AMFI cannot be disabled with SIP enabled, but a change attempt can be made that will appear successful and report incorrectly as successful. If AMFI audit fails while SIP passes, this is still an issue to research.
+  resolution: |
+    Terminal Method:
+      1. Print the current boot arguments and note any unrelated flags that
+         must be preserved (debugging, hardware workarounds):
+         /usr/bin/sudo /usr/sbin/nvram boot-args
+      2. Write the boot arguments back without the AMFI-disabling token,
+         preserving every other argument. XNU separates boot arguments on
+         spaces AND tabs, so the value after the nvram name can contain
+         tabs: cut -f2- keeps every field after the name, and tr splits
+         on both separators before the filter:
+         /usr/bin/sudo /usr/sbin/nvram boot-args="$(/usr/bin/sudo /usr/sbin/nvram boot-args 2>/dev/null | /usr/bin/cut -f2- | /usr/bin/tr ' \t' '\n\n' | /usr/bin/grep -v '^amfi_get_out_of_my_way=' | /usr/bin/paste -sd' ' -)"
+         If the AMFI token was the only argument, this sets an empty value
+         instead of dropping unrelated required flags.
+      3. Reboot for the change to take effect.
+  query: |
+    -- A nonzero amfi_get_out_of_my_way value disables AMFI. Every zero
+    -- representation the AMFI table QA verifies as enabled is accepted
+    -- (fleetdm/fleet#48516): 0x0, 0, 00, 0b0 and their case variants —
+    -- an optional 0x/0b prefix followed by zeros only, at a token
+    -- boundary. Nonzero values (0x1, 0x01, 0b101, 0x0b0) and malformed
+    -- tokens are violations. The inner check fires even when
+    -- nvram_info.amfi_enabled stays 1 for hexadecimal disabling
+    -- arguments, so the query fails closed on either signal.
+    SELECT 1 FROM nvram_info
+    WHERE amfi_enabled = '1'
+      AND NOT EXISTS (
+        SELECT 1 FROM nvram
+        WHERE name = 'boot-args'
+          AND value LIKE '%amfi_get_out_of_my_way=%'
+          -- Every token is validated: any nonzero token disables AMFI
+          -- (hex 0x…-with-nonzero-digit, binary 0b…-with-a-one, or a bare
+          -- decimal containing 1-9), and a malformed or empty value is not
+          -- a zero spelling and fails closed. A single accepted zero
+          -- occurrence must not mask a disabling sibling token.
+          -- XNU's boot-argument parser treats tabs as separators too
+          -- (isargsep), so every token boundary is a space or tab.
+          AND (
+            regex_match(
+              value,
+              '(^|[ \t])amfi_get_out_of_my_way=(0[xX][0-9]*[1-9A-Fa-f]|0[bB][01]*1|0*[1-9])',
+              0
+            ) IS NOT NULL
+            OR regex_match(value, '(^|[ \t])amfi_get_out_of_my_way=([^0-9]|$)', 0) IS NOT NULL
+          )
+      );
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1
+
+- name: "[macOS 27] CIS - Ensure Signed System Volume (SSV) Is Enabled (Fleetd Required)"
+  # cis_id: "5.1.4"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    Signed System Volume (SSV) computes a SHA-256 hash for every immutable system file and stores it in a Merkle tree whose root is signed and verified at boot. macOS will not boot if system files have been tampered with. If SSV is disabled, assume the operating system has been compromised and reinstall.
+  resolution: |
+    If SSV has been disabled, back up any files and do a clean install to a known good operating system.
+  query: SELECT 1 FROM csrutil_info WHERE ssv_enabled = '1';
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1
+
+- name: "[macOS 27] CIS - Ensure Appropriate Permissions Are Enabled for System Wide Applications"
+  # cis_id: "5.1.5"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    Applications in the System Applications Directory (/Applications) should be world-executable but not world-writable. Unauthorized modifications of applications could lead to the execution of malicious code.
+  resolution: |
+    Terminal Method:
+      /usr/bin/find /Applications -iname "*.app" -type d -perm -2 -exec /usr/bin/sudo /bin/chmod -R o-w {} +
+  query: |
+    -- Mirrors the remediation's find /Applications -iname "*.app" -type d
+    -- -perm -2: recursive (most .app directories live nested under
+    -- subfolders, verified on a stock host), including hidden bundles a
+    -- glob cannot reach, and independent of the apps table, whose
+    -- generator skips bundles without a parseable Contents/Info.plist.
+    SELECT 1 WHERE NOT EXISTS (
+      SELECT 1 FROM find_cmd
+      WHERE directory = '/Applications'
+        AND type = 'd'
+        AND perm = '-2'
+        AND LOWER(path) LIKE '%.app'
+    );
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1
+
+- name: "[macOS 27] CIS - Ensure No World Writable Folders Exist in the System Folder (Fleetd Required)"
+  # cis_id: "5.1.6"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    Software sometimes installs into /System/Volumes/Data/System with inappropriate world-writable permissions. Macs with writable files in /System should be investigated forensically — a file with open writable permissions is a sign of at best a rogue application and could indicate a compromise.
+  resolution: |
+    Terminal Method:
+      /usr/bin/find /System/Volumes/Data/System -type d -perm -2 | /usr/bin/grep -vE "^/System/Volumes/Data/System/Library/AssetsV2/(locks|downloadDir)(/|$)|^/System/Volumes/Data/System/Library/Caches/.*httpdlib.*/downloadDir(/|$)" | while IFS= read -r sysPermissions; do
+        /usr/bin/sudo /bin/chmod o-w "$sysPermissions"
+      done
+  query: |
+    SELECT 1 WHERE NOT EXISTS (
+      SELECT 1 FROM find_cmd
+      WHERE directory = '/System/Volumes/Data/System'
+        AND type = 'd'
+        AND perm = '-2'
+        -- Only Apple's own path shapes are exempt, bounded to exact
+        -- path components: the AssetsV2 locks and downloadDir
+        -- directories and their descendants, and the legacy httpdlib
+        -- download cache. Every matcher is case-sensitive regex, not
+        -- LIKE — SQLite LIKE folds ASCII case, and a case-sensitive
+        -- Data volume treats differently cased paths as distinct
+        -- files that must stay in scope — and the httpdlib cache
+        -- component is bounded to one path segment so its wildcard
+        -- cannot span a slash. A rogue sibling named locks-rogue,
+        -- Locks, or roguehttpdlib/child stays in scope — this
+        -- control exists to catch exactly that.
+        AND NOT (
+          path = '/System/Volumes/Data/System/Library/AssetsV2/locks'
+          OR regex_match(
+            path,
+            '^/System/Volumes/Data/System/Library/AssetsV2/locks/',
+            0
+          ) IS NOT NULL
+          OR path = '/System/Volumes/Data/System/Library/AssetsV2/downloadDir'
+          OR regex_match(
+            path,
+            '^/System/Volumes/Data/System/Library/AssetsV2/downloadDir/',
+            0
+          ) IS NOT NULL
+          OR regex_match(
+            path,
+            '^/System/Volumes/Data/System/Library/Caches/[^/]*httpdlib[^/]*/downloadDir(/.*)?$',
+            0
+          ) IS NOT NULL
+        )
+    );
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1
+
+- name: "[macOS 27] CIS - Ensure No World Writable Folders Exist in the Library Folder"
+  # cis_id: "5.1.7"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    Software sometimes installs into /System/Volumes/Data/Library with inappropriate world-writable permissions. The audit check excludes folders where the sticky bit is set by Apple (required by the OS) and folders with the `com.apple.rootless` extended attribute (security vendor controls).
+  resolution: |
+    Terminal Method:
+      /usr/bin/find /Library -type d -perm -002 ! -perm -1000 ! -xattrname com.apple.rootless -exec /usr/bin/sudo /bin/chmod o-w {} + 2>/dev/null
+  query: |
+    -- osquery's glob omits leading-dot entries at every level (% behaves
+    -- like POSIX *), so the file-table globs cannot reach hidden
+    -- directories or their descendants. find recurses and does not skip
+    -- dot entries, matching the remediation's find, so the enumeration
+    -- runs through find_cmd; ownership/mode/xattr exclusions apply through
+    -- an exact-path join back to the file table. (Patterns delivered via
+    -- joins do expand — verified live — but they still omit dot entries,
+    -- which is the reason find_cmd is required here.)
+    SELECT 1 WHERE NOT EXISTS (
+      SELECT 1 FROM find_cmd fc
+      JOIN file f ON f.path = fc.path
+      WHERE fc.directory = '/Library'
+        AND fc.type = 'd'
+        AND fc.perm = '-2'
+        -- Exclude the non-accessible /Library/AppStore folder (per CIS
+        -- audit). GLOB, not LIKE: SQLite LIKE folds ASCII case, and on
+        -- a case-sensitive APFS Data volume /Library/appstore is a
+        -- different tree that must stay in scope.
+        AND NOT (f.path = '/Library/AppStore' OR f.path GLOB '/Library/AppStore/*')
+        AND f.type = 'directory'
+        AND (CAST(SUBSTR(f.mode, -1) AS INTEGER) & 2) = 2
+        AND CAST(SUBSTR(f.mode, 1, 1) AS INTEGER) NOT IN (1, 3, 5, 7)
+        AND NOT EXISTS (
+          SELECT 1 FROM extended_attributes ea
+          WHERE ea.path = f.path
+            AND ea.key = 'com.apple.rootless'
+        )
+    );
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level2
+
+- name: "[macOS 27] CIS - Ensure Password Account Lockout Threshold Is Configured (Fleetd Required)"
+  # cis_id: "5.2.1"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    The account lockout threshold specifies the amount of times a user can enter an incorrect password before a lockout will occur. The account lockout feature mitigates brute-force password attacks on the system.
+  resolution: |
+    Profile Method:
+    Create or edit a configuration profile with the following information:
+      - PayloadType: com.apple.mobiledevice.passwordpolicy
+      - Key: maxFailedAttempts
+      - Value: <integer>5</integer> (or any value ≤ 5)
+    Note: if this setting is enforced through the DDM declaration
+    (com.apple.configuration.passcode.settings) instead of the profile, this
+    policy cannot verify it — no osquery or Fleet table exposes DDM
+    declaration status or effective values on the device (managed_policies
+    reads only the /Library/Managed Preferences profile cache, and pwd_policy
+    is console-user dependent). Fleet verifies declarations server-side
+    through the DDM status report; check the configuration-profile status
+    view in Fleet for DDM-delivered passcode settings.
+  query: |
+    -- pwd_policy shells out to pwpolicy for the console user; at the login
+    -- window /dev/console is owned by root and Fleet's generator returns no
+    -- data, so a compliant host fails until someone logs in. The second arm
+    -- audits the installed device-wide profile instead, which is
+    -- console-independent.
+    SELECT 1 WHERE
+      EXISTS (
+        SELECT 1 FROM pwd_policy
+        WHERE max_failed_attempts >= 1 AND max_failed_attempts <= 5
+      )
+      OR (
+        EXISTS (
+          SELECT 1 FROM managed_policies
+          WHERE domain = 'com.apple.mobiledevice.passwordpolicy'
+            AND name = 'maxFailedAttempts'
+            AND username = ''
+            -- SQLite CAST truncates nonnumeric strings ('5x' -> 5), so
+            -- a canonical digit string is required before the range
+            -- check: macOS does not enforce a non-integer profile value.
+            AND value NOT GLOB '*[^0-9]*'
+            AND LENGTH(value) > 0
+            AND CAST(value AS INTEGER) >= 1
+            AND CAST(value AS INTEGER) <= 5
+        )
+        -- A conflicting device-wide out-of-range row means the compliant
+        -- row is not necessarily effective; it must not pass alone.
+        AND NOT EXISTS (
+          SELECT 1 FROM managed_policies
+          WHERE domain = 'com.apple.mobiledevice.passwordpolicy'
+            AND name = 'maxFailedAttempts'
+            AND username = ''
+            AND (
+              CAST(value AS INTEGER) < 1 OR
+              CAST(value AS INTEGER) > 5 OR
+              -- noncanonical values are not enforced by macOS and fail
+              -- closed here.
+              value GLOB '*[^0-9]*' OR
+              value = ''
+            )
+        )
+      );
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1
+
+- name: "[macOS 27] CIS - Ensure Password Minimum Length Is Configured (Fleetd Required)"
+  # cis_id: "5.2.2"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    A minimum password length is the fewest number of characters a password can contain to meet a system's requirements. Ensure that a minimum of a 15-character password is part of the password policy on the computer.
+  resolution: |
+    Profile Method:
+    Create or edit a configuration profile with the following information:
+      - PayloadType: com.apple.mobiledevice.passwordpolicy
+      - Key: minLength
+      - Value: <integer>15</integer> (or any value ≥ 15)
+    Note: if this setting is enforced through the DDM declaration
+    (com.apple.configuration.passcode.settings) instead of the profile, this
+    policy cannot verify it — no osquery or Fleet table exposes DDM
+    declaration status or effective values on the device (managed_policies
+    reads only the /Library/Managed Preferences profile cache, and pwd_policy
+    is console-user dependent). Fleet verifies declarations server-side
+    through the DDM status report; check the configuration-profile status
+    view in Fleet for DDM-delivered passcode settings.
+  query: |
+    -- JSON_EXTRACT aborts the query when policy_parameters is empty,
+    -- which is how a rule with no parameters is recorded. The length is
+    -- minLength, minChars, or minimumLength when parameters exist, and
+    -- otherwise the '.{N,}' in policy_content. Rules are not filtered by
+    -- policy_identifier: osquery copies the identifier verbatim and a
+    -- compliant global rule may use an arbitrary name (mSCP's audit greps
+    -- the '.{N,' content across all account policies and takes the max),
+    -- so every uid=-1 rule's parameters and content are evaluated. The
+    -- profile arm matches the other password controls: pwd_policy has no
+    -- length column and is empty at the login window.
+    SELECT 1 WHERE
+      EXISTS (
+        SELECT 1 FROM (
+          -- The enforced predicate is the content regex (what macOS
+          -- actually applies); the parameter dictionary is advisory
+          -- metadata that can disagree with it, so the content form
+          -- takes precedence. The bridge from the password attribute
+          -- to the quantifier may cross at most the regex's own
+          -- opening quote, so a quantifier in a later predicate —
+          -- or an earlier one — cannot supply the extracted length;
+          -- a password predicate with no quantifier matches nothing
+          -- and the parameters decide. An alternation or an optional
+          -- construct anywhere in a password expression disqualifies
+          -- the regex form: a shorter branch (.*|.{15,}) or an
+          -- optional group (.{0,14}(.{15,})?) accepts passwords
+          -- below the quantifier's minimum, so no {N,} inside them
+          -- proves a bound for every match, and the parameters
+          -- decide instead. Optional constructs are the postfix ?,
+          -- the zero-or-more *, and any zero-valued repetition — {0,,
+          -- the exact {0}, and their leading-zero spellings such as
+          -- {00}; with none of those and no alternation, every
+          -- element of the
+          -- expression is on every match's path, so any {N,}
+          -- quantifier is a true lower bound (a multi-quantifier
+          -- expression may understate its minimum — the fail-closed
+          -- direction).
+          SELECT CAST(
+            COALESCE(
+              CASE
+                WHEN regex_match(policy_content, 'policyAttributePassword[^'']*''[^'']*\.\{([0-9]+),', 1) IS NOT NULL
+                  AND regex_match(policy_content, 'policyAttributePassword[^'']*''[^'']*(\||\?|\*|\{0+[\},])[^'']*''', 0) IS NULL
+                THEN regex_match(policy_content, 'policyAttributePassword[^'']*''[^'']*\.\{([0-9]+),', 1)
+              END,
+              CASE
+                WHEN json_valid(policy_parameters)
+                THEN COALESCE(
+                  JSON_EXTRACT(policy_parameters, '$.minLength'),
+                  JSON_EXTRACT(policy_parameters, '$.minChars'),
+                  JSON_EXTRACT(policy_parameters, '$.minimumLength')
+                )
+              END
+            ) AS INTEGER
+          ) AS minlength
+          FROM password_policy
+          WHERE uid = -1
+        )
+        WHERE minlength >= 15
+      )
+      OR EXISTS (
+        SELECT 1 FROM managed_policies
+        WHERE domain = 'com.apple.mobiledevice.passwordpolicy'
+          AND name = 'minLength'
+          AND username = ''
+          -- SQLite CAST truncates nonnumeric strings ('15x' -> 15), so
+          -- a canonical digit string is required before the range
+          -- check: macOS does not enforce a non-integer profile value.
+          AND value NOT GLOB '*[^0-9]*'
+          AND LENGTH(value) > 0
+          AND CAST(value AS INTEGER) >= 15
+      )
+      -- A conflicting device-wide weaker row means the compliant row is
+      -- not necessarily effective; it must not pass alone.
+      AND NOT EXISTS (
+        SELECT 1 FROM managed_policies
+        WHERE domain = 'com.apple.mobiledevice.passwordpolicy'
+          AND name = 'minLength'
+          AND username = ''
+          AND (
+            CAST(value AS INTEGER) < 15 OR
+            -- noncanonical values are not enforced by macOS and fail
+            -- closed here.
+            value GLOB '*[^0-9]*' OR
+            value = ''
+          )
+      );
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1
+
+- name: "[macOS 27] CIS - Ensure Password Age Is Configured (Fleetd Required)"
+  # cis_id: "5.2.7"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    Over time, passwords can be captured by third parties through mistakes, phishing attacks, third-party breaches, or brute-force attacks. Users should reset passwords periodically. The Benchmark uses 365 days as the acceptable maximum.
+  resolution: |
+    Profile Method:
+    Create or edit a configuration profile with the following information:
+      - PayloadType: com.apple.mobiledevice.passwordpolicy
+      - Key: maxPINAgeInDays
+      - Value: <integer>365</integer> (or any value ≤ 365)
+    Note: if this setting is enforced through the DDM declaration
+    (com.apple.configuration.passcode.settings) instead of the profile, this
+    policy cannot verify it — no osquery or Fleet table exposes DDM
+    declaration status or effective values on the device (managed_policies
+    reads only the /Library/Managed Preferences profile cache, and pwd_policy
+    is console-user dependent). Fleet verifies declarations server-side
+    through the DDM status report; check the configuration-profile status
+    view in Fleet for DDM-delivered passcode settings.
+  query: |
+    -- pwd_policy is console-user dependent (empty at the login window), so
+    -- the installed device-wide profile is audited as a console-independent
+    -- source of the same setting.
+    SELECT 1 WHERE
+      EXISTS (SELECT 1 FROM pwd_policy WHERE expires_every_n_days > 0 AND expires_every_n_days <= 365)
+      OR EXISTS (SELECT 1 FROM pwd_policy WHERE days_to_expiration > 0 AND days_to_expiration <= 365)
+      OR (
+        EXISTS (
+          SELECT 1 FROM managed_policies
+          WHERE domain = 'com.apple.mobiledevice.passwordpolicy'
+            AND name = 'maxPINAgeInDays'
+            AND username = ''
+            -- SQLite CAST truncates nonnumeric strings ('365x' -> 365),
+            -- so a canonical digit string is required before the range
+            -- check: macOS does not enforce a non-integer profile value.
+            AND value NOT GLOB '*[^0-9]*'
+            AND LENGTH(value) > 0
+            AND CAST(value AS INTEGER) > 0
+            AND CAST(value AS INTEGER) <= 365
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM managed_policies
+          WHERE domain = 'com.apple.mobiledevice.passwordpolicy'
+            AND name = 'maxPINAgeInDays'
+            AND username = ''
+            AND (
+              CAST(value AS INTEGER) <= 0 OR
+              CAST(value AS INTEGER) > 365 OR
+              -- noncanonical values are not enforced by macOS and
+              -- fail closed here.
+              value GLOB '*[^0-9]*' OR
+              value = ''
+            )
+        )
+      );
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1
+
+- name: "[macOS 27] CIS - Ensure Password History Is Set to at Least 24 (Fleetd Required)"
+  # cis_id: "5.2.8"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    This control ensures that previous passwords are not reused immediately by keeping a history of previous password hashes. The Benchmark requires a history depth of at least 24.
+  resolution: |
+    Profile Method:
+    Create or edit a configuration profile with the following information:
+      - PayloadType: com.apple.mobiledevice.passwordpolicy
+      - Key: pinHistory
+      - Value: <integer>24</integer> (or any value ≥ 24)
+    Note: if this setting is enforced through the DDM declaration
+    (com.apple.configuration.passcode.settings) instead of the profile, this
+    policy cannot verify it — no osquery or Fleet table exposes DDM
+    declaration status or effective values on the device (managed_policies
+    reads only the /Library/Managed Preferences profile cache, and pwd_policy
+    is console-user dependent). Fleet verifies declarations server-side
+    through the DDM status report; check the configuration-profile status
+    view in Fleet for DDM-delivered passcode settings.
+  query: |
+    -- pwd_policy is console-user dependent (empty at the login window), so
+    -- the installed device-wide profile is audited as a console-independent
+    -- source of the same setting.
+    SELECT 1 WHERE
+      EXISTS (SELECT 1 FROM pwd_policy WHERE history_depth >= 24)
+      OR (
+        EXISTS (
+          SELECT 1 FROM managed_policies
+          WHERE domain = 'com.apple.mobiledevice.passwordpolicy'
+            AND name = 'pinHistory'
+            AND username = ''
+            -- SQLite CAST truncates nonnumeric strings ('24x' -> 24), so
+            -- a canonical digit string is required before the range
+            -- check: macOS does not enforce a non-integer profile value.
+            AND value NOT GLOB '*[^0-9]*'
+            AND LENGTH(value) > 0
+            AND CAST(value AS INTEGER) >= 24
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM managed_policies
+          WHERE domain = 'com.apple.mobiledevice.passwordpolicy'
+            AND name = 'pinHistory'
+            AND username = ''
+            AND (
+              CAST(value AS INTEGER) < 24 OR
+              -- noncanonical values are not enforced by macOS and
+              -- fail closed here.
+              value GLOB '*[^0-9]*' OR
+              value = ''
+            )
+        )
+      );
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1
+
+- name: "[macOS 27] CIS - Ensure all internal user storage APFS volumes are encrypted (Fleetd Required)"
+  # cis_id: "5.3.1"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    Apple developed the APFS (Apple File System) structure primarily for flash and solid-state
+    drives. This file structure was first made available in 10.12 and then became the default in
+    10.13. macOS computers generally have several volumes created as part of APFS formatting,
+    including Preboot, Recovery and Virtual Memory (VM), as well as traditional user disks.
+    All APFS volumes that do not have specific roles and do not require encryption should be
+    encrypted. "Role" disks include Preboot, Recovery and VM. User disks are labelled with "(No
+    specific role)" by default.
+
+    Note: The fleetd `apfs_volumes` table does not distinguish internal from external disks, and
+    APFS roles are user-assignable metadata, so this query exempts no volume by role: a volume is
+    system storage when it is the sealed System snapshot mounted at / or when it is mounted under
+    the Apple-controlled /System/Volumes tree, except the Data volume at /System/Volumes/Data,
+    which holds user data and must be FileVault-encrypted. The System volume's own device is
+    often unmounted; its signed snapshot (diskNsMsK) is the mount at /. Preboot,
+    Recovery, Update, and VM are unencrypted by design. An unmounted volume with
+    one of those roles is system storage when its container has a volume mounted
+    under /System/Volumes, or when the container holds a System or Data volume,
+    which is how an external macOS disk identifies its role volumes without a
+    /System/Volumes mount. An external macOS disk's System volume — sealed
+    system storage that is unencrypted by design while its Data sibling
+    carries the user data — is exempt only with sealed-form identity on
+    top of the container evidence: a System-role volume is exempt when its
+    signed snapshot is mounted, its container holds a Data-role sibling,
+    and no volume of that container is mounted under /System/Volumes. A
+    read-only mount of the base volume is not sealed identity — the mount
+    mode is user-selectable and protects against writes, not disclosure.
+    The boot container fails that test, so its real System volume still
+    depends on the sealed snapshot at /, and a user volume tagged System —
+    mounted in any mode, or unmounted — stays in scope. Any other
+    volume mounted anywhere else, including /Volumes or a custom mount
+    point, stays in scope even when it shares that
+    container. This covers the external
+    APFS half of CIS 5.3.2, including role-tagged volumes; the external HFS+ half of 5.3.2 is
+    audited by its own policy.
+    Apple's sealed, read-only asset cryptex volumes have no role and cannot be encrypted, so they
+    are excluded. Volume names are user-editable, so cryptexes are identified by positive mount
+    evidence (the volume's device is mounted under /System/Volumes/Preboot/Cryptexes), not by a
+    name suffix a user volume could share. Read-only APFS disk images — Xcode simulator runtimes,
+    mounted installers — are also excluded: they are immutable, cannot be user storage, and carry
+    the read-only mount flag (mSCP issue #828).
+  resolution: |
+    Manual method:
+    Use Disk Utility to erase a user disk and format as APFS (Encrypted).
+    Note: APFS Encrypted disks will be described as "FileVault" whether they are the boot volume or not in the ap list.
+  query: |
+    SELECT 1 WHERE NOT EXISTS (
+      SELECT 1 FROM apfs_volumes WHERE
+        -- Roles are user-assignable metadata (diskutil apfs
+        -- addVolume/changeVolumeRole), so no role exempts a volume by
+        -- itself. A mounted volume is system storage when its own mount
+        -- is / (the sealed System snapshot) or under /System/Volumes,
+        -- except /System/Volumes/Data, the user-data volume FileVault
+        -- protects. The System volume's own device is often unmounted;
+        -- the signed snapshot (diskNsMsK of volume diskNsM) is what is
+        -- mounted at /. Preboot, Recovery, Update, and VM are
+        -- unencrypted by design. An unmounted volume with one of those
+        -- roles is system storage when the container has a volume
+        -- mounted under /System/Volumes, or when it holds a System or
+        -- Data volume (an external macOS disk has no /System/Volumes
+        -- mount). The container exemption otherwise does not cover
+        -- a mounted volume: an extra internal volume from diskutil
+        -- apfs addVolume, mounted under /Volumes, shares the boot
+        -- container and stays in scope. The external macOS disk's
+        -- own System volume — sealed system storage whose Data
+        -- sibling carries the user data — is the one mounted
+        -- exception, and only outside the boot container, with
+        -- sealed-form identity: its signed snapshot mounted.
+        NOT (
+          EXISTS (
+            SELECT 1 FROM mounts AS m
+            WHERE m.device = '/dev/' || apfs_volumes.device_identifier
+              AND (
+                m.path = '/'
+                OR (
+                  m.path LIKE '/System/Volumes/%'
+                  AND m.path NOT IN ('/System/Volumes/Data', '/System/Volumes/Data/')
+                  AND m.path NOT LIKE '/System/Volumes/Data/%'
+                )
+              )
+          )
+          OR EXISTS (
+            SELECT 1 FROM mounts AS snap
+            WHERE snap.path = '/'
+              AND snap.device LIKE '/dev/' || apfs_volumes.device_identifier || 's%'
+          )
+          OR (
+            -- Unmounted Preboot/Recovery/Update/VM are not user data.
+            -- The boot container shows that by a sibling mounted under
+            -- /System/Volumes. An external macOS container has no such
+            -- mount; the same roles are still system storage when a
+            -- System or Data volume shares the container. A user volume
+            -- created unmounted carries no system role. A lone external
+            -- volume tagged with one of these roles, and no System or
+            -- Data sibling, stays in scope.
+            NOT EXISTS (
+              SELECT 1 FROM mounts
+              WHERE mounts.device = '/dev/' || apfs_volumes.device_identifier
+            )
+            AND apfs_volumes.role IN ('Preboot', 'Recovery', 'Update', 'VM')
+            AND (
+              EXISTS (
+                SELECT 1
+                FROM apfs_volumes AS sibling
+                JOIN mounts AS m ON m.device = '/dev/' || sibling.device_identifier
+                WHERE sibling.container_reference = apfs_volumes.container_reference
+                  AND m.path LIKE '/System/Volumes/%'
+              )
+              OR EXISTS (
+                SELECT 1
+                FROM apfs_volumes AS sibling
+                WHERE sibling.container_reference = apfs_volumes.container_reference
+                  AND sibling.device_identifier != apfs_volumes.device_identifier
+                  AND sibling.role IN ('System', 'Data')
+              )
+            )
+          )
+          OR (
+            -- The System volume of an external macOS disk is sealed
+            -- system storage, not user data: it is unencrypted by
+            -- design while its Data sibling carries the user data.
+            -- Roles are user-assignable, so the role — with or
+            -- without a role-tagged Data sibling — does not exempt a
+            -- volume by itself: the exemption also requires
+            -- sealed-form identity, which only macOS produces: the
+            -- volume's signed snapshot mounted (diskNsMsK, the same
+            -- evidence the boot System volume's exemption uses). A
+            -- read-only mount of the base volume is not sealed
+            -- identity — the mount mode is user-selectable and
+            -- read-only mounting neither encrypts the volume nor
+            -- prevents disclosure of its contents — so it does not
+            -- carry the exemption. The container must also positively
+            -- be an external macOS container — a Data-role sibling
+            -- and no volume of this container mounted under
+            -- /System/Volumes — so the boot container's real System
+            -- volume still depends on its snapshot at / and a
+            -- boot-container user volume tagged System stays in
+            -- scope. A user-data volume tagged System mounted in any
+            -- mode, or unmounted, carries no snapshot-mount evidence
+            -- and stays in scope.
+            apfs_volumes.role = 'System'
+            AND EXISTS (
+              SELECT 1
+              FROM apfs_volumes AS sibling
+              WHERE sibling.container_reference = apfs_volumes.container_reference
+                AND sibling.device_identifier != apfs_volumes.device_identifier
+                AND sibling.role = 'Data'
+            )
+            AND NOT EXISTS (
+              SELECT 1
+              FROM apfs_volumes AS sibling
+              JOIN mounts AS m ON m.device = '/dev/' || sibling.device_identifier
+              WHERE sibling.container_reference = apfs_volumes.container_reference
+                AND m.path LIKE '/System/Volumes/%'
+            )
+            AND EXISTS (
+              SELECT 1 FROM mounts AS snap
+              WHERE snap.device LIKE '/dev/' || apfs_volumes.device_identifier || 's%'
+            )
+          )
+        )
+        AND
+        -- NULL (unknown) fails closed: an unset encryption value is
+        -- not evidence of encryption.
+        COALESCE(filevault, 0) != 1
+        -- Apple's sealed, read-only asset cryptex volumes (Siri models, PKI
+        -- trust store) have no role and cannot be encrypted, so they must
+        -- not count. Volume names are user-editable, so a cryptex is
+        -- identified by positive mount evidence — its device is mounted
+        -- under /System/Volumes/Preboot/Cryptexes — never by a name suffix
+        -- that a user volume could share.
+        AND NOT EXISTS (
+          SELECT 1 FROM mounts
+          WHERE mounts.device = '/dev/' || apfs_volumes.device_identifier
+            AND mounts.path LIKE '/System/Volumes/Preboot/Cryptexes/%'
+        )
+        -- Read-only APFS disk images (Xcode simulator runtimes, cryptex
+        -- runtimes) are immutable and cannot be user storage; macOS
+        -- exposes them as external APFS volumes with FileVault off
+        -- (mSCP issue #828 documents the simulator runtime case). The
+        -- osquery surface has no positive disk-image identifier —
+        -- block_devices reports synthesized image containers as
+        -- AppleAPFSMedia carrying the physical SSD's model (verified
+        -- live) — so the exemption is restricted to mount roots the
+        -- OS or an administrator controls, where image-backed runtime
+        -- content lives: cryptexes and SFR on the sealed system
+        -- volume, and Xcode's system simulator-runtime roots under
+        -- /Library/Developer/CoreSimulator (admin-owned). The
+        -- per-user ~/Library/Developer/CoreSimulator tree is
+        -- user-writable and never hosts runtime mounts — runtimes
+        -- mount from the system location — so it is not exempt: a
+        -- user mounting a volume read-only there (diskutil supports
+        -- readOnly with an arbitrary -mountPoint) stays in scope.
+        -- The admin-owned roots remain forgeable by an administrator
+        -- the same way the sealed-snapshot identity is forgeable by
+        -- root; that residual is documented and accepted. Physical
+        -- external storage mounts under /Volumes and stays in scope
+        -- even when mounted read-only, matching mSCP's intent that
+        -- read-only protects against writes but not disclosure.
+        AND NOT EXISTS (
+          SELECT 1 FROM mounts AS m
+          WHERE m.device = '/dev/' || apfs_volumes.device_identifier
+            AND (CAST(m.flags AS INTEGER) & 1) = 1
+            AND (
+              m.path LIKE '/System/Volumes/Preboot/Cryptexes/%%'
+              OR m.path LIKE '/System/Volumes/Update/SFR/%%'
+              OR m.path LIKE '/private/var/run/com.apple.security.cryptexd/%%'
+              OR m.path LIKE '/Library/Developer/CoreSimulator/%%'
+            )
+        )
+        -- The earlier name-only Cryptex fallback for unmounted volumes
+        -- is removed: names are user-editable, and an unencrypted user
+        -- volume named to end in 'Cryptex' would escape both this
+        -- control and the APFS coverage 5.3.2 delegates to it.
+        -- Unmounted cryptexes that surface in apfs_volumes during
+        -- update windows are the documented residual — no positive
+        -- signal exists without a mount, and no osquery surface
+        -- identifies disk images.
+    );
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1
+
+- name: "[macOS 27] CIS - Ensure All APFS and HFS+ External User Storage Volumes Are Encrypted (Fleetd Required)"
+  # cis_id: "5.3.2"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    While FileVault protects the boot volume, data may be copied to attached external storage and reduce the protection afforded by FileVault. All external user data volumes (APFS or HFS+) must be encrypted to protect user data from loss or tampering.
+
+    Note: the external APFS half of this control is audited by CIS 5.3.1 — fleetd's apfs_volumes table cannot distinguish internal from external disks, so 5.3.1 evaluates external APFS user volumes as well, role-tagged or not. Unmounted Preboot, Recovery, Update, and VM volumes that share a container with a System or Data volume are system storage, not findings. An external macOS disk's System volume is sealed system storage that is unencrypted by design; it is likewise not a finding only when its signed snapshot is mounted, its container holds a Data-role volume, and no volume of that container is mounted under /System/Volumes. A read-only mount of the base volume is not sealed identity. This policy covers the HFS+ half: modern macOS has no internal HFS+ storage, so an HFS+ mount under /Volumes is external media or a disk image. Every HFS+ mount under /Volumes must be encrypted, read-only or not — the mSCP audit exempts only read-only volumes positively identified as disk images, no osquery surface provides that identification, and a read-only physical drive still exposes its data. A mounted read-only disk image fails until unmounted. An HFS+ mount with no disk_encryption row fails closed.
+  resolution: |
+    Manual method:
+    Use Disk Utility to erase the external volume and format as APFS (Encrypted) or Mac OS Extended (Journaled, Encrypted).
+  query: |
+    -- Every HFS+ mount under /Volumes is audited, read-only or not: the
+    -- mSCP audit exempts only read-only volumes positively identified as
+    -- disk images, and no osquery surface identifies images (block_devices
+    -- carries no protocol), so the read-only mount flag alone cannot carry
+    -- the exemption — a read-only physical drive still exposes its data.
+    -- A mounted read-only disk image fails here until unmounted; that is
+    -- the safer error and is documented in the description.
+    SELECT 1 WHERE
+      NOT EXISTS (
+        -- Every HFS+ mount outside the Apple-controlled system tree is
+        -- audited, wherever it is mounted (diskutil mount -mountPoint
+        -- allows arbitrary paths); modern macOS has no internal HFS+
+        -- storage, so any such mount is external media or a disk image.
+        SELECT 1
+        FROM mounts AS m
+        JOIN disk_encryption AS de ON de.name = m.device
+        WHERE m.type = 'hfs'
+          -- Only the system mount roots themselves are exempt; a custom
+          -- mount under /System/Volumes/Data/mnt is user-placed (the
+          -- tree is writable) and stays in scope.
+          AND NOT (
+            m.path LIKE '/System/Volumes/%'
+            AND m.path NOT LIKE '/System/Volumes/%/%'
+          )
+          AND de.encrypted != '1'
+      )
+      AND NOT EXISTS (
+        -- Fail closed: an external HFS+ mount with no disk_encryption row
+        -- is not verifiable and must not pass.
+        SELECT 1
+        FROM mounts AS m
+        WHERE m.type = 'hfs'
+          AND NOT (
+            m.path LIKE '/System/Volumes/%'
+            AND m.path NOT LIKE '/System/Volumes/%/%'
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM disk_encryption AS de WHERE de.name = m.device
+          )
+      );
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1
+
+- name: "[macOS 27] CIS - Ensure the Sudo Timeout Period Is Set to Zero (Fleetd Required)"
+  # cis_id: "5.4"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    The sudo command stays logged in as the root user for five minutes before timing out and re-requesting a password. This five-minute grace window should be eliminated since it leaves the system extremely vulnerable — an exploit gaining access would be able to make changes as a root user without a password prompt.
+  resolution: |
+    Terminal Method:
+      Edit (or create) /etc/sudoers.d/<config-file-no-dot> via `visudo -f` and add:
+        Defaults timestamp_timeout=0
+      Ensure /etc/sudoers.d is owned by root:wheel.
+  query: |
+    SELECT 1 WHERE
+      EXISTS (SELECT 1 FROM file WHERE path = '/etc/sudoers.d' AND uid = 0 AND gid = 0)
+      AND EXISTS (
+        SELECT COALESCE(JSON_EXTRACT(json_result, '$.Authentication timestamp timeout'), '') AS tstamp
+        FROM sudo_info
+        WHERE tstamp = '0.0 minutes'
+      );
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1
+
+- name: "[macOS 27] CIS - Ensure a Separate Timestamp Is Enabled for Each User/tty Combo (Fleetd Required)"
+  # cis_id: "5.5"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    Using tty tickets ensures that a user must enter the sudo password in each Terminal session. This reduces the possibility of a background process using elevated rights when a user elevates to root in an explicit context or tty.
+  resolution: |
+    Terminal Method:
+      Edit (or create) /etc/sudoers.d/<config-file-no-dot> via `visudo -f` and add:
+        Defaults timestamp_type=tty
+  query: |
+    SELECT 1 WHERE EXISTS (
+      SELECT COALESCE(JSON_EXTRACT(json_result, '$.Type of authentication timestamp record'), '') AS ttype
+      FROM sudo_info
+      WHERE ttype = 'tty'
+    );
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1
+
+- name: '[macOS 27] CIS - Ensure the "root" Account Is Disabled (Fleetd Required)'
+  # cis_id: "5.6"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    Enabling and using the root account puts the system at risk since any successful exploit or mistake while the root account is in use could have unlimited access privileges within the system. Using sudo allows users to perform functions as root while limiting and password-protecting the access privileges.
+  resolution: |
+    Terminal Method:
+      /usr/bin/sudo /usr/bin/fdesetup remove -user root
+      /usr/bin/sudo /usr/sbin/dsenableroot -d
+
+    Note: If root previously received a secure token, dsenableroot -d alone
+    can leave the token-backed AuthenticationAuthority value behind, so
+    remove root from FileVault with fdesetup remove -user root first. Only
+    disable the root account (dsenableroot -d); do not set root's UserShell
+    to /usr/bin/false. The account's shell is not what the query checks
+    (AuthenticationAuthority is), and a false shell breaks legitimate
+    sudo -i root shells for administrators.
+  query: SELECT 1 FROM dscl WHERE command = 'read' AND path = '/Users/root' AND key = 'AuthenticationAuthority' AND value = '';
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1
+
+- name: "[macOS 27] CIS - Ensure an Administrator Account Cannot Login to Another User's Active and Locked Session (Fleetd Required)"
+  # cis_id: "5.7"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    macOS has a privilege that can be granted to any user that will allow that user to unlock active users' sessions. Disabling this prevents unauthorized persons from viewing potentially sensitive information.
+
+    Note: For organizations using Platform Single-Sign-On (PSSO), this setting can cause issues with PSSO syncing. Verify PSSO status via `/usr/bin/sudo app-sso platform -s`. A PSSO deployment may delegate this right (system.login.screensaver naming a rule such as psso-screensaver that itself requires authenticate-session-owner); the query follows that delegation one level, as the mSCP 27 audit does, and requires class rule on both records — a class allow record grants the right unconditionally and its rule array is inert.
+  resolution: |
+    Terminal Method:
+      /usr/bin/sudo /usr/bin/security authorizationdb write system.login.screensaver authenticate-session-owner
+  query: |
+    -- Platform SSO deployments can set system.login.screensaver's rule to a
+    -- delegated rule (e.g. psso-screensaver) whose own rule array carries
+    -- authenticate-session-owner. Mirroring mSCP 27 (exact element match on
+    -- both levels, like its grep -Fxq), dereference each referenced rule
+    -- one level before deciding: pass when the top-level rule array has an
+    -- element exactly authenticate-session-owner, or when a referenced
+    -- rule's array does. A custom rule whose name merely contains the ODV
+    -- string is a delegation candidate, not a match. The -or-admin variant
+    -- (admins may unlock) fails at either level.
+    -- The admin-unlock veto is global: it applies to the top-level array
+    -- AND to every delegated rule's array, regardless of which arm
+    -- supplies the passing ODV element.
+    -- Only a class 'rule' record evaluates its rule array at all: a
+    -- record whose class is 'allow' grants the right unconditionally
+    -- and its array is inert, so an ODV element in a non-rule record
+    -- proves nothing. Every passing arm therefore requires class
+    -- 'rule' on the record whose array it reads (the top-level record
+    -- and, in the delegation arm, the referenced record); non-rule
+    -- classes fail closed through the absence of a passing arm.
+    SELECT 1 WHERE
+      NOT EXISTS (
+        SELECT 1 FROM authdb AS top, json_each(JSON_EXTRACT(top.json_result, '$.rule')) AS elem
+        WHERE top.right_name = 'system.login.screensaver'
+          AND elem.value = 'authenticate-session-owner-or-admin'
+      )
+      AND NOT EXISTS (
+        SELECT 1
+        FROM authdb AS top, json_each(JSON_EXTRACT(top.json_result, '$.rule')) AS elem
+        JOIN authdb AS delegated
+          ON delegated.right_name = elem.value
+        CROSS JOIN json_each(JSON_EXTRACT(delegated.json_result, '$.rule')) AS delem
+        WHERE top.right_name = 'system.login.screensaver'
+          AND delem.value = 'authenticate-session-owner-or-admin'
+      )
+      -- The top-level threshold gates the whole expression: with a
+      -- k-of-n below the entry count, the top-level 'allow' alternative
+      -- can satisfy the right without owner authentication, regardless
+      -- of which arm supplies the ODV element.
+      AND NOT EXISTS (
+        SELECT 1 FROM authdb AS top
+        WHERE top.right_name = 'system.login.screensaver'
+          AND COALESCE(
+            JSON_EXTRACT(top.json_result, '$.k-of-n'),
+            (
+              SELECT COUNT(*) FROM json_each(JSON_EXTRACT(top.json_result, '$.rule'))
+            )
+          ) < (
+            SELECT COUNT(*) FROM json_each(JSON_EXTRACT(top.json_result, '$.rule'))
+          )
+      )
+      AND (
+        EXISTS (
+          SELECT 1 FROM authdb AS top, json_each(JSON_EXTRACT(top.json_result, '$.rule')) AS elem
+          WHERE top.right_name = 'system.login.screensaver'
+            AND JSON_EXTRACT(top.json_result, '$.class') = 'rule'
+            AND elem.value = 'authenticate-session-owner'
+        )
+        OR EXISTS (
+          -- A delegated rule passes only when session-owner
+          -- authentication is required, not optional. The threshold
+          -- comparison mirrors the top-level guard: k-of-n below the
+          -- entry count lets another delegate (e.g. the built-in
+          -- allow rule) satisfy the mechanism alone, while an
+          -- explicit k-of-n equal to the count — or no k-of-n at
+          -- all — still requires every entry, so a one-entry rule
+          -- with k-of-n = 1 carries the ODV.
+          SELECT 1
+          FROM authdb AS top, json_each(JSON_EXTRACT(top.json_result, '$.rule')) AS elem
+          JOIN authdb AS delegated
+            ON delegated.right_name = elem.value
+          CROSS JOIN json_each(JSON_EXTRACT(delegated.json_result, '$.rule')) AS delem
+          WHERE top.right_name = 'system.login.screensaver'
+            AND JSON_EXTRACT(top.json_result, '$.class') = 'rule'
+            AND JSON_EXTRACT(delegated.json_result, '$.class') = 'rule'
+            AND delem.value = 'authenticate-session-owner'
+            AND COALESCE(
+              JSON_EXTRACT(delegated.json_result, '$.k-of-n'),
+              (SELECT COUNT(*) FROM json_each(JSON_EXTRACT(delegated.json_result, '$.rule')))
+            ) >= (
+              SELECT COUNT(*) FROM json_each(JSON_EXTRACT(delegated.json_result, '$.rule'))
+            )
+        )
+      );
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1
+
+- name: "[macOS 27] CIS - Ensure a Login Window Banner Exists"
+  # cis_id: "5.8"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    A Login window banner warning informs the user that the system is reserved for authorized use only. An access warning may reduce a casual attacker's tendency to target the system and may aid in the prosecution of an attacker by evincing the attacker's knowledge of the system's private status.
+  resolution: |
+    Terminal Method:
+      Create /Library/Security/PolicyBanner.txt, PolicyBanner.rtf, or PolicyBanner.rtfd
+      (a folder containing a TXT.rtf file) with the desired banner text.
+      /usr/bin/sudo /usr/sbin/chown -R root:wheel /Library/Security/PolicyBanner.*
+      /usr/bin/sudo /bin/chmod 644 /Library/Security/PolicyBanner.txt /Library/Security/PolicyBanner.rtf
+      /usr/bin/sudo /bin/chmod 755 /Library/Security/PolicyBanner.rtfd
+      /usr/bin/sudo /bin/chmod 644 /Library/Security/PolicyBanner.rtfd/TXT.rtf
+  query: |
+    -- The mSCP 27 audit counts PolicyBanner.rtf* and requires exactly one
+    -- artifact; a layout with both .rtf and .rtfd (or .txt alongside
+    -- either) is ambiguous and fails. Artifacts are counted BEFORE
+    -- validation — a valid banner alongside an invalid sibling fails —
+    -- and the count includes .txt for the same single-artifact principle.
+    -- The count enumerates the whole PolicyBanner.* family in
+    -- /Library/Security, not only the three displayable names: a sibling
+    -- such as PolicyBanner.rtf.backup is not displayable but still makes
+    -- the layout ambiguous, so exactly one family member may exist. GLOB
+    -- carries the prefix match because SQLite LIKE folds ASCII case —
+    -- the validated paths below are case-sensitive, and on a
+    -- case-sensitive APFS volume a differently cased file is a different
+    -- file that must not inflate the count.
+    -- A whitespace-only .txt renders no message, so that arm requires
+    -- text that survives trimming, matching the LoginwindowText arms in
+    -- the login-window policy. RTF is a markup container — control
+    -- words and font tables are indistinguishable from visible text
+    -- through any osquery surface — so the RTF arms require nonzero
+    -- size only, and a structurally empty RTF is the documented
+    -- residual (the mSCP audit itself validates no content at all).
+    SELECT 1 WHERE
+      (
+        SELECT COUNT(*)
+        FROM file
+        WHERE directory = '/Library/Security'
+          AND filename GLOB 'PolicyBanner.*'
+      ) = 1
+      AND EXISTS (
+        SELECT 1
+        FROM file
+        WHERE (
+            path = '/Library/Security/PolicyBanner.txt'
+            AND type = 'regular'
+            -- 0644 is the benchmark mode; 0444 is stricter (read-only)
+            -- and still displayable by loginwindow.
+            AND mode IN ('0644', '0444')
+            AND uid = 0
+            AND gid = 0
+            AND size > 0
+            AND EXISTS (
+              SELECT 1 FROM file_lines
+              WHERE path = '/Library/Security/PolicyBanner.txt'
+                AND LENGTH(TRIM(line, ' ' || char(9) || char(13))) > 0
+            )
+          )
+          OR (
+            path = '/Library/Security/PolicyBanner.rtf'
+            AND type = 'regular'
+            AND mode IN ('0644', '0444')
+            AND uid = 0
+            AND gid = 0
+            AND size > 0
+          )
+          OR (
+            path = '/Library/Security/PolicyBanner.rtfd'
+            AND type = 'directory'
+            AND mode = '0755'
+            AND uid = 0
+            AND gid = 0
+            AND EXISTS (
+              SELECT 1 FROM file AS banner
+              WHERE banner.path = '/Library/Security/PolicyBanner.rtfd/TXT.rtf'
+                AND banner.type = 'regular'
+                AND banner.mode IN ('0644', '0444')
+                AND banner.uid = 0
+                AND banner.gid = 0
+                AND banner.size > 0
+            )
+          )
+      );
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level2
+
+- name: "[macOS 27] CIS - Ensure the Guest Home Folder Does Not Exist"
+  # cis_id: "5.9"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    The Guest home folder is unneeded after the Guest account is disabled and could be used inappropriately. The presence of the Guest home folder can also cause automated audits to fail when looking for compliant settings within all User folders.
+  resolution: |
+    Terminal Method:
+      /usr/bin/sudo /bin/rm -R /Users/Guest
+  query: SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM file WHERE path = '/Users/Guest');
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1
+
+- name: "[macOS 27] CIS - Ensure XProtect Is Running and Updated"
+  # cis_id: "5.10"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    XProtect is Apple's native signature-based antivirus technology. XProtect both finds and blocks the execution of known malware. No matter what other tools are being used, XProtect should have the latest signatures available.
+
+    Note: XProtect can only be disabled while SIP is disabled. If XProtect is disabled while SIP is enabled, there needs to be a significant investigation on this system and assume it is compromised.
+  resolution: |
+    Terminal Method:
+      /usr/bin/sudo /bin/launchctl load -w /Library/Apple/System/Library/LaunchDaemons/com.apple.XProtect.daemon.scan.plist
+      /usr/bin/sudo /bin/launchctl load -w /Library/Apple/System/Library/LaunchDaemons/com.apple.XprotectFramework.PluginService.plist
+      /usr/bin/sudo /usr/bin/xprotect update
+  query: |
+    -- Registration alone is not enabled state: the launchd table enumerates
+    -- installed plists, and a disabled or unloaded job keeps both files.
+    -- Effective enablement follows launchd override precedence, as in the
+    -- HTTP and NFS policies: an explicit enable override in either
+    -- database (launchd_overrides holds the /var/db/launchd.db overrides
+    -- written by launchctl load/unload -w; the modern disabled DB at
+    -- /var/db/com.apple.xpc.launchd is written by launchctl disable)
+    -- outranks the static plist's Disabled key, so a job whose plist says
+    -- Disabled but whose override says enabled — the exact state the
+    -- resolution's launchctl load -w produces — counts as enabled.
+    -- Without an enable override, the job is enabled only when its plist
+    -- is not Disabled and neither override database marks it Disabled.
+    -- uid=0 scopes overrides to the system domain: a user-domain override
+    -- with the same label does not apply to these system daemons. A bare
+    -- bootout persists nowhere, so it cannot be told from an idle job.
+    SELECT 1 WHERE (
+      SELECT COUNT(*)
+      FROM launchd
+      WHERE path IN (
+        '/Library/Apple/System/Library/LaunchDaemons/com.apple.XprotectFramework.PluginService.plist',
+        '/Library/Apple/System/Library/LaunchDaemons/com.apple.XProtect.daemon.scan.plist'
+      )
+      AND (
+        EXISTS (
+          SELECT 1 FROM launchd_overrides
+          WHERE key = 'Disabled'
+            AND label = launchd.label
+            AND value IN ('0', 'false')
+            AND uid = 0
+        )
+        OR EXISTS (
+          SELECT 1 FROM plist
+          WHERE path = '/var/db/com.apple.xpc.launchd/disabled.plist'
+            AND key = launchd.label
+            AND value IN ('0', 'false')
+        )
+        OR (
+          disabled NOT IN ('1', 'true')
+          AND NOT EXISTS (
+            SELECT 1 FROM launchd_overrides
+            WHERE key = 'Disabled'
+              AND label = launchd.label
+              AND value IN ('1', 'true')
+              AND uid = 0
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM plist
+            WHERE path = '/var/db/com.apple.xpc.launchd/disabled.plist'
+              AND key = launchd.label
+              AND value IN ('1', 'true')
+          )
+        )
+      )
+    ) = 2
+    -- Live-domain state (a non-persistent launchctl bootout while the
+    -- plist rows persist) is not observable from osquery: the launchd
+    -- table enumerates installed plists, not live jobs, and the XPC
+    -- services are on-demand so process residency is not an enablement
+    -- signal. The authoritative check is 'xprotect status' (launch and
+    -- background scans enabled), which mSCP runs as a script; the
+    -- residual gap is documented here.
+    ;
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1
+
+- name: "[macOS 27] CIS - Ensure Logging Is Enabled for Sudo (Fleetd Required)"
+  # cis_id: "5.11"
+  # platforms: macOS
+  platform: darwin
+  labels_include_any:
+    - "macOS 27"
+  description: |
+    In order to properly monitor the use of the sudo command, log events for any use of sudo should be captured in the unified log. Apple added sudo logging as part of the unified log in macOS 14.0 Sonoma; in macOS 15.0 Sequoia and later, it is disabled by default but should be enabled.
+  resolution: |
+    Terminal Method:
+      Edit (or create) /etc/sudoers.d/<config-file-no-dot> via `visudo -f` and add:
+        Defaults log_allowed
+  query: |
+    SELECT 1 WHERE EXISTS (
+      SELECT 1 FROM sudo_info
+      WHERE json_type(json_result, '$.Log when a command is allowed by sudoers') IS NOT NULL
+    );
+  # purpose: Informational
+  # tags: compliance, CIS, CIS_Level1
