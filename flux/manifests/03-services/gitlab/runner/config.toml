@@ -58,15 +58,6 @@
   mount_path = "/home/gitlab-runner"
   medium = "Memory"
 
-  # Daemonless BuildKit (see .gitlab/buildkit.gitlab-ci.yml): the ephemeral
-  # buildkitd + runc need user-namespace syscalls that RuntimeDefault seccomp
-  # blocks. Scoped to the BUILD container (the job's main container) —
-  # helper/service containers keep the default profile. Runner-level
-  # config, so every job's build container gets this, including jobs
-  # that never build images.
-  [runners.kubernetes.build_container_security_context]
-    [runners.kubernetes.build_container_security_context.seccomp_profile]
-      type = "Unconfined"
 
 [runners.custom_build_dir]
 enabled = true

@@ -15,10 +15,12 @@
 # the runner's pod security context) and ships buildkitd + buildctl.
 # buildctl-daemonless.sh starts buildkitd directly (ROOTLESSKIT empty: no
 # rootlesskit wrapper) and waits for the socket before running the build.
-# The runner's build-container security context carries seccomp Unconfined
-# for exactly these jobs (see
-# flux/manifests/03-services/gitlab/runner/config.toml);
-# helper/service containers keep the default profile.
+# NOTE: the runner's build containers currently run the DEFAULT seccomp
+# profile (the namespace's pod-security baseline forbids Unconfined, and
+# every job pod was rejected at admission while it was set). Rootless
+# buildkit may need user-namespace syscalls the default profile blocks —
+# test before adopting; see the open seccomp question in
+# flux/manifests/03-services/gitlab/runner/README.md.
 #
 # Registry auth is client-side: buildkitd has no daemon-side credentials,
 # and buildctl attaches a Docker auth session built from the CI job token,

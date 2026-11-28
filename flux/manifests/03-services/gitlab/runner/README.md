@@ -24,9 +24,8 @@ buildah.
   old chart's `runners.config`). Kubernetes executor, unprivileged
   job/helper containers, `ndots=1` DNS fix, `git-config` emptyDir at
   `/home/gitlab-runner` (jobs keep SSH keys there; ansible/fleet CI depend
-  on it), build-container seccomp Unconfined (daemonless
-  BuildKit requirement; applies to every job's build container — see CI
-  build contract).
+  on it), default seccomp on all
+  containers (see the CI build contract's open seccomp question).
 
 The namespace runs pod-security `baseline` and carries the
 `images/dockerhub` label (Kyverno injects the Docker Hub imagePullSecret
@@ -47,14 +46,22 @@ build-image:
 The template is daemonless: each job launches an ephemeral in-pod
 buildkitd (buildctl-daemonless.sh) and runs `buildctl build` with
 `--output type=image,...,push=true`. There is no standing buildkitd
-Deployment or Service. The runner's build-container security context
-carries seccomp Unconfined (`config.toml`); helper and service
-containers keep the default profile. This is runner-level config, so it
-applies to the build container of every job on this runner, including
-jobs that never build images. Builds are cold-cache: layer state lives on the job container's
-writable layer and dies with the pod. Registry auth is client-side (a
-Docker config written from the CI job token); see the template header for
-details.
+Deployment or Service. Builds are cold-cache: layer state lives on the job
+container's writable layer and dies with the pod. Registry auth is
+client-side (a Docker config written from the CI job token); see the
+template header for details.
+
+**Open seccomp question (blocks adopting this template):** rootless
+buildkit needs user-namespace syscalls that the RuntimeDefault profile may
+block, but the namespace's pod-security `baseline` enforcement forbids
+setting container seccomp to `Unconfined` — so job pods currently run the
+default profile and image-building jobs will fail at userns creation until
+this is resolved. Candidates: verify whether the cluster's containerd
+default profile already permits the needed clone flags, ship a Localhost
+seccomp profile allowing only those syscalls (via the Security Profiles
+Operator or node config), or run build jobs on a dedicated runner/namespace
+with a scoped exception. No repo builds images on this runner today, so
+nothing regresses while this stays open.
 
 ## Secrets
 
