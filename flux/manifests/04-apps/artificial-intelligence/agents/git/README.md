@@ -80,14 +80,18 @@ every call to github-mcp (the MCP server itself stores no PAT).
 | --------------- | --------------------------------------------------------------------- |
 | `authorization` | GitHub PAT **including the `Bearer ` prefix** (e.g. `Bearer ghp_...`) |
 
-The gitlab-mcp RemoteMCPServer authenticates to LiteLLM with the existing
-`kagent-secrets`/`litellm-api-key` (the same fleet key the ModelConfigs use;
-it is the LiteLLM master key, so no per-server MCP grant is needed). kagent
-holds no GitLab credential anymore: the fine-grained PAT lives in
-`litellm-secrets` (`gitlab-mcp-pat`, wired as `GITLAB_MCP_PAT`). Two operator
-prerequisites live outside git: enable **Allow access to the MCP server** on
-the Apocrathia top-level group, and mint the fine-grained PAT into
-`litellm-secrets`. Until both land, the gitlab tools fail upstream
+The gitlab-mcp RemoteMCPServer authenticates to LiteLLM with
+`kagent-secrets`/`litellm-mcp-authorization` — the full
+`Authorization` header value (`Bearer ` + the LiteLLM master key), because
+`headersFrom` injects verbatim and LiteLLM's MCP endpoint requires the Bearer
+scheme (the bare `litellm-api-key` the ModelConfigs use gets
+401 `authentication_required` here; their OpenAI client adds the prefix
+itself). kagent holds no GitLab credential: the fine-grained PAT lives in
+`litellm-secrets` (`gitlab-mcp-pat`, wired as `GITLAB_MCP_PAT`). Operator
+prerequisites outside git (both landed 2026-11-28): the top-level group
+`apocrathia-labs` carries the MCP client-access gate (user namespaces like
+Apocrathia have no such setting), and the fine-grained PAT (MCP tool
+resource, Execute) is minted into `litellm-secrets`stream
 (403 insufficient_scope from gitlab.com).
 
 ## Troubleshooting

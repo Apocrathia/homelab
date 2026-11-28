@@ -42,12 +42,14 @@ spec:
   # gitlab-mcp-pat); kagent never talks to gitlab.com directly.
   url: "http://litellm-mcp.litellm.svc.cluster.local:4000/mcp/gitlab"
   description: "GitLab - projects, merge requests, issues, pipelines (via LiteLLM MCP gateway)"
-  # Same LiteLLM fleet key the ModelConfigs use; kagent-secrets
-  # litellm-api-key stores the bare master key (no Bearer prefix), and
-  # headersFrom injects the value verbatim.
+  # Full Authorization header value (Bearer + LiteLLM master key) in
+  # kagent-secrets litellm-mcp-authorization: headersFrom injects the value
+  # verbatim and LiteLLM's MCP endpoint requires the Bearer scheme, so the
+  # bare litellm-api-key the ModelConfigs use (their OpenAI client adds
+  # Bearer itself) gets 401 authentication_required here.
   headersFrom:
     - name: Authorization
       valueFrom:
         type: Secret
         name: kagent-secrets
-        key: litellm-api-key
+        key: litellm-mcp-authorization
