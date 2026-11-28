@@ -33,6 +33,10 @@ touchkio_web_pager: true
 # the verified path.
 touchkio_ozone_platform: wayland
 
+# HDMI-attached kiosks only (bathroom-pi): pin vc4.force_hotplug=1 so TV
+# power cycles cannot disable the compositor output (labwc restore bug).
+touchkio_force_hdmi_hotplug: false
+
 # MQTT control channel (HA discovery; restart/reload kiosks from HA).
 # Opt-in; broker URL and discovery are non-secret, credentials are not
 # set anywhere in this file (see the top).

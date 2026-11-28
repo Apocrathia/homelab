@@ -12,3 +12,7 @@ touchkio_web_url: https://home.services.apocrathia.com:8123/dashboard-bathroom/0
 # (page switching and controls ride the MQTT integration instead).
 touchkio_web_widget: false
 touchkio_web_pager: false
+
+# HDMI TV that power-cycles: keep the kernel output alive through
+# hotplug events (labwc fails to restore it otherwise).
+touchkio_force_hdmi_hotplug: true
