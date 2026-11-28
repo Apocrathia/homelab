@@ -55,7 +55,9 @@ variable "webauthn" {
     allow_syncable_passkeys            = optional(bool)
     enable_autofill_ui                 = optional(bool, true)
     resident_key_requirement           = optional(string)
-    show_sign_in_with_a_passkey_button = optional(bool, true)
+    # Omit (null) on orgs whose API rejects the write: the provider sends the
+    # field on every update and apply fails with a bare "400 Bad Request".
+    show_sign_in_with_a_passkey_button = optional(bool)
     hardware_protected                 = optional(bool)
     fips_compliant                     = optional(bool)
     cert_based_attestation_validation  = optional(bool)
