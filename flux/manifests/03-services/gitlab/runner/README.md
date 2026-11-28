@@ -31,37 +31,17 @@ The namespace runs pod-security `baseline` and carries the
 `images/dockerhub` label (Kyverno injects the Docker Hub imagePullSecret
 for pod pulls).
 
-## CI build contract
+## Image builds
 
-Jobs that build container images extend the `.buildkit-build` template
-from [`.gitlab/buildkit.gitlab-ci.yml`](../../../../.gitlab/buildkit.gitlab-ci.yml):
-
-```yaml
-build-image:
-  extends: .buildkit-build
-  variables:
-    IMAGE_NAME: "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHORT_SHA}"
-```
-
-The template is daemonless: each job launches an ephemeral in-pod
-buildkitd (buildctl-daemonless.sh) and runs `buildctl build` with
-`--output type=image,...,push=true`. There is no standing buildkitd
-Deployment or Service. Builds are cold-cache: layer state lives on the job
-container's writable layer and dies with the pod. Registry auth is
-client-side (a Docker config written from the CI job token); see the
-template header for details.
-
-**Open seccomp question (blocks adopting this template):** rootless
-buildkit needs user-namespace syscalls that the RuntimeDefault profile may
-block, but the namespace's pod-security `baseline` enforcement forbids
-setting container seccomp to `Unconfined` — so job pods currently run the
-default profile and image-building jobs will fail at userns creation until
-this is resolved. Candidates: verify whether the cluster's containerd
-default profile already permits the needed clone flags, ship a Localhost
-seccomp profile allowing only those syscalls (via the Security Profiles
-Operator or node config), or run build jobs on a dedicated runner/namespace
-with a scoped exception. No repo builds images on this runner today, so
-nothing regresses while this stays open.
+Not currently supported on this runner. Buildah retired with the Helm
+chart (no privileged build containers, by operator ruling), and the
+daemonless BuildKit template that shipped with this module was removed:
+rootless buildkit needs user-namespace syscalls, the namespace enforces
+pod-security `baseline` (which forbids the `Unconfined` seccomp that
+workaround required), and no repo builds images here today. When image
+builds come back, they must fit the baseline profile — candidates: a
+RuntimeDefault-compatible approach, a Localhost seccomp profile scoped to
+the needed syscalls, or a dedicated build runner with a scoped exception.
 
 ## Secrets
 
