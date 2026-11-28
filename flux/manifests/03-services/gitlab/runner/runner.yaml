@@ -38,10 +38,22 @@ spec:
                 value: "600"
     # The operator sets pod-level runAsNonRoot but no runAsUser, and the
     # pinned alpine runner image has no USER directive, so kubelet rejects
-    # the manager pod ("image will run as root"). Pod-level runAsUser 1000
-    # satisfies runAsNonRoot - the same uid the chart-era manager ran as.
+    # the manager pod ("image will run as root"). The alpine image also
+    # ships HOME=/ with /home/gitlab-runner unwritable by uid 1000, and the
+    # operator's entrypoint writes its config to
+    # /home/gitlab-runner/.gitlab-runner - the chart-era workaround returns:
+    # run as uid 1000 with an fsGroup-writable emptyDir home.
     - name: manager-pod-user
       patchType: strategic
       patch: |-
         securityContext:
           runAsUser: 1000
+          fsGroup: 1000
+        volumes:
+          - name: runner-home
+            emptyDir: {}
+        containers:
+          - name: runner
+            volumeMounts:
+              - name: runner-home
+                mountPath: /home/gitlab-runner
