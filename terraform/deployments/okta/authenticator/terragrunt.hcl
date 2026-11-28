@@ -2,12 +2,17 @@
 # Okta authenticators
 # -----------------------------------------------------------------------------
 # Org authenticators + WebAuthn (passkey / FIDO2) method settings. webauthn is
-# activated and its method configured for passkeys (any attachment, autofill +
-# sign-in button). Add more entries to authenticators to manage email/phone/etc.
+# activated and its method configured for passkeys (any attachment, autofill).
+# Add more entries to authenticators to manage email/phone/etc.
 #
 # allow_syncable_passkeys is intentionally omitted: this org's API does not
 # return the field, so the provider fails apply with "Provider produced
 # inconsistent result" (wrote true, read back null). Org default applies.
+#
+# show_sign_in_with_a_passkey_button is intentionally omitted: on 2026-11-18
+# the org API stopped returning the field and now rejects writes with
+# "400 Bad Request" (apply has failed on every tofu-apply since). Org default
+# applies.
 #
 # Auth (1Password Connect, no OKTA_API_TOKEN in env):
 #   OP_CONNECT_HOST  - http://onepassword-connect.onepassword-system.svc:8080
@@ -40,9 +45,8 @@ inputs = {
   }
 
   webauthn = {
-    attachment                         = "ANY"
-    user_verification                  = "PREFERRED"
-    show_sign_in_with_a_passkey_button = true
-    enable_autofill_ui                 = true
+    attachment         = "ANY"
+    user_verification  = "PREFERRED"
+    enable_autofill_ui = true
   }
 }
