@@ -22,13 +22,15 @@ spec:
     storageClass: longhorn
     size: 10Gi
 
-  # Resource limits to prevent OOM kills
+  # Resource limits to prevent OOM kills. 1Gi: the 512Mi limit OOMKilled the
+  # instance twice in 19h under agent-task load (205Mi idle, peaks over 512Mi
+  # during session/task churn; Exit 137 on 2026-11-27 and 2026-11-28).
   resources:
     requests:
-      memory: "256Mi"
+      memory: "512Mi"
       cpu: "100m"
     limits:
-      memory: "512Mi"
+      memory: "1Gi"
       cpu: "500m"
 
   # PostgreSQL-specific configuration
