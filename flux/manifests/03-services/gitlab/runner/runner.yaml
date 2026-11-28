@@ -36,3 +36,12 @@ spec:
             env:
               - name: KUBERNETES_POLL_TIMEOUT
                 value: "600"
+    # The operator sets pod-level runAsNonRoot but no runAsUser, and the
+    # pinned alpine runner image has no USER directive, so kubelet rejects
+    # the manager pod ("image will run as root"). Pod-level runAsUser 1000
+    # satisfies runAsNonRoot - the same uid the chart-era manager ran as.
+    - name: manager-pod-user
+      patchType: strategic
+      patch: |-
+        securityContext:
+          runAsUser: 1000
