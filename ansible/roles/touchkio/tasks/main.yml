@@ -54,6 +54,22 @@
   tags:
     - touchkio
 
+- name: Keep the HDMI output alive across display power events
+  # labwc on trixie fails to restore an output after a DPMS/hotplug event
+  # (raspberrypi/bookworm-feedback#329): the output lands in Enabled: no
+  # until reboot. vc4.force_hotplug makes the kernel treat the display as
+  # permanently connected, so a TV power cycle cannot tear the kiosk
+  # output down. Takes effect on the next boot; the role never reboots.
+  ansible.builtin.lineinfile:
+    path: /boot/firmware/cmdline.txt
+    regexp: '^(?!.*vc4\.force_hotplug)(.*)$'
+    line: '\1 vc4.force_hotplug=1'
+    backrefs: true
+  when: touchkio_force_hdmi_hotplug | bool
+  register: touchkio_cmdline
+  tags:
+    - touchkio
+
 - name: Fail loudly on unsupported architecture
   # GitHub release assets are arm64 + x64 only; a 32-bit Pi OS has no build.
   ansible.builtin.fail:
