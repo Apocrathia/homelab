@@ -45,7 +45,7 @@ spec:
           env:
             # renovate: datasource=github-releases depName=storytold/deckcraft versioning=semver
             - name: DECKCRAFT_VERSION
-              value: "0.18.1"
+              value: "0.19.1"
           volumeMounts:
             - name: data
               mountPath: /usr/share/nginx/html
