@@ -29,7 +29,7 @@ spec:
       # in the mecatl namespace (same pattern as terminus-valkey).
       namespace: mecatl
       # renovate: datasource=docker depName=valkey/valkey
-      image: valkey/valkey:9-alpine@sha256:c8e2d17498838af5d91e12eb7c11220b3434a7b7131a333e3af52ad5e0b80882
+      image: valkey/valkey:9-alpine@sha256:3ad5a213cb1bc2fd4a113c89b6248a88655a6bf1dda69519d04e03cd3e3d2742
       # TLS-only listener: Mecatl's engine hard-requires verified TLS for a
       # credentialled redis and refuses plaintext+password outright
       # (redisstore: "Redis credentials require verified TLS"), so the TLS
