@@ -45,7 +45,7 @@ spec:
           env:
             # renovate: datasource=github-releases depName=storytold/cadcraft versioning=semver
             - name: CADCRAFT_VERSION
-              value: "0.20.1"
+              value: "0.21.0"
           volumeMounts:
             - name: data
               mountPath: /usr/share/nginx/html
