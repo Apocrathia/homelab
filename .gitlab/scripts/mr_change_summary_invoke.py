@@ -247,6 +247,7 @@ async def run_agent(
     max_turns: int,
     timeout_s: float,
     max_consecutive_failures: int,
+    note_verify: tuple[str, str, str, str, str | None] | None = None,
 ) -> bool:
     """Drive the multi-turn A2A conversation. Returns True if the agent
     eventually reached `completed` state with non-stub output.
@@ -389,6 +390,31 @@ async def run_agent(
                     turn + 1,
                 )
                 return True
+            if saw_non_stub and note_verify is not None and state in ("working", ""):
+                # kagent's A2A stream ends before the task's terminal state
+                # lands in the task store, so the client never observes
+                # "completed" here even when the agent finished its turn and
+                # posted the note. Verify the outcome directly: if the marker
+                # note appeared or changed, the run succeeded.
+                v_api, v_pid, v_iid, v_tok, v_baseline = note_verify
+                try:
+                    v_id, v_body, _ = await _fetch_existing_comment(
+                        api_url=v_api,
+                        project_id=v_pid,
+                        mr_iid=v_iid,
+                        token=v_tok,
+                        timeout_s=30.0,
+                    )
+                except Exception:  # noqa: BLE001
+                    v_id, v_body = None, None
+                if v_id is not None and (v_baseline is None or v_body != v_baseline):
+                    LOG.info(
+                        "Marker note verified via REST after non-terminal "
+                        "turn %s (state=%s); treating run as complete",
+                        turn + 1,
+                        state or "none",
+                    )
+                    return True
             if state in ("failed", "canceled", "cancelled"):
                 consecutive_failures += 1
                 LOG.warning(
@@ -491,10 +517,11 @@ async def main_async() -> int:
         )
 
     existing_note_id: int | None = None
+    existing_note_body: str | None = None
     existing_hash: str | None = None
     if have_ci_context:
         try:
-            existing_note_id, _, existing_hash = await _fetch_existing_comment(
+            existing_note_id, existing_note_body, existing_hash = await _fetch_existing_comment(
                 api_url=api_url,
                 project_id=project_id,
                 mr_iid=mr_iid,
@@ -545,6 +572,11 @@ async def main_async() -> int:
                 max_turns=max_turns,
                 timeout_s=timeout_s,
                 max_consecutive_failures=max_consecutive_failures,
+                note_verify=(
+                    (api_url, project_id, mr_iid, job_token, existing_note_body)
+                    if have_ci_context
+                    else None
+                ),
             ),
             timeout=budget_s,
         )
