@@ -100,6 +100,14 @@ spec:
       name: litellm-secrets
       valuesKey: oidc-client-secret
       targetPath: envVars.GENERIC_CLIENT_SECRET
+    # LiteLLM Enterprise license key (trial): SCIM provisioning is
+    # enterprise-gated and 403s without it. Read at proxy startup via
+    # LITELLM_LICENSE; swapping the vault value rolls the deployment
+    # (Flux watches this Secret through valuesFrom).
+    - kind: Secret
+      name: litellm-secrets
+      valuesKey: litellm-license
+      targetPath: envVars.LITELLM_LICENSE
 
   values:
     # Use the database-optimized image

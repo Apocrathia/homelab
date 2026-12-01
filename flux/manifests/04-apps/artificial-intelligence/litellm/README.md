@@ -35,6 +35,8 @@ Create a 1Password item:
 - `hermes-a2a-authorization`: Full `Bearer <token>` Authorization header value for Hermes Agent inbound A2A (same token as `hermes-agent-secrets`/`a2a-bearer-token`)
 - `prime-a2a-authorization`: Full `Bearer <token>` Authorization header value for Prime Agent inbound A2A (same token as `prime-agent-secrets`/`a2a-webhook-token`)
 - `gitlab-mcp-pat`: Fine-grained GitLab PAT (MCP tool resource + Execute permission) for the official GitLab MCP server behind `mcp_servers.gitlab` (kagent consumes it via the `/mcp/gitlab` gateway route; classic PATs get 403 insufficient_scope)
+- `scim-token`: LiteLLM virtual key (Admin UI, alias "SCIM Access Token") that Authentik's SCIM provider sends as its static bearer token against `/scim/v2`
+- `litellm-license`: LiteLLM Enterprise license key (`LITELLM_LICENSE`); SCIM is enterprise-gated and 403s without it
 
 ### Storage
 
@@ -60,6 +62,10 @@ Create a 1Password item:
 ## Authentication
 
 Admin UI uses native LiteLLM SSO (OIDC) with Authentik as the IdP. Traffic is routed directly to LiteLLM via HTTPRoute; no Authentik proxy. API access uses the master key. Username/password remain for fallback login at `/fallback/login`. The provider-opentofu Workspace (`crossplane.yaml` + `authentik.tf`, the canonical file pair) owns the OIDC provider and the launchpad entry; copy the OIDC provider Client ID and Client Secret from Authentik into the 1Password item once (the Workspace reads the live client_id from the same `litellm-secrets` item).
+
+### SCIM provisioning (Authentik → LiteLLM)
+
+Authentik pushes users and groups into LiteLLM over SCIM 2.0: `authentik.tf` declares `authentik_provider_scim` (static-token auth) attached as a backchannel provider on the LiteLLM application. The `scim-token` key is proxy-admin-owned with no route lock — locking it to `/scim/v2` routes at mint time (Admin UI) is recommended hardening. Tenant URL is `https://ai.gateway.services.apocrathia.com/scim/v2`; the bearer token is the `scim-token` virtual key, read by the tofu Workspace from the same `litellm-secrets` item. Sync scope is the `admins` and `users` groups (`group_filters`); authentik groups land as LiteLLM teams, and users outside the application's policy bindings are not synced. SCIM is a LiteLLM Enterprise feature: `/scim/v2` stays 403 until a valid `litellm-license` rides `LITELLM_LICENSE`. If the license lapses, pushes fail but provisioned users/teams remain.
 
 ## Security Considerations
 

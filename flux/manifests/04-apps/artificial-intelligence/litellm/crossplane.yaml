@@ -43,6 +43,16 @@ spec:
         name: litellm-secrets
         namespace: litellm
         key: oidc-client-id
+    # SCIM token lane, same pattern: the litellm-secrets/scim-token key
+    # (a LiteLLM virtual key minted in the Admin UI, aliased "SCIM
+    # Access Token") materializes as the scim-token file for
+    # authentik.tf's authentik_provider_scim token.
+    - filename: scim-token
+      source: Secret
+      secretRef:
+        name: litellm-secrets
+        namespace: litellm
+        key: scim-token
   # Per-app state args for the PARTIAL kubernetes backend in authentik.tf:
   # the provider writes this as crossplane.remote.tfbackend and passes it
   # via -backend-config at tofu init. The state Secret is
