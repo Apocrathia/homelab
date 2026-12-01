@@ -55,7 +55,7 @@ spec:
       containers:
         - name: kube-rbac-proxy
           # renovate: datasource=docker registryUrl=https://registry.gitlab.com depName=gitlab-org/gl-openshift/gitlab-runner-operator/openshift4/ose-kube-rbac-proxy
-          image: registry.gitlab.com/gitlab-org/gl-openshift/gitlab-runner-operator/openshift4/ose-kube-rbac-proxy:v4.13.0
+          image: registry.gitlab.com/gitlab-org/gl-openshift/gitlab-runner-operator/openshift4/ose-kube-rbac-proxy:v4.15.0@sha256:e6bfbe1e3a33d6f146ca70c040d0232ab254f98847efd1b2a382685c331e53a2
           args:
             - --secure-listen-address=0.0.0.0:8443
             - --upstream=http://127.0.0.1:8080/
