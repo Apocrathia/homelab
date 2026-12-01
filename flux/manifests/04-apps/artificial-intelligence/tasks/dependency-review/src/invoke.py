@@ -324,22 +324,67 @@ async def agent_judgment(a2a_url: str, prompt: str, continuation: str, max_turns
         return "\n".join(collected)
 
 
-_JSON_BLOCK = re.compile(r"```(?:json)?\s*(\[.*?\])\s*```", re.DOTALL)
+# A fence opener: 3+ backticks, an optional info tag (``json``, ``JSON``,
+# ``jsonc``, ...), whitespace, then the array's opening bracket. The array
+# extent never comes from a closing fence, so fences inside json string
+# values cannot truncate a block.
+_FENCE_ARR_RE = re.compile(r"`{3,}[ \t]*(?P<tag>[\w.+-]+)?\s*\[")
+# Chronic near-miss shape; the lenient retry only runs after a strict parse failed.
+_TRAILING_COMMA_RE = re.compile(r",(\s*[}\]])")
+
+
+def _decode_array_at(text: str, pos: int) -> list | None:
+    """The json array starting at text[pos], or None if it does not parse.
+
+    Strict first, then a trailing-comma-stripped retry (the strip can touch
+    `,}`/`,]` inside string values, but that input already failed the
+    strict parse, so nothing valid is lost).
+    """
+    try:
+        obj, _ = json.JSONDecoder().raw_decode(text, pos)
+        return obj if isinstance(obj, list) else None
+    except ValueError:
+        pass
+    try:
+        obj, _ = json.JSONDecoder().raw_decode(_TRAILING_COMMA_RE.sub(r"\1", text[pos:]), 0)
+        return obj if isinstance(obj, list) else None
+    except ValueError:
+        return None
 
 
 def parse_agent_verdicts(text: str) -> list[dict]:
+    """The verdict list from the agent reply, or [].
+
+    The parsed text is every turn's reply joined together, so the block to
+    take is the LAST fenced array, not the first: an earlier turn's draft
+    block must not shadow the final one (the 2026-11-23 19:11Z
+    self-improvement fire hit exactly this). Fence info tags are tolerated
+    in any case or spelling, and candidates are tried json-tagged fences
+    first, then other tags, then bare fences (a bare fence is usually a
+    closer).
+    """
     if not text:
         return []
-    m = _JSON_BLOCK.search(text) or (
-        re.search(r"(\[\s*\{.*\}\s*\])", text, re.DOTALL) if text.lstrip().startswith("[") else None
-    )
-    if not m:
-        return []
-    try:
-        out = json.loads(m.group(1))
-        return out if isinstance(out, list) else []
-    except json.JSONDecodeError:
-        return []
+
+    def tier(m: re.Match[str]) -> tuple[int, int]:
+        tag = (m.group("tag") or "").lower()
+        return (0 if tag.startswith("json") else 1 if tag else 2, -m.start())
+
+    for m in sorted(_FENCE_ARR_RE.finditer(text), key=tier):
+        out = _decode_array_at(text, m.end() - 1)
+        if out is not None:
+            return [d for d in out if isinstance(d, dict)]
+    return []
+
+
+def log_unparsed_reply(text: str) -> None:
+    """Full reply at ERROR before the empty-verdicts path.
+
+    The old 300-char window hid the actual breakage twice (2026-11-23
+    19:11Z fire, both pod attempts): the tails looked like valid json
+    endings while the real defect sat earlier in the joined reply.
+    """
+    LOG.error("no verdict json block in agent reply (full reply, %d chars):\n%s", len(text), text)
 
 
 # --- Fact collection orchestration --------------------------------------------
@@ -593,6 +638,8 @@ async def main() -> int:
             if iid in pins:
                 continue  # pinned MRs were not on the sheet: they get no agent verdict
             agent_verdicts[iid] = av
+        if sheet and text and not agent_verdicts:
+            log_unparsed_reply(text)
         LOG.info("agent verdicts parsed: %s", len(agent_verdicts))
 
     stamped: dict[int, tuple[str, str]] = {}  # iid -> (pin verdict, sha) for the note marker
