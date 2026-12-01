@@ -192,24 +192,74 @@ async def agent_turn(a2a_url: str, prompt: str, continuation: str, max_turns: in
         return "\n".join(collected)
 
 
-_JSON_BLOCK = re.compile(r"```(?:json)?\s*(\[[^`]*?\])\s*```", re.DOTALL)
 # stage-1 note rows look like: | package | `pkg` old → **new** (digest) |
 _UTYPE_RE = re.compile(r"→ \*\*[^*]+\*\* \((digest|patch|minor|major)\)")
 _VERDICT_RE = re.compile(r"\*\*Verdict: (PASS|HOLD|BLOCK)\*\*\s*[—-]?\s*(.*)")
 _SHA_RE = re.compile(r"reviewed-sha: ([0-9a-f]{40})")
 
 
+
+# A fence opener: 3+ backticks, an optional info tag (``json``, ``JSON``,
+# ``jsonc``, ...), whitespace, then the array's opening bracket. The array
+# extent never comes from a closing fence, so fences inside json string
+# values cannot truncate a block.
+_FENCE_ARR_RE = re.compile(r"`{3,}[ \t]*(?P<tag>[\w.+-]+)?\s*\[")
+# Chronic near-miss shape; the lenient retry only runs after a strict parse failed.
+_TRAILING_COMMA_RE = re.compile(r",(\s*[}\]])")
+
+
+def _decode_array_at(text: str, pos: int) -> list | None:
+    """The json array starting at text[pos], or None if it does not parse.
+
+    Strict first, then a trailing-comma-stripped retry (the strip can touch
+    `,}`/`,]` inside string values, but that input already failed the
+    strict parse, so nothing valid is lost).
+    """
+    try:
+        obj, _ = json.JSONDecoder().raw_decode(text, pos)
+        return obj if isinstance(obj, list) else None
+    except ValueError:
+        pass
+    try:
+        obj, _ = json.JSONDecoder().raw_decode(_TRAILING_COMMA_RE.sub(r"\1", text[pos:]), 0)
+        return obj if isinstance(obj, list) else None
+    except ValueError:
+        return None
+
+
 def parse_agent_json(text: str) -> list[dict]:
+    """The decision list from the agent reply, or [].
+
+    The parsed text is every turn's reply joined together, so the block to
+    take is the LAST fenced array, not the first: an earlier turn's draft
+    block must not shadow the final one (the 2026-11-23 19:11Z
+    self-improvement fire hit exactly this). Fence info tags are tolerated
+    in any case or spelling, and candidates are tried json-tagged fences
+    first, then other tags, then bare fences (a bare fence is usually a
+    closer).
+    """
     if not text:
         return []
-    m = _JSON_BLOCK.search(text)
-    if not m:
-        return []
-    try:
-        out = json.loads(m.group(1))
-        return out if isinstance(out, list) else []
-    except json.JSONDecodeError:
-        return []
+
+    def tier(m: re.Match[str]) -> tuple[int, int]:
+        tag = (m.group("tag") or "").lower()
+        return (0 if tag.startswith("json") else 1 if tag else 2, -m.start())
+
+    for m in sorted(_FENCE_ARR_RE.finditer(text), key=tier):
+        out = _decode_array_at(text, m.end() - 1)
+        if out is not None:
+            return [d for d in out if isinstance(d, dict)]
+    return []
+
+
+def log_unparsed_reply(text: str) -> None:
+    """Full reply at ERROR before the no-decisions path.
+
+    The old 300-char window hid the actual breakage twice (2026-11-23
+    19:11Z fire, both pod attempts): the tails looked like valid json
+    endings while the real defect sat earlier in the joined reply.
+    """
+    LOG.error("no decision json block in agent reply (full reply, %d chars):\n%s", len(text), text)
 
 
 def update_type_of(note: dict | None) -> str:
@@ -308,6 +358,8 @@ async def main() -> int:
         prompt = prompt_tmpl + "\n\n## Merge candidates\n\n```json\n" + json.dumps(sheet, indent=1) + "\n```\n"
         text = await agent_turn(a2a_url, prompt, continuation, max_turns, timeout_s)
         decisions = {int(d["iid"]): d for d in parse_agent_json(text) if "iid" in d}
+        if text and not decisions:
+            log_unparsed_reply(text)
         for c in candidates:
             d = decisions.get(c["iid"], {})
             action = str(d.get("action", "")).lower()
@@ -346,6 +398,8 @@ async def main() -> int:
             tprompt = tri_tmpl + "\n\n## Remaining MRs\n\n```json\n" + json.dumps(rows, indent=1) + "\n```\n"
             ttext = await agent_turn(a2a_url, tprompt, continuation, max_turns, timeout_s)
             confirm = parse_agent_json(ttext)
+            if ttext and not confirm:
+                log_unparsed_reply(ttext)
             posted = any(str(c.get("posted")).lower() == "true" for c in confirm if isinstance(c, dict))
             if dry_run:
                 LOG.info("DRY RUN triage digest for Discord #notifications (%s MRs)", len(rows))

@@ -143,3 +143,46 @@ assert (
     == "Prior agent block stands (branch unchanged since review): original agent reason unavailable in prior note"
 )
 print("PIN CONTRACT CHECKS PASS")
+
+# --- verdict-parse robustness (ported from the 2026-11-23 19:11Z fire lessons,
+# --- landed for self-improvement in 2a0134d5 and ported here: same joined-reply
+# --- shape, same failure classes) ------------------------------------------------
+import json as _json
+
+final_verdicts = [
+    {"iid": 6309, "verdict": "pass", "reason": "semver patch, notes clean", "flags": []},
+    {"iid": 6348, "verdict": "hold", "reason": "major chart bump", "flags": ["agent-review:infra"]},
+]
+final_block = "```json\n" + _json.dumps(final_verdicts, indent=1) + "\n```"
+stale_draft = "```json\n" + _json.dumps([{"iid": 1, "verdict": "pass", "reason": "draft from turn 3"}]) + "\n```"
+
+# an earlier turn's fenced draft — invalid json — must not shadow the final block
+draft_shadow = (
+    "Working the sheet; draft so far:\n\n```json\n"
+    '[{"iid": 6309, "verdict": ..., "reason": "wip",}]\n```\n\n'
+    "Turn 6, final:\n\n" + final_block + "\n"
+)
+assert inv.parse_agent_verdicts(draft_shadow) == final_verdicts
+# a VALID but stale earlier draft loses to the final block too
+assert inv.parse_agent_verdicts(stale_draft + "\n" + final_block + "\n") == final_verdicts
+# the same reply with the final block REMOVED parses the stale draft: last-json-tagged
+# candidate wins, and its shape is still valid — exactly the silently-wrong-log risk
+# the tier order exists to kill
+assert inv.parse_agent_verdicts(stale_draft) == [{"iid": 1, "verdict": "pass", "reason": "draft from turn 3"}]
+# fence info tag case/variance tolerated (```JSON, ```jsonc)
+assert inv.parse_agent_verdicts("```JSON\n" + _json.dumps(final_verdicts) + "\n```") == final_verdicts
+# a fence inside a json string value must not truncate the array
+tricky = _json.dumps([{"iid": 4790, "reason": "code sample:\n```bash\nls\n``` done"}])
+assert inv.parse_agent_verdicts("```json\n" + tricky + "\n```") == [
+    {"iid": 4790, "reason": "code sample:\n```bash\nls\n``` done"}
+]
+# trailing commas tolerated by the lenient retry
+sloppy = "```json\n[{\"iid\": 4790, \"verdict\": \"pass\", \"reason\": \"r\",},]\n```"
+assert inv.parse_agent_verdicts(sloppy) == [{"iid": 4790, "verdict": "pass", "reason": "r"}]
+# non-list payloads still rejected (dict, bare scalar, list of scalars)
+assert inv.parse_agent_verdicts("```json\n{\"iid\": 4790}\n```") == []
+assert inv.parse_agent_verdicts("```json\n42\n```") == []
+assert inv.parse_agent_verdicts("```json\n[1, 2]\n```") == []
+assert inv.parse_agent_verdicts("") == []
+assert inv.parse_agent_verdicts("no json here") == []
+print("VERDICT-PARSE ROBUSTNESS CHECKS PASS")
