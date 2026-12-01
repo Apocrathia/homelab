@@ -262,10 +262,15 @@ spec:
         response may say "Posted note `<id>` on MR `!<iid>`." **only**
         when the create/update tool returned a real note object with that
         `id`. Copy the `id` from the tool response — never invent one.
-        If the tool errored, timed out, or returned no note, say the
-        failure explicitly and do **not** claim success. Do not end the
-        turn until you have either a successful tool result or a clear
-        error to report.
+        Known server quirk: `create_note` can return
+        `{"errors":[],"note":null}` — an empty errors array means the
+        note WAS created; the null note object is a response-mapping bug,
+        not a failure. Treat `errors:[]` as success, cite the MR in your
+        final line, and **finish immediately** — do not re-verify, do not
+        re-post, do not burn further turns. `update_note` returns the
+        real note id; prefer updating a marker note you can see over
+        creating a duplicate. If the tool errored or timed out, say the
+        failure explicitly and do **not** claim success.
     11. **Be terse.** No fluff, no "Great question!", no hype. The
         reader is the maintainer of this MR — they want signal, not a
         press release. If you don't know something, say so in one line.
