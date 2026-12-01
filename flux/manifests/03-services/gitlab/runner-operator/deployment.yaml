@@ -80,7 +80,7 @@ spec:
                 - ALL
         - name: manager
           # renovate: datasource=docker registryUrl=https://registry.gitlab.com depName=gitlab-org/gl-openshift/gitlab-runner-operator/gitlab-runner-operator
-          image: registry.gitlab.com/gitlab-org/gl-openshift/gitlab-runner-operator/gitlab-runner-operator:v1.55.1
+          image: registry.gitlab.com/gitlab-org/gl-openshift/gitlab-runner-operator/gitlab-runner-operator:v14.3.2@sha256:31f2f9caa4dc45cab99c90ab9c1f5237110bc5c711ab7a40100f4b84db7928eb
           command:
             - /manager
           args:
