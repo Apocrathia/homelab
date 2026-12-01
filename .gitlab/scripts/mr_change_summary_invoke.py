@@ -80,6 +80,11 @@ LOG = logging.getLogger(__name__)
 
 COMMENT_MARKER = "<!-- mr-change-summary -->"
 HASH_TRAILER_RE = re.compile(r"<!--\s*hash:([^\s>]+)\s*-->")
+# The prompt's step 10 mandates this exact confirmation line after a
+# successful note write; the id is copied from the tool response.
+_NOTE_CONFIRM_RE = re.compile(
+    r"(?:Posted|Updated) note \d+ on MR !\d+", re.IGNORECASE
+)
 
 # Failure reason -> exit code. Invocation-side failures (the agent run
 # itself) exit 1; verification-side failures (our note/trailer machinery
@@ -351,6 +356,17 @@ async def run_agent(
                             LOG.info("artifact: %s", text[:2000])
                             if not _looks_like_tool_stub(text):
                                 saw_non_stub = True
+                            if _NOTE_CONFIRM_RE.search(text):
+                                # The agent's mandated final line (prompt step
+                                # 10) names the note id it wrote; the tool
+                                # result already proved the write. Finish now
+                                # instead of burning the remaining turns.
+                                LOG.info(
+                                    "Agent confirmed the note write in its "
+                                    "final response on turn %s; done",
+                                    turn + 1,
+                                )
+                                return True
                     elif event.HasField("status_update"):
                         last_state = TaskState.Name(
                             event.status_update.status.state
