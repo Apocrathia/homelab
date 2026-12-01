@@ -12,7 +12,7 @@ spec:
       # The inline tofu lane (chart-generated HCL, no module refs, no chart-tag
       # pin).
       # renovate: datasource=docker depName=registry.gitlab.com/apocrathia/homelab/generic-app
-      version: "0.0.91"
+      version: "0.0.92"
       sourceRef:
         kind: HelmRepository
         name: homelab
