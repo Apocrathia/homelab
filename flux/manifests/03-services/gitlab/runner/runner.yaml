@@ -18,9 +18,9 @@ spec:
   # helperImage tag must match runnerImage's version (x86_64-v prefix is
   # the alpine-flavor helper image).
   # renovate: datasource=docker depName=gitlab/gitlab-runner versioning=regex:^alpine-v(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$
-  runnerImage: gitlab/gitlab-runner:alpine-v19.6.1
+  runnerImage: gitlab/gitlab-runner:alpine-v19.6.1@sha256:36b7195e25d9d80838dcb1f78e672d57f882fc5054d5ca148c903ec6f3bb9691
   # renovate: datasource=docker registryUrl=https://registry.gitlab.com depName=gitlab-org/gitlab-runner/gitlab-runner-helper versioning=regex:^x86_64-v(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$
-  helperImage: registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.6.1
+  helperImage: registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.6.1@sha256:189093ac832d9d12397e42f0a30c5b9f28cb6cf9ad57c4dbd0af76a6f937870b
   # renovate: datasource=docker depName=public.ecr.aws/docker/library/alpine
   buildImage: public.ecr.aws/docker/library/alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
   # The operator hardcodes KUBERNETES_POLL_TIMEOUT=180 on the manager and
