@@ -1,8 +1,10 @@
 ---
 mr-change-summary:
   stage: verify
-  # Runs un-serialized; concurrency is bounded downstream by the substrate
-  # WorkerPool (4) and GitLab API rate limits (the official MCP server is remote).
+  # Serialized: mr-summary-agent processes one conversation at a time, and a
+  # concurrent job's first turn wedges in WORKING for its whole budget waiting
+  # for the agent slot (observed 2026-12-01, jobs 18541797280/18541804549).
+  resource_group: mr-change-summary
   # renovate: datasource=docker registryUrl=https://public.ecr.aws depName=docker/library/python
   image: public.ecr.aws/docker/library/python:3.15@sha256:df3f05ff4d74833f52146edd195c8f7913581b57796a820fb7e373457ace9bad
   rules:
@@ -14,7 +16,7 @@ mr-change-summary:
     MAX_CONSECUTIVE_FAILURES: "3"
     HTTP_TIMEOUT_S: "600"
     # Overall wall-clock budget for the agent invocation (seconds).
-    AGENT_BUDGET_S: "900"
+    AGENT_BUDGET_S: "1500"
     # Cap on the FILTERED diff (version-pin hunks only) fed to the agent;
     # applies after hunk filtering, not to the raw diff.
     DIFF_MAX_BYTES: "120000"
