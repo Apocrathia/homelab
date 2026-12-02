@@ -58,7 +58,7 @@ MISP and OpenCTI threat-intel platforms, OpenCanary honeypot, OpenTAXII TAXII 2.
 
 ### [Social](social/README.md)
 
-Hypermind, Lemmy, Mumble, TAK, and The Lounge.
+Hypermind, Lemmy, TAK, and The Lounge.
 
 ## Deployment
 

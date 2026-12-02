@@ -31,10 +31,6 @@ Sable, Discord-like OIDC-native Matrix client (Rust + Svelte). Deployed
 alongside Element in the matrix namespace; documented in the
 [Matrix README](./matrix/README.md) (no separate doc).
 
-### [Mumble](./mumble/README.md)
-
-Open-source VoIP server for low-latency voice chat.
-
 ### [TAK](./tak/README.md)
 
 Open-source TAK server for ATAK: CoT streaming, mission sync, and certificate enrollment via Authentik LDAP.

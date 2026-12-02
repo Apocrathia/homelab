@@ -97,7 +97,7 @@ kubectl get tcproute -n tak
 ## Limitations
 
 - **MediaMTX skipped** day one (`OTS_MEDIAMTX_ENABLE=False`); video streaming can be added later.
-- **UDP day one**: no UDPRoute (experimental CRDs arrive with the bootstrap CRD swap); MQTT-over-tailnet and Mumble integration are future work.
+- **UDP day one**: no UDPRoute (experimental CRDs arrive with the bootstrap CRD swap); MQTT-over-tailnet is future work.
 - **RabbitMQ is ephemeral** (upstream parity): queued CoT messages are lost on pod restart (upstream TTL is 1 day anyway).
 - **Postgres 15**: CNPG's official postgis companion image is stale at 15-3.3; OTS has no newer-PG needs.
 
