@@ -6,8 +6,7 @@
 # (gateway.yaml / tailnet-gateway.yaml), consumed by the
 # matrix-apocrathia-com HTTPRoute via sectionName https-matrix.
 # referencegrant.yaml admits envoy-system Gateways to the secret.
-# DNS-01 via the Cloudflare-backed
-# letsencrypt-prod ClusterIssuer, same flow as mumble-tls.
+# DNS-01 via the Cloudflare-backed letsencrypt-prod ClusterIssuer.
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
