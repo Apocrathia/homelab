@@ -1,0 +1,36 @@
+---
+# Smoke agent for the prime-agent harness. No tools and no subagents: it only
+# proves the A2A wire, the kagent ModelConfig mapping, and session continuity
+# across one suspend. Real agents move one at a time after this passes.
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: prime-agent-smoke
+  namespace: kagent
+  labels:
+    app.kubernetes.io/name: prime-agent-smoke
+    app.kubernetes.io/component: agent-template
+    app.kubernetes.io/part-of: kagent
+spec:
+  description: Smoke-test agent running prime-agent on the BYO harness.
+  modelConfig:
+    name: default-model-config
+  systemPrompt: |
+    You are a smoke-test agent for the prime-agent BYO harness.
+    Answer in one short sentence. If asked to remember a word, remember it.
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: prime-agent-smoke
+  namespace: kagent
+  labels:
+    app.kubernetes.io/name: prime-agent-smoke
+    app.kubernetes.io/component: agent
+    app.kubernetes.io/part-of: kagent
+spec:
+  harnessRef:
+    name: prime-agent
+  template:
+    ref:
+      name: prime-agent-smoke
