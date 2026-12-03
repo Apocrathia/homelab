@@ -82,7 +82,7 @@ spec:
       containers:
         - name: podman
           # renovate: datasource=docker depName=quay.io/podman/stable
-          image: quay.io/podman/stable:v5.4@sha256:52536d900c9e7e7cc924bb737eb8c570eeaa3c50f6a3b0b563eb0ec9c48807e4
+          image: quay.io/podman/stable:v5.8@sha256:f7a17ef911a2b9b866ada8a9426a07e29a6e4f8109ef8c0e0b7010c2541b4e49
           command: ["/bin/sh", "-c"]
           args:
             - |
