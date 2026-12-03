@@ -64,7 +64,6 @@ spec:
             - grafana-system
             - onepassword-system
             - lws-system
-            - pasture-system
             - system-upgrade
             - gitlab-runner-system
             - kagent

@@ -140,16 +140,6 @@ Cleans up stopped Longhorn replicas that have hit the rebuild retry limit. These
 ./cleanup-stopped-replicas.sh
 ```
 
-### `cancel-stuck-restores.sh`
-
-Cancels stuck Longhorn volume restores triggered by the pasture-operator. Clears the `fromBackup` field from volumes stuck in restore state and sets the `pasture.longhorn.io/status` annotation to `error`. Only processes volumes that are in error state or have been stuck for more than 30 minutes.
-
-**Usage:**
-
-```bash
-./cancel-stuck-restores.sh
-```
-
 ### `clear-engine-restores.sh`
 
 Clears `requestedBackupRestore` from Longhorn engines stuck in restore state. This allows engines to stop trying to restore from empty backups. Finds engines for volumes with `restoreRequired=true` and clears the restore request.
@@ -339,7 +329,6 @@ After disks are **Ready** and **Schedulable**, retry **Salvage** on faulted volu
 
 **Root Causes:**
 
-- pasture-operator attempting to restore volumes from empty backups
 - Restore operations timing out or failing but not clearing their state
 - Engines stuck with `requestedBackupRestore` set even after restore failure
 - Volume status fields not being cleared by Longhorn after restore cancellation
@@ -361,7 +350,6 @@ After disks are **Ready** and **Schedulable**, retry **Salvage** on faulted volu
 3. **Clear restore conditions:** Use `clear-restore-conditions.sh` to clear stuck Restore conditions
 4. **Reset stopped replicas:** Use `reset-stopped-replicas.sh` if replicas are stuck in stopped state
 5. **Restart engines:** Use `restart-degraded-volume-engines.sh` to force reconciliation if volumes still show null `replicaDirectoryMap`
-6. **Cancel stuck restores:** Use `cancel-stuck-restores.sh` to clear `fromBackup` field from volumes stuck in restore state
 
 **Recovery Sequence:**
 
@@ -372,11 +360,6 @@ When volumes are stuck after restore failures, run scripts in this order:
 3. `clear-restore-conditions.sh` - Clear stuck Restore conditions
 4. `reset-stopped-replicas.sh` - Reset retry counts for stopped replicas
 5. `restart-degraded-volume-engines.sh` - Force reconciliation if volumes still stuck
-
-**Prevention:**
-
-- pasture-operator has been updated to prevent restoring existing volumes
-- Safeguards added to skip restore for volumes that already have replicas or are in healthy/degraded state
 
 ## Configuration Changes
 
