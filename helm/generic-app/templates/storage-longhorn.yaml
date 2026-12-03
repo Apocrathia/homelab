@@ -7,8 +7,6 @@ kind: Volume
 metadata:
   name: {{ $.Values.app.name }}-{{ .name }}
   namespace: longhorn-system
-  annotations:
-    pasture.longhorn.io/restore: "true"
 spec:
   size: {{ mul (.capacity | trimSuffix "Gi" | int) 1073741824 | quote }}
   numberOfReplicas: {{ if hasKey . "numberOfReplicas" }}{{ .numberOfReplicas }}{{ else if (hasKey $.Values.storage.longhorn "numberOfReplicas") }}{{ $.Values.storage.longhorn.numberOfReplicas }}{{ else }}1{{ end }}

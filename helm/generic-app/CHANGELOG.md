@@ -1,5 +1,12 @@
 # Changelog
 
+## Version 0.0.93
+
+- **Longhorn volumes no longer ship the `pasture.longhorn.io/restore`
+  annotation**: pasture-operator is archived and long gone from the
+  cluster, so the annotation has been inert; new volumes stop carrying
+  it. Existing volumes keep theirs (metadata-only, harmless).
+
 ## Version 0.0.91
 
 - **main-gateway and tailnet-gateway move to envoy-system**: all-in on

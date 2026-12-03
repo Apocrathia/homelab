@@ -84,7 +84,6 @@ Add these namespaces to the policy's exclude list:
 | `grafana-system`          | grafana-operator                           | Manages Grafana resources                        |
 | `onepassword-system`      | connect-operator                           | Syncs 1Password items to secrets                 |
 | `lws-system`              | lws-controller-manager                     | LeaderWorkerSet controller                       |
-| `pasture-system`          | pasture-operator                           | Custom operator                                  |
 | `system-upgrade`          | tuppr                                      | Manages node upgrades                            |
 | `gitlab-runner-system`    | runner operator, runner manager            | Spawns job pods, needs API access                |
 
@@ -212,7 +211,7 @@ spec:
           "flux-system", "kyverno", "cert-manager", "external-secrets-system",
           "longhorn-system", "prometheus-system", "postgres-system",
           "otel-system", "trivy-system", "policy-reporter", "grafana-system",
-          "onepassword-system", "lws-system", "pasture-system", "system-upgrade",
+          "onepassword-system", "lws-system", "system-upgrade",
           "renovate", "gitlab-runner-system", "kagent"
         ])
   matchConstraints:
