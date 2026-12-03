@@ -73,7 +73,7 @@ spec:
           containers:
             - name: immich-cli
               # renovate: datasource=docker depName=ghcr.io/immich-app/immich-cli
-              image: ghcr.io/immich-app/immich-cli:3.3.6@sha256:d6f7c17d0c8e3a0c42348cd9823fe2430fc2ecdea5b56684f42c16a76f4fcba7
+              image: ghcr.io/immich-app/immich-cli:3.4.2@sha256:aaa9b3d9e3fd53947584ee84f3aa62f3efdbd609b010d01cd76da76df2651202
               args:
                 - upload
                 - --recursive
