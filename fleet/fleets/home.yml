@@ -29,6 +29,14 @@ controls:
         labels_include_any:
           - macOS 26
           - macOS 27
+  # Fleet's OS-update enforcement floor on top of the auto-update toggles
+  # above: hosts below the minimum get nagged in Fleet Desktop and
+  # force-installed deadline_days after Apple ships a release. "latest"
+  # follows each host's hardware, so majors get pushed too. Fleet Premium.
+  macos_updates:
+    minimum_version: "latest"
+    deadline_days: 14
+    update_new_hosts: true
   scripts:
     - paths: ../platforms/all/scripts/*.sh
 software:
