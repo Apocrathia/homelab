@@ -23,7 +23,7 @@ spec:
     app:
       name: cryptpad
       # renovate: datasource=docker depName=cryptpad/cryptpad versioning=regex:^version-(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$
-      image: cryptpad/cryptpad:version-2026.10.1@sha256:b1129d954692e9b8a7d198e79d3080d3627051c95137bbf41a7d2683aa53305d
+      image: cryptpad/cryptpad:version-2026.10.2@sha256:b6755f9337ffbf84636ab76031362896547ade43cab5c56023132b592d9486e7
       container:
         name: cryptpad
         port: 3000
