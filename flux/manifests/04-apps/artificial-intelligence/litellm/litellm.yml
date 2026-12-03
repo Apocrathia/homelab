@@ -133,20 +133,23 @@ model_list:
       extra_headers:
         X-Prime-Team-ID: os.environ/PRIME_TEAM_ID
 
-  # Abliterated: use ollama_chat + native OLLAMA_API_BASE so namespaced model IDs
-  # (huihui_ai/...) are not split incorrectly by the openai/ compatible path.
+  # Abliterated: same openai/ compatible path as the other local models.
+  # ollama_chat hard-400s on `store` (prime-agent sends it every request);
+  # its param whitelist cannot carry it and drop_params is off. The old
+  # namespaced-ID splitting worry was litellm v1.80.5-era; verified v1.108.2
+  # passes huihui_ai/... IDs through this path intact.
   - model_name: qwen3.5-abliterated-small
     litellm_params:
-      model: ollama_chat/huihui_ai/qwen3.5-abliterated:4b-Claude
-      api_base: os.environ/OLLAMA_API_BASE
+      model: openai/huihui_ai/qwen3.5-abliterated:4b-Claude
+      api_base: os.environ/OLLAMA_OPENAI_API_BASE
   - model_name: qwen3.5-abliterated-medium
     litellm_params:
-      model: ollama_chat/huihui_ai/qwen3.5-abliterated:9b-Claude
-      api_base: os.environ/OLLAMA_API_BASE
+      model: openai/huihui_ai/qwen3.5-abliterated:9b-Claude
+      api_base: os.environ/OLLAMA_OPENAI_API_BASE
   - model_name: qwen3.5-abliterated-large
     litellm_params:
-      model: ollama_chat/huihui_ai/qwen3.5-abliterated:27b-Claude
-      api_base: os.environ/OLLAMA_API_BASE
+      model: openai/huihui_ai/qwen3.5-abliterated:27b-Claude
+      api_base: os.environ/OLLAMA_OPENAI_API_BASE
 
   # Local embedding models (native Ollama endpoint)
   - model_name: nomic-embed-text
