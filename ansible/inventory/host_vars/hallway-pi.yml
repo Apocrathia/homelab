@@ -5,4 +5,4 @@
 bootstrap_user: ianyoung
 
 # Dashboard shown on the kiosk (HA new-style dashboard path, view 0).
-touchkio_web_url: https://home.services.apocrathia.com:8123/dashboard-hallway/0
+touchkio_web_url: https://home.services.apocrathia.com/dashboard-hallway/0
