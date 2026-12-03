@@ -25,7 +25,7 @@ Create a 1Password item:
 - `ASF.json`: Global configuration with IPC password, Steam owner ID, trade tokens
 - `Apocrathia.json`: Bot-specific configuration with Steam credentials
 - `IPC.config`: IPC server configuration
-- `freegames.json.config`: Free games plugin configuration
+- `freegames.json.config`: Free games plugin configuration (plugin currently staged dormant, see Plugins)
 
 ### Storage
 
@@ -38,14 +38,15 @@ Create a 1Password item:
 Plugins are automatically installed via an init container on each pod start. The following plugins are configured:
 
 - **FreePackages** ([Citrinate/FreePackages](https://github.com/Citrinate/FreePackages)): Finds and redeems free Steam packages
-- **ASFFreeGames** ([maxisoft/ASFFreeGames](https://github.com/maxisoft/ASFFreeGames)): Scans for free games from various sources
+- **ASFFreeGames** ([maxisoft/ASFFreeGames](https://github.com/maxisoft/ASFFreeGames)): Free game claims — currently staged dormant, see below
 
 Plugins are installed to `/app/plugins` with each plugin in its own subdirectory:
 
 - `/app/plugins/FreePackages/FreePackages.dll`
-- `/app/plugins/ASFFreeGames/ASFFreeGames.dll`
 
-The init container downloads the latest releases from GitHub and installs them automatically. Plugin updates are handled by ASF's built-in update mechanism.
+The init container downloads a pinned release from GitHub — the `V7` asset, matched to the ASF major. ASF's built-in plugin auto-updates are disabled: the copy-config init container forces `UpdatePlugins: false` into `ASF.json`, so a plugin release targeting a different ASF major can never restart-loop the pod. Plugin upgrades happen by bumping the pinned URL in the HelmRelease.
+
+**ASFFreeGames is staged dormant, not removed.** Its latest release (v1.9.0, 2025-03) is built against ASF-6-only APIs, and ASF 7 exits at boot if it finds an incompatible plugin in `/app/plugins` — it does not skip broken plugins. The init container keeps pulling the latest release into `/app/config/plugin-staging/ASFFreeGames/` (a path ASF never scans) and keeps writing its config, so nothing is deleted. When an ASF-7-compatible build ships, revive it by pointing the staged download at `/app/plugins/ASFFreeGames/` in the HelmRelease.
 
 ### Access
 

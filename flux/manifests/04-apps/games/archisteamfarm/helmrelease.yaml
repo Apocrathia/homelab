@@ -19,12 +19,15 @@ spec:
   values:
     app:
       name: archisteamfarm
-      # ASF held on the 6.x lineage — v7 removed plugin APIs (IBotCommand2,
-      # Steam.EAccess) that FreePackages 1.7.1.x and ASFFreeGames v1.9.x are
-      # built against (TypeLoadException crash loop, 2026-11-20). Major updates
-      # blocked in renovate.json; lift when both plugins ship ASF-7 builds.
+      # ASF on 7.x since 2026-12-03. ASFFreeGames is staged dormant — v1.9.0
+      # is built against ASF-6-only APIs (IBotCommand2, Steam.EAccess) and
+      # ASF 7 exits at boot if it finds it in /app/plugins, which caused the
+      # 2026-11-20 TypeLoadException crash loop that forced the 6.x pin.
+      # FreePackages is pinned to an exact V7 release below, and plugin
+      # auto-updates are force-disabled by the copy-config init so a
+      # mismatched plugin can never restart-loop the pod.
       # renovate: datasource=docker depName=ghcr.io/justarchinet/archisteamfarm
-      image: ghcr.io/justarchinet/archisteamfarm:6.3.11.7@sha256:884137cd5dd93c42c789008ce12016107073b1c7bfa79c59cd675b583ae30975
+      image: ghcr.io/justarchinet/archisteamfarm:7.0.0.11@sha256:8488d47359ff76cfc1b4b4d748538df3e5a0f8b49619573a82bd0e837e756f3e
       container:
         name: archisteamfarm
         port: 1242
@@ -64,11 +67,16 @@ spec:
           command: ["sh", "-c"]
           args:
             - |
+              apk add --no-cache jq
               echo "Copying secrets to config volume"
               mkdir -p /app/config
               # Remove only empty/corrupted database files (preserve files with data)
               find /app/config -name "*.db" -size 0 -delete
-              echo "$$ASF_JSON" > /app/config/ASF.json
+              # UpdatePlugins:false is forced here (GitOps) so ASF's built-in
+              # plugin updater can never restart-loop the pod over a release
+              # targeting a different ASF major. ASF.json in 1Password stays
+              # authoritative for every other key.
+              echo "$$ASF_JSON" | jq '. + {UpdatePlugins: false}' > /app/config/ASF.json
               echo "$$IPC_CONFIG" > /app/config/IPC.config
               echo "$$APOCRATHIA_JSON" > /app/config/Apocrathia.json
               echo "$$FREEGAMES_CONFIG" > /app/config/freegames.json.config
@@ -115,12 +123,15 @@ spec:
               mkdir -p /app/plugins/tmp
               cd /app/plugins/tmp
 
-              # Clean up any existing plugin directories to avoid duplicates
+              # Purge existing plugin dirs (incl. removed ASFFreeGames) so
+              # volume state can't resurrect an old build
               rm -rf /app/plugins/FreePackages /app/plugins/ASFFreeGames
 
-              # Install FreePackages plugin
-              echo "Downloading FreePackages plugin..."
-              if wget -q -O FreePackages.zip "https://github.com/Citrinate/FreePackages/releases/latest/download/FreePackages.zip"; then
+              # FreePackages pinned to an exact release; the V7 asset targets
+              # ASF 7.x specifically. Bump alongside ASF upgrades — plugin
+              # releases are ASF-version-locked.
+              echo "Downloading FreePackages 1.7.2.2 (V7)..."
+              if wget -q -O FreePackages.zip "https://github.com/Citrinate/FreePackages/releases/download/1.7.2.2/FreePackages-V7.zip"; then
                 # Extract to temp location first to handle nested directory structure
                 unzip -o -q FreePackages.zip -d /app/plugins/tmp
                 # Remove zip file
@@ -140,14 +151,20 @@ spec:
                 exit 1
               fi
 
-              # Install ASFFreeGames plugin
-              echo "Downloading ASFFreeGames plugin..."
-              mkdir -p /app/plugins/ASFFreeGames
-              if wget -q -O /app/plugins/ASFFreeGames/ASFFreeGames.dll "https://github.com/maxisoft/ASFFreeGames/releases/latest/download/ASFFreeGames.dll"; then
-                echo "ASFFreeGames plugin installed successfully"
+              # ASFFreeGames staged dormant, not installed: v1.9.0 is built
+              # against ASF-6-only APIs and ASF 7 exits at boot if it finds it
+              # in /app/plugins (PluginsCore.InitPlugins -> GetTypes() ->
+              # Exit(1); ASF does not skip incompatible plugins). Keep pulling
+              # latest into a dir ASF never scans so the wiring stays alive.
+              # Revive when maxisoft ships an ASF-7 build: point this download
+              # at /app/plugins/ASFFreeGames/ instead.
+              echo "Staging ASFFreeGames plugin (dormant on ASF 7)..."
+              mkdir -p /app/config/plugin-staging/ASFFreeGames
+              if wget -q -O /app/config/plugin-staging/ASFFreeGames/ASFFreeGames.dll "https://github.com/maxisoft/ASFFreeGames/releases/latest/download/ASFFreeGames.dll"; then
+                echo "ASFFreeGames staged successfully"
               else
-                echo "Error: Failed to download ASFFreeGames plugin"
-                exit 1
+                echo "Warning: failed to download ASFFreeGames - continuing without it"
+                rm -f /app/config/plugin-staging/ASFFreeGames/ASFFreeGames.dll
               fi
 
               # Cleanup
@@ -158,6 +175,8 @@ spec:
           volumeMounts:
             - name: plugins
               mountPath: /app/plugins
+            - name: config
+              mountPath: /app/config
 
     storage:
       longhorn:
