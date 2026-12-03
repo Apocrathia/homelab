@@ -25,7 +25,6 @@ Create a 1Password item:
 - `ASF.json`: Global configuration with IPC password, Steam owner ID, trade tokens
 - `Apocrathia.json`: Bot-specific configuration with Steam credentials
 - `IPC.config`: IPC server configuration
-- `freegames.json.config`: Free games plugin configuration (plugin currently staged dormant, see Plugins)
 
 ### Storage
 
@@ -38,7 +37,6 @@ Create a 1Password item:
 Plugins are automatically installed via an init container on each pod start. The following plugins are configured:
 
 - **FreePackages** ([Citrinate/FreePackages](https://github.com/Citrinate/FreePackages)): Finds and redeems free Steam packages
-- **ASFFreeGames** ([maxisoft/ASFFreeGames](https://github.com/maxisoft/ASFFreeGames)): Free game claims — currently staged dormant, see below
 
 Plugins are installed to `/app/plugins` with each plugin in its own subdirectory:
 
@@ -48,7 +46,7 @@ The init container downloads a pinned release from GitHub — the `V7` asset, ma
 
 FreePackages is filtered to `NoCostOnly` — marked-down-to-free and limited-time packages only. The copy-config init container forces `FreePackagesFilters` into `Apocrathia.json`, since the plugin's default also claims free-to-play games (library spam).
 
-**ASFFreeGames is staged dormant, not removed.** Its latest release (v1.9.0, 2025-03) is built against ASF-6-only APIs, and ASF 7 exits at boot if it finds an incompatible plugin in `/app/plugins` — it does not skip broken plugins. The init container keeps pulling the latest release into `/app/config/plugin-staging/ASFFreeGames/` (a path ASF never scans) and keeps writing its config, so nothing is deleted. When an ASF-7-compatible build ships, revive it by pointing the staged download at `/app/plugins/ASFFreeGames/` in the HelmRelease.
+ASFFreeGames was removed on 2026-12-03: its Reddit feed claims free-to-play games by default (library flood), and it has no ASF-7-compatible build. The copy-config init purges `/app/config/plugin-staging/` and the old `freegames.json.config` from the volume. The `freegames.json.config` key in the 1Password item is unused and can be deleted whenever.
 
 ### Access
 
