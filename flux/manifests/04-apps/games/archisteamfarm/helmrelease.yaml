@@ -77,12 +77,15 @@ spec:
               mkdir -p /app/config
               # Remove only empty/corrupted database files (preserve files with data)
               find /app/config -name "*.db" -size 0 -delete
-              # UpdatePlugins:false is forced here (GitOps) so ASF's built-in
-              # plugin updater can never restart-loop the pod over a release
-              # targeting a different ASF major. ASF.json in 1Password stays
-              # authoritative for every other key. Write via temp + mv so a
-              # failed merge can never leave ASF.json truncated.
-              echo "$$ASF_JSON" | /tmp/jq '. + {UpdatePlugins: false}' > /app/config/ASF.json.tmp || exit 1
+              # ASF v7 plugin-update policy is forced here (GitOps):
+              # PluginsUpdateMode 0 (Whitelist) + empty PluginsUpdateList
+              # disables ALL plugin auto-updates, overriding whatever
+              # ASF.json in 1Password whitelists - the v6-era
+              # "UpdatePlugins":false key does not exist in v7 and is
+              # silently ignored. ASF.json in 1Password stays authoritative
+              # for every other key. Write via temp + mv so a failed merge
+              # can never leave ASF.json truncated.
+              echo "$$ASF_JSON" | /tmp/jq '. + {PluginsUpdateMode: 0, PluginsUpdateList: []}' > /app/config/ASF.json.tmp || exit 1
               mv /app/config/ASF.json.tmp /app/config/ASF.json
               echo "$$IPC_CONFIG" > /app/config/IPC.config
               echo "$$APOCRATHIA_JSON" > /app/config/Apocrathia.json
