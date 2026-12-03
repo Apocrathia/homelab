@@ -21,7 +21,7 @@ spec:
       name: tdarr-server
       namespace: tdarr
       # renovate: datasource=docker depName=ghcr.io/haveagitgat/tdarr
-      image: ghcr.io/haveagitgat/tdarr:3.06.00@sha256:0880fd036a4ac6ef8a2fef2a7b8ddedf5d0898c9ee1a495580356dc922f54d62
+      image: ghcr.io/haveagitgat/tdarr:3.10.00@sha256:98137b694eed678f14ebc5f1d594d87ff8086df5cbc04203a15a53d95fe518b7
       container:
         name: tdarr-server
         port: 8265
