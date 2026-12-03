@@ -25,7 +25,6 @@ Create a 1Password item:
 - `ASF.json`: Global configuration with IPC password, Steam owner ID, trade tokens
 - `Apocrathia.json`: Bot-specific configuration with Steam credentials
 - `IPC.config`: IPC server configuration
-- `freegames.json.config`: Free games plugin configuration
 
 ### Storage
 
@@ -35,17 +34,17 @@ Create a 1Password item:
 
 ### Plugins
 
-Plugins are automatically installed via an init container on each pod start. The following plugins are configured:
+Plugins are automatically installed via an init container on each pod start. The following plugin is configured:
 
 - **FreePackages** ([Citrinate/FreePackages](https://github.com/Citrinate/FreePackages)): Finds and redeems free Steam packages
-- **ASFFreeGames** ([maxisoft/ASFFreeGames](https://github.com/maxisoft/ASFFreeGames)): Scans for free games from various sources
 
 Plugins are installed to `/app/plugins` with each plugin in its own subdirectory:
 
 - `/app/plugins/FreePackages/FreePackages.dll`
-- `/app/plugins/ASFFreeGames/ASFFreeGames.dll`
 
-The init container downloads the latest releases from GitHub and installs them automatically. Plugin updates are handled by ASF's built-in update mechanism.
+The init container downloads a pinned release from GitHub — the `V7` asset, matched to the ASF major. ASF's built-in plugin auto-updates are disabled: the copy-config init container forces `UpdatePlugins: false` into `ASF.json`, so a plugin release targeting a different ASF major can never restart-loop the pod. Plugin upgrades happen by bumping the pinned URL in the HelmRelease.
+
+ASFFreeGames was removed with the ASF 7.x upgrade — it has no ASF-7-compatible release (v1.9.0, 2025-03), and dropping it also stops the bulk of the free-game claims.
 
 ### Access
 
