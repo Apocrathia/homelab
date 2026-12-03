@@ -67,7 +67,12 @@ spec:
           command: ["sh", "-c"]
           args:
             - |
-              apk add --no-cache jq
+              # Static jq for the ASF.json merge below. The init inherits the
+              # pod's non-root securityContext (uid 1000), so apk add cannot
+              # work (it needs root) - a missing jq truncated ASF.json to
+              # 0 bytes and crash-looped ASF on 2026-12-03.
+              wget -q -O /tmp/jq "https://github.com/jqlang/jq/releases/download/jq-1.8.1/jq-linux-amd64" || exit 1
+              chmod +x /tmp/jq
               echo "Copying secrets to config volume"
               mkdir -p /app/config
               # Remove only empty/corrupted database files (preserve files with data)
@@ -75,8 +80,10 @@ spec:
               # UpdatePlugins:false is forced here (GitOps) so ASF's built-in
               # plugin updater can never restart-loop the pod over a release
               # targeting a different ASF major. ASF.json in 1Password stays
-              # authoritative for every other key.
-              echo "$$ASF_JSON" | jq '. + {UpdatePlugins: false}' > /app/config/ASF.json
+              # authoritative for every other key. Write via temp + mv so a
+              # failed merge can never leave ASF.json truncated.
+              echo "$$ASF_JSON" | /tmp/jq '. + {UpdatePlugins: false}' > /app/config/ASF.json.tmp || exit 1
+              mv /app/config/ASF.json.tmp /app/config/ASF.json
               echo "$$IPC_CONFIG" > /app/config/IPC.config
               echo "$$APOCRATHIA_JSON" > /app/config/Apocrathia.json
               echo "$$FREEGAMES_CONFIG" > /app/config/freegames.json.config
