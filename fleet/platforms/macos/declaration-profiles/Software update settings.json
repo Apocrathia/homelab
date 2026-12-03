@@ -1,0 +1,11 @@
+{
+  "Type": "com.apple.configuration.softwareupdate.settings",
+  "Identifier": "com.apocrathia.softwareupdate.settings",
+  "Payload": {
+    "AutomaticActions": {
+      "Download": "AlwaysOn",
+      "InstallOSUpdates": "AlwaysOn",
+      "InstallSecurityUpdate": "AlwaysOn"
+    }
+  }
+}
