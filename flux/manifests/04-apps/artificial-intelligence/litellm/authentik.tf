@@ -118,6 +118,17 @@ data "authentik_property_mapping_provider_scope" "profile" {
   scope_name = "profile"
 }
 
+# Managed SCIM property mappings (authentik-shipped): standard SCIM 2.0
+# user and group schemas, looked up by managed key like the scope
+# mappings above.
+data "authentik_property_mapping_provider_scim" "user" {
+  managed = "goauthentik.io/providers/scim/user"
+}
+
+data "authentik_property_mapping_provider_scim" "group" {
+  managed = "goauthentik.io/providers/scim/group"
+}
+
 # ---------------------------------------------------------------------------
 # ADOPTION VARIABLES: the generated-id import gate. Defaults (adoption
 # false, ids empty) validate clean and leave the import blocks below
@@ -218,6 +229,38 @@ resource "authentik_provider_oauth2" "app" {
   ]
 }
 
+# SCIM backchannel provider: authentik workers push users and groups
+# into LiteLLM's /scim/v2 endpoints. Static-token auth (community
+# edition; the OAuth token mode is authentik-enterprise). The token is
+# the litellm-secrets/scim-token virtual key, materialized as the
+# scim-token file by the ProviderConfig credentials array (same lane
+# pattern as oidc-client-id). LiteLLM gates SCIM behind an enterprise
+# license (LITELLM_LICENSE via the HelmRelease), so this provider's
+# pushes 403 upstream until that key is valid.
+resource "authentik_provider_scim" "app" {
+  name = "litellm-scim-provider"
+
+  # SCIM tenant URL: the LiteLLM proxy's SCIM v2 base.
+  url = "https://ai.gateway.services.apocrathia.com/scim/v2"
+
+  token = trimspace(file("scim-token"))
+
+  property_mappings       = [data.authentik_property_mapping_provider_scim.user.id]
+  property_mappings_group = [data.authentik_property_mapping_provider_scim.group.id]
+
+  # Standard SCIM 2.0; no vendor compatibility mode.
+  compatibility_mode = "default"
+
+  # Keep service accounts (e.g. the crossplane terraform user) out of
+  # LiteLLM. The authentik model default is False; pinned so a first
+  # apply never PATCHes the row.
+  exclude_users_service_account = true
+
+  # Sync scope: the two groups bound to this application. Unscoped, the
+  # provider syncs EVERY authentik group as a LiteLLM team.
+  group_filters = [data.authentik_group.admins.id, data.authentik_group.users.id]
+}
+
 # Application: blueprint parity. protocol_provider replaces the
 # blueprint's provider FK.
 #
@@ -240,6 +283,10 @@ resource "authentik_application" "app" {
   meta_publisher   = "BerriAI"
 
   protocol_provider = authentik_provider_oauth2.app.id
+
+  # SCIM backchannel (authentik_provider_scim.app above): the
+  # application carries the OIDC front door and the SCIM push lane.
+  backchannel_providers = [authentik_provider_scim.app.id]
 }
 
 # IMMEDIATELY after the application: an application without policies is
