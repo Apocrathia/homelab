@@ -88,7 +88,13 @@ spec:
               echo "$$ASF_JSON" | /tmp/jq '. + {PluginsUpdateMode: 0, PluginsUpdateList: []}' > /app/config/ASF.json.tmp || exit 1
               mv /app/config/ASF.json.tmp /app/config/ASF.json
               echo "$$IPC_CONFIG" > /app/config/IPC.config
-              echo "$$APOCRATHIA_JSON" > /app/config/Apocrathia.json
+              # FreePackages: only "No Cost" packages (marked down to free,
+              # limited-time) - the plugin default claims free-to-play too,
+              # which is library spam. Forced here like the ASF.json policy
+              # keys above; the bot credentials in the 1Password
+              # Apocrathia.json stay authoritative.
+              echo "$$APOCRATHIA_JSON" | /tmp/jq '. + {FreePackagesFilters: [{NoCostOnly: true}]}' > /app/config/Apocrathia.json.tmp || exit 1
+              mv /app/config/Apocrathia.json.tmp /app/config/Apocrathia.json
               echo "$$FREEGAMES_CONFIG" > /app/config/freegames.json.config
               ls -la /app/config
           env:
