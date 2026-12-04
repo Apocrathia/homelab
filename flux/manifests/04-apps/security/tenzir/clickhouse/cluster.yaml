@@ -184,7 +184,7 @@ spec:
               # 25.8.33.6). The operator's own default is the same repo at
               # :latest - pin instead, renovate bumps.
               # renovate: datasource=docker depName=clickhouse/clickhouse-server
-              image: clickhouse/clickhouse-server:26.10.3.7@sha256:739e099abd1157390960a59e4532d21781d8fde57e6e4151cb920ea02c30b1ce
+              image: clickhouse/clickhouse-server:26.11.9.22@sha256:e47ce7b84f9a2308207c2da565311711397310dd70842a673ad157928008ff50
               ports:
                 - name: http
                   containerPort: 8123
