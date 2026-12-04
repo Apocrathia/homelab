@@ -89,7 +89,7 @@ Resolve existing MR for `$branch` via GitLab MCP
 (`list_merge_requests` / `get_merge_request`) or:
 
 ```bash
-mr=$(glab mr view --json iid -q .iid 2>/dev/null || true)
+mr=$(glab mr view -F json --jq '.iid' 2>/dev/null || true)
 ```
 
 Record `wt_root`, `branch`, `mr` (empty if none yet). Stop if checkout is
