@@ -29,6 +29,7 @@ resources:
   - 03-services/envoy/flux-kustomization.yaml
   - 03-services/external-secrets/flux-kustomization.yaml
   - 03-services/gateway/flux-kustomization.yaml
+  - 03-services/gitlab/buildkit/flux-kustomization.yaml
   - 03-services/gitlab/flux-kustomization.yaml
   - 03-services/gitlab/runner-operator/flux-kustomization.yaml
   - 03-services/gitlab/runner-operator/gitrepository.yaml

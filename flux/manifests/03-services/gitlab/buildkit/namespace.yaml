@@ -1,0 +1,22 @@
+---
+# buildkit hosts the shared buildkitd daemon that serves CI image builds
+# to job pods in gitlab-runner-system (see buildkitd.yaml).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: buildkit
+  labels:
+    app.kubernetes.io/name: buildkit
+    # Kyverno injects the docker.io imagePullSecret into pods here (the
+    # buildkitd image pulls from Docker Hub).
+    images/dockerhub: "true"
+    # The rootless buildkitd daemon (buildkitd.yaml) holds SYS_ADMIN:
+    # containerd's RuntimeDefault seccomp profile only allows the nested
+    # user-namespace syscalls for containers with CAP_SYS_ADMIN in their
+    # bounding set, and Pod Security baseline rejects caps beyond its
+    # default set (strix's podman pod hit the live baseline rejection right
+    # after its merge). The buildkitd pod itself is unprivileged (uid 1000,
+    # caps otherwise dropped, no host paths/devices, CNP-gated TCP 1234).
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/audit: privileged
+    pod-security.kubernetes.io/warn: privileged

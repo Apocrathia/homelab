@@ -10,20 +10,31 @@ misconfigurations:
   - id: AVD-KSV-0005
     paths:
       - "podman.yaml"
+      - "buildkitd.yaml"
     statement: >-
-      The rootless podman sandbox daemon (pentagi-podman Deployment) adds
-      exactly one capability, SYS_ADMIN, held by the unprivileged image
-      user uid 1000: containerd's
-      RuntimeDefault seccomp profile only allows the user-namespace syscalls
-      (clone/clone3/unshare/setns/mount) for containers with CAP_SYS_ADMIN
-      in their bounding set, and rootless podman needs those to create its
-      nested user namespace (verified from containerd
-      contrib/seccomp/seccomp_default.go). The pods are otherwise
-      unprivileged: no privileged mode, no host paths or devices, caps
-      otherwise dropped, seccompProfile stays RuntimeDefault, and a
+      The rootless podman sandbox daemons (strix-podman and pentagi-podman
+      Deployments) add three capabilities: SYS_ADMIN, unheld by the
+      unprivileged image user uid 1000 and present only as the
+      bounding-set key for containerd's
+      RuntimeDefault seccomp profile, which allows the user-namespace
+      syscalls (clone/clone3/unshare/setns/mount) only for containers with
+      CAP_SYS_ADMIN in their bounding set (verified from containerd
+      contrib/seccomp/seccomp_default.go) - rootless podman needs those to
+      create its nested user namespace - plus SETGID/SETUID, which back the
+      file-capped newuidmap/newgidmap subuid-map helpers. The pods are
+      otherwise unprivileged: no privileged mode, no host paths or devices,
+      caps otherwise dropped, seccompProfile stays RuntimeDefault, and a
       CiliumNetworkPolicy gates the unauthenticated 2375 API to the app pod.
-      Replacing this waiver: a custom node-local seccomp profile or
-      security-profiles-operator (not in this cluster).
+      The buildkitd CI build daemon (buildkit namespace, buildkitd.yaml)
+      uses the same recipe for its rootlesskit user namespace: SYS_ADMIN
+      unheld by the uid 1000 process (bounding-set key for containerd's
+      RuntimeDefault CAP_SYS_ADMIN branch), SETGID/SETUID for the
+      file-capped newuidmap/newgidmap subuid helpers, caps otherwise
+      dropped, seccompProfile stays RuntimeDefault, and a
+      CiliumNetworkPolicy gates the unauthenticated tcp://1234 build API
+      to job pods in gitlab-runner-system. Replacing this waiver: a custom
+      node-local seccomp profile or security-profiles-operator (not in this
+      cluster).
   - id: AVD-KSV-0014
     paths:
       - "cronjob.yaml"

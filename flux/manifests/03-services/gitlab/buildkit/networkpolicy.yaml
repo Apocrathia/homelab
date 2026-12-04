@@ -1,0 +1,27 @@
+---
+# buildkitd listens on plain TCP 1234 (the buildkit gRPC API has no auth):
+# restrict ingress to job pods in gitlab-runner-system only. Anyone who
+# can reach the API can run arbitrary build steps on the daemon, so
+# nothing else in the cluster may reach it. Egress stays open - the daemon
+# pulls base layers from public registries (docker.io, public.ecr.aws) and
+# pushes to registry.gitlab.com with per-job client credentials.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: buildkitd-ingress
+  namespace: buildkit
+  labels:
+    app.kubernetes.io/name: buildkit
+    app.kubernetes.io/component: network-policy
+spec:
+  endpointSelector:
+    matchLabels:
+      app: buildkitd
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: gitlab-runner-system
+      toPorts:
+        - ports:
+            - port: "1234"
+              protocol: TCP
