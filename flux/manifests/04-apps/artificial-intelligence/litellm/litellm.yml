@@ -316,7 +316,10 @@ mcp_servers:
     url: "https://home.services.apocrathia.com:8123/api/mcp"
     transport: "http"
     auth_type: "none"
-    # Static HA Long-Lived Access Token for initialization
+    # Static HA Long-Lived Access Token for initialization. The env value is
+    # the full "Bearer <token>" header value (os.environ substitution replaces
+    # the whole string; there is no concatenation); a bare token gets 401
+    # from HA because static_headers sends it verbatim.
     static_headers:
       Authorization: os.environ/HOMEASSISTANT_TOKEN
     # Allow client to override with their own token

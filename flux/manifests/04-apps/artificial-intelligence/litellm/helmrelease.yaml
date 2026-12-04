@@ -63,6 +63,8 @@ spec:
       name: litellm-secrets
       valuesKey: redis-password
       targetPath: envVars.REDIS_PASSWORD
+    # Full "Bearer <token>" header value for the mcp_servers.homeassistant
+    # static_headers Authorization (litellm.yml); a bare token 401s at HA.
     - kind: Secret
       name: litellm-secrets
       valuesKey: homeassistant-token
