@@ -21,6 +21,13 @@ spec:
       - streamable-http
       - --address
       - "0.0.0.0:8080"
+      # mcp-grafana v2 validates the Host header against an allowlist that
+      # defaults to loopback variants of --address, so in-cluster callers
+      # (LiteLLM, kagent RemoteMCPServer) get 403 "host not allowed" without
+      # this. No httpGet probes exist on this Deployment, so the service DNS
+      # name is the only Host that needs allowing.
+      - --allowed-hosts
+      - grafana.mcp-grafana.svc.cluster.local:8080
       - --debug
     env:
       GRAFANA_URL: http://kube-prometheus-stack-grafana.prometheus-system.svc.cluster.local
