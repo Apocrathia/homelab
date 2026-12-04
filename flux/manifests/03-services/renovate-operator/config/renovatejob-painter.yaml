@@ -1,0 +1,73 @@
+---
+apiVersion: renovate-operator.mogenius.com/v1alpha1
+kind: RenovateJob
+metadata:
+  name: painter
+  namespace: renovate-operator
+spec:
+  schedule: "0 */4 * * *"
+  discoveryFilters:
+    - "Apocrathia/painter"
+  # renovate: datasource=docker depName=ghcr.io/renovatebot/renovate
+  image: ghcr.io/renovatebot/renovate:44.264.1@sha256:35777dd4aa87beee05ba64c7728a2c5e3c70687fdb654909710bac93c697efd1
+  # Painter gets its own project access token: the homelab job's token is a
+  # homelab project token and cannot see any other repo.
+  secretRef: renovate-painter-secret
+  provider:
+    name: gitlab
+    # endpoint omitted: defaults to https://gitlab.com/api/v4
+  # Registry credentials shared with the homelab job (detectHostRulesFromEnv):
+  # Docker Hub rate limits, GHCR via GitHub PAT, and registry.gitlab.com via
+  # deploy token. Keys live on the shared OnePasswordItems.
+  extraEnv:
+    - name: DOCKER_DOCKER_IO_USERNAME
+      valueFrom:
+        secretKeyRef:
+          name: renovate-operator-secret
+          key: dockerhub-username
+    - name: DOCKER_DOCKER_IO_PASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: renovate-operator-secret
+          key: dockerhub-token
+    - name: DOCKER_GHCR_IO_USERNAME
+      valueFrom:
+        secretKeyRef:
+          name: renovate-operator-secret
+          key: github-username
+    - name: DOCKER_GHCR_IO_PASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: renovate-operator-secret
+          key: github-token
+    - name: GITHUB_COM_TOKEN
+      valueFrom:
+        secretKeyRef:
+          name: renovate-operator-secret
+          key: GITHUB_COM_TOKEN
+    - name: DOCKER_REGISTRY_GITLAB_COM_USERNAME
+      valueFrom:
+        secretKeyRef:
+          name: gitlab-registry-deploy-token
+          key: username
+    - name: DOCKER_REGISTRY_GITLAB_COM_PASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: gitlab-registry-deploy-token
+          key: password
+  parallelism: 1
+  renovateConfig:
+    inline: |
+      module.exports = {
+        binarySource: "global",
+        onboarding: false,
+        requireConfig: "optional",
+        detectHostRulesFromEnv: true,
+      }
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 2Gi
