@@ -24,7 +24,7 @@ spec:
       # and drops to uid 991 via gosu when run as root - the pod starts
       # as 991 directly, so the drop is skipped.
       # renovate: datasource=docker depName=ghcr.io/element-hq/synapse
-      image: ghcr.io/element-hq/synapse:v1.164.2@sha256:f0df87cff259872637b4b5e5174b9977e5e3046dd421505407803b5e45c5f842
+      image: ghcr.io/element-hq/synapse:v1.166.0@sha256:2cdc84f1de4687af89e4b7b1fe7b5f93e0ee7913243b63f79b05319cb6a8f525
       container:
         name: synapse
         # client + federation resources on one listener; /health rides the
@@ -69,7 +69,7 @@ spec:
           # Same image as the main container (no extra pull); entrypoint
           # overridden to a sed render
           # renovate: datasource=docker depName=ghcr.io/element-hq/synapse
-          image: ghcr.io/element-hq/synapse:v1.164.2@sha256:f0df87cff259872637b4b5e5174b9977e5e3046dd421505407803b5e45c5f842
+          image: ghcr.io/element-hq/synapse:v1.166.0@sha256:2cdc84f1de4687af89e4b7b1fe7b5f93e0ee7913243b63f79b05319cb6a8f525
           command: ["sh", "-c"]
           args:
             - |
