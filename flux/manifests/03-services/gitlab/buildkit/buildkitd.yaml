@@ -121,21 +121,31 @@ spec:
                 - ALL
               # SYS_ADMIN: unheld by the uid 1000 process (a non-root
               # process cannot gain bounding-set caps it has no file-caps
-              # or setuid path to) - it exists only so containerd's
-              # RuntimeDefault seccomp profile takes its CAP_SYS_ADMIN
-              # branch, which is what allows clone/clone3/unshare/setns/
-              # mount for the nested user namespace (contrib/seccomp/
-              # seccomp_default.go keys the branch off the bounding set).
-              # SETGID/SETUID: the bounding set the file-capped
-              # newuidmap/newgidmap helpers need. Same shape as the
-              # strix/pentagi rootless podman daemons; the repo-wide
-              # AVD-KSV-0005 trivy waiver covers the caps.
+              # or setuid path to) and inert under this pod's Unconfined
+              # seccomp: nothing filters, so the CAP_SYS_ADMIN branch
+              # never applies. Kept for recipe uniformity with the
+              # strix/pentagi rootless daemons and a future filtering
+              # profile (Localhost), where containerd keys the
+              # user-namespace syscalls (clone/clone3/unshare/setns/
+              # mount) off the bounding set (contrib/seccomp/
+              # seccomp_default.go). SETGID/SETUID: the only caps the
+              # rootlesskit userns itself needs; the bounding set for
+              # the file-capped newuidmap/newgidmap helpers. The
+              # repo-wide AVD-KSV-0005 trivy waiver covers the caps.
               add:
                 - SETGID
                 - SETUID
                 - SYS_ADMIN
             seccompProfile:
-              type: RuntimeDefault
+              # Unconfined: buildkit's runc jails every build step and
+              # frontend image behind pivot_root, which containerd's
+              # default seccomp profile allowlists nowhere (not
+              # unconditionally, not on its CAP_SYS_ADMIN branch) - under
+              # RuntimeDefault every runc run dies at "error jailing
+              # process inside rootfs". --oci-worker-no-process-sandbox
+              # does not avoid runc or pivot_root; upstream's rootless
+              # k8s example ships this same Unconfined shape.
+              type: Unconfined
           resources:
             requests:
               cpu: 250m

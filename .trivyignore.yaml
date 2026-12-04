@@ -26,13 +26,23 @@ misconfigurations:
       caps otherwise dropped, seccompProfile stays RuntimeDefault, and a
       CiliumNetworkPolicy gates the unauthenticated 2375 API to the app pod.
       The buildkitd CI build daemon (buildkit namespace, buildkitd.yaml)
-      uses the same recipe for its rootlesskit user namespace: SYS_ADMIN
-      unheld by the uid 1000 process (bounding-set key for containerd's
-      RuntimeDefault CAP_SYS_ADMIN branch), SETGID/SETUID for the
-      file-capped newuidmap/newgidmap subuid helpers, caps otherwise
-      dropped, seccompProfile stays RuntimeDefault, and a
-      CiliumNetworkPolicy gates the unauthenticated tcp://1234 build API
-      to job pods in gitlab-runner-system. Replacing this waiver: a custom
+      uses the same caps recipe: SETGID/SETUID for the file-capped
+      newuidmap/newgidmap subuid helpers that back its rootlesskit
+      user namespace; SYS_ADMIN unheld by the uid 1000 process and
+      inert under the pod's Unconfined seccomp (kept for strix/pentagi
+      recipe uniformity and a future filtering profile, where it is
+      the bounding-set key for containerd's CAP_SYS_ADMIN seccomp
+      branch), caps otherwise dropped, and a CiliumNetworkPolicy gates
+      the unauthenticated tcp://1234 build API to job pods in
+      gitlab-runner-system. Its seccompProfile is
+      Unconfined, not RuntimeDefault: buildkit's runc jails every build
+      step behind pivot_root, which containerd's default seccomp profile
+      allowlists nowhere, and the daemon's entire job is executing
+      arbitrary build code, so syscall filtering on this pod adds little
+      against build content (compensating controls: uid 1000,
+      non-privileged, no ServiceAccount token, CNP-gated TCP 1234; the
+      replacement path is a node-baked Localhost profile allowing
+      pivot_root via Talos node config). Replacing this waiver: a custom
       node-local seccomp profile or security-profiles-operator (not in this
       cluster).
   - id: AVD-KSV-0014
