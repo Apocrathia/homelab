@@ -51,12 +51,18 @@ spec:
         - name: data
           mountPath: /data
       # The main container reads the MAS shared secret via
-      # matrix_authentication_service.secret_path once at startup
+      # matrix_authentication_service.secret_path once at startup, and
+      # the lk-jwt registration file from app_service_config_files
+      # (config/homeserver.yaml) at startup
       volumes:
         secret:
           - name: matrix-secrets
             mountPath: /run/secrets/matrix-secrets
             secretName: matrix-secrets
+            readOnly: true
+          - name: matrix-rtc-secrets
+            mountPath: /run/secrets/matrix-rtc-secrets
+            secretName: matrix-rtc-secrets
             readOnly: true
       # Render homeserver.yaml from the ConfigMap template into /data on
       # every boot (tak render-config pattern). The kopia-backed PVC

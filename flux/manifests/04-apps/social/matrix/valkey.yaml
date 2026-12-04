@@ -1,0 +1,93 @@
+---
+# Ephemeral state store for the LiveKit SFU (distributed-mode room
+# state). terminus pattern, minus the PVC: room state is rebuilt on
+# demand after a valkey restart, so persistence is disabled (--save "")
+# and there is nothing to back up.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: livekit-valkey
+  namespace: matrix
+spec:
+  interval: 15m
+  chart:
+    spec:
+      chart: generic-app
+      # renovate: datasource=docker depName=registry.gitlab.com/apocrathia/homelab/generic-app
+      version: "0.0.91"
+      sourceRef:
+        kind: HelmRepository
+        name: homelab
+        namespace: flux-system
+      interval: 5m
+  values:
+    app:
+      name: livekit-valkey
+      namespace: matrix
+      # renovate: datasource=docker depName=valkey/valkey
+      image: valkey/valkey:9-alpine@sha256:3ad5a213cb1bc2fd4a113c89b6248a88655a6bf1dda69519d04e03cd3e3d2742
+      args:
+        - valkey-server
+        - --maxmemory
+        - 512mb
+        - --maxmemory-policy
+        - noeviction
+        # no writable /data (no PVC): skip RDB snapshots entirely
+        # instead of logging failed saves
+        - --save
+        - ""
+      container:
+        name: valkey
+        port: 6379
+      service:
+        type: ClusterIP
+        port: 6379
+        targetPort: 6379
+        portName: valkey
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          cpu: 500m
+          memory: 512Mi
+      healthChecks:
+        livenessProbe:
+          enabled: true
+          exec:
+            command:
+              - valkey-cli
+              - ping
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          failureThreshold: 3
+        readinessProbe:
+          enabled: true
+          exec:
+            command:
+              - valkey-cli
+              - ping
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          failureThreshold: 3
+
+    storage:
+      longhorn:
+        enabled: false
+      smb:
+        enabled: false
+
+    postgres:
+      enabled: false
+
+    secrets:
+      enabled: false
+
+    authentik:
+      enabled: false
+
+    gatus:
+      enabled: false
+
+    httproute:
+      enabled: false

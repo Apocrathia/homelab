@@ -1,0 +1,35 @@
+---
+# LiveKit server config template - rendered to /etc/livekit/livekit.yaml by
+# the render-config init container in helmrelease.yaml. Only
+# __LIVEKIT_API_KEY__ and __LIVEKIT_API_SECRET__ are substituted (from the
+# matrix-rtc-secrets Secret), so no secret bytes land in the ConfigMap.
+#
+# Media path: single-port UDP mux on 7882 (port_range_start/end must stay
+# unset - the mux and the range are mutually exclusive). node_ip is the
+# main-gateway LB IP: the SFU advertises exactly one candidate to clients,
+# and LAN clients reach it directly through the gateway's UDPRoute.
+# use_external_ip must be false for node_ip to take effect (STUN discovery
+# would override it with the pod's node IP).
+port: 7880
+rtc:
+  udp_port: 7882
+  node_ip: 10.100.1.99
+  use_external_ip: false
+# lk-jwt mints the room-create grants on the app-service path (keyed to
+# LIVEKIT_HS_SERVER_NAME); the SFU must not auto-create rooms for any token
+# that shows up.
+room:
+  auto_create: false
+# Participant lifecycle events feed lk-jwt's delegated delayed-leave
+# handling (MSC4140). api_key must match LIVEKIT_KEY on lk-jwt - the SFU
+# signs webhooks with it and lk-jwt verifies.
+webhook:
+  api_key: __LIVEKIT_API_KEY__
+  urls:
+    - http://lk-jwt.matrix.svc.cluster.local:8080/sfu_webhook
+# Distributed-mode state store (ephemeral room state, livekit-valkey).
+redis:
+  address: livekit-valkey.matrix.svc.cluster.local:6379
+# API key/secret pair shared with lk-jwt (token minting and verification).
+keys:
+  __LIVEKIT_API_KEY__: __LIVEKIT_API_SECRET__
