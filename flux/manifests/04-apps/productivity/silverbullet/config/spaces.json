@@ -1,0 +1,15 @@
+{
+  "notes": {
+    "name": "Notes",
+    "folder": ".",
+    "binding": {
+      "prefix": "/"
+    },
+    "access": "write",
+    "shell": {
+      "enabled": false
+    },
+    "spaceIgnore": ".obsidian/\n.stfolder/\n.cursor/\n.gitlab/\n.DS_Store\n**/.DS_Store\n",
+    "clientIdentityPath": "/space"
+  }
+}

@@ -8,3 +8,22 @@ metadata:
 resources:
   - namespace.yaml
   - helmrelease.yaml
+
+generatorOptions:
+  disableNameSuffixHash: true
+
+# SilverBullet v3 multi-space config, mounted read-only at the SMB data root
+# (/space/spaces.json, /space/users.json) via the HelmRelease configMap
+# volumes. Hand-written instead of the v3 migration wizard: the wizard moves
+# the whole vault into spaces/<name>/, which would break the Obsidian and
+# Syncthing consumers of the same SMB share. folder "." serves the data root
+# in place, exactly the v2 layout. users.json is empty: accountless, Authentik
+# proxy stays the auth gate (access: write for visitors).
+# NOTE: subPath mounts do not hot-reload; config changes need a rollout
+# restart of the silverbullet deployment.
+configMapGenerator:
+  - name: silverbullet-spaces
+    namespace: silverbullet
+    files:
+      - spaces.json=config/spaces.json
+      - users.json=config/users.json
