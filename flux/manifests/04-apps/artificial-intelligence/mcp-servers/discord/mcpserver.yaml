@@ -22,7 +22,37 @@ spec:
       - |
         export DISCORD_TOKEN="$(cat /var/run/secrets/discord-mcp/discord-token)"
         export DISCORD_GUILD_ID="$(cat /var/run/secrets/discord-mcp/discord-guild-id)"
-        exec java -jar /app/app.jar
+        # kmcp MCPServer CRs cannot express k8s liveness probes (no probe
+        # fields in MCPServerDeployment, kmcp 0.4.0), so PID 1 is a watchdog:
+        # poll the Spring actuator health endpoint and exit the container
+        # when the JVM stops answering HTTP. The 2026-11-27 OOM left the
+        # JVM process-alive but HTTP-dead for a week; nothing at the k8s
+        # layer could see it. restartPolicy Always does the recovery.
+        java -jar /app/app.jar &
+        JVM=$!
+        # wait (unlike a foreground sleep) is interruptible by trapped
+        # signals, so TERM reaches the JVM immediately on pod stop.
+        trap 'kill "$JVM" 2>/dev/null; wait "$JVM" 2>/dev/null; exit $?' TERM INT
+        sleep 90 &
+        wait $!
+        FAILS=0
+        while kill -0 "$JVM" 2>/dev/null; do
+          if wget -q -O /dev/null -T 5 "http://localhost:${SERVER_PORT}/actuator/health"; then
+            FAILS=0
+          else
+            FAILS=$((FAILS + 1))
+            echo "actuator health check failed (${FAILS}/3)" >&2
+            if [ "$FAILS" -ge 3 ]; then
+              echo "actuator health failed 3x; restarting container" >&2
+              kill "$JVM" 2>/dev/null
+              exit 1
+            fi
+          fi
+          sleep 30 &
+          wait $!
+        done
+        wait "$JVM"
+        exit $?
     env:
       SPRING_PROFILES_ACTIVE: http
       SERVER_PORT: "8080"
