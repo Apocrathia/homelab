@@ -35,20 +35,37 @@ pod serves every runner job over plain TCP, so job pods stay unprivileged.
 ## Security shape
 
 The pod stays unprivileged - no privileged mode, no host paths or devices,
-uid 1000, read-only rootfs, `seccompProfile: RuntimeDefault` - with the
-same bounding-set recipe as the strix and pentagi rootless podman daemons:
+uid 1000, read-only rootfs - with the same bounding-set recipe as the
+strix and pentagi rootless podman daemons, plus `seccompProfile:
+Unconfined`:
 
 - `SYS_ADMIN` sits in the container's bounding set but is never held by
   the uid 1000 process (a non-root process cannot gain bounding-set caps
-  it has no file-caps or setuid path to). containerd's RuntimeDefault
-  seccomp profile takes its `CAP_SYS_ADMIN` branch from the bounding set,
-  and that branch is what allows `clone`/`clone3`/`unshare`/`setns`/
-  `mount` - without it, rootlesskit cannot create the daemon's user
-  namespace at all.
+  it has no file-caps or setuid path to) and is inert under this pod's
+  `Unconfined` seccomp: nothing filters, so the `CAP_SYS_ADMIN` branch
+  never applies. The key is kept for the shared strix/pentagi recipe
+  and a future filtering profile (`Localhost`), where containerd keys
+  the user-namespace syscalls (`clone`/`clone3`/`unshare`/`setns`/
+  `mount`) off the `CAP_SYS_ADMIN` bounding-set branch.
 - `SETGID`/`SETUID` back the file-capped `newuidmap`/`newgidmap` helpers
   that map the image's subuid range (`user:100000:65536` in `/etc/subuid`)
   into the user namespace; `allowPrivilegeEscalation: true` keeps
   NO_NEW_PRIVS off so those file caps still function.
+- `seccompProfile: Unconfined` (not RuntimeDefault): buildkit's runc
+  worker jails every build step and frontend image behind `pivot_root`,
+  and containerd's default seccomp profile allowlists `pivot_root`
+  nowhere - not unconditionally, not on its `CAP_SYS_ADMIN` branch - so
+  under RuntimeDefault every runc run dies at
+  `error jailing process inside rootfs: pivot_root .: operation not permitted`.
+  `--oci-worker-no-process-sandbox` does not avoid runc or `pivot_root`;
+  upstream's rootless Kubernetes example ships exactly this pair
+  (Unconfined + `--oci-worker-no-process-sandbox`). The daemon's entire
+  job is executing arbitrary build code, so syscall filtering on this
+  pod adds little against build content; the compensating controls are
+  uid 1000, non-privileged, no ServiceAccount token, read-only rootfs,
+  caps otherwise dropped, and the CiliumNetworkPolicy gating TCP 1234.
+  Upgrade path: a node-baked `Localhost` seccomp profile that allows
+  `pivot_root` on top of the default allowlist (via Talos node config).
 - The layer cache is shared across all projects building on this
   service: content-addressed layers from one project's builds are
   reusable by any other. Single-operator homelab: accepted.
