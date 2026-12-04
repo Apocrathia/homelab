@@ -1,0 +1,209 @@
+---
+# Shared rootless buildkitd daemon for GitLab CI image builds. Job pods in
+# gitlab-runner-system (Kubernetes executor, unprivileged uid 1000; caps:
+# helper and service containers drop ALL, build containers only NET_RAW by
+# gitlab-runner default) cannot create user namespaces: no job container
+# carries the bounding-set SYS_ADMIN containerd's RuntimeDefault seccomp
+# demands before allowing the user-namespace syscalls - rootlesskit inside
+# a job pod dies at unshare with "operation not permitted". The
+# user-namespace work lives in this service once and job pods only speak
+# buildkit's TCP protocol:
+#   BUILDKIT_HOST=tcp://buildkitd.buildkit.svc.cluster.local:1234
+# (five-label FQDN: job pods run ndots=1 DNS with no explicit search domains).
+#
+# Why raw manifests and not the generic-app chart: the chart renders no
+# network policies, so it cannot express the CiliumNetworkPolicy gating
+# the unauthenticated API to gitlab-runner-system - the one control that
+# makes the plain-TCP trust model acceptable. Workload-level knobs
+# (security contexts, caps, probes) the chart can express; raw also
+# follows the in-repo precedent for rootless daemons (strix/pentagi
+# podman).
+#
+# Rootless mechanics (moby/buildkit *-rootless image layers):
+# - the image runs uid/gid 1000 with /etc/subuid + /etc/subgid range
+#   user:100000:65536 - the pod MUST run as that exact uid
+# - ENTRYPOINT is `rootlesskit buildkitd`: rootlesskit maps uid 1000 to
+#   root plus the subuid range (multi-line uid_map) by execing the
+#   file-capped newuidmap/newgidmap helpers - they need SETGID/SETUID in
+#   the bounding set and allowPrivilegeEscalation (NO_NEW_PRIVS would
+#   neutralize their cap_setuid/cap_setgid file caps)
+# - rootlesskit defaults to --net=host: buildkitd listens in the pod's
+#   network namespace, so the Service and the readiness probe against
+#   127.0.0.1 reach it with no port drivers
+# - buildkitd writes its OTEL socket under $XDG_RUNTIME_DIR and rootlesskit
+#   stages its state dir under $TMPDIR; the image's baked TMPDIR
+#   (/home/user/.local/tmp) sits on the read-only rootfs and the baked
+#   /run/user/1000 is shadowed by the /run tmpfs, hence the env + wrapper
+#   below
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: buildkitd
+  namespace: buildkit
+  labels:
+    app.kubernetes.io/name: buildkit
+    app.kubernetes.io/component: buildkitd
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      # Shared layer cache for CI builds. The native snapshotter stores
+      # full layer copies (not CoW), so the persistent claim is what keeps
+      # rebuilds fast; single claim in the namespace, bound by RWO.
+      storage: 30Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: buildkitd
+  namespace: buildkit
+  labels:
+    app.kubernetes.io/name: buildkit
+    app.kubernetes.io/component: buildkitd
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate # RWO Longhorn claim
+  selector:
+    matchLabels:
+      app: buildkitd
+  template:
+    metadata:
+      labels:
+        app: buildkitd
+        app.kubernetes.io/name: buildkit
+        app.kubernetes.io/component: buildkitd
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        # The image's buildkit user; its subuid/subgid range is what the
+        # nested user namespace maps
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: buildkitd
+          # renovate: datasource=docker depName=moby/buildkit
+          image: moby/buildkit:v0.35.1-rootless@sha256:7d02292556e66feea6d2d89b7ec143503b57e4f59a4efc6b7ece8547e4d3e5be
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              # XDG_RUNTIME_DIR on the /run tmpfs (fsGroup-writable, uid
+              # 1000 can mkdir); TMPDIR on the /tmp tmpfs because the
+              # image's baked path is on the read-only rootfs
+              mkdir -p "${XDG_RUNTIME_DIR}" "${TMPDIR}"
+              chmod 700 "${XDG_RUNTIME_DIR}"
+              exec rootlesskit buildkitd \
+                --addr tcp://0.0.0.0:1234 \
+                --oci-worker-no-process-sandbox \
+                --oci-worker-snapshotter=native \
+                --root /var/lib/buildkit
+          env:
+            - name: XDG_RUNTIME_DIR
+              value: /run/user/1000
+            - name: TMPDIR
+              value: /tmp
+          securityContext:
+            privileged: false
+            runAsNonRoot: true
+            # The file-capped newuidmap/newgidmap helpers need exec-time
+            # privilege escalation to write the subuid maps; NO_NEW_PRIVS
+            # would neutralize their cap_setuid/cap_setgid
+            allowPrivilegeEscalation: true
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+              # SYS_ADMIN: unheld by the uid 1000 process (a non-root
+              # process cannot gain bounding-set caps it has no file-caps
+              # or setuid path to) - it exists only so containerd's
+              # RuntimeDefault seccomp profile takes its CAP_SYS_ADMIN
+              # branch, which is what allows clone/clone3/unshare/setns/
+              # mount for the nested user namespace (contrib/seccomp/
+              # seccomp_default.go keys the branch off the bounding set).
+              # SETGID/SETUID: the bounding set the file-capped
+              # newuidmap/newgidmap helpers need. Same shape as the
+              # strix/pentagi rootless podman daemons; the repo-wide
+              # AVD-KSV-0005 trivy waiver covers the caps.
+              add:
+                - SETGID
+                - SETUID
+                - SYS_ADMIN
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              # Build steps (RUN instructions) execute inside this pod
+              cpu: "4"
+              memory: 8Gi
+          startupProbe:
+            # First boot initializes the store on the Longhorn volume
+            tcpSocket:
+              port: 1234
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 36
+          readinessProbe:
+            # Real API round trip: buildctl lists workers through the
+            # TCP listener
+            exec:
+              command:
+                - buildctl
+                - --addr
+                - tcp://127.0.0.1:1234
+                - debug
+                - workers
+            periodSeconds: 15
+            timeoutSeconds: 8
+            failureThreshold: 3
+          livenessProbe:
+            tcpSocket:
+              port: 1234
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/buildkit
+            - name: run
+              mountPath: /run
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: buildkitd
+        - name: run
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Gi
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: buildkitd
+  namespace: buildkit
+  labels:
+    app.kubernetes.io/name: buildkit
+    app.kubernetes.io/component: buildkitd
+spec:
+  type: ClusterIP
+  selector:
+    app: buildkitd
+  ports:
+    - name: buildkit
+      port: 1234
+      targetPort: 1234
+      protocol: TCP
