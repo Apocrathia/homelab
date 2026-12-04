@@ -16,7 +16,14 @@ access door. Obsidian and sync metadata stay ignored via `SB_SPACE_IGNORE`.
 
 ## Configuration
 
-Environment variables in `helmrelease.yaml`. Local `SB_USER` auth is unset; Authentik proxy is the access gate. Shell-from-plugs is disabled (`SB_SHELL_BACKEND=off`).
+SilverBullet v3 multi-space: `config/spaces.json` (kustomize configMapGenerator,
+mounted read-only at `/space/spaces.json`) defines one space at `folder: "."` —
+the SMB data root serves in place, the v2 layout, no migration-wizard move.
+`config/users.json` is empty: accountless, Authentik proxy is the access gate
+(`access: write` for visitors). The legacy `SB_*` space env vars in
+`helmrelease.yaml` are inert in multi-space mode; `spaceIgnore` now lives in
+`spaces.json`. Config changes need a deployment rollout restart (subPath mounts
+do not hot-reload).
 
 ## Authentication
 
@@ -24,7 +31,7 @@ Authentik proxy SSO. `service_worker.js` and `/.client/` bypass the proxy so the
 
 ## Storage
 
-NAS SMB share `Library/Notes` mounted at `/space`. SilverBullet may create its own sidecar files under that path (index/auth state). Obsidian and sync metadata (`.obsidian/`, `.stfolder/`, etc.) are ignored via `SB_SPACE_IGNORE`.
+NAS SMB share `Library/Notes` mounted at `/space`. SilverBullet may create its own sidecar files under that path (index/auth state). Obsidian and sync metadata (`.obsidian/`, `.stfolder/`, etc.) are ignored via `spaceIgnore` in `config/spaces.json`.
 
 ## Troubleshooting
 
