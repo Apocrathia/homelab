@@ -1,0 +1,96 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: painter
+  namespace: painter
+spec:
+  interval: 15m
+  chart:
+    spec:
+      chart: generic-app
+      # renovate: datasource=docker depName=registry.gitlab.com/apocrathia/homelab/generic-app
+      version: "0.0.91"
+      sourceRef:
+        kind: HelmRepository
+        name: homelab
+        namespace: flux-system
+      interval: 5m
+  values:
+    app:
+      name: painter
+      # renovate: datasource=docker depName=registry.gitlab.com/apocrathia/painter
+      image: registry.gitlab.com/apocrathia/painter:v0.0.1@sha256:f2c797b0e20bd5fa81460433e9a806055e1532ac388171b05f00437ddd97b2f5
+      container:
+        name: painter
+        port: 8000
+      replicas: 1
+      podAntiAffinity:
+        enabled: false
+      healthChecks:
+        livenessProbe:
+          enabled: true
+          httpGet:
+            path: /api/health
+            port: 8000
+            scheme: HTTP
+          initialDelaySeconds: 10
+          periodSeconds: 10
+        readinessProbe:
+          enabled: true
+          httpGet:
+            path: /api/health
+            port: 8000
+            scheme: HTTP
+          initialDelaySeconds: 5
+          periodSeconds: 5
+      service:
+        type: ClusterIP
+        port: 8000
+        targetPort: 8000
+        portName: http
+      volumeMounts:
+        - name: data
+          mountPath: /data
+      volumes:
+        emptyDir:
+          # scratch image has no /tmp; SQLite spills temp b-trees there
+          - name: tmp
+            mountPath: /tmp
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          cpu: 200m
+          memory: 256Mi
+
+    storage:
+      longhorn:
+        enabled: true
+        numberOfReplicas: 1
+        volumes:
+          - name: data
+            capacity: 1Gi
+
+    secrets:
+      enabled: false
+
+    authentik:
+      managedBy: terraform
+      enabled: true
+      category: "Design"
+      displayName: "Painter"
+      externalHost: "https://painter.gateway.services.apocrathia.com"
+      icon: "https://cdn.gateway.services.apocrathia.com/homelab/flux/manifests/04-apps/design/painter/icon.svg"
+      interceptHeaderAuth: false
+      shared: true
+
+    httproute:
+      enabled: false
+
+    tailnet:
+      enabled: true
+
+    gatus:
+      path: /api/health
