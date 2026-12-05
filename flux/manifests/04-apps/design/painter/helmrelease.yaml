@@ -24,6 +24,12 @@ spec:
       container:
         name: painter
         port: 8000
+        env:
+          # the Service shares the app name, so kubelet docker-link env
+          # injection would clobber PAINTER_PORT with tcp://<svcIP>:8000;
+          # an explicit env var wins over service links
+          - name: PAINTER_PORT
+            value: "8000"
       replicas: 1
       podAntiAffinity:
         enabled: false
