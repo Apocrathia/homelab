@@ -18,7 +18,7 @@ model_list:
   # wildcard comment for why it is not tofu-managed). The dynamic half
   # (provider wildcards, explicit model groups, fallbacks, search tools,
   # kagent agents) lives in litellm.tf, applied into the database by the
-  # litellm-core Crossplane Workspace (Admin UI database badge).
+  # litellm Crossplane Workspace (Admin UI database badge).
   - model_name: text-embedding-3-small
     litellm_params:
       model: openai/text-embedding-3-small

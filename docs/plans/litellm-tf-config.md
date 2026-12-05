@@ -22,7 +22,7 @@ catalogs instead of git edits.
 
 **In scope:**
 
-- New `litellm.tf` (HCL) + `litellm-core` ProviderConfig/Workspace in
+- New `litellm.tf` (HCL) + `litellm` ProviderConfig/Workspace in
   `crossplane.yaml` + kustomize stitch in `kustomization.yaml`
 - `litellm.yml` shrink: model_list reduced to the 3 provider-gap stragglers
   PLUS glm-5.3-prime and the `prime/*` wildcard (see Decisions); search_tools
@@ -66,7 +66,7 @@ catalogs instead of git edits.
 - State: kubernetes partial backend, `secret_suffix = "litellm"` (the app
   name, same choice as the authentik workspace), namespace litellm. The
   backend names the state Secret `tfstate-{CR-name}-{secret_suffix}`, so
-  Workspace litellm-core → `tfstate-litellm-core-litellm`. Separate from
+  Workspace litellm → `tfstate-litellm-litellm`. Separate from
   the authentik state (`tfstate-litellm-authentik-litellm`) and the CI
   `terraform/` stack.
 - Prune guard: managementPolicies [Observe, Create, Update] — a GitOps prune
@@ -148,9 +148,9 @@ catalogs instead of git edits.
 ## Steps
 
 - [x] `litellm.tf` (new) — see file spec below
-- [x] `crossplane.yaml` — append litellm-core ProviderConfig + Workspace
-- [x] `kustomization.yaml` — configMapGenerator litellm-core-module +
-      replacements rule into Workspace litellm-core
+- [x] `crossplane.yaml` — append litellm ProviderConfig + Workspace
+- [x] `kustomization.yaml` — configMapGenerator litellm-module +
+      replacements rule into Workspace litellm
 - [x] `litellm.yml` — shrink model_list to 3 stragglers + Prime lane,
       drop search_tools, drop 8 kagent agents
 - [x] `helmrelease.yaml` — drop router_settings.fallbacks, add
@@ -256,7 +256,7 @@ protocolVersion exactly as in the yml today):
 apiVersion: opentofu.m.upbound.io/v1beta1
 kind: ProviderConfig
 metadata:
-  name: litellm-core
+  name: litellm
   namespace: litellm
 spec:
   credentials:
@@ -274,7 +274,7 @@ spec:
 apiVersion: opentofu.m.upbound.io/v1beta1
 kind: Workspace
 metadata:
-  name: litellm-core
+  name: litellm
   namespace: litellm
 spec:
   # Prune guard (v2-native Orphan): same rationale as litellm-authentik.
@@ -284,27 +284,27 @@ spec:
     - Update
   providerConfigRef:
     kind: ProviderConfig
-    name: litellm-core
+    name: litellm
   forProvider:
     # Inline module, stitched at kustomize build time from litellm.tf
-    # (configMapGenerator litellm-core-module + replacements rule).
+    # (configMapGenerator litellm-module + replacements rule).
     source: Inline
     module: ""
 ```
 
 Comments to include: master-key comes from the same OnePasswordItem
 (litellm-secrets) the HelmRelease consumes via valuesFrom; state Secret
-tfstate-litellm-core-litellm is deliberately separate from the authentik
+tfstate-litellm-litellm is deliberately separate from the authentik
 workspace state (tfstate-litellm-authentik-litellm) and the CI terraform/
 stack; two stacks, two states. litellm.tf + crossplane.yaml are the canonical
 pair; HCL file is the single source of truth.
 
 ## kustomization.yaml additions
 
-- configMapGenerator: `- name: litellm-core-module`, namespace litellm,
+- configMapGenerator: `- name: litellm-module`, namespace litellm,
   files: [litellm.tf]
-- replacements: source ConfigMap litellm-core-module fieldPath
-  data.[litellm.tf] → targets Workspace litellm-core fieldPaths
+- replacements: source ConfigMap litellm-module fieldPath
+  data.[litellm.tf] → targets Workspace litellm fieldPaths
   [spec.forProvider.module]
 
 Mirror the authentik stitch comments (crossplane.yaml + kustomization.yaml
@@ -351,7 +351,7 @@ config-file stragglers the TF provider cannot express.
 - `kustomize build flux/manifests/04-apps/artificial-intelligence/litellm`
   renders clean
 - Stitch byte-identity: extract spec.forProvider.module from the rendered
-  Workspace litellm-core and diff against litellm.tf (must be identical)
+  Workspace litellm and diff against litellm.tf (must be identical)
 - `tofu fmt -check -diff` on litellm.tf; `tofu init -backend=false &&
 tofu validate` in the litellm dir (provider pulled from the registry)
 - `yamllint` + `prettier --check` on changed YAML
@@ -368,7 +368,7 @@ tofu validate` in the litellm dir (provider pulled from the registry)
   deliberately NOT set — one deployment carries the whole provider lane,
   so a cap there throttles all of it.
 - Later-lap candidate: a dedicated revocable proxy_admin virtual key for
-  the litellm-core workspace instead of the master key (scim-token lane
+  the litellm workspace instead of the master key (scim-token lane
   is the repo precedent for minted integration keys).
 
 - Cutover behavior on merge: Flux syncs the shrunk ConfigMap + Workspace;
@@ -383,7 +383,7 @@ tofu validate` in the litellm dir (provider pulled from the registry)
   up; Crossplane backoff handles it.
 - In-cluster egress: the workspace pod pulls the provider from
   registry.terraform.io (the authentik workspace pulls from
-  registry.opentofu.org today). Watch the litellm-core Workspace conditions
+  registry.opentofu.org today). Watch the litellm Workspace conditions
   at first apply.
 - Verify-after-merge (operator or next lap): /v1/models lists wildcard
   catalogs; fallback GET /fallback/glm-5.3-prime shows the chain; search

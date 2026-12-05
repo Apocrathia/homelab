@@ -44,17 +44,17 @@ replacements:
           name: litellm-authentik
         fieldPaths:
           - spec.forProvider.module
-  # Same stitch for the litellm-core workspace: litellm.tf is the single
+  # Same stitch for the litellm workspace: litellm.tf is the single
   # source of truth for the model/fallback/search-tool/agent config; the
   # rendered module must stay byte-identical to it.
   - source:
       kind: ConfigMap
-      name: litellm-core-module
+      name: litellm-module
       fieldPath: data.[litellm.tf]
     targets:
       - select:
           kind: Workspace
-          name: litellm-core
+          name: litellm
         fieldPaths:
           - spec.forProvider.module
 
@@ -70,11 +70,11 @@ configMapGenerator:
     namespace: litellm
     files:
       - authentik.tf
-  # Crossplane stitch for the litellm-core workspace: packages litellm.tf
+  # Crossplane stitch for the litellm workspace: packages litellm.tf
   # for the replacements rule above. Data key is the literal filename
   # (litellm.tf); the replacements fieldPath bracket-escapes it:
   # data.[litellm.tf].
-  - name: litellm-core-module
+  - name: litellm-module
     namespace: litellm
     files:
       - litellm.tf

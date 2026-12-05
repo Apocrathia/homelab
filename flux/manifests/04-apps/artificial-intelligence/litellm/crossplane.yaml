@@ -104,7 +104,7 @@ spec:
 apiVersion: opentofu.m.upbound.io/v1beta1
 kind: ProviderConfig
 metadata:
-  name: litellm-core
+  name: litellm
   namespace: litellm
 spec:
   # Materializes from litellm-secrets, the same OnePasswordItem the
@@ -121,7 +121,7 @@ spec:
   # Per-app state args for the PARTIAL kubernetes backend in litellm.tf:
   # the provider writes this as crossplane.remote.tfbackend and passes it
   # via -backend-config at tofu init. The state Secret is
-  # tfstate-litellm-core-litellm: deliberately separate from the authentik
+  # tfstate-litellm-litellm: deliberately separate from the authentik
   # workspace state (tfstate-litellm-authentik-litellm) and the CI tofu
   # stack (terraform/, GitLab HTTP backend). Two stacks, two states.
   backendFile: |
@@ -132,7 +132,7 @@ spec:
 apiVersion: opentofu.m.upbound.io/v1beta1
 kind: Workspace
 metadata:
-  name: litellm-core
+  name: litellm
   namespace: litellm
 spec:
   # Prune guard (v2-native Orphan): same rationale as litellm-authentik -
@@ -145,10 +145,10 @@ spec:
     - Update
   providerConfigRef:
     kind: ProviderConfig
-    name: litellm-core
+    name: litellm
   forProvider:
     # Inline module, stitched at kustomize build time from litellm.tf
-    # (configMapGenerator litellm-core-module + replacements rule):
+    # (configMapGenerator litellm-module + replacements rule):
     # crossplane.yaml + litellm.tf are the canonical pair, and the HCL
     # file is the single source of truth (never render this directory
     # outside kustomize). No varmap: every value lives in the HCL.
