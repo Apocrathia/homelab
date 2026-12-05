@@ -54,15 +54,6 @@
   tags:
     - touchkio
 
-- name: Find kiosk wireless devices and connections
-  ansible.builtin.command:
-    cmd: "nmcli -t -f DEVICE,TYPE device status"
-  register: touchkio_nm_devices
-  changed_when: false
-  check_mode: false
-  tags:
-    - touchkio
-
 - name: Find kiosk wireless connections
   ansible.builtin.command:
     cmd: "nmcli -t -f NAME,TYPE connection show"
@@ -73,9 +64,10 @@
     - touchkio
 
 - name: Read current WiFi powersave setting
-  # nmcli prints the profile value; 2 = disabled, 3 = enabled, 0 = default.
+  # Canonical field name: this nmcli build rejects the wifi.* alias for
+  # show -g. Values print as words (default/ignore/disable/enable).
   ansible.builtin.command:
-    cmd: "nmcli -g wifi.powersave connection show {{ item }}"
+    cmd: "nmcli -g 802-11-wireless.powersave connection show {{ item }}"
   register: touchkio_powersave_current
   changed_when: false
   check_mode: false
@@ -90,18 +82,19 @@
 
 - name: Disable WiFi power saving on kiosk wireless connections
   # brcmfmac powersave drops the association on idle Pis; an always-on
-  # kiosk must keep its radio awake. Profile change only; the handler
-  # reapplies it to the live link without disconnecting.
+  # kiosk must keep its radio awake. Profile change only: powersave is
+  # not hot-reappliable (nmcli device reapply rejects it), and cycling
+  # the connection from CI would sever the runner's own SSH path over
+  # that link. The setting activates on the next reconnect or reboot.
   ansible.builtin.command:
-    cmd: "nmcli connection modify {{ item.item }} wifi.powersave {{ touchkio_wifi_powersave }}"
+    cmd: "nmcli connection modify {{ item.item }} 802-11-wireless.powersave {{ touchkio_wifi_powersave }}"
   changed_when: true
   when:
-    - item.stdout | default('') != touchkio_wifi_powersave | string
+    - item.stdout | default('') != touchkio_wifi_powersave
     - not ansible_check_mode
   loop: "{{ touchkio_powersave_current.results }}"
   loop_control:
     label: "{{ item.item }}"
-  notify: Reapply kiosk network connections
   tags:
     - touchkio
 
