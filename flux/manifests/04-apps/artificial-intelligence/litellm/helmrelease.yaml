@@ -252,14 +252,13 @@ spec:
       model_list: []
 
       # Retry transient upstream failures instead of hard-400ing callers.
-      # Fallbacks: glm-5.3-prime -> closest Prime Inference capability peers.
+      # Fallbacks live in litellm.tf (litellm_fallback): the /fallback API
+      # rejects config-owned keys, so they cannot coexist here.
       router_settings:
         num_retries: 2
         retry_after: 5
         allowed_fails: 3
         timeout: 120
-        fallbacks:
-          - glm-5.3-prime: ["deepseek-v4-prime", "kimi-k3-prime"]
 
       general_settings:
         # Database configuration
@@ -274,6 +273,10 @@ spec:
         # Logging and monitoring via OpenTelemetry
         success_callback: ["otel"]
         failure_callback: ["otel"]
+
+        # /v1/models lists live provider catalogs for the tofu-created
+        # wildcard deployments, using each deployment's own credentials.
+        check_provider_endpoint: true
 
         # Cost tracking
         track_cost_per_user: true

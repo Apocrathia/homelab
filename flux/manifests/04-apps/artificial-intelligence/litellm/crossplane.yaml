@@ -100,3 +100,57 @@ spec:
     # survive for this workspace to take over.
     source: Inline
     module: ""
+---
+apiVersion: opentofu.m.upbound.io/v1beta1
+kind: ProviderConfig
+metadata:
+  name: litellm-core
+  namespace: litellm
+spec:
+  # Materializes from litellm-secrets, the same OnePasswordItem the
+  # HelmRelease consumes via valuesFrom; litellm.tf reads it with
+  # trimspace(file("litellm-master-key")) to authenticate the tofu
+  # provider against the proxy.
+  credentials:
+    - filename: litellm-master-key
+      source: Secret
+      secretRef:
+        name: litellm-secrets
+        namespace: litellm
+        key: master-key
+  # Per-app state args for the PARTIAL kubernetes backend in litellm.tf:
+  # the provider writes this as crossplane.remote.tfbackend and passes it
+  # via -backend-config at tofu init. The state Secret is
+  # tfstate-litellm-core-litellm: deliberately separate from the authentik
+  # workspace state (tfstate-litellm-authentik-litellm) and the CI tofu
+  # stack (terraform/, GitLab HTTP backend). Two stacks, two states.
+  backendFile: |
+    secret_suffix     = "litellm"
+    namespace         = "litellm"
+    in_cluster_config = true
+---
+apiVersion: opentofu.m.upbound.io/v1beta1
+kind: Workspace
+metadata:
+  name: litellm-core
+  namespace: litellm
+spec:
+  # Prune guard (v2-native Orphan): same rationale as litellm-authentik -
+  # without the Delete action a GitOps prune releases the finalizer
+  # WITHOUT running tofu destroy, so it can never destroy the live
+  # LiteLLM model config.
+  managementPolicies:
+    - Observe
+    - Create
+    - Update
+  providerConfigRef:
+    kind: ProviderConfig
+    name: litellm-core
+  forProvider:
+    # Inline module, stitched at kustomize build time from litellm.tf
+    # (configMapGenerator litellm-core-module + replacements rule):
+    # crossplane.yaml + litellm.tf are the canonical pair, and the HCL
+    # file is the single source of truth (never render this directory
+    # outside kustomize). No varmap: every value lives in the HCL.
+    source: Inline
+    module: ""

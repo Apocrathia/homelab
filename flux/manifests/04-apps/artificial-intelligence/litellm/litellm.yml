@@ -13,85 +13,38 @@ general_settings:
       litellm_user_role: internal_user
 
 model_list:
-  # OpenAI models
-  - model_name: gpt-5
-    litellm_params:
-      model: gpt-5
-      api_key: os.environ/OPENAI_API_KEY
-  - model_name: gpt-5-nano
-    litellm_params:
-      model: gpt-5-nano
-      api_key: os.environ/OPENAI_API_KEY
-  - model_name: o3-mini
-    litellm_params:
-      model: o3-mini
-      api_key: os.environ/OPENAI_API_KEY
-  - model_name: gpt-3.5-turbo
-    litellm_params:
-      model: gpt-3.5-turbo
-      api_key: os.environ/OPENAI_API_KEY
-
-  # OpenAI Embedding models
+  # Config-file side: the provider-gap stragglers the litellm TF
+  # provider cannot express, plus the Prime lane (see the prime/*
+  # wildcard comment for why it is not tofu-managed). The dynamic half
+  # (provider wildcards, explicit model groups, fallbacks, search tools,
+  # kagent agents) lives in litellm.tf, applied into the database by the
+  # litellm-core Crossplane Workspace (Admin UI database badge).
   - model_name: text-embedding-3-small
     litellm_params:
       model: openai/text-embedding-3-small
       api_key: os.environ/OPENAI_API_KEY
 
-  # Anthropic models
-  - model_name: claude-sonnet-4-5
+  # glm-5.3-prime: kagent + mecatl pin this name; model_info fields
+  # (supports_reasoning, reasoning_effort_levels) have no TF surface.
+  - model_name: glm-5.3-prime
     litellm_params:
-      model: anthropic/claude-sonnet-4-5
-      api_key: os.environ/ANTHROPIC_API_KEY
-  - model_name: claude-4-5-haiku
-    litellm_params:
-      model: anthropic/claude-haiku-4-5
-      api_key: os.environ/ANTHROPIC_API_KEY
+      model: openai/internal/glm-5.3-fast
+      api_base: https://api.pinference.ai/api/v1
+      api_key: os.environ/PRIME_API_KEY
+      extra_headers:
+        X-Prime-Team-ID: os.environ/PRIME_TEAM_ID
+    model_info:
+      supports_reasoning: true
+      reasoning_effort_levels: ["low", "high", "max"]
 
-  # Local models (OpenAI-compatible endpoint)
-  - model_name: llama3.2
+  # Local embedding model (native Ollama endpoint).
+  - model_name: nomic-embed-text
     litellm_params:
-      model: openai/llama3.2:3b
-      api_base: os.environ/OLLAMA_OPENAI_API_BASE
-  - model_name: gpt-oss
-    litellm_params:
-      model: openai/gpt-oss:20b
-      api_base: os.environ/OLLAMA_OPENAI_API_BASE
-  - model_name: dolphin3
-    litellm_params:
-      model: openai/dolphin3:8b
-      api_base: os.environ/OLLAMA_OPENAI_API_BASE
-  - model_name: deepseek-r1
-    litellm_params:
-      model: openai/deepseek-r1:14b
-      api_base: os.environ/OLLAMA_OPENAI_API_BASE
-  - model_name: qwen3
-    litellm_params:
-      model: openai/qwen3:14b
-      api_base: os.environ/OLLAMA_OPENAI_API_BASE
-  - model_name: cogito
-    litellm_params:
-      model: openai/cogito:14b
-      api_base: os.environ/OLLAMA_OPENAI_API_BASE
-  - model_name: qwen3.5-small
-    litellm_params:
-      model: openai/qwen3.5:4b
-      api_base: os.environ/OLLAMA_OPENAI_API_BASE
-  - model_name: qwen3.5-medium
-    litellm_params:
-      model: openai/qwen3.5:9b
-      api_base: os.environ/OLLAMA_OPENAI_API_BASE
-  - model_name: qwen3.5-large
-    litellm_params:
-      model: openai/qwen3.5:27b
-      api_base: os.environ/OLLAMA_OPENAI_API_BASE
-  - model_name: muse-glimmer
-    litellm_params:
-      model: openai/muse-glimmer
-      api_base: os.environ/OLLAMA_OPENAI_API_BASE
-  - model_name: nemotron-3.5-lightning
-    litellm_params:
-      model: openai/nemotron-3.5-lightning
-      api_base: os.environ/OLLAMA_OPENAI_API_BASE
+      model: ollama/nomic-embed-text
+      api_base: os.environ/OLLAMA_API_BASE
+      drop_params: true
+    model_info:
+      mode: embedding
 
   # Prime Inference (cloud)
   - model_name: qwen3.8-prime
@@ -108,16 +61,6 @@ model_list:
       api_key: os.environ/PRIME_API_KEY
       extra_headers:
         X-Prime-Team-ID: os.environ/PRIME_TEAM_ID
-  - model_name: glm-5.3-prime
-    litellm_params:
-      model: openai/internal/glm-5.3-fast
-      api_base: https://api.pinference.ai/api/v1
-      api_key: os.environ/PRIME_API_KEY
-      extra_headers:
-        X-Prime-Team-ID: os.environ/PRIME_TEAM_ID
-    model_info:
-      supports_reasoning: true
-      reasoning_effort_levels: ["low", "high", "max"]
   - model_name: kimi-k3-prime
     litellm_params:
       model: openai/moonshotai/kimi-k3
@@ -133,39 +76,17 @@ model_list:
       extra_headers:
         X-Prime-Team-ID: os.environ/PRIME_TEAM_ID
 
-  # Abliterated: same openai/ compatible path as the other local models.
-  # ollama_chat hard-400s on `store` (prime-agent sends it every request);
-  # its param whitelist cannot carry it and drop_params is off. The old
-  # namespaced-ID splitting worry was litellm v1.80.5-era; verified v1.108.2
-  # passes huihui_ai/... IDs through this path intact.
-  - model_name: qwen3.5-abliterated-small
+  # prime/* wildcard: the Prime lane stays config-file side (not
+  # tofu-managed) because nested os.environ/ refs only expand on the
+  # config-file path; a resolved X-Prime-Team-ID literal would leak into
+  # the Workspace CR status/Events on failed applies.
+  - model_name: prime/*
     litellm_params:
-      model: openai/huihui_ai/qwen3.5-abliterated:4b-Claude
-      api_base: os.environ/OLLAMA_OPENAI_API_BASE
-  - model_name: qwen3.5-abliterated-medium
-    litellm_params:
-      model: openai/huihui_ai/qwen3.5-abliterated:9b-Claude
-      api_base: os.environ/OLLAMA_OPENAI_API_BASE
-  - model_name: qwen3.5-abliterated-large
-    litellm_params:
-      model: openai/huihui_ai/qwen3.5-abliterated:27b-Claude
-      api_base: os.environ/OLLAMA_OPENAI_API_BASE
-
-  # Local embedding models (native Ollama endpoint)
-  - model_name: nomic-embed-text
-    litellm_params:
-      model: ollama/nomic-embed-text
-      api_base: os.environ/OLLAMA_API_BASE
-      drop_params: true
-    model_info:
-      mode: embedding
-
-  # llm-d models (Kubernetes-native inference serving with inference-sim)
-  # Uses openai/ provider prefix for OpenAI-compatible vLLM endpoint
-  - model_name: inference-sim
-    litellm_params:
-      model: openai/llm-d/inference-sim
-      api_base: http://llm-d-modelservice.llm-d.svc.cluster.local:8000/v1
+      model: openai/*
+      api_base: https://api.pinference.ai/api/v1
+      api_key: os.environ/PRIME_API_KEY
+      extra_headers:
+        X-Prime-Team-ID: os.environ/PRIME_TEAM_ID
 
 # Mask credentials in prompts before any provider call (local or remote).
 # Add custom entries with pattern_type: regex (pattern, name, action).
@@ -364,46 +285,6 @@ mcp_servers:
     auth_type: "none"
 
 agents:
-  - agent_name: "git-agent"
-    agent_card_params:
-      name: "Git Agent"
-      url: "http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/git-agent"
-      protocolVersion: "1.0"
-  - agent_name: "home-agent"
-    agent_card_params:
-      name: "Home Agent"
-      url: "http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/home-agent"
-      protocolVersion: "1.0"
-  - agent_name: "homelab-agent"
-    agent_card_params:
-      name: "Homelab Agent"
-      url: "http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/homelab-agent"
-      protocolVersion: "1.0"
-  - agent_name: "infrastructure-agent"
-    agent_card_params:
-      name: "Infrastructure Agent"
-      url: "http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/infrastructure-agent"
-      protocolVersion: "1.0"
-  - agent_name: "investigator-agent"
-    agent_card_params:
-      name: "Investigator Agent"
-      url: "http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/investigator-agent"
-      protocolVersion: "1.0"
-  - agent_name: "knowledge-agent"
-    agent_card_params:
-      name: "Knowledge Agent"
-      url: "http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/knowledge-agent"
-      protocolVersion: "1.0"
-  - agent_name: "media-agent"
-    agent_card_params:
-      name: "Media Agent"
-      url: "http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/media-agent"
-      protocolVersion: "1.0"
-  - agent_name: "search-agent"
-    agent_card_params:
-      name: "Search Agent"
-      url: "http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/search-agent"
-      protocolVersion: "1.0"
   - agent_name: "hermes-agent"
     agent_card_params:
       name: "Hermes Agent"
@@ -425,12 +306,3 @@ agents:
     # concatenation). Same token as prime-agent-secrets/a2a-webhook-token.
     static_headers:
       Authorization: "os.environ/PRIME_A2A_AUTHORIZATION"
-
-# Native search engines exposed at /v1/search/<search_tool_name>.
-# SearXNG instance: productivity/searxng (JSON format enabled by init container).
-# Docs: https://docs.litellm.ai/docs/search/searxng
-search_tools:
-  - search_tool_name: searxng
-    litellm_params:
-      search_provider: searxng
-      api_base: http://searxng.searxng.svc.cluster.local:8080
