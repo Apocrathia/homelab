@@ -264,8 +264,11 @@ spec:
       # general_settings replaces everything this chart renders here. The
       # effective general_settings (store_model_in_db, default_* limits)
       # lives in litellm.yml; the valuesFrom-injected master_key/ui creds
-      # ride env vars, which is why they survive the clobber.
-      general_settings:
+      # ride env vars, which is why they survive the clobber. MUST stay an
+      # explicit empty map: a bare `general_settings:` key parses as null
+      # and the valuesFrom injections into proxy_config.general_settings.*
+      # fail with "interface conversion: interface {} is nil".
+      general_settings: {}
 
       litellm_settings:
         # Logging and monitoring via OpenTelemetry
