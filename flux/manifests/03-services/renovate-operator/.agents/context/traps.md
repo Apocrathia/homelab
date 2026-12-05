@@ -20,6 +20,12 @@ config — nothing invented.
   rule excludes `version`/`tag`/`imageTag`/`helper_image`/`crossplane-provider`
   fields because there's nowhere to attach `@sha256`. Don't add digest pins to
   those field types.
+- **Image-ref manager must not match bare tag fields.** Its key pattern
+  (`*[iI]mage*:`) also matches `imageTag`-style keys; a bare version value
+  (v4.95.0) then parses as an image repository, and a digest pin writes
+  `<value>:latest@<digest>` — InvalidImageName on the pod (fleet, 2026-12-03).
+  The matchStrings require `:tag` or `@digest`; keep that invariant and run
+  `scripts/test-renovate-image-manager.py` after touching them.
 - **Grouping is deliberate.** "generic-app chart" and "base image digests" are
   grouped because one tag bump touches ~88 HelmReleases / rotates many base
   images at once. Don't "simplify" the groups into per-package MRs.
