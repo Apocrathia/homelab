@@ -46,6 +46,10 @@ Non-destructive photo editor in the browser.
 
 Node-based material designer in the browser.
 
+### [Painter](./painter/README.md)
+
+Miniature-painting toolkit: color match, mix recipes, gradients, schemes, inventory.
+
 ### [PdfCraft](./pdfcraft/README.md)
 
 PDF reader and editor in the browser.
