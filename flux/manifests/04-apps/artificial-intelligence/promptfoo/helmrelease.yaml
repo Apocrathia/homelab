@@ -87,7 +87,7 @@ spec:
               # renovate: datasource=node-version depName=node
               NODE_VERSION="26.14.0"
               # renovate: datasource=npm depName=promptfoo
-              PROMPTFOO_VERSION="0.126.0"
+              PROMPTFOO_VERSION="0.127.0"
               # renovate: datasource=pypi depName=modelaudit
               MODELAUDIT_VERSION="0.2.59"
 
