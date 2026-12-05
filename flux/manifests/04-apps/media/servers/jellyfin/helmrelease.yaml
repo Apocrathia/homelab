@@ -20,7 +20,7 @@ spec:
     app:
       name: jellyfin
       # renovate: datasource=docker depName=ghcr.io/trueforge-org/jellyfin
-      image: ghcr.io/trueforge-org/jellyfin:12.4.0@sha256:f2e16d83acd7afc9d2549128922188605cc9c6628404e5ed57b890ed94ef8336
+      image: ghcr.io/trueforge-org/jellyfin:12.4.0@sha256:afb4273a129fa9c159d7f0e2cef03840eab8b2be26148f2539d67a887e9e22b5
       container:
         name: jellyfin
         port: 8096
