@@ -6,6 +6,13 @@ general_settings:
   # HERE or the management API (/model/new etc.) rejects DB writes with
   # "Set STORE_MODEL_IN_DB='True'" (the chart values copy is dead).
   store_model_in_db: true
+  # Per-key defaults, moved here for the same reason: the include merge
+  # made the chart-side copies dead, so keys ran on LiteLLM internal
+  # defaults (no tpm/rpm caps). Restoring them caps every key without
+  # explicit limits at 60k TPM / 600 RPM.
+  default_max_tokens: 1000000
+  default_tpm_limit: 60000
+  default_rpm_limit: 600
   # Skip scanning operator-controlled system prompts; they are path/code-heavy
   # and the unified guardrails (content_filter, presidio, bedrock, moderation,
   # custom code) will honour this on chat/messages routes.

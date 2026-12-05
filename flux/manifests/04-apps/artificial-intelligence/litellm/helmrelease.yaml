@@ -260,14 +260,12 @@ spec:
         allowed_fails: 3
         timeout: 120
 
+      # NOTE: the include merge overrides non-list values, so litellm.yml's
+      # general_settings replaces everything this chart renders here. The
+      # effective general_settings (store_model_in_db, default_* limits)
+      # lives in litellm.yml; the valuesFrom-injected master_key/ui creds
+      # ride env vars, which is why they survive the clobber.
       general_settings:
-        # Database configuration
-        store_model_in_db: true
-
-        # Rate limiting
-        default_max_tokens: 1000000
-        default_tpm_limit: 60000
-        default_rpm_limit: 600
 
       litellm_settings:
         # Logging and monitoring via OpenTelemetry
