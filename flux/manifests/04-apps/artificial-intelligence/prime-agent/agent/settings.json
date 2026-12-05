@@ -1,6 +1,6 @@
 {
   "defaultProvider": "litellm",
-  "defaultModel": "kimi-k3-prime",
+  "defaultModel": "prime/moonshotai/kimi-k3",
   "telemetry": {
     "enabled": false
   }

@@ -16,6 +16,10 @@ This deployment includes:
 
 ## Configuration
 
+### Model config split
+
+Model deployments (provider wildcards + explicit groups), router fallbacks, the SearXNG search tool, and the kagent A2A agents are tofu-managed: `litellm.tf` is the HCL source of truth, applied by the `litellm` provider-opentofu Workspace (`crossplane.yaml`) into the proxy database (Admin UI shows a database badge). `litellm.yml` keeps the config-file stragglers the TF provider cannot express (embeddings, `glm-5.3-prime`'s `model_info` fields, agents with `static_headers`) plus the Prime lane (`prime/*` wildcard + the `glm-5.3-prime` straggler; nested `os.environ/` refs only expand on the config-file path, and the catalog self-lists via `check_provider_endpoint` discovery).
+
 ### 1Password Secrets
 
 Create a 1Password item:

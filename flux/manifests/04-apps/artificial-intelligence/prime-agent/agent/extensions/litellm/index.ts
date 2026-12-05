@@ -27,7 +27,7 @@ const DEFAULT_MAX_TOKENS = 131072;
 /** Modes LiteLLM reports for endpoints that are not chat completions. */
 const CHAT_MODES = new Set(["chat", "completion"]);
 const LOGIN_MODEL_ID = "login-required";
-const DEFAULT_MODEL_ID = "kimi-k3-prime";
+const DEFAULT_MODEL_ID = "prime/moonshotai/kimi-k3";
 
 type ModelDefinition = {
   id: string;

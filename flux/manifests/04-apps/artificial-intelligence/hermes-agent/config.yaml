@@ -1,16 +1,17 @@
 ---
 # Static config: reconciled into /opt/data/config.yaml on every pod start.
 # Keys defined here are enforced; additional runtime keys (UI/CLI) are preserved.
-# LiteLLM model id must match litellm.yml model_name.
+# LiteLLM model id must match a litellm.yml model_name or wildcard pattern
+# (prime/* ids route through the prime wildcard).
 # Dashboard OIDC is env-driven (see helmrelease): same pattern as other generic-app OIDC apps.
 #
 # Bare provider: custom ignores OPENAI_API_KEY unless base_url is openai.com (#28660).
 # Named custom_providers + key_env is required for cluster LiteLLM.
 #
 # Model tiers (all via LiteLLM → Prime):
-#   main  = glm-5.3-prime          (default agent thinking)
-#   hard  = kimi-k3-prime          (/model hard or /model hard --once)
-#   smol  = llama3.1-8b-prime      (auxiliary side-jobs + /model smol)
+#   main  = glm-5.3-prime                (default agent thinking)
+#   hard  = prime/moonshotai/kimi-k3     (/model hard or /model hard --once)
+#   smol  = prime/qwen/qwen3.5-9b-fast   (auxiliary side-jobs + /model smol)
 # Hermes does not auto-route by difficulty: escalate hard with /model.
 model:
   provider: litellm
@@ -24,49 +25,49 @@ custom_providers:
     discover_models: false
     models:
       - glm-5.3-prime
-      - kimi-k3-prime
-      - llama3.1-8b-prime
+      - prime/moonshotai/kimi-k3
+      - prime/qwen/qwen3.5-9b-fast
 
 model_aliases:
   hard:
-    model: kimi-k3-prime
+    model: prime/moonshotai/kimi-k3
     provider: litellm
   smol:
-    model: llama3.1-8b-prime
+    model: prime/qwen/qwen3.5-9b-fast
     provider: litellm
 
 # Cheap side-jobs: titles, compression, approval, etc. Vision stays auto
-# (Llama 3.1 8B is text-only; escalate vision via a multimodal model later).
+# (qwen3.5-9b-fast is multimodal: text/image/video input, 262K context).
 auxiliary:
   title_generation:
     provider: litellm
-    model: llama3.1-8b-prime
+    model: prime/qwen/qwen3.5-9b-fast
   compression:
     provider: litellm
-    model: llama3.1-8b-prime
+    model: prime/qwen/qwen3.5-9b-fast
   approval:
     provider: litellm
-    model: llama3.1-8b-prime
+    model: prime/qwen/qwen3.5-9b-fast
   web_extract:
     provider: litellm
-    model: llama3.1-8b-prime
+    model: prime/qwen/qwen3.5-9b-fast
   skills_hub:
     provider: litellm
-    model: llama3.1-8b-prime
+    model: prime/qwen/qwen3.5-9b-fast
   mcp:
     provider: litellm
-    model: llama3.1-8b-prime
+    model: prime/qwen/qwen3.5-9b-fast
   triage_specifier:
     provider: litellm
-    model: llama3.1-8b-prime
+    model: prime/qwen/qwen3.5-9b-fast
   profile_describer:
     provider: litellm
-    model: llama3.1-8b-prime
+    model: prime/qwen/qwen3.5-9b-fast
 
 # Error/capacity fallback for the main agent: not the same as /model hard.
 fallback_providers:
   - provider: litellm
-    model: kimi-k3-prime
+    model: prime/moonshotai/kimi-k3
 
 mcp_servers:
   litellm:
