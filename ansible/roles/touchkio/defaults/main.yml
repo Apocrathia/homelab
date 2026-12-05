@@ -37,10 +37,11 @@ touchkio_ozone_platform: wayland
 # power cycles cannot disable the compositor output (labwc restore bug).
 touchkio_force_hdmi_hotplug: false
 
-# nmcli wifi.powersave value for kiosk wireless connections: 2 disables
-# power saving (brcmfmac sleeps the radio and drops the association on
-# idle Pis), 3 enables, 0 leaves the global default.
-touchkio_wifi_powersave: "2"
+# nmcli 802-11-wireless.powersave value for kiosk wireless connections.
+# Word form, because reads return words: disable keeps the radio awake
+# (brcmfmac sleeps it and drops the association on idle Pis), enable
+# restores power saving, default leaves the global setting.
+touchkio_wifi_powersave: "disable"
 
 # MQTT control channel (HA discovery; restart/reload kiosks from HA).
 # Opt-in; broker URL and discovery are non-secret, credentials are not
