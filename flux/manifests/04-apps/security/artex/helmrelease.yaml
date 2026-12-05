@@ -141,7 +141,7 @@ spec:
               # renovate: datasource=go depName=github.com/projectdiscovery/subfinder/v2
               SUBFINDER_VERSION=v2.17.0
               # renovate: datasource=go depName=github.com/projectdiscovery/katana
-              KATANA_VERSION=v1.8.0
+              KATANA_VERSION=v1.9.0
               # renovate: datasource=go depName=github.com/ffuf/ffuf/v2
               FFUF_VERSION=v2.3.0
               STAMP="nuclei=$NUCLEI_VERSION httpx=$HTTPX_VERSION subfinder=$SUBFINDER_VERSION"
