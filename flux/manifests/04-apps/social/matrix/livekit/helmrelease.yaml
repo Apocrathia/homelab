@@ -1,0 +1,187 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: livekit
+  namespace: matrix
+spec:
+  interval: 15m
+  chart:
+    spec:
+      chart: generic-app
+      # renovate: datasource=docker depName=registry.gitlab.com/apocrathia/homelab/generic-app
+      version: "0.0.91"
+      sourceRef:
+        kind: HelmRepository
+        name: homelab
+        namespace: flux-system
+      interval: 5m
+  values:
+    app:
+      name: livekit
+      namespace: matrix
+      # Stateless SFU (room state lives in livekit-valkey): no PVC, no
+      # backup. ENTRYPOINT is /livekit-server, so args only add the
+      # config flag; the config file is rendered into the config emptyDir
+      # by the render-config init container below (synapse pattern).
+      # renovate: datasource=docker depName=livekit/livekit-server
+      image: livekit/livekit-server:v1.13.11@sha256:25cd902de7cacbd5f1f779f6a6ac1eae20ba8f56b0935934ce6b0ab80d1e3d20
+      args:
+        - --config
+        - /etc/livekit/livekit.yaml
+      container:
+        name: livekit
+        # signaling websocket + Twirp room API; media rides the UDP mux
+        # port below (one container port per protocol, one Service port
+        # each)
+        port: 7880
+        extraPorts:
+          - containerPort: 7882
+            name: media-udp
+            protocol: UDP
+      # Exactly one SFU replica: every pod advertises the same node_ip
+      # (the main-gateway LB IP), so a second replica would have Envoy
+      # round-robining UDP flows between pods that never saw the session
+      replicas: 1
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
+        limits:
+          cpu: "2"
+          memory: 1Gi
+      securityContext:
+        # Alpine-based image with no USER directive; 65534 (nobody) is
+        # the standard non-root uid in Alpine
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        runAsNonRoot: true
+        allowPrivilegeEscalation: false
+        # the binary writes nothing outside the config emptyDir
+        readOnlyRootFilesystem: true
+      volumes:
+        emptyDir:
+          # rendered livekit.yaml lands here; app-level emptyDir so the
+          # volume name prefixes to livekit-config (the init container's
+          # volumeMounts below resolves the same prefixed name)
+          - name: config
+            mountPath: /etc/livekit
+      # Render livekit.yaml from the ConfigMap template on every boot
+      # (synapse render-config pattern): secret placeholders are
+      # sed-substituted from the matrix-rtc-secrets Secret, so the
+      # ConfigMap stays secret-free and the pod never needs a PVC.
+      initContainers:
+        - name: render-config
+          # Same image as the main container (no extra pull); entrypoint
+          # overridden to a sed render
+          # renovate: datasource=docker depName=livekit/livekit-server
+          image: livekit/livekit-server:v1.13.11@sha256:25cd902de7cacbd5f1f779f6a6ac1eae20ba8f56b0935934ce6b0ab80d1e3d20
+          command: ["sh", "-c"]
+          args:
+            - |
+              set -eu
+              sed \
+                -e "s|__LIVEKIT_API_KEY__|$(cat /run/secrets/matrix-rtc-secrets/livekit-api-key)|" \
+                -e "s|__LIVEKIT_API_SECRET__|$(cat /run/secrets/matrix-rtc-secrets/livekit-api-secret)|" \
+                /template/livekit.yaml > /etc/livekit/livekit.yaml
+              echo "rendered /etc/livekit/livekit.yaml ($(wc -c < /etc/livekit/livekit.yaml) bytes)"
+          volumeMounts:
+            - name: config
+              mountPath: /etc/livekit
+          volumes:
+            configMap:
+              - name: matrix-livekit-config
+                mountPath: /template
+                configMapName: matrix-livekit-config
+                readOnly: true
+            secret:
+              - name: matrix-rtc-secrets
+                mountPath: /run/secrets/matrix-rtc-secrets
+                secretName: matrix-rtc-secrets
+                readOnly: true
+          securityContext:
+            runAsUser: 65534
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+      service:
+        type: ClusterIP
+        port: 7880
+        targetPort: 7880
+        portName: http
+      # UDP mux backend for the gateway livekit-media listeners (sibling
+      # of service:, not nested: the chart reads app.extraServicePorts)
+      extraServicePorts:
+        - name: media-udp
+          port: 7882
+          targetPort: 7882
+          protocol: UDP
+      healthChecks:
+        # No HTTP health endpoint on the signaling port; a TCP dial is
+        # the honest liveness signal for the SFU
+        livenessProbe:
+          enabled: true
+          tcpSocket:
+            port: 7880
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          failureThreshold: 3
+        readinessProbe:
+          enabled: true
+          tcpSocket:
+            port: 7880
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          failureThreshold: 3
+
+    # No storage: stateless SFU, room state lives in livekit-valkey
+    storage:
+      longhorn:
+        enabled: false
+      smb:
+        enabled: false
+
+    secrets:
+      # matrix-rtc-secrets OnePasswordItem lives in rtc-secrets.yaml
+      # (shared with lk-jwt and synapse); the chart would render a
+      # duplicate here
+      enabled: false
+
+    authentik:
+      # Clients authenticate to the SFU with lk-jwt-minted tokens, not
+      # SSO; the rtc_foci well-known points clients at lk-jwt
+      enabled: false
+
+    gatus:
+      # Headless media plane (see README); the lk-jwt service carries
+      # the health signal for the RTC stack
+      enabled: false
+
+    # Signaling route is hand-written in httproute.yaml (wildcard
+    # doors); media UDPRoutes below attach to the gateway
+    # livekit-media listeners
+    httproute:
+      enabled: false
+
+    postgres:
+      enabled: false
+
+    # Media path: one UDPRoute per gateway door (the chart template
+    # renders one parentRef per routes[] entry). Both attach to the
+    # livekit-media UDP listener (7882) their gateway carries.
+    udproute:
+      enabled: true
+      routes:
+        - name: media-main
+          port: 7882
+          gateway:
+            name: main-gateway
+            namespace: envoy-system
+            sectionName: livekit-media
+        - name: media-tailnet
+          port: 7882
+          gateway:
+            name: tailnet-gateway
+            namespace: envoy-system
+            sectionName: livekit-media

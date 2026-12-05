@@ -1,0 +1,143 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: lk-jwt
+  namespace: matrix
+spec:
+  interval: 15m
+  chart:
+    spec:
+      chart: generic-app
+      # renovate: datasource=docker depName=registry.gitlab.com/apocrathia/homelab/generic-app
+      version: "0.0.91"
+      sourceRef:
+        kind: HelmRepository
+        name: homelab
+        namespace: flux-system
+      interval: 5m
+  values:
+    app:
+      name: lk-jwt
+      namespace: matrix
+      # MatrixRTC authorization service (element-hq/lk-jwt-service
+      # v0.10.0), running as a Matrix application service: it mints
+      # LiveKit participant tokens, proxies /rtc/livekit on the C-S and
+      # S-S API (Synapse delegates via the registration file), and
+      # handles delegated delayed leave. Scratch image (no shell), CMD
+      # is the service binary; env-only configuration per the v0.10.0
+      # README.
+      # renovate: datasource=docker depName=ghcr.io/element-hq/lk-jwt-service
+      image: ghcr.io/element-hq/lk-jwt-service:0.10.0@sha256:b821befeb148929825f1a9059253d9faa0764991f45c07a91db5ad21a81c2dde
+      container:
+        name: lk-jwt
+        # default LIVEKIT_JWT_BIND is :8080
+        port: 8080
+        env:
+          # byte-identical to matrix_rtc.transports url in
+          # config/homeserver.yaml (clients and the SFU must resolve
+          # the same host)
+          - name: LIVEKIT_URL
+            value: wss://livekit.gateway.services.apocrathia.com
+          - name: LIVEKIT_KEY
+            valueFrom:
+              secretKeyRef:
+                name: matrix-rtc-secrets
+                key: livekit-api-key
+          - name: LIVEKIT_SECRET
+            valueFrom:
+              secretKeyRef:
+                name: matrix-rtc-secrets
+                key: livekit-api-secret
+          # homeservers whose users get full-access (room-create) grants;
+          # README-required, though the app-service C-S path derives access
+          # from LIVEKIT_HS_SERVER_NAME instead
+          - name: LIVEKIT_FULL_ACCESS_HOMESERVERS
+            value: matrix.apocrathia.com
+          # required in application-service mode (v0.10.0 README): the
+          # server name the C-S API resolves from
+          - name: LIVEKIT_HS_SERVER_NAME
+            value: matrix.apocrathia.com
+          # registration file from the matrix-rtc-secrets Secret mount;
+          # takes precedence over LIVEKIT_AS_TOKEN/LIVEKIT_HS_TOKEN
+          - name: LIVEKIT_AS_REGISTRATION_FILE
+            value: /run/secrets/matrix-rtc-secrets/lk-jwt-service-registration.yaml
+      replicas: 1
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          cpu: 500m
+          memory: 256Mi
+      securityContext:
+        # scratch image (no users, no shell); the binary runs fine under
+        # any non-root uid
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        runAsNonRoot: true
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+      volumes:
+        secret:
+          # registration file + LiveKit API key/secret (field inventory:
+          # README.md); shared with livekit and synapse
+          - name: matrix-rtc-secrets
+            mountPath: /run/secrets/matrix-rtc-secrets
+            secretName: matrix-rtc-secrets
+            readOnly: true
+      service:
+        type: ClusterIP
+        port: 8080
+        targetPort: 8080
+        portName: http
+      healthChecks:
+        # image ships its own healthcheck binary: GETs /healthz on the
+        # bind address and exits non-zero on failure
+        livenessProbe:
+          enabled: true
+          exec:
+            command:
+              - /lk-jwt-service-healthcheck
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          failureThreshold: 3
+        readinessProbe:
+          enabled: true
+          exec:
+            command:
+              - /lk-jwt-service-healthcheck
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          failureThreshold: 3
+
+    # No storage: stateless (delegated-leave state is in-memory by
+    # default, see README)
+    storage:
+      longhorn:
+        enabled: false
+      smb:
+        enabled: false
+
+    secrets:
+      # matrix-rtc-secrets OnePasswordItem lives in rtc-secrets.yaml
+      # (shared with livekit and synapse); the chart would render a
+      # duplicate here
+      enabled: false
+
+    authentik:
+      # Synapse authenticates the appservice via the registration-file
+      # tokens; no SSO in front
+      enabled: false
+
+    gatus:
+      enabled: true
+      path: /healthz
+
+    # Route is hand-written in httproute.yaml (wildcard doors)
+    httproute:
+      enabled: false
+
+    postgres:
+      enabled: false

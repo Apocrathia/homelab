@@ -11,16 +11,23 @@ resources:
   - certificate.yaml
   - referencegrant.yaml
   - secret.yaml
+  - rtc-secrets.yaml
   - postgres.yaml
   - synapse-helmrelease.yaml
   - mas-helmrelease.yaml
+  - valkey.yaml
   - httproute.yaml
   - reload-mas-on-configmap-change.yaml
+  - reload-synapse-on-configmap-change.yaml
   - crossplane.yaml
   # Client apps, each in its own subdirectory with its own
   # kustomization, helmrelease, route, config, and Authentik workspace.
   - element
   - sable
+  # MatrixRTC stack: the livekit SFU and the lk-jwt application service
+  # each get their own subdirectory (element/sable pattern).
+  - livekit
+  - lk-jwt
 
 generatorOptions:
   disableNameSuffixHash: true

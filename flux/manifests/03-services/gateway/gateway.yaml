@@ -121,6 +121,19 @@ spec:
           selector:
             matchLabels:
               kubernetes.io/metadata.name: tak
+    # MatrixRTC media: LiveKit SFU single-port UDP mux (rtc.udp_port in
+    # livekit/config/livekit.yaml). The SFU advertises this gateway's LB
+    # IP (10.100.1.99) as its ICE candidate, and the livekit UDPRoutes
+    # (matrix ns) attach here.
+    - name: livekit-media
+      protocol: UDP
+      port: 7882
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: matrix
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/kubernetes-sigs/gateway-api/refs/heads/main/config/crd/experimental/gateway.networking.k8s.io_referencegrants.yaml
 apiVersion: gateway.networking.k8s.io/v1beta1

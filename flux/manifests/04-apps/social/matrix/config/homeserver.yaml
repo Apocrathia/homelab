@@ -60,6 +60,43 @@ matrix_authentication_service:
   endpoint: http://mas.matrix.svc.cluster.local:8080
   secret_path: /run/secrets/matrix-secrets/shared-secret
 
+# MatrixRTC (voice/video): the lk-jwt application service mints LiveKit
+# participant tokens and proxies the /rtc/livekit C-S/S-S subpaths, and
+# delegated delayed leave (MSC4140) drops ghost participants after a
+# dead client. Key spellings verified against the Synapse 1.166 config
+# docs; advertise_msc4195_stable is deliberately absent (1.167+, and
+# appservice mode does not use it).
+max_event_delay_duration: 24h
+
+experimental_features:
+  # MSC4502: targeted room-member queries (lk-jwt verifies membership)
+  msc4502_enabled: true
+  # MSC4512: C-S/S-S API delegation to the lk-jwt application service
+  msc4512_enabled: true
+  # MSC4143: MatrixRTC core (/rtc/transports + m.rtc.slot retention)
+  msc4143_enabled: true
+
+matrix_rtc:
+  transports:
+    # byte-identical to lk-jwt's LIVEKIT_URL (clients resolve the same
+    # SFU host both ways)
+    - type: m.livekit
+      url: wss://livekit.gateway.services.apocrathia.com
+
+# lk-jwt registration file from the matrix-rtc-secrets Secret mount
+# (synapse-helmrelease.yaml); synapse fails fast at startup if the
+# Secret is missing
+app_service_config_files:
+  - /run/secrets/matrix-rtc-secrets/lk-jwt-service-registration.yaml
+
+# rtc_foci advertisement: MatrixRTC clients discover the authorization
+# service from the client well-known (synapse serves this alongside the
+# MSC2965 MAS block)
+extra_well_known_client_content:
+  org.matrix.msc4143.rtc_foci:
+    - type: livekit
+      livekit_service_url: https://livekit-jwt.gateway.services.apocrathia.com
+
 max_upload_size: 50M
 media_store_path: /data/media_store
 report_stats: false
