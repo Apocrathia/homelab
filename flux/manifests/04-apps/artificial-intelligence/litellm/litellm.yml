@@ -1,5 +1,11 @@
 ---
 general_settings:
+  # This file is included by the chart-rendered config.yaml; LiteLLM's
+  # include merge OVERRIDES non-list values, so this general_settings
+  # block replaces the chart's wholesale. store_model_in_db must live
+  # HERE or the management API (/model/new etc.) rejects DB writes with
+  # "Set STORE_MODEL_IN_DB='True'" (the chart values copy is dead).
+  store_model_in_db: true
   # Skip scanning operator-controlled system prompts; they are path/code-heavy
   # and the unified guardrails (content_filter, presidio, bedrock, moderation,
   # custom code) will honour this on chat/messages routes.
