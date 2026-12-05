@@ -15,3 +15,18 @@
   environment:
     XDG_RUNTIME_DIR: "/run/user/{{ touchkio_user_uid.stdout }}"
   when: not ansible_check_mode
+
+- name: Reapply kiosk network connections
+  # Applies a changed connection profile to the live device without
+  # dropping the link (nmcli device reapply beats a NetworkManager
+  # restart on a kiosk reachable only over that link).
+  ansible.builtin.command:
+    cmd: "nmcli device reapply {{ item }}"
+  changed_when: true
+  loop: "{{ touchkio_nm_devices.stdout_lines
+    | select('search', ':wifi$')
+    | map('regex_replace', ':wifi$', '')
+    | list }}"
+  loop_control:
+    label: "{{ item }}"
+  when: not ansible_check_mode
