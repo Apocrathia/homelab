@@ -130,7 +130,7 @@ resource "litellm_model" "inference_sim" {
 # router_settings.fallbacks cannot coexist in the helm values.
 resource "litellm_fallback" "glm_5_3_prime" {
   model           = "glm-5.3-prime"
-  fallback_models = ["deepseek-v4-prime", "kimi-k3-prime"]
+  fallback_models = ["prime/deepseek/deepseek-v4-pro", "prime/moonshotai/kimi-k3"]
 }
 
 # SearXNG search lane at /v1/search/searxng (productivity/searxng

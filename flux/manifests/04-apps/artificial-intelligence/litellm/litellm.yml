@@ -46,36 +46,10 @@ model_list:
     model_info:
       mode: embedding
 
-  # Prime Inference (cloud)
-  - model_name: qwen3.8-prime
-    litellm_params:
-      model: openai/qwen/qwen3.8-max
-      api_base: https://api.pinference.ai/api/v1
-      api_key: os.environ/PRIME_API_KEY
-      extra_headers:
-        X-Prime-Team-ID: os.environ/PRIME_TEAM_ID
-  - model_name: deepseek-v4-prime
-    litellm_params:
-      model: openai/deepseek/deepseek-v4-pro
-      api_base: https://api.pinference.ai/api/v1
-      api_key: os.environ/PRIME_API_KEY
-      extra_headers:
-        X-Prime-Team-ID: os.environ/PRIME_TEAM_ID
-  - model_name: kimi-k3-prime
-    litellm_params:
-      model: openai/moonshotai/kimi-k3
-      api_base: https://api.pinference.ai/api/v1
-      api_key: os.environ/PRIME_API_KEY
-      extra_headers:
-        X-Prime-Team-ID: os.environ/PRIME_TEAM_ID
-  - model_name: llama3.1-8b-prime
-    litellm_params:
-      model: openai/meta-llama/llama-3.1-8b-instruct
-      api_base: https://api.pinference.ai/api/v1
-      api_key: os.environ/PRIME_API_KEY
-      extra_headers:
-        X-Prime-Team-ID: os.environ/PRIME_TEAM_ID
-
+  # Prime Inference (cloud): no manual catalog entries — the prime/*
+  # wildcard + check_provider_endpoint (helmrelease) lists the catalog
+  # under prime/<id>; only pinned names keep an explicit entry
+  # (glm-5.3-prime above).
   # prime/* wildcard: the Prime lane stays config-file side (not
   # tofu-managed) because nested os.environ/ refs only expand on the
   # config-file path; a resolved X-Prime-Team-ID literal would leak into

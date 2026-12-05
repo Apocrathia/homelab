@@ -25,8 +25,11 @@ catalogs instead of git edits.
 - New `litellm.tf` (HCL) + `litellm-core` ProviderConfig/Workspace in
   `crossplane.yaml` + kustomize stitch in `kustomization.yaml`
 - `litellm.yml` shrink: model_list reduced to the 3 provider-gap stragglers
-  PLUS the whole Prime lane (5 entries + a `prime/*` wildcard — see
-  Decisions); search_tools section removed; 8 kagent agents removed
+  PLUS glm-5.3-prime and the `prime/*` wildcard (see Decisions); search_tools
+  section removed; 8 kagent agents removed
+- Prime catalog auto-population (slice 2, operator ask 2026-12-05): drop the
+  4 remaining explicit Prime entries; consumers repointed to wildcard ids
+  (spec below)
 - `helmrelease.yaml`: router_settings.fallbacks removed (moves to
   `litellm_fallback`), `check_provider_endpoint: true` added to
   proxy_config.litellm_settings
@@ -85,6 +88,37 @@ catalogs instead of git edits.
   so the value stays an unexpanded ref everywhere except the proxy pod.
   Cost: new Prime models need a yml edit (rare) — OpenAI/Anthropic/Ollama
   churn, the actual pain, is wildcard-covered.
+- Prime discovery works (verified 2026-12-05, unauthenticated): Prime
+  serves its catalog at BOTH https://api.pinference.ai/v1/models and
+  /api/v1/models (140 models, OpenAI list shape). The OpenAI discovery
+  client reconstructs scheme://host:port/v1/models from the deployment
+  api_base (path dropped), so the `prime/*` wildcard + check_provider_endpoint
+  lists the catalog under `prime/<id>` with zero manual entries. glm-5.3-prime
+  stays explicit per operator (kagent + mecatl pin it; model_info gap).
+- Consumer id mapping for the dropped explicit Prime entries (catalog
+  verified 2026-12-05):
+  - `kimi-k3-prime` -> `prime/moonshotai/kimi-k3` (hermes hard alias +
+    fallback_providers + curated list; prime-agent settings.json + README)
+  - `llama3.1-8b-prime` -> `prime/qwen/qwen3.5-9b-fast` (hermes smol alias +
+    8 auxiliary lanes + curated list). The underlying
+    meta-llama/llama-3.1-8b-instruct is RETIRED from the Prime catalog
+    (absent from the 140-model list), so the old lane was already dead
+    upstream; qwen3.5-9b-fast is the small/fast replacement (multimodal:
+    text/image/video input, 262K context — catalog-verified; operator may
+    swap — one-line change)
+  - fallback targets `deepseek-v4-prime`/`kimi-k3-prime` ->
+    `prime/deepseek/deepseek-v4-pro` / `prime/moonshotai/kimi-k3` in
+    litellm.tf
+  - `qwen3.8-prime` -> dropped entirely, nothing consumes it; resolves
+    docs/issues/litellm-qwen38-prime-drift.md (upstream qwen/qwen3.8-max
+    also absent from the catalog — the hourly-404 issue's own finding),
+    which is DELETED per the issues README delete-on-ship convention
+    (acceptance arm "entry is gone from litellm.yml" met by this diff;
+    precedents d99c02912, 75709cd3a)
+  - `prime-agent/agent/extensions/litellm/index.ts` DEFAULT_MODEL_ID ->
+    `prime/moonshotai/kimi-k3` (live consumer the mapping initially
+    missed: /litellm-refresh switches to it after login and silently
+    falls back to the first catalog entry if absent)
 - Master key: ProviderConfig materializes `litellm-master-key` from Secret
   litellm-secrets key master-key (same vault item the HelmRelease consumes).
 - Wildcards: `litellm_model` builds `litellm_params.model` as
@@ -125,6 +159,13 @@ catalogs instead of git edits.
       tofu-managed half + yml stragglers, 3-6 lines)
 - [x] Validate: kustomize build + stitch byte-identity, tofu fmt/validate,
       yamllint, prettier, gitleaks
+- [x] Slice 2: drop the 4 explicit Prime entries from litellm.yml
+- [x] Slice 2: repoint litellm.tf fallback_models to wildcard ids
+- [x] Slice 2: repoint hermes-agent config.yaml (hard/smol/aux/curated) and
+      prime-agent settings.json + README to wildcard ids
+- [x] Slice 2: resolve docs/issues/litellm-qwen38-prime-drift.md per the
+      issues README convention
+- [x] Slice 2: re-run the full feedback loop
 
 ## litellm.tf spec
 
@@ -278,9 +319,10 @@ model_list keeps exactly (comments preserved/adapted):
   reasoning_effort_levels) — kagent + mecatl pin this name; TF provider
   ModelInfo has no surface for these fields
 - nomic-embed-text (ollama/, drop_params, mode embedding)
-- the 4 remaining Prime entries byte-identical to current main
-  (qwen3.8-prime, deepseek-v4-prime, kimi-k3-prime, llama3.1-8b-prime) —
-  the Prime lane stays config-file side (see Decisions)
+- glm-5.3-prime is the ONLY explicit Prime entry (slice 2 dropped
+  qwen3.8-prime, deepseek-v4-prime, kimi-k3-prime, llama3.1-8b-prime —
+  the catalog comes from discovery, consumers use `prime/<id>` wildcard
+  ids; see Decisions for the mapping)
 - a new `prime/*` wildcard entry: model_name `prime/*`, litellm_params
   model `openai/*`, api_base "https://api.pinference.ai/api/v1",
   api_key "os.environ/PRIME_API_KEY", extra_headers X-Prime-Team-ID
