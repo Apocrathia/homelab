@@ -39,6 +39,14 @@ spec:
           - containerPort: 7882
             name: media-udp
             protocol: UDP
+        # k8s injects LIVEKIT_PORT=tcp://<svc-ip>:7880 as a service link for
+        # the Service named "livekit"; livekit-server maps LIVEKIT_PORT to
+        # its `port` config key and dies parsing the URL. Explicit env
+        # overrides the injected link, and no other injected LIVEKIT_* var
+        # matches a real config path (the loader ignores unknown names).
+        env:
+          - name: LIVEKIT_PORT
+            value: "7880"
       # Exactly one SFU replica: every pod advertises the same node_ip
       # (the main-gateway LB IP), so a second replica would have Envoy
       # round-robining UDP flows between pods that never saw the session
