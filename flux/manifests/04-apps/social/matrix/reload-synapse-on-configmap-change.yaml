@@ -26,6 +26,13 @@ spec:
   evaluation:
     mutateExisting:
       enabled: true
+    # Background scan off: the v1.20 scan applies a target-constrained
+    # mutation to the scanned trigger (the ConfigMap has no .spec), so
+    # every scan errors with "field not declared in schema"
+    # (kyverno#18906). Mutate-existing itself runs from admission URs
+    # and policy events, never from the scan.
+    background:
+      enabled: false
   matchConstraints:
     resourceRules:
       - apiGroups:

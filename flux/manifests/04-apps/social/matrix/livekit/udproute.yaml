@@ -1,0 +1,35 @@
+---
+# Media path for the SFU: one UDPRoute per gateway door, both parented
+# to the livekit-media UDP listener (7882) their gateway carries.
+# Hand-written like httproute.yaml because the chart's udproute
+# template renders gateway.networking.k8s.io/v1alpha2, which this
+# cluster does not serve (v1 only).
+apiVersion: gateway.networking.k8s.io/v1
+kind: UDPRoute
+metadata:
+  name: matrix-livekit-media-main
+  namespace: matrix
+spec:
+  parentRefs:
+    - name: main-gateway
+      namespace: envoy-system
+      sectionName: livekit-media
+  rules:
+    - backendRefs:
+        - name: livekit
+          port: 7882
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: UDPRoute
+metadata:
+  name: matrix-livekit-media-tailnet
+  namespace: matrix
+spec:
+  parentRefs:
+    - name: tailnet-gateway
+      namespace: envoy-system
+      sectionName: livekit-media
+  rules:
+    - backendRefs:
+        - name: livekit
+          port: 7882
