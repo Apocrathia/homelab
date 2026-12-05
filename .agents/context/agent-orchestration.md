@@ -26,9 +26,14 @@ the **base URL only** (no card path).
 
 ### LiteLLM native agents
 
-Register kagent agents in `litellm.yml` under top-level `agents:` with
-`agent_card_params` (name, url, `protocolVersion: "0.3"`). Clients call
-`POST /a2a/{agent_name}` or list via `GET /v1/agents`.
+Register kagent agents as `litellm_agent` resources in `litellm.tf`
+(tofu-managed by the `litellm` Crossplane OpenTofu workspace; see
+`flux/manifests/04-apps/artificial-intelligence/litellm/litellm.tf`)
+with `agent_card_params` (name, url, `protocolVersion`). Only
+static-header agents (hermes-agent, prime-agent) still live in
+`litellm.yml` under `agents:` — the TF provider has no write-only
+static_headers surface. Clients call `POST /a2a/{agent_name}` or list
+via `GET /v1/agents`.
 
 ### Namespaces
 
