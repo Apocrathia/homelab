@@ -29,7 +29,7 @@ spec:
       containers:
         - name: tdarr-node
           # renovate: datasource=docker depName=ghcr.io/haveagitgat/tdarr_node
-          image: ghcr.io/haveagitgat/tdarr_node:3.10.00@sha256:36ef414f92f285dd97b9d1014f53aa6ebf7f8a1d2a73cc86e0832fd1c1e2d5bb
+          image: ghcr.io/haveagitgat/tdarr_node:3.11.00@sha256:02fc2fc17c29165297111604de3a5c362d831f7f63061f65e9052eec1dbdf66d
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
