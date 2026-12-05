@@ -252,13 +252,21 @@ spec:
       model_list: []
 
       # Retry transient upstream failures instead of hard-400ing callers.
-      # Fallbacks live in litellm.tf (litellm_fallback): the /fallback API
-      # rejects config-owned keys, so they cannot coexist here.
+      # Fallbacks: glm-5.3-prime -> closest Prime Inference capability
+      # peers, by wildcard-routed id. Config-side on purpose: the
+      # /fallback API (and therefore litellm_fallback in litellm.tf)
+      # validates targets against exact model-group names, which
+      # wildcard-routed ids are not; the runtime fallback re-routes the
+      # target through full name resolution, so the wildcard id works
+      # here and nowhere else.
       router_settings:
         num_retries: 2
         retry_after: 5
         allowed_fails: 3
         timeout: 120
+        fallbacks:
+          - glm-5.3-prime:
+              ["prime/deepseek/deepseek-v4-pro", "prime/moonshotai/kimi-k3"]
 
       # NOTE: the include merge overrides non-list values, so litellm.yml's
       # general_settings replaces everything this chart renders here. The

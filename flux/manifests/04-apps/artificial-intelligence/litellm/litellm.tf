@@ -9,7 +9,7 @@
 # Never render this directory outside kustomize.
 #
 # SCOPE: the high-churn half of the proxy config - model deployments,
-# router fallbacks, search tools, and the kagent A2A agents - applied
+# search tools, and the kagent A2A agents - applied
 # through the proxy's management APIs into its database
 # (store_model_in_db). litellm.yml keeps the config-file stragglers the
 # TF provider cannot express plus the Prime lane (see SECRETS). Every
@@ -125,13 +125,6 @@ resource "litellm_model" "inference_sim" {
   model_api_base      = "http://llm-d-modelservice.llm-d.svc.cluster.local:8000/v1"
 }
 
-# glm-5.3-prime (a litellm.yml straggler) -> closest Prime Inference
-# capability peers. The /fallback API rejects config-owned keys, so
-# router_settings.fallbacks cannot coexist in the helm values.
-resource "litellm_fallback" "glm_5_3_prime" {
-  model           = "glm-5.3-prime"
-  fallback_models = ["prime/deepseek/deepseek-v4-pro", "prime/moonshotai/kimi-k3"]
-}
 
 # SearXNG search lane at /v1/search/searxng (productivity/searxng
 # instance, JSON format).

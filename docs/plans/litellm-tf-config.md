@@ -63,6 +63,13 @@ catalogs instead of git edits.
   `litellm.tf` is the single HCL source of truth, kustomize
   configMapGenerator + replacements stitch the bytes into
   `spec.forProvider.module` (source Inline). Never render outside kustomize.
+- Fallbacks are config-side (router_settings in helm values), NOT
+  litellm_fallback (first-apply finding, 2026-12-05): the /fallback API
+  validates targets against exact model-group names, and wildcard-routed
+  ids (prime/deepseek/deepseek-v4-pro) are not groups — the tofu create
+  400s. The runtime fallback re-routes targets through full name
+  resolution, so wildcard ids work from config. Verified against
+  v1.108.2 run_async_fallback.
 - State: kubernetes partial backend, `secret_suffix = "litellm"` (the app
   name, same choice as the authentik workspace), namespace litellm. The
   backend names the state Secret `tfstate-{CR-name}-{secret_suffix}`, so
@@ -225,12 +232,6 @@ ollama_chat's param whitelist cannot carry it (UnsupportedParamsError hard
 - `litellm_model.inference_sim`: model_name "inference-sim",
   custom_llm_provider "openai", base_model "llm-d/inference-sim",
   model_api_base "http://llm-d-modelservice.llm-d.svc.cluster.local:8000/v1"
-
-Fallback (comment: /fallback API rejects config-owned keys, so the helm
-values fallbacks are removed in this same change):
-
-- `litellm_fallback.glm_5_3_prime`: model "glm-5.3-prime",
-  fallback_models ["deepseek-v4-prime", "kimi-k3-prime"]
 
 Search tool:
 
