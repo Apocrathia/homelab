@@ -3,7 +3,7 @@
 # clients (token-minted by lk-jwt, byte-identical wss:// URL advertised
 # via matrix_rtc.transports in config/homeserver.yaml). Media never rides
 # this route: UDP flows through the gateway livekit-media listeners to
-# the UDPRoutes in helmrelease.yaml. Dual parentRefs, litellm pattern.
+# the UDPRoutes in udproute.yaml. Dual parentRefs, litellm pattern.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:

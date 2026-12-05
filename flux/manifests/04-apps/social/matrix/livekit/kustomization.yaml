@@ -8,6 +8,7 @@ metadata:
 resources:
   - helmrelease.yaml
   - httproute.yaml
+  - udproute.yaml
 
 generatorOptions:
   disableNameSuffixHash: true
