@@ -20,7 +20,7 @@ spec:
     app:
       name: archiveteam-warrior
       # renovate: datasource=docker depName=atdr.meo.ws/archiveteam/warrior-dockerfile
-      image: atdr.meo.ws/archiveteam/warrior-dockerfile@sha256:66d89a09583c870944b477d2a71309a782fddaae6dfbe61d1afcbdbf9a135804
+      image: atdr.meo.ws/archiveteam/warrior-dockerfile@sha256:bf745f5437ba5b05140dc59517f9f6b43fcf6f46059a6c8753837b2cac6f1ceb
       replicas: 4
       podAntiAffinity:
         enabled: true
