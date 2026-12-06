@@ -137,7 +137,7 @@ spec:
             - |
               set -eu
               # renovate: datasource=pypi depName=strix-agent
-              STRIX_VERSION=1.7.0
+              STRIX_VERSION=1.8.0
               [ "$(cat /rt/.stamps/strix 2>/dev/null || true)" = "$STRIX_VERSION" ] && exit 0
               echo "[fetch-strix] installing strix-agent $STRIX_VERSION"
               rm -rf /rt/venv
