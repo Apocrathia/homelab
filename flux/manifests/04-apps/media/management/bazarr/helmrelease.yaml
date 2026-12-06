@@ -88,7 +88,7 @@ spec:
       sidecars:
         - name: subgen
           # renovate: datasource=docker depName=mccloud/subgen
-          image: mccloud/subgen:2026.07.3-cpu@sha256:d26f285ee7ab1f48d45a6b5aea7c1b1f999b16c3770b71eee10e8602ae374cc5
+          image: mccloud/subgen:2026.11.5-cpu@sha256:ca8d52736d20c61e0b4d8f6eb40fe47eb1b806eb92c6fdaf3139fe40ad9009da
           ports:
             - containerPort: 9000
               name: subgen-http
