@@ -20,7 +20,7 @@ spec:
     app:
       name: cleanuparr
       # renovate: datasource=docker depName=ghcr.io/cleanuparr/cleanuparr
-      image: ghcr.io/cleanuparr/cleanuparr:2.10.12@sha256:d0212e4c66bd0522e23c5e5da5d3006bd5ff0e0de1e3ecfcf892e039d55721e2
+      image: ghcr.io/cleanuparr/cleanuparr:2.11.3@sha256:cdfeff21366be8a1018b90af9e98467f555ace2b738a5a50961546bdf673c1f5
       container:
         name: cleanuparr
         port: 11011
