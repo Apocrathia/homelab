@@ -34,7 +34,7 @@ terraform {
       # goauthentik/authentik resolves); it lives only on the Terraform
       # registry.
       source  = "registry.terraform.io/BerriAI/litellm"
-      version = "1.108.25"
+      version = "1.112.2"
     }
   }
 
