@@ -129,7 +129,7 @@ spec:
               memory: 512Mi
         - name: go-tools
           # renovate: datasource=docker registryUrl=https://public.ecr.aws depName=docker/library/golang
-          image: public.ecr.aws/docker/library/golang:1.26-trixie@sha256:cff05dd6b81c901f2e8249eb6f91c69a60451d0f12c26bfef08e476a85b32d4d
+          image: public.ecr.aws/docker/library/golang:1.27-trixie@sha256:0265811751813d84b20ece57dc7af6c2f9832595c5e8dc3d138f05aca9f9bf28
           command: ["/bin/bash", "-c"]
           args:
             - |
