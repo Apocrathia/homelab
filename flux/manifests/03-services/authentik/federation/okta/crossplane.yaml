@@ -1,0 +1,72 @@
+---
+apiVersion: opentofu.m.upbound.io/v1beta1
+kind: ProviderConfig
+metadata:
+  name: okta-federation-authentik
+  namespace: authentik
+spec:
+  # Materializes Secret-backed files in the tofu workdir; authentik.tf's
+  # provider block reads them with file(). Nothing secret ever appears in
+  # a manifest. The authentik-token Secret is the tier's shared substrate
+  # (crossplane/authentik-terraform-token.yaml); the okta-consumer-* files
+  # come from this unit's own item.yaml.
+  credentials:
+    - filename: authentik-token
+      source: Secret
+      secretRef:
+        name: authentik-terraform-token
+        namespace: authentik
+        key: authentik-terraform-token
+    - filename: okta-consumer-key
+      source: Secret
+      secretRef:
+        name: okta-terraform-secrets
+        namespace: authentik
+        key: okta-consumer-key
+    - filename: okta-consumer-secret
+      source: Secret
+      secretRef:
+        name: okta-terraform-secrets
+        namespace: authentik
+        key: okta-consumer-secret
+  # Per-unit state args for the PARTIAL kubernetes backend in authentik.tf:
+  # the provider writes this as crossplane.remote.tfbackend and passes it
+  # via -backend-config at tofu init. The state Secret is
+  # tfstate-okta-federation-authentik-okta-federation in ns authentik:
+  # unique suffix per unit, deliberately separate from the CI tofu stack
+  # (terraform/, GitLab HTTP backend). Two stacks, two states.
+  backendFile: |
+    secret_suffix     = "okta-federation"
+    namespace         = "authentik"
+    in_cluster_config = true
+---
+apiVersion: opentofu.m.upbound.io/v1beta1
+kind: Workspace
+metadata:
+  name: okta-federation-authentik
+  namespace: authentik
+spec:
+  # Prune guard: crossplane v2 removed deletionPolicy; without the Delete
+  # action the provider releases the finalizer WITHOUT running tofu
+  # destroy, so a GitOps prune of this object can NEVER destroy the live
+  # authentik objects (v2-native Orphan). Deliberate decommission
+  # therefore requires temporarily restoring ["*"] (or a manual tofu
+  # destroy): the guard is intentional.
+  managementPolicies:
+    - Observe
+    - Create
+    - Update
+  providerConfigRef:
+    kind: ProviderConfig
+    name: okta-federation-authentik
+  forProvider:
+    # Inline module, stitched at kustomize build time: kustomization.yaml's
+    # configMapGenerator packages authentik.tf and the replacements rule
+    # copies its bytes into this module field: crossplane.yaml +
+    # authentik.tf are the canonical file pair, and the HCL file is the
+    # single source of truth (never render this directory outside
+    # kustomize). No varmap in git: ever: the ADOPTION varmap exists only
+    # as a gate-time patch on the applied Workspace; the live source is
+    # adopted once at the merge gate and rides in tofu state after.
+    source: Inline
+    module: ""

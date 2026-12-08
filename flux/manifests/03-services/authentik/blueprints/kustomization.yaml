@@ -9,10 +9,6 @@ generatorOptions:
   disableNameSuffixHash: true
 
 configMapGenerator:
-  - name: authentik-blueprint-okta
-    namespace: authentik
-    files:
-      - okta.yaml
   - name: authentik-blueprint-openclaw-cleanup
     namespace: authentik
     files:

@@ -20,6 +20,12 @@
 # this workspace to take over). Never fresh-create: a create would fork
 # the default login flow's stage set and break every login.
 #
+# 2026-12: the login stage also declares the Okta source button
+# (sources): the source object itself lives in federation/okta (its own
+# workspace, its own creds custody); the binding references it via
+# data.authentik_source because raw uuids never ride git and
+# cross-workspace references do not exist. One master per object.
+#
 # TF MODELS FULL ATTRIBUTES: blueprint updates were PARTIAL (unlisted
 # attributes kept their live values); tofu is not. Every field the
 # provider's Read writes into state is either declared here
@@ -78,6 +84,12 @@ data "authentik_flow" "webauthn-setup-configure-flow" {
 # fallback configuration target. Looked up by name; never created here.
 data "authentik_stage" "static_setup" {
   name = "default-authenticator-static-setup"
+}
+
+# The Okta federation source (owned by federation/okta): looked up by
+# slug for the login button below, never created here.
+data "authentik_source" "okta" {
+  slug = "okta"
 }
 
 # Upstream WebAuthn setup stage, tuned for discoverable credentials
@@ -142,8 +154,8 @@ resource "authentik_stage_authenticator_validate" "mfa_validation" {
 # default: omitting plans a wipe to false). Omitted fields match live ==
 # TF defaults: show_matched_user (t), pretend_user_exists (t),
 # show_source_labels (f), enable_remember_me (f); password_stage,
-# captcha_stage, sources, enrollment/recovery/passwordless flows are all
-# empty on the live row.
+# captcha_stage, enrollment/recovery/passwordless flows are all empty on
+# the live row; sources is [okta] since 2026-12-08 (the login button).
 resource "authentik_stage_identification" "login" {
   name = "default-authentication-identification"
 
@@ -153,6 +165,11 @@ resource "authentik_stage_identification" "login" {
   ]
 
   webauthn_stage = authentik_stage_authenticator_validate.mfa_validation.id
+
+  # The Okta login button: slug lookup, not a raw uuid (uuids never ride
+  # git) and not a resource reference (the source lives in another
+  # workspace: federation/okta).
+  sources = [data.authentik_source.okta.uuid]
 
   case_insensitive_matching = true
 }

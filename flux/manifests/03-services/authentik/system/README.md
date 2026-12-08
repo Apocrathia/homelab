@@ -10,7 +10,7 @@ via for_each-gated imports; witness ids ride the merge-gate varmap only,
 never git.
 
 All units share the one ns-authentik `authentik-terraform-token` Secret
-rendered by `tiles/authentik-terraform-token.yaml`; that Secret is the
+rendered by `crossplane/authentik-terraform-token.yaml`; that Secret is the
 tier's shared substrate and must outlive any single unit.
 
 > **Navigation**: [← Back to Authentik README](../README.md)
@@ -20,7 +20,8 @@ tier's shared substrate and must outlive any single unit.
 - `app-access/`: the `admins` + `users` IdP groups every application
   binds against; adopt-only, membership stays UI-managed
 - `webauthn-mfa/`: the upstream WebAuthn/MFA/identification stages that
-  gate the default login flow; adopt-only, deny-switch deliberately off
+  gate the default login flow, incl. the Okta login button (the source
+  itself lives in `federation/okta/`); adopt-only, deny-switch off
 - `terraform-service-account/`: the tofu tier's own role + service
   account + API token; adopt-only (the token never rotates), the 60
   live permission rows stay unmanaged (provider ID-space bug)

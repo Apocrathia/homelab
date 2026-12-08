@@ -16,7 +16,7 @@ spec:
   # The system units have no app namespace of their own (they manage
   # authentik-internal state, not app tiles), so all tofu objects ride ns
   # authentik and share the ONE ns-authentik authentik-terraform-token
-  # Secret rendered by tiles/authentik-terraform-token.yaml: same
+  # Secret rendered by crossplane/authentik-terraform-token.yaml: same
   # 1Password item (crossplane-terraform-secrets) every other
   # authentik-consumer pair copies. That Secret must outlive any single
   # unit; it is the tier's shared substrate (and this unit ADOPTS the

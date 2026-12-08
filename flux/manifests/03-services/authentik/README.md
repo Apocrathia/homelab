@@ -43,7 +43,7 @@ Create a 1Password item called `authentik-secrets` with the following fields:
 
 The 1Password Connect Operator will automatically create a Kubernetes secret with these values.
 
-Okta OAuth source client id/secret are entered in the Authentik UI (Directory → Federation and Social login → Okta), not via this item.
+Okta OAuth source client id/secret live in the `okta-terraform-secrets` 1Password item (the same item the CI okta stack reads); the `federation/okta/` unit consumes them as ProviderConfig-materialized files. Not via this item.
 
 ### Application access
 

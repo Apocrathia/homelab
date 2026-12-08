@@ -1,0 +1,14 @@
+---
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata:
+  name: okta-terraform-secrets
+  namespace: authentik
+spec:
+  # Okta consumer credentials for this unit's OAuth source (slug "okta").
+  # Same 1Password item the CI tofu stack (terraform/deployments/okta)
+  # reads via OP Connect; the Connect operator syncs the whole item as
+  # the okta-terraform-secrets Secret and the ProviderConfig below
+  # materializes only the two consumer fields as files. Never a bare
+  # managed Secret.
+  itemPath: "vaults/Secrets/items/okta-terraform-secrets"
