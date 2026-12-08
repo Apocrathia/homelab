@@ -63,6 +63,9 @@ spec:
     # Enable policy enforcement when policies exist
     policyEnforcementMode: "default"
 
+    # Trigger DaemonSet reloads from config changes
+    rollOutCiliumPods: true
+
     # Enable Hubble with modern secure defaults
     hubble:
       enabled: true
