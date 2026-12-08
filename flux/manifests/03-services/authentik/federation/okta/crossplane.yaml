@@ -29,6 +29,20 @@ spec:
         name: okta-terraform-secrets
         namespace: authentik
         key: okta-consumer-secret
+    # Signing keypair for the Okta-bound SAML provider below: PEM files
+    # from the okta-authentik-secrets Secret (secret.yaml's second item).
+    - filename: okta-saml-cert.pem
+      source: Secret
+      secretRef:
+        name: okta-authentik-secrets
+        namespace: authentik
+        key: okta-saml-cert
+    - filename: okta-saml-key.pem
+      source: Secret
+      secretRef:
+        name: okta-authentik-secrets
+        namespace: authentik
+        key: okta-saml-key
   # Per-unit state args for the PARTIAL kubernetes backend in authentik.tf:
   # the provider writes this as crossplane.remote.tfbackend and passes it
   # via -backend-config at tofu init. The state Secret is
