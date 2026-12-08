@@ -16,8 +16,5 @@ resources:
   - pentagi
   - coraza
   - strix
-  # 2026-12-08: re-enabled — upstream ghcr.io/novacode37/prism-platform
-  # is pullable again (digest + tag verified 200). Image stays pinned at
-  # 2.12.1@sha256:1e71520…, the last known-good before the Oct 403 outage.
   - prism
   - tenzir
