@@ -82,6 +82,12 @@ spec:
     server:
       serviceAccountName: authentik
       replicas: 2
+      # Gunicorn worker recycling (max_requests=1000 default) severs every
+      # outpost websocket held by the recycled worker; disable it so workers
+      # live for the pod lifetime.
+      env:
+        - name: AUTHENTIK_WEB__MAX_REQUESTS
+          value: "0"
       livenessProbe:
         timeoutSeconds: 30
         failureThreshold: 5
