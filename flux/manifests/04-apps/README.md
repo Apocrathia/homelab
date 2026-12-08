@@ -26,7 +26,7 @@ Baseline `generic-app` deployment with Authentik SSO, Gateway API routing, and S
 
 ### [Design](design/README.md)
 
-PhotoCraft, VectorCraft, FilmCraft, LightCraft, PdfCraft, EffectCraft, DesignCraft, FigCraft, TextureCraft, MaterialCraft, SoundCraft, CADCraft, Craft Anything, SolidCraft, Klecks, and BenchUp3D — thirteen ArtCraft creative tools, an independent CAD app, a browser painter, and a 3D modeler, all in the browser.
+PhotoCraft, VectorCraft, FilmCraft, LightCraft, PdfCraft, EffectCraft, DesignCraft, FigCraft, TextureCraft, MaterialCraft, SoundCraft, CADCraft, Craft Anything, SolidCraft, Klecks, and BenchUp — thirteen ArtCraft creative tools, an independent CAD app, a browser painter, and a 3D modeler, all in the browser.
 
 ### [Artificial Intelligence](artificial-intelligence/README.md)
 

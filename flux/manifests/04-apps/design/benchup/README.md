@@ -1,4 +1,4 @@
-# BenchUp3D
+# BenchUp
 
 > **Navigation**: [← Design Apps](../README.md)
 
@@ -26,5 +26,5 @@ kubectl logs -n benchup -l app.kubernetes.io/name=benchup -c fetch-benchup
 
 ## References
 
-- **[GitHub](https://github.com/BenchUp3D/benchup)** - Source code and issues
-- **[Demo](https://benchup3d.github.io)** - Live demo
+- **[GitHub](https://github.com/zerobuck3d/benchup)** - Source code and issues
+- **[Demo](https://benchup.io/play/)** - Live demo
