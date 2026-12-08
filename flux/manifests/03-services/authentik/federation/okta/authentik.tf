@@ -121,13 +121,14 @@ variable "adoption" {
 }
 
 variable "import_source_okta_uuid" {
-  description = "Live source_uuid of the okta OAuth source (sources import by the authentik_core_source pk)."
+  description = "Slug of the okta OAuth source. Despite the variable name, oauth sources import by SLUG (the API retrieves /api/v3/sources/oauth/{slug}/, not by pk): passing the pk 404s as a slug lookup and tofu reports 'cannot import non-existent'. Gate-verified live 2026-12-08."
   type        = string
   default     = ""
 }
 
 # ---------------------------------------------------------------------------
-# ADOPTION IMPORT. The source uuid is GENERATED, so it rides the
+# ADOPTION IMPORT. The source uuid is GENERATED, and the import id is
+# the source's SLUG (see the variable note above), so it rides the
 # adoption variable above: for_each-gated (the jetkvm rule: plain
 # variable-id imports blink: tofu silently skips an empty-id import and
 # plans a duplicate create; count is rejected on import blocks). Default

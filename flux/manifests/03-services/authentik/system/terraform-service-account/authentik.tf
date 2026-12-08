@@ -23,7 +23,9 @@
 #
 # PERMISSIONS STAY UNMANAGED (the provider ID-space trap): the live role
 # carries token/user/propertymapping/role CRUD, stage + flow reads,
-# guardian view. authentik_rbac_permission_role is UNUSABLE on provider
+# guardian view, and (2026-12-08, for the federation unit) source +
+# oauthsource view and oauthsource change. Deliberately NO
+# oauthsource add/delete: the 403-on-create is the adopt-only guardrail. authentik_rbac_permission_role is UNUSABLE on provider
 # 2026.8.0: its Create stores an assigned-row id that its Read never
 # matches back (the ID-space bug); so NO permission_role resources live
 # here, and the role models NAME-ONLY: the role resource's Read pulls no
