@@ -19,7 +19,7 @@
 # field is re-copied (the key lives only in the
 # 1Password item crossplane-terraform-secrets, field
 # authentik-terraform-token, rendered as the ns-authentik
-# authentik-terraform-token Secret by tiles/authentik-terraform-token.yaml).
+# authentik-terraform-token Secret by crossplane/authentik-terraform-token.yaml).
 #
 # PERMISSIONS STAY UNMANAGED (the provider ID-space trap): the live role
 # carries token/user/propertymapping/role CRUD, stage + flow reads,

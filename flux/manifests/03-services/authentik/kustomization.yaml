@@ -12,6 +12,8 @@ resources:
   - kube-auth
   - tiles
   - system
+  - federation
+  - crossplane
 
 components:
   - ../../components/cnpg-backup

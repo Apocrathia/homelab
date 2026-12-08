@@ -6,7 +6,6 @@ metadata:
   name: authentik-tiles
 
 resources:
-  - authentik-terraform-token.yaml
   - 1password
   - amp
   - controld
