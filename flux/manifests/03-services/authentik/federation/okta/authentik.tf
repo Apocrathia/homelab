@@ -20,7 +20,7 @@
 # data.authentik_source (one master per object).
 #
 # CUSTODY: the consumer key/secret ride files materialized by the
-# ProviderConfig from the okta-terraform-secrets Secret (item.yaml
+# ProviderConfig from the okta-terraform-secrets Secret (secret.yaml
 # renders the same 1Password item the CI okta stack reads): never in
 # git, but they DO land in this workspace's in-cluster state Secret.
 #

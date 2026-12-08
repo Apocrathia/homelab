@@ -9,7 +9,7 @@ spec:
   # provider block reads them with file(). Nothing secret ever appears in
   # a manifest. The authentik-token Secret is the tier's shared substrate
   # (crossplane/authentik-terraform-token.yaml); the okta-consumer-* files
-  # come from this unit's own item.yaml.
+  # come from this unit's own secret.yaml.
   credentials:
     - filename: authentik-token
       source: Secret

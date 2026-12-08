@@ -6,7 +6,7 @@ metadata:
   name: authentik-federation-okta
 
 resources:
-  - item.yaml
+  - secret.yaml
   - crossplane.yaml
 
 generatorOptions:
