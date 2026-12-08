@@ -9,12 +9,15 @@
 # placeholder), so the rendered module stays byte-identical to this file.
 # Never render this directory outside kustomize.
 #
-# UNIT: the Okta -> authentik login hop. The okta OAuth source (slug
-# "okta") is a LIVE upstream object, never tofu-created: the API
-# serializer requires consumer_key/consumer_secret at create time and
-# the retired blueprint omitted them by design, so the source predates
-# this unit and rides the gated import below. Never fresh-create: a
-# create would 409 on the slug. The login-page button binding is NOT here: the identification
+# UNIT: the Okta <-> authentik federation, both directions. The okta
+# OAuth source (slug "okta") is a LIVE upstream object, never
+# tofu-created: the API serializer requires consumer_key/consumer_secret
+# at create time and the retired blueprint omitted them by design, so
+# the source predates this unit and rides the gated import below. Never
+# fresh-create: a create would 409 on the slug. The REVERSE edge
+# (authentik as SAML IdP for Okta-as-SP: certificate key pair, SAML
+# provider, application, admins binding) is tofu-created below: both of
+# Okta's endpoints are deterministic, so no adoption is needed. The login-page button binding is NOT here: the identification
 # stage belongs to system/webauthn-mfa, which references this source via
 # data.authentik_source (one master per object).
 #
@@ -70,6 +73,24 @@ data "authentik_flow" "source-enrollment" {
   slug = "default-source-enrollment"
 }
 
+# Provider-authorization (implicit consent) and invalidation flows for
+# the reverse-edge SAML provider: the flow Okta's redirect lands on.
+data "authentik_flow" "provider-authorization" {
+  slug = "default-provider-authorization-implicit-consent"
+}
+
+data "authentik_flow" "invalidation" {
+  slug = "default-invalidation-flow"
+}
+
+# Admins-group binding source for the application below.
+# include_users=false keeps the group's member list out of the state
+# Secret (membership stays UI-managed, system/app-access contract).
+data "authentik_group" "admins" {
+  name          = "admins"
+  include_users = false
+}
+
 resource "authentik_source_oauth" "okta" {
   name          = "Okta"
   slug          = "okta"
@@ -89,6 +110,66 @@ resource "authentik_source_oauth" "okta" {
 
   pkce               = "S256"
   user_matching_mode = "email_link"
+}
+
+# ---------------------------------------------------------------------------
+# REVERSE EDGE (tofu-created, no adoption): authentik as SAML IdP for
+# Okta-as-SP. The Okta side is terraform/deployments/okta's CI stack
+# (okta_idp_saml + okta_idp_saml_key); both sides pin the same public
+# cert, read from the same 1Password item, so neither stack depends on
+# the other's generated values.
+# ---------------------------------------------------------------------------
+
+# Signing key for the Okta-bound assertions: a dedicated keypair (CN
+# authentik-okta-saml, 10y) so rotation never touches authentik's
+# built-ins and Okta's pinned cert stays explicit. PEMs ride
+# ProviderConfig files from the okta-authentik-secrets Secret; the
+# private key lands in this workspace's in-cluster state Secret, never
+# in git.
+resource "authentik_certificate_key_pair" "okta" {
+  name             = "okta-saml-signing"
+  certificate_data = file("okta-saml-cert.pem")
+  key_data         = file("okta-saml-key.pem")
+}
+
+# acs_url is Okta's stable ORG-type endpoint (carries no per-IdP id, so
+# the two stacks share no generated values); audience is Okta's SP
+# audience. NameID is emailAddress for Okta's EMAIL subject matching and
+# account linking. sign_assertion stays true (Okta requires a
+# signature).
+resource "authentik_provider_saml" "okta" {
+  name = "Okta"
+
+  authorization_flow = data.authentik_flow.provider-authorization.id
+  invalidation_flow  = data.authentik_flow.invalidation.id
+
+  acs_url  = "https://integrator-5477892.okta.com/sso/saml2"
+  audience = "https://www.okta.com/saml2/service-provider/spbuhdgzzctucqkqnleu"
+
+  issuer_override        = "https://auth.gateway.services.apocrathia.com/application/okta/"
+  default_name_id_policy = "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress"
+
+  signing_kp = authentik_certificate_key_pair.okta.id
+}
+
+# Portal tile: the launch URL is authentik's own IdP-initiated SSO
+# start, so the tile performs the federated hop directly (works with or
+# without Okta's routing rule).
+resource "authentik_application" "okta" {
+  name  = "Okta"
+  slug  = "okta"
+  group = "Platform"
+
+  meta_launch_url = "https://auth.gateway.services.apocrathia.com/application/saml/okta/init/"
+  open_in_new_tab = true
+
+  protocol_provider = authentik_provider_saml.okta.id
+}
+
+resource "authentik_policy_binding" "okta_admins" {
+  target = authentik_application.okta.uuid
+  group  = data.authentik_group.admins.id
+  order  = 10
 }
 
 # ---------------------------------------------------------------------------
