@@ -10,12 +10,11 @@
 # Never render this directory outside kustomize.
 #
 # UNIT: the Okta -> authentik login hop. The okta OAuth source (slug
-# "okta") is a LIVE upstream object, never tofu-created: born via API
-# 2026-12-08 (the retired blueprints/okta.yaml could never create it:
-# the serializer requires consumer_key/consumer_secret at create time
-# and the blueprint omitted them by design) and adopted here via the
-# gated import below. Never fresh-create: a create would 409 on the
-# slug. The login-page button binding is NOT here: the identification
+# "okta") is a LIVE upstream object, never tofu-created: the API
+# serializer requires consumer_key/consumer_secret at create time and
+# the retired blueprint omitted them by design, so the source predates
+# this unit and rides the gated import below. Never fresh-create: a
+# create would 409 on the slug. The login-page button binding is NOT here: the identification
 # stage belongs to system/webauthn-mfa, which references this source via
 # data.authentik_source (one master per object).
 #
@@ -121,15 +120,14 @@ variable "adoption" {
 }
 
 variable "import_source_okta_uuid" {
-  description = "Slug of the okta OAuth source. Despite the variable name, oauth sources import by SLUG (the API retrieves /api/v3/sources/oauth/{slug}/, not by pk): passing the pk 404s as a slug lookup and tofu reports 'cannot import non-existent'. Gate-verified live 2026-12-08."
+  description = "Slug of the okta OAuth source. OAuth sources import by slug (/api/v3/sources/oauth/{slug}/); a pk value 404s as a slug lookup."
   type        = string
   default     = ""
 }
 
 # ---------------------------------------------------------------------------
-# ADOPTION IMPORT. The source uuid is GENERATED, and the import id is
-# the source's SLUG (see the variable note above), so it rides the
-# adoption variable above: for_each-gated (the jetkvm rule: plain
+# ADOPTION IMPORT. The import id is the source's slug (the variable
+# note above), generated, so it rides the adoption variable above: for_each-gated (the jetkvm rule: plain
 # variable-id imports blink: tofu silently skips an empty-id import and
 # plans a duplicate create; count is rejected on import blocks). Default
 # off (toset([])), armed once at the merge gate by the witness varmap

@@ -13,8 +13,8 @@ What remains and why:
   deletes the retired openclaw proxy provider + outpost; a state:absent
   companion has no tofu shape to migrate to
 
-The former `okta.yaml` (Okta federation source) moved to the tofu lane
-2026-12-08: `federation/okta/` adopts the live source, with its
+The former `okta.yaml` (Okta federation source) moved to the tofu
+lane: `federation/okta/` adopts the live source, with its
 consumer creds riding the `okta-terraform-secrets` Secret; the
 in-cluster state Secret holds the secret, git never does.
 

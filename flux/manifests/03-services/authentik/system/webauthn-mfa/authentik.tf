@@ -20,7 +20,7 @@
 # this workspace to take over). Never fresh-create: a create would fork
 # the default login flow's stage set and break every login.
 #
-# 2026-12: the login stage also declares the Okta source button
+# The login stage also declares the Okta source button
 # (sources): the source object itself lives in federation/okta (its own
 # workspace, its own creds custody); the binding references it via
 # data.authentik_source because raw uuids never ride git and
@@ -155,7 +155,7 @@ resource "authentik_stage_authenticator_validate" "mfa_validation" {
 # TF defaults: show_matched_user (t), pretend_user_exists (t),
 # show_source_labels (f), enable_remember_me (f); password_stage,
 # captcha_stage, enrollment/recovery/passwordless flows are all empty on
-# the live row; sources is [okta] since 2026-12-08 (the login button).
+# the live row; sources is [okta] (the login button).
 resource "authentik_stage_identification" "login" {
   name = "default-authentication-identification"
 
