@@ -45,7 +45,7 @@ spec:
           env:
             # renovate: datasource=github-releases depName=storytold/texturecraft versioning=semver
             - name: TEXTURECRAFT_VERSION
-              value: "0.7.0"
+              value: "0.7.1"
           volumeMounts:
             - name: data
               mountPath: /usr/share/nginx/html
