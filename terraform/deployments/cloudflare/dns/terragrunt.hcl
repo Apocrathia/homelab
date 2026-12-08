@@ -67,5 +67,31 @@ inputs = {
       proxied = false
       comment = "Tailscale domain verification challenge"
     }
+    "spf" = {
+      name    = "apocrathia.com"
+      type    = "TXT"
+      content = "v=spf1 include:_spf.google.com ~all"
+      ttl     = 3600
+      proxied = false
+      comment = "SPF: Google Workspace only; ~all until DMARC reports confirm, then -all"
+    }
+    "dmarc" = {
+      name    = "_dmarc"
+      type    = "TXT"
+      content = "v=DMARC1; p=none; rua=mailto:dmarc@apocrathia.com"
+      ttl     = 3600
+      proxied = false
+      comment = "DMARC monitor-only: collect aggregate reports, no enforcement"
+    }
+    # TODO(operator): rua mailbox dmarc@apocrathia.com must exist as a
+    # Workspace user or alias before DMARC aggregate reports flow.
+    "google-dkim" = {
+      name    = "google._domainkey"
+      type    = "TXT"
+      content = "v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA3La7I2u7nAhglEba0MjtA0AFbS2x1wjCwAV/FwSsk5DM+8oMFRWWa0bM9spL5Q4oZkRUYayc7rC0wLFYIsKWHF6px6IoFSPfDVyJFNrPKFgPJo0GwJlSv5VMlzlklttJ+mrpOwb8Ek3GMOUcjUF28xRLFQyKxfgba4vekK1GXyzYKIh4GwTQujBYZflHy2hVI9hXvHDO/xJXvjQHtcCBDnHA1xatN5lzmlWB9O3LEGEvrjaOfJncfR86CWDVNe2d2SswOFyogX+hbukkBt9l5w8Pxo/Iw2lARNCH3P2qpu3i75SdAUS+SHyAXYa5cWiWreX+DT0e3MmaMlpgwzGPiQIDAQAB"
+      ttl     = 3600
+      proxied = false
+      comment = "DKIM: Google Workspace signing key (selector google)"
+    }
   }
 }
