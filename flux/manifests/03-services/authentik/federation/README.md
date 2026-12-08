@@ -9,8 +9,7 @@ leg; the counterpart sides live elsewhere (Okta TF in `terraform/`,
 UniFi in console land).
 
 - `okta/`: the Okta → authentik login hop — the `okta` OAuth source
-  (adopted 2026-12-08) with consumer creds riding the
-  `okta-terraform-secrets` Secret. Phase 2 (authentik SAML IdP for
+  with consumer creds riding the `okta-terraform-secrets` Secret. Phase 2 (authentik SAML IdP for
   Okta-as-SP) lands here too.
 
 The login-page button binding lives with the stage it decorates:
