@@ -46,7 +46,7 @@ spec:
           env:
             # renovate: datasource=github-releases depName=storytold/photocraft versioning=semver
             - name: PHOTOCRAFT_VERSION
-              value: "0.24.1"
+              value: "0.24.3"
           volumeMounts:
             - name: data
               mountPath: /usr/share/nginx/html
