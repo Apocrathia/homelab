@@ -30,7 +30,7 @@ portal. Okta is additive, never the portal.
   `authentik_sources_oauth_oauthsource` has 0 rows. Anticipated cause (the
   original plan's own Phase 2 note): the blueprint omits
   `consumer_key`/`consumer_secret` by design, but authentik requires them at
-  create time — the source must be pre-created in the UI (slug `okta`) so the
+  create time; the source must be pre-created in the UI (slug `okta`) so the
   blueprint adopts it. The identification-stage binding (login button) also
   never shipped.
 - The predecessor plan (`docs/plans/okta-authentik-federation.md`, shipped
@@ -52,10 +52,10 @@ portal. Okta is additive, never the portal.
 **Out of scope:**
 
 - UID Enterprise paid plan ($5/user/mo, 5-user floor; SAML-only inbound and
-  workspace sign-in only — VPN auth stays UID-account-based)
+  workspace sign-in only; VPN auth stays UID-account-based)
 - Self-hosted UID Enterprise (impossible: does not run on UniFi OS Server)
 - Okta inbound OIDC from authentik (token + JWKS are back-channel; tailnet-only
-  authentik cannot serve it — the reverse edge is SAML only)
+  authentik cannot serve it, so the reverse edge is SAML only)
 - Publicly exposing authentik
 - Auto-redirecting authentik's login page to the Okta source (loop guardrail;
   never)
@@ -82,7 +82,7 @@ portal. Okta is additive, never the portal.
   expose claims sharing, document the residual downgrade instead of papering
   over it.
 - **UniFi.** Free Fabrics IdP binding (LDAP roster: Entra/Google/AD/LDAP/
-  JumpCloud — no generic SAML) fed by authentik's LDAP outpost. No Ubiquiti
+  JumpCloud, no generic SAML) fed by authentik's LDAP outpost. No Ubiquiti
   spend. Unverified inference: whether a Fabric whose consoles include only
   a UniFi OS Server satisfies the IdP-binding console requirement; the listed
   consoles are UDM/UCG/UNVR-Pro/ENVR families.
@@ -93,14 +93,14 @@ portal. Okta is additive, never the portal.
 
 ## Steps
 
-### Phase 1 — fix the broken okta → authentik edge (operator-in-loop, ~1h)
+### Phase 1: fix the broken okta → authentik edge (operator-in-loop, ~1h)
 
 - [ ] Re-capture `default-authentication-identification` as the rollback
       artifact (the 2026-07-25 `.scratch` capture is stale)
 - [ ] Read client id/secret from Okta Admin UI → Applications → Authentik
       (`omit_secret=true`, so state holds neither)
 - [ ] Create the OAuth source in the authentik UI (Directory → Federation and
-      Social login): slug `okta`, provider type okta, paste the credentials —
+      Social login): slug `okta`, provider type okta, paste the credentials;
       the blueprint then adopts it instead of failing to create
 - [ ] Confirm blueprint instance `okta` flips to `successful` (worker logs)
 - [ ] Bind the source into `default-authentication-identification`
@@ -109,7 +109,7 @@ portal. Okta is additive, never the portal.
 - [ ] Smoke: Okta tile → authentik authenticated; authentik login page shows
       the Okta button; local password login still works
 
-### Phase 2 — reverse edge: authentik SAML IdP → Okta inbound
+### Phase 2: the reverse edge (authentik SAML IdP → Okta inbound)
 
 - [ ] authentik SAML provider + application for Okta (Okta's ACS URL from the
       inbound IdP config)
@@ -123,7 +123,7 @@ portal. Okta is additive, never the portal.
       session → Google Workspace app opens; Okta admin console still requires
       native login
 
-### Phase 3 — UniFi leg: Fabrics + authentik LDAP outpost
+### Phase 3: the UniFi leg (Fabrics + authentik LDAP outpost)
 
 - [ ] NUC online; verify the Fabric IdP-binding console requirement against
       the live consoles (UNVR model; whether UniFi OS Server qualifies)
@@ -151,4 +151,4 @@ portal. Okta is additive, never the portal.
   `okta_policy_rule_idp_discovery`); help.ui.com UID Enterprise FAQ (no
   UniFi OS Server) and Fabrics IdP-binding docs. Full research reports with
   URLs: `.scratch/identity-federation-topology/` (2026-12-08; scratch is
-  transient — the facts above are the durable copy).
+  transient; the facts above are the durable copy).
