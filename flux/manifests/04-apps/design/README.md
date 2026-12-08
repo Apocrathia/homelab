@@ -6,7 +6,7 @@ Open-source creative design and CAD tools.
 
 ## Applications
 
-### [BenchUp3D](./benchup/README.md)
+### [BenchUp](./benchup/README.md)
 
 SketchUp-style 3D modeler for woodworking in the browser.
 

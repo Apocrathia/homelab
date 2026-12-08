@@ -36,13 +36,14 @@ spec:
             - |
               set -eu
               apk add --no-cache curl unzip
-              url="https://github.com/BenchUp3D/benchup/releases/download/${BENCHUP_VERSION}/benchup-${BENCHUP_VERSION}-wasm.zip"
+              url="https://github.com/zerobuck3d/benchup/releases/download/${BENCHUP_VERSION}/benchup-${BENCHUP_VERSION}-wasm.zip"
               curl -fsSL -o /tmp/benchup.zip "$url"
               unzip -q -o /tmp/benchup.zip -d /usr/share/nginx/html/
               rm /tmp/benchup.zip
           env:
+            # renovate: datasource=github-releases depName=zerobuck3d/benchup versioning=semver
             - name: BENCHUP_VERSION
-              value: "v0.7.4"
+              value: "v0.7.6"
           volumeMounts:
             - name: data
               mountPath: /usr/share/nginx/html
@@ -114,7 +115,7 @@ spec:
       managedBy: terraform
       enabled: true
       category: "Design"
-      displayName: "BenchUp3D"
+      displayName: "BenchUp"
       externalHost: "https://benchup.gateway.services.apocrathia.com"
       icon: "https://cdn.gateway.services.apocrathia.com/homelab/flux/manifests/04-apps/design/benchup/icon.png"
       interceptHeaderAuth: false
