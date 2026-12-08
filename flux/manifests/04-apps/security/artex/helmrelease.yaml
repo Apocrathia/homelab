@@ -137,7 +137,7 @@ spec:
               # renovate: datasource=go depName=github.com/projectdiscovery/nuclei/v3
               NUCLEI_VERSION=v3.11.1
               # renovate: datasource=go depName=github.com/projectdiscovery/httpx
-              HTTPX_VERSION=v1.13.0
+              HTTPX_VERSION=v1.13.1
               # renovate: datasource=go depName=github.com/projectdiscovery/subfinder/v2
               SUBFINDER_VERSION=v2.17.0
               # renovate: datasource=go depName=github.com/projectdiscovery/katana
