@@ -45,7 +45,7 @@ spec:
           env:
             # renovate: datasource=github-releases depName=storytold/vectorcraft versioning=semver
             - name: VECTORCRAFT_VERSION
-              value: "0.25.2"
+              value: "0.25.3"
           volumeMounts:
             - name: data
               mountPath: /usr/share/nginx/html
