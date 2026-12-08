@@ -63,6 +63,13 @@ spec:
     # Enable policy enforcement when policies exist
     policyEnforcementMode: "default"
 
+    # Roll the agent DaemonSet on any pod-template change (helm upgrade
+    # annotation bump below), same pattern as envoy.rollOutPods.
+    rollOutCiliumPods: true
+    # Bump to force an agent rollout (policy-revision resync on every node).
+    podAnnotations:
+      cilium-agent-rollout: "2026-12-08-01"
+
     # Enable Hubble with modern secure defaults
     hubble:
       enabled: true
