@@ -208,8 +208,8 @@ attribute's own definition — "the event data as received from the
 source"), in its own column because it is bulky, self-contained, and
 expires on its own clock (below). The old live
 convergence residue (per-class drift, the `null` stray, the flood-row
-prune) all dies at the cutover below — the fresh slate re-creates both
-databases from this DDL; the tracking issue
+prune) all died at the cutover (runbook below) — the fresh slate
+re-created both databases from this DDL; the tracking issue
 [`docs/issues/ocsf-live-monthly-cutover.md`](../../../../../../docs/issues/ocsf-live-monthly-cutover.md)
 is superseded by it.
 
@@ -325,8 +325,8 @@ that never was. The normalized record IS the source on that feed.
 Canonical definition: `config/10-startup-scripts.xml`. Writers and
 readers dial the Distributed fronts (`ocsf.events`,
 `investigations.records`); each shard holds the `_local` MergeTree
-tables. Live tables are re-created wholesale at the cutover runbook
-below — fresh slate, data forfeit by plan.
+tables. Live tables were re-created wholesale at the cutover (runbook
+below) — fresh slate, data forfeit by plan.
 
 ```mermaid
 erDiagram
@@ -455,7 +455,7 @@ Fresh slate, data forfeit by plan. Every step is a live mutation — the
 operator runs it, this section only records the order. Read-only probes
 (`SHOW TABLES`, `SELECT`) are fine any time.
 
-1. **Stop the writers.** The v7 flip has the writer pipelines down
+1. **Stop the writers.** The v7 flip had the writer pipelines down
    anyway; confirm nothing is inserting (the front door's
    `system.processes` or the pipelines' own status).
 2. **Drop both databases on the old cluster** (1 shard x 3 replicas,
@@ -559,7 +559,7 @@ The CRs match the operator chart 0.27.4 CRD schemas. The S3 disk shape
 `startup_scripts` run live on the pinned `clickhouse-server:26.10.3.7`
 in this cluster; the sharded Distributed layout, the
 `spec.reconcile.macros` files substitution, and the cache-disk layer
-are new with this rebuild and get their first live validation at the
+are new with this rebuild and got their first live validation at the
 cutover runbook's verify step (see step 7 for the cache-disk
 fallback). The pod-to-pod `default`-user wire path the Distributed
 engine depends on was probed live, read-only, 2026-11-26.

@@ -1,44 +1,3 @@
-warning: the `ocsf_derive` operator is deprecated
-  --> tests/investigations-ocsf-attest.tql:32:1
-   |
-32 | ocsf_derive
-   | ~~~~~~~~~~~
-   |
-   = note: the function returns `null` for unresolved events instead of dropping them
-   = hint: use the `ocsf_derive` function instead
-   = docs: https://tenzir.com/docs/reference/functions/ocsf_derive
-
-warning: the `ocsf_cast` operator is deprecated
-  --> tests/investigations-ocsf-attest.tql:33:1
-   |
-33 | ocsf_cast
-   | ~~~~~~~~~
-   |
-   = note: the function returns `null` for unresolved events instead of dropping them
-   = note: the function does not assign `@name` and also validates required fields and constraints
-   = hint: use the `ocsf_cast` function instead, preserving any named options
-   = docs: https://tenzir.com/docs/reference/functions/ocsf_cast
-
-warning: the `ocsf_derive` operator is deprecated
-  --> tests/investigations-ocsf-attest.tql:32:1
-   |
-32 | ocsf_derive
-   | ~~~~~~~~~~~
-   |
-   = note: the function returns `null` for unresolved events instead of dropping them
-   = hint: use the `ocsf_derive` function instead
-   = docs: https://tenzir.com/docs/reference/functions/ocsf_derive
-
-warning: the `ocsf_cast` operator is deprecated
-  --> tests/investigations-ocsf-attest.tql:33:1
-   |
-33 | ocsf_cast
-   | ~~~~~~~~~
-   |
-   = note: the function returns `null` for unresolved events instead of dropping them
-   = note: the function does not assign `@name` and also validates required fields and constraints
-   = hint: use the `ocsf_cast` function instead, preserving any named options
-   = docs: https://tenzir.com/docs/reference/functions/ocsf_cast
 {
   desc: "case lifecycle with pinned identity for chain-walk fixtures",
   severity_id: 3,
@@ -81,14 +40,14 @@ warning: the `ocsf_cast` operator is deprecated
   type_name: "Incident Finding: Create",
   attestation_list: [
     {
-      authority_uid: "tenzir-node-investigations",
+      authority_uid: "investigations",
       chain_uid: "case-attest-1",
       fingerprint: {
         algorithm_id: 3,
         encoding_id: 1,
         serialization_id: 99,
         serialization: "tenzir-sorted-json-snn",
-        value: "7b475e28326c7cb50f3dedaceccbf46a0aa0bf540029b816c4545a7e3b3f9043",
+        value: "ce907107cf9510a39915289bfbb812daf4af9131108f8d1e4cd4099e352a9244",
       },
     },
   ],
@@ -135,14 +94,14 @@ warning: the `ocsf_cast` operator is deprecated
   type_name: "Incident Finding: Create",
   attestation_list: [
     {
-      authority_uid: "tenzir-node-investigations",
+      authority_uid: "investigations",
       chain_uid: "case-attest-2",
       fingerprint: {
         algorithm_id: 3,
         encoding_id: 1,
         serialization_id: 99,
         serialization: "tenzir-sorted-json-snn",
-        value: "c2bbdc884a025486dd37aae5636d4339564636b23e689e4824f30bd1ddca3681",
+        value: "0bcf8f8a9731d34f62f69c8b3d19ff98dc2c2a350ab35c154a0cd60d815bcf0a",
       },
     },
   ],
@@ -189,14 +148,14 @@ warning: the `ocsf_cast` operator is deprecated
   type_name: "Incident Finding: Create",
   attestation_list: [
     {
-      authority_uid: "tenzir-node-investigations",
+      authority_uid: "investigations",
       chain_uid: "case-attest-2",
       fingerprint: {
         algorithm_id: 3,
         encoding_id: 1,
         serialization_id: 99,
         serialization: "tenzir-sorted-json-snn",
-        value: "c2bbdc884a025486dd37aae5636d4339564636b23e689e4824f30bd1ddca3681",
+        value: "0bcf8f8a9731d34f62f69c8b3d19ff98dc2c2a350ab35c154a0cd60d815bcf0a",
       },
     },
   ],
@@ -243,14 +202,14 @@ warning: the `ocsf_cast` operator is deprecated
   type_name: "Incident Finding: Create",
   attestation_list: [
     {
-      authority_uid: "tenzir-node-investigations",
+      authority_uid: "investigations",
       chain_uid: "case-attest-4",
       fingerprint: {
         algorithm_id: 3,
         encoding_id: 1,
         serialization_id: 99,
         serialization: "tenzir-sorted-json-snn",
-        value: "f0ac636f7ab25323fe1206a5d7131de0d25c9edc923e9ec431f93594666c1a9f",
+        value: "da69c447c13fe52d0f9369243c8a0f5d8eb9004763d2b890e053ebb7dd57db3b",
       },
     },
   ],
@@ -301,14 +260,14 @@ warning: the `ocsf_cast` operator is deprecated
   type_name: "Incident Finding: Update",
   attestation_list: [
     {
-      authority_uid: "tenzir-node-investigations",
+      authority_uid: "investigations",
       chain_uid: "case-attest-3",
       fingerprint: {
         algorithm_id: 3,
         encoding_id: 1,
         serialization_id: 99,
         serialization: "tenzir-sorted-json-snn",
-        value: "11cc829423ab11a04fa45f7561e78ae09f21ee0ce08ada559eec8384dd38add5",
+        value: "7f9bc991db15999587324bdc08c3fd0e9097e7527e9c3482385e5f2a9015c53d",
       },
     },
   ],
@@ -354,7 +313,7 @@ warning: the `ocsf_cast` operator is deprecated
   verdict: "True Positive",
   attestation_list: [
     {
-      authority_uid: "tenzir-node-investigations",
+      authority_uid: "investigations",
       chain_uid: "case-attest-1",
       prev_event: {
         uid: "case-attest-1-evidence",
@@ -364,7 +323,7 @@ warning: the `ocsf_cast` operator is deprecated
           encoding_id: 1,
           serialization_id: 99,
           serialization: "tenzir-sorted-json-snn",
-          value: "2fbf7379feab1d7c28c386da32c6d3cc96f1fec18ae95eac2b4fc443dd00cc65",
+          value: "b0bc2a9cfde537b6e477da199a5f8d389d75c72e39807839c31b1241e4eaa172",
         },
       },
       fingerprint: {
@@ -372,7 +331,7 @@ warning: the `ocsf_cast` operator is deprecated
         encoding_id: 1,
         serialization_id: 99,
         serialization: "tenzir-sorted-json-snn",
-        value: "9800c528e3e572d71d0d3ff451744dda759ea10b945deff3efc68f0fdfbea324",
+        value: "3c48d2b41680e743863e980e582f0af736b1ca5baec07fa598818d0c1fa1f6b1",
       },
     },
   ],
@@ -418,7 +377,7 @@ warning: the `ocsf_cast` operator is deprecated
   verdict: "True Positive",
   attestation_list: [
     {
-      authority_uid: "tenzir-node-investigations",
+      authority_uid: "investigations",
       chain_uid: "case-attest-4",
       prev_event: {
         uid: "case-attest-4-open",
@@ -428,7 +387,7 @@ warning: the `ocsf_cast` operator is deprecated
           encoding_id: 1,
           serialization_id: 99,
           serialization: "tenzir-sorted-json-snn",
-          value: "f0ac636f7ab25323fe1206a5d7131de0d25c9edc923e9ec431f93594666c1a9f",
+          value: "da69c447c13fe52d0f9369243c8a0f5d8eb9004763d2b890e053ebb7dd57db3b",
         },
       },
       fingerprint: {
@@ -436,7 +395,7 @@ warning: the `ocsf_cast` operator is deprecated
         encoding_id: 1,
         serialization_id: 99,
         serialization: "tenzir-sorted-json-snn",
-        value: "a7f4831c330608ccd88d22e93246952b691b49e89075b807810c03ff75b89d9e",
+        value: "4146b1794c70aaa89cd16e6b1f2679a8a0287afbf130f965be65fe4f652a254b",
       },
     },
   ],
@@ -487,7 +446,7 @@ warning: the `ocsf_cast` operator is deprecated
     ],
   },
   src_endpoint: {
-    hostname: "tenzir-node-investigations",
+    hostname: "investigations",
   },
   actor: {
     application: {
@@ -521,7 +480,7 @@ warning: the `ocsf_cast` operator is deprecated
   type_name: "Datastore Activity: Query",
   attestation_list: [
     {
-      authority_uid: "tenzir-node-investigations",
+      authority_uid: "investigations",
       chain_uid: "case-attest-1",
       prev_event: {
         uid: "case-attest-1-open",
@@ -531,7 +490,7 @@ warning: the `ocsf_cast` operator is deprecated
           encoding_id: 1,
           serialization_id: 99,
           serialization: "tenzir-sorted-json-snn",
-          value: "7b475e28326c7cb50f3dedaceccbf46a0aa0bf540029b816c4545a7e3b3f9043",
+          value: "ce907107cf9510a39915289bfbb812daf4af9131108f8d1e4cd4099e352a9244",
         },
       },
       fingerprint: {
@@ -539,7 +498,7 @@ warning: the `ocsf_cast` operator is deprecated
         encoding_id: 1,
         serialization_id: 99,
         serialization: "tenzir-sorted-json-snn",
-        value: "2fbf7379feab1d7c28c386da32c6d3cc96f1fec18ae95eac2b4fc443dd00cc65",
+        value: "b0bc2a9cfde537b6e477da199a5f8d389d75c72e39807839c31b1241e4eaa172",
       },
     },
   ],

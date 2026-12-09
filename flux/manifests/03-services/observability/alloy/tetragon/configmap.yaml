@@ -8,13 +8,13 @@ metadata:
     app.kubernetes.io/name: alloy-tetragon
 data:
   config.alloy: |
-    // tetragon export stream -> dedicated Tenzir tetragon node. Tails the
-    // tetragon agent's JSON export file on each node and pushes it as
-    // OTLP/HTTP logs to the tetragon node's accept_otlp listener (4318),
-    // where the homelab package filters on the service.name resource
-    // attribute. The alloy now ships to the dedicated tetragon node
-    // (HelmRelease tenzir-node-tetragon) so the export flood cannot OOM
-    // the core detection node.
+    // tetragon export stream -> dedicated Tenzir tetragon deployment.
+    // Tails the tetragon agent's JSON export file on each node and
+    // pushes it as OTLP/HTTP logs to the tetragon deployment's
+    // accept_otlp listener (4318), where the homelab package filters
+    // on the service.name resource attribute. The alloy ships to the
+    // dedicated tetragon deployment so the export flood cannot OOM
+    // the core deployment.
     //
     // Why a dedicated alloy release: tetragon v1.7.x has no TCP export
     // (--export-connection does not exist; the agent's only sinks are the
@@ -63,7 +63,7 @@ data:
 
     otelcol.exporter.otlphttp "tenzir" {
       client {
-        endpoint = "http://tenzir-node-tetragon.tenzir.svc.cluster.local:4318"
+        endpoint = "http://tetragon.tenzir.svc.cluster.local:4318"
         tls {
           insecure = true
         }

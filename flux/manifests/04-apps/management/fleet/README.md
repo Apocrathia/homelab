@@ -126,8 +126,8 @@ Authentik workers must reach `https://fleet.gateway.services.apocrathia.com` (in
 Osquery **status** logs go to Fleet container stdout (`statusPlugin: stdout`),
 which Alloy scrapes into Loki. Osquery **result** rows are the Tenzir SIEM
 tee: `resultPlugin: webhook` POSTs
-`{timestamp, details: [<raw osquery rows>]}` batches to the Tenzir detection
-node's `http-ingest` listener (`FLEET_WEBHOOK_RESULT_URL`), where they are
+`{timestamp, details: [<raw osquery rows>]}` batches to the Tenzir core
+deployment's `http-ingest` listener (`FLEET_WEBHOOK_RESULT_URL`), where they are
 parsed, mapped to OCSF Base Events, and stored (see the
 [Tenzir README](../../security/tenzir/)). The webhook
 plugin only logs delivery errors, so Tenzir downtime never blocks Fleet
@@ -153,17 +153,14 @@ path end to end with one throwaway query:
 2. Apply it the usual GitOps way (push to the default branch or wait for the
    hourly `fleet-gitops` schedule), then confirm in Fleet that the host ran
    it (Queries → the query → results).
-3. Result rows POST straight to Tenzir. Verify the tee lands as OCSF on the detection node
-   Verify the tee landed as OCSF on the detection node, the http-ingest
-   pipeline shows the POSTs, and the stored rows show up as product
-   fleet/fleetdm Base Events:
+3. Result rows POST straight to Tenzir. Verify the tee landed as OCSF:
+   the core deployment's http-ingest pipeline shows the POSTs in the
+   platform UI, and the stored rows show up as product fleet/fleetdm
+   Base Events:
    ```sh
-   kubectl exec -n tenzir tenzir-node-core-0 -- \
-     tenzir -e localhost:5158 \
-     'metrics "pipeline" | summarize ingress_events=sum(ingress.events), pipeline_id'
-   kubectl exec -n tenzir tenzir-node-core-0 -- \
-     tenzir -e localhost:5158 \
-     'export | where metadata.product.name == "fleet" | head 5'
+   PW=$(kubectl -n tenzir get secret tenzir-secrets -o jsonpath='{.data.clickhouse-password}' | base64 -d)
+   kubectl -n tenzir exec chi-tenzir-ocsf-0-0-0 -- clickhouse-client --user tenzir --password "$PW" \
+     --query "SELECT count(), max(time) FROM ocsf.events WHERE \`metadata.product.name\` = 'fleet'"
    ```
    Snapshot rows: `{name, hostIdentifier, unixTime, snapshot: [...]}`.
    Differential rows (the fleetdm default for scheduled queries):

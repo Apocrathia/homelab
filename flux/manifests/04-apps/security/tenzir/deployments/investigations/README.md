@@ -1,8 +1,8 @@
 # Tenzir v7 investigations
 
 Workload for `investigations`: the HelmRelease on the shared
-`generic-app` chart, its ServiceAccount, the
-`tenzir-node-investigations` ingest Service, and the agent-namespace
+`generic-app` chart, its ServiceAccount, the chart's `investigations`
+Service (8080 http-ingest), and the agent-namespace
 NetworkPolicy. `replicas: 1` is a contract, not a suggestion: one live
 instance per S3 store prefix (the deployment keeps its state there;
 two instances on one store is undefined behavior).
@@ -18,5 +18,5 @@ two instances on one store is undefined behavior).
    buffering across platform outages).
 4. `tenzir deployment tracker set --branch investigations --auto-deploy true`.
 
-Pipeline content: [`../config/deployments/investigations/`](../config/deployments/investigations/).
-investigations-ingest-http (the agent write path on :8080) and investigations-attest-verify (the per-case record_integrity walk). The deployment keeps the agent-written plane's blast radius off the detection plane; the NetworkPolicy scopes ingress to the kagent and hermes-agent namespaces. Resources carry the v6 node envelope (2 CPU / 2 Gi limits).
+Pipeline content: [`../../config/deployments/investigations/`](../../config/deployments/investigations/).
+investigations-ingest-http (the agent write path on :8080) and investigations-attest-verify (the per-case record_integrity walk). The deployment keeps the agent-written plane's blast radius off the detection plane; the NetworkPolicy scopes ingress to the kagent and hermes-agent namespaces. Resources: 2 CPU / 2 Gi limits.

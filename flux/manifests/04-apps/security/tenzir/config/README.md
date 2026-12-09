@@ -56,12 +56,12 @@ assembles the shared root plus each deployment dir and pushes one
 branch per deployment on merge to main, via the platform REST API
 (draft save + commit). Each deployment auto-deploys from its branch.
 
-Branch bootstrap (operator, once): create the four branches — `core`,
-`tetragon`, `netflow`, `investigations` — empty (not from `main`, so
-the first sync lands the full tree with no stale pipelines from the
-pre-flip config). The sync is put-only: a file deleted from this repo
-stays on the branch until removed in the platform UI or the branch is
-re-created.
+Branch bootstrap (operator, once; ran with the v7 flip): the four
+branches — `core`, `tetragon`, `netflow`, `investigations` — were
+created empty (not from `main`, so the first sync landed the full tree
+with no stale pipelines from the pre-flip config). The sync is
+put-only: a file deleted from this repo stays on the branch until
+removed in the platform UI or the branch is re-created.
 
 Editing in the platform UI works for drafts, but treat the UI as
 read-only: changes there will be overwritten by the next sync from
@@ -76,4 +76,4 @@ on the homelab workspace. Rotate it in 1Password
 settings together.
 
 CI sync verified: 2026-11-20T18:00:28.897428Z (single-branch era; the
-per-deployment loop ships with the v7 flip).
+per-deployment loop shipped with the v7 flip).

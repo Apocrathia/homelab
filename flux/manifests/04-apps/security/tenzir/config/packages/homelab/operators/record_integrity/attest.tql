@@ -57,9 +57,9 @@ args:
   named:
     - name: authority_uid
       type: string
-      description: The attesting node identity (OCSF authority_uid; the
-        chart-rendered node name — tenzir-node-investigations,
-        tenzir-node-core).
+      description: The attesting deployment identity (OCSF
+        authority_uid; the chart-rendered deployment name —
+        investigations, core).
     - name: chain_uid
       type: string
       description: The chain this record joins, evaluated per record —

@@ -33,14 +33,14 @@
   activity_id: 1,
   attestation_list: [
     {
-      authority_uid: "tenzir-node-investigations",
+      authority_uid: "investigations",
       chain_uid: "case-determinism",
       fingerprint: {
         algorithm_id: 3,
         encoding_id: 1,
         serialization_id: 99,
         serialization: "tenzir-sorted-json-snn",
-        value: "036c874c49e46c35a08a407e3682bccb375f53cd5226ab275e4fa4e7b50d80c4",
+        value: "5fb6238244efac04e4ab94da2c6172d1761cdafe8a98231983930a5037728f27",
       },
     },
   ],

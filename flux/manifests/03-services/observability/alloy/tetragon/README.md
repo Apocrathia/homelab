@@ -4,10 +4,9 @@
 
 Dedicated Grafana Alloy DaemonSet that tails the tetragon agents' JSON
 export files (`/var/run/cilium/tetragon/tetragon.log` on every node) and
-pushes them as OTLP/HTTP logs to the dedicated Tenzir tetragon node
-(`accept_otlp` 4318). The alloy ships there (HelmRelease
-`tenzir-node-tetragon`) so the export flood cannot OOM the core detection
-node.
+pushes them as OTLP/HTTP logs to the dedicated Tenzir tetragon deployment
+(`accept_otlp` 4318). The alloy ships there (HelmRelease `tetragon`) so
+the export flood cannot OOM the core deployment.
 
 ## Why it is not part of the shared Alloy
 
@@ -30,7 +29,7 @@ node.
   lumberjack-rotated `tetragon-*.log`, stamps
   `service.name=tetragon-export` and `k8s.node.name`, and exports to
   `otelcol.exporter.otlphttp` at
-  `tenzir-node-tetragon.tenzir.svc:4318`
+  `tetragon.tenzir.svc:4318`
 - No Loki leg: no raw tetragon stream lands in Loki at all; the chart's
   `export-stdout` sidecar is dropped
   ([`../../../tetragon/helmrelease.yaml`](../../../tetragon/helmrelease.yaml))

@@ -7,9 +7,9 @@ generalized OCSF `record_integrity` operators both planes stamp, the
 shared
 engine behind the investigations plane's scope wrappers
 ([`../investigations/ocsf/`](../investigations/ocsf/README.md)) and the
-detection plane's direct calls (the core, tetragon, and netflow nodes'
-archive rules + verify pipelines, one chain per node, the chart-rendered
-identity each). The mechanics live here once; the chain scope is the
+detection plane's direct calls (the core, tetragon, and netflow
+deployments' archive rules + verify pipelines, one chain per
+deployment, the chart-rendered identity each). The mechanics live here once; the chain scope is the
 caller's.
 
 [`attest.tql`](./attest.tql): stamps `attestation_list[0]` with a
@@ -27,16 +27,17 @@ that hashed it in would flag every expired row a full-store walk
 reads) — so the
 verifier recomputes it from read-backs alone. The chain scope and
 linkage mode are parameters: `chain_uid` (per case on the
-investigations plane, per node (the chart-rendered identity), on the
-detection plane), `authority_uid` (the attesting node), `genesis` (the
+investigations plane, per deployment (the chart-rendered identity),
+on the detection plane), `authority_uid` (the attesting deployment),
+`genesis` (the
 per-record expression that separates a legitimate chain start from the
 documented restart case), and `chain`:
 
 - `caller` (the investigations shape): the caller supplies every
   record's tail in `prev_tail`, viable for paced pipelines (the HTTP
-  ingest, one envelope in flight at a time), where the node-resident
-  lookup-table context keeps the chain state. One attestation per
-  record, prev_event inside its hash.
+  ingest, one envelope in flight at a time), where the
+  deployment-resident lookup-table context keeps the chain state.
+  One attestation per record, prev_event inside its hash.
 - `stream` (the detection shape): the operator chains the batch itself
   via its internal lag, in the caller's (time, metadata.uid) sort
   order. Two attestations per linked record: `[0]` the record
@@ -54,7 +55,7 @@ documented restart case), and `chain`:
   verify recompute reproduces the same null, byte-for-byte.
 
 The mode split is load-bearing, not stylistic: a 100k-record
-live probe (v6.19.1, local node) showed the context-read chain
+live probe (v6.19.1 engine) showed the context-read chain
 mis-linking every record of a fast batch (the reads run engine-batches
 ahead of the writes), while the stream mode chains 99,999/99,999
 intra-batch links correctly with the first record seam-linked through
@@ -139,10 +140,11 @@ the orphan-with-a-real-break finding).
 
 Tests: the investigations baselines pin the caller shape byte-identical
 (`investigations-ocsf-attest*`, `investigations-ocsf-verify-*`); the
-detection baselines pin the stream shape, the per-node cross-class
-chain, the (time, uid) tie-break, the window-edge tolerance, the
-restart shape, and both break types (`detection-attest`,
-`detection-verify-clean`, `detection-verify-tamper`);
+detection baselines pin the stream shape, the per-deployment
+cross-class chain, the (time, uid) tie-break, the window-edge
+tolerance, the restart shape, and both break types
+(`detection-attest`, `detection-verify-clean`,
+`detection-verify-tamper`);
 `detection-verify-roundtrip` pins the round-trip parity proof, stamp
 the attest fixture, apply the store's write transforms (the JSON
 null-drop, the severity_id DEFAULT-0 artifact injection), strip, and

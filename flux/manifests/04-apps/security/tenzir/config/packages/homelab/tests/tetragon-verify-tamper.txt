@@ -1,31 +1,11 @@
-warning: the `ocsf_derive` operator is deprecated
-  --> tests/tetragon-verify-tamper.tql:39:1
-   |
-39 | ocsf_derive
-   | ~~~~~~~~~~~
-   |
-   = note: the function returns `null` for unresolved events instead of dropping them
-   = hint: use the `ocsf_derive` function instead
-   = docs: https://tenzir.com/docs/reference/functions/ocsf_derive
-
-warning: the `ocsf_cast` operator is deprecated
-  --> tests/tetragon-verify-tamper.tql:40:1
-   |
-40 | ocsf_cast
-   | ~~~~~~~~~
-   |
-   = note: the function returns `null` for unresolved events instead of dropping them
-   = note: the function does not assign `@name` and also validates required fields and constraints
-   = hint: use the `ocsf_cast` function instead, preserving any named options
-   = docs: https://tenzir.com/docs/reference/functions/ocsf_cast
 {
   "records_checked": 3
 }
 {
   "metadata": {
-    "uid": "attest-break-tenzir-node-tetragon-tet-attest-exit",
+    "uid": "attest-break-tetragon-tet-attest-exit",
     "version": "1.9.0",
-    "correlation_uid": "tenzir-node-tetragon",
+    "correlation_uid": "tetragon",
     "product": {
       "name": "homelab-detection",
       "vendor_name": "apocrathia",
@@ -40,19 +20,19 @@ warning: the `ocsf_cast` operator is deprecated
   "status_id": 1,
   "type_uid": 200401,
   "finding_info": {
-    "uid": "detection-attest-tenzir-node-tetragon",
+    "uid": "detection-attest-tetragon",
     "title": "Detection record chain break",
     "created_time": "2026-10-10T05:05:32.835907496Z",
-    "desc": "fingerprint_mismatch on record tet-attest-exit of chain tenzir-node-tetragon"
+    "desc": "fingerprint_mismatch on record tet-attest-exit of chain tetragon"
   },
   "unmapped": {
     "break": "fingerprint_mismatch",
-    "chain_uid": "tenzir-node-tetragon",
+    "chain_uid": "tetragon",
     "record_uid": "tet-attest-exit",
     "record_time": "2026-10-10T05:05:32.835907496Z",
-    "stored_fingerprint": "438f5d6fa7b74d396299374d57e2673174ea50a8f850b0fe6fdac35694af9403",
-    "computed_fingerprint": "0ff43963e8ad2f203cf8c9b4674f33253f08007c3d47a82f0378578b22a50f63",
-    "prev_event_fingerprint": "21abcf9b7b02c20193352c8b5d7ab85debbf0fcc58ba58db8a041581b3dc307b",
+    "stored_fingerprint": "995ba5f41f43d9bef8f723e4471d517610ba488f2cc589f938bb5fceaf5296cd",
+    "computed_fingerprint": "75ef3ce0aca6d5a2929b36ae41242227df1c06e6e02fa893dea7205a33547ab0",
+    "prev_event_fingerprint": "cf6062b5aec8bd1f27da442894083472c306b94a812214bf4610d5e16cd60966",
     "predecessor_fingerprint": null
   },
   "activity_name": "Create",
@@ -64,9 +44,9 @@ warning: the `ocsf_cast` operator is deprecated
 }
 {
   "metadata": {
-    "uid": "attest-break-tenzir-node-tetragon-tet-attest-file",
+    "uid": "attest-break-tetragon-tet-attest-file",
     "version": "1.9.0",
-    "correlation_uid": "tenzir-node-tetragon",
+    "correlation_uid": "tetragon",
     "product": {
       "name": "homelab-detection",
       "vendor_name": "apocrathia",
@@ -81,20 +61,20 @@ warning: the `ocsf_cast` operator is deprecated
   "status_id": 1,
   "type_uid": 200401,
   "finding_info": {
-    "uid": "detection-attest-tenzir-node-tetragon",
+    "uid": "detection-attest-tetragon",
     "title": "Detection record chain break",
     "created_time": "2026-10-10T05:05:37.401589830Z",
-    "desc": "chain_link_mismatch on record tet-attest-file of chain tenzir-node-tetragon"
+    "desc": "chain_link_mismatch on record tet-attest-file of chain tetragon"
   },
   "unmapped": {
     "break": "chain_link_mismatch",
-    "chain_uid": "tenzir-node-tetragon",
+    "chain_uid": "tetragon",
     "record_uid": "tet-attest-file",
     "record_time": "2026-10-10T05:05:37.401589830Z",
-    "stored_fingerprint": "607aad05453a1042538006cac47d6cd887c66030635278effb1a9f0b768f8ce2",
-    "computed_fingerprint": "607aad05453a1042538006cac47d6cd887c66030635278effb1a9f0b768f8ce2",
-    "prev_event_fingerprint": "7b3134c909485b638045bfafbe7d4db27407844503a9bd835b1fcaca888cd687",
-    "predecessor_fingerprint": "438f5d6fa7b74d396299374d57e2673174ea50a8f850b0fe6fdac35694af9403"
+    "stored_fingerprint": "d79be7237715f68468def3079cf175668016ba94f34b98cb173217b3ecf09ff9",
+    "computed_fingerprint": "d79be7237715f68468def3079cf175668016ba94f34b98cb173217b3ecf09ff9",
+    "prev_event_fingerprint": "037babdfc17962913a558f175f9f863f8b227aebdaa297d342a2690a777ca89c",
+    "predecessor_fingerprint": "995ba5f41f43d9bef8f723e4471d517610ba488f2cc589f938bb5fceaf5296cd"
   },
   "activity_name": "Create",
   "category_name": "Findings",

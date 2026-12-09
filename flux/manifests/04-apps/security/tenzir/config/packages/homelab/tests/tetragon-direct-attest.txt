@@ -1,44 +1,3 @@
-warning: the `ocsf_derive` operator is deprecated
-  --> tests/tetragon-direct-attest.tql:11:1
-   |
-11 | ocsf_derive
-   | ~~~~~~~~~~~
-   |
-   = note: the function returns `null` for unresolved events instead of dropping them
-   = hint: use the `ocsf_derive` function instead
-   = docs: https://tenzir.com/docs/reference/functions/ocsf_derive
-
-warning: the `ocsf_cast` operator is deprecated
-  --> tests/tetragon-direct-attest.tql:12:1
-   |
-12 | ocsf_cast
-   | ~~~~~~~~~
-   |
-   = note: the function returns `null` for unresolved events instead of dropping them
-   = note: the function does not assign `@name` and also validates required fields and constraints
-   = hint: use the `ocsf_cast` function instead, preserving any named options
-   = docs: https://tenzir.com/docs/reference/functions/ocsf_cast
-
-warning: the `ocsf_derive` operator is deprecated
-  --> tests/tetragon-direct-attest.tql:11:1
-   |
-11 | ocsf_derive
-   | ~~~~~~~~~~~
-   |
-   = note: the function returns `null` for unresolved events instead of dropping them
-   = hint: use the `ocsf_derive` function instead
-   = docs: https://tenzir.com/docs/reference/functions/ocsf_derive
-
-warning: the `ocsf_cast` operator is deprecated
-  --> tests/tetragon-direct-attest.tql:12:1
-   |
-12 | ocsf_cast
-   | ~~~~~~~~~
-   |
-   = note: the function returns `null` for unresolved events instead of dropping them
-   = note: the function does not assign `@name` and also validates required fields and constraints
-   = hint: use the `ocsf_cast` function instead, preserving any named options
-   = docs: https://tenzir.com/docs/reference/functions/ocsf_cast
 {
   metadata: {
     version: "1.9.0",
@@ -93,19 +52,19 @@ warning: the `ocsf_cast` operator is deprecated
   type_name: "Process Activity: Terminate",
   attestation_list: [
     {
-      authority_uid: "tenzir-node-tetragon",
-      chain_uid: "tenzir-node-tetragon",
+      authority_uid: "tetragon",
+      chain_uid: "tetragon",
       fingerprint: {
         algorithm_id: 3,
         encoding_id: 1,
         serialization_id: 99,
         serialization: "tenzir-sorted-json-snn",
-        value: "d086a3dcd614104ef186c14cdf3359f03dbaccdf2775716705d50e1c05f71daa",
+        value: "e22a48ba406f34f5b2a894f22a5c2fbbfd1dd4565d58a2a44f2e947e040285fa",
       },
     },
     {
-      authority_uid: "tenzir-node-tetragon",
-      chain_uid: "tenzir-node-tetragon",
+      authority_uid: "tetragon",
+      chain_uid: "tetragon",
       prev_event: {
         uid: "tet-direct-exec",
         type_uid: 100701,
@@ -114,7 +73,7 @@ warning: the `ocsf_cast` operator is deprecated
           encoding_id: 1,
           serialization_id: 99,
           serialization: "tenzir-sorted-json-snn",
-          value: "ca81429518704bda2169b9880e446f31b5a3b35aa4a782b1aeaeff9724a572ae",
+          value: "1003c336e007038ed951c27db099e9418bc2dc901b83edb903f00f0cab19670c",
         },
       },
     },
@@ -176,19 +135,19 @@ warning: the `ocsf_cast` operator is deprecated
   type_name: "Process Activity: Unknown",
   attestation_list: [
     {
-      authority_uid: "tenzir-node-tetragon",
-      chain_uid: "tenzir-node-tetragon",
+      authority_uid: "tetragon",
+      chain_uid: "tetragon",
       fingerprint: {
         algorithm_id: 3,
         encoding_id: 1,
         serialization_id: 99,
         serialization: "tenzir-sorted-json-snn",
-        value: "3b993f4cc98a66ef9ffe2e16e0f103949a2435a9dd9213e14d9fc0594efcb057",
+        value: "9b74997484159d148bca4a2ee5f8777edbac9029829967e7babd6614e0aa63f1",
       },
     },
     {
-      authority_uid: "tenzir-node-tetragon",
-      chain_uid: "tenzir-node-tetragon",
+      authority_uid: "tetragon",
+      chain_uid: "tetragon",
       prev_event: {
         uid: "tet-direct-exit",
         type_uid: 100702,
@@ -197,7 +156,7 @@ warning: the `ocsf_cast` operator is deprecated
           encoding_id: 1,
           serialization_id: 99,
           serialization: "tenzir-sorted-json-snn",
-          value: "d086a3dcd614104ef186c14cdf3359f03dbaccdf2775716705d50e1c05f71daa",
+          value: "e22a48ba406f34f5b2a894f22a5c2fbbfd1dd4565d58a2a44f2e947e040285fa",
         },
       },
     },
@@ -259,19 +218,19 @@ warning: the `ocsf_cast` operator is deprecated
   type_name: "Process Activity: Unknown",
   attestation_list: [
     {
-      authority_uid: "tenzir-node-tetragon",
-      chain_uid: "tenzir-node-tetragon",
+      authority_uid: "tetragon",
+      chain_uid: "tetragon",
       fingerprint: {
         algorithm_id: 3,
         encoding_id: 1,
         serialization_id: 99,
         serialization: "tenzir-sorted-json-snn",
-        value: "95ef8550e08d63835c032eed952e6ef4ab473345e55de8c62aeae00579ffb4ca",
+        value: "14ea4373581672abba0dc2cad6cf895beda0cfb2a1aadeab740a52372dbeef19",
       },
     },
     {
-      authority_uid: "tenzir-node-tetragon",
-      chain_uid: "tenzir-node-tetragon",
+      authority_uid: "tetragon",
+      chain_uid: "tetragon",
       prev_event: {
         uid: "tet-direct-kprobe",
         type_uid: 100700,
@@ -280,7 +239,7 @@ warning: the `ocsf_cast` operator is deprecated
           encoding_id: 1,
           serialization_id: 99,
           serialization: "tenzir-sorted-json-snn",
-          value: "3b993f4cc98a66ef9ffe2e16e0f103949a2435a9dd9213e14d9fc0594efcb057",
+          value: "9b74997484159d148bca4a2ee5f8777edbac9029829967e7babd6614e0aa63f1",
         },
       },
     },
@@ -339,14 +298,14 @@ warning: the `ocsf_cast` operator is deprecated
   type_name: "Process Activity: Launch",
   attestation_list: [
     {
-      authority_uid: "tenzir-node-tetragon",
-      chain_uid: "tenzir-node-tetragon",
+      authority_uid: "tetragon",
+      chain_uid: "tetragon",
       fingerprint: {
         algorithm_id: 3,
         encoding_id: 1,
         serialization_id: 99,
         serialization: "tenzir-sorted-json-snn",
-        value: "ca81429518704bda2169b9880e446f31b5a3b35aa4a782b1aeaeff9724a572ae",
+        value: "1003c336e007038ed951c27db099e9418bc2dc901b83edb903f00f0cab19670c",
       },
     },
   ],
@@ -416,19 +375,19 @@ warning: the `ocsf_cast` operator is deprecated
   type_name: "Network Activity: Open",
   attestation_list: [
     {
-      authority_uid: "tenzir-node-tetragon",
-      chain_uid: "tenzir-node-tetragon",
+      authority_uid: "tetragon",
+      chain_uid: "tetragon",
       fingerprint: {
         algorithm_id: 3,
         encoding_id: 1,
         serialization_id: 99,
         serialization: "tenzir-sorted-json-snn",
-        value: "24b1db4458628b1603b84ca0df514dd5d5b5394a950ed887ebe48a49b73c7bcd",
+        value: "ac3d961ca2663502405f8f48a9ded67ed485b9689af2a1537c90715828e069b7",
       },
     },
     {
-      authority_uid: "tenzir-node-tetragon",
-      chain_uid: "tenzir-node-tetragon",
+      authority_uid: "tetragon",
+      chain_uid: "tetragon",
       prev_event: {
         uid: "tet-direct-file",
         type_uid: 100102,
@@ -437,7 +396,7 @@ warning: the `ocsf_cast` operator is deprecated
           encoding_id: 1,
           serialization_id: 99,
           serialization: "tenzir-sorted-json-snn",
-          value: "c39a1658b7453d3ed05f53dfcf5ad9ab4a0fa741d7cd044e0bcca1d40bfe2673",
+          value: "5bd2580e4cd80af704b58e456bf7667119eb5a0baa699473468485fb748b91cd",
         },
       },
     },
@@ -505,14 +464,14 @@ warning: the `ocsf_cast` operator is deprecated
   type_name: "File System Activity: Read",
   attestation_list: [
     {
-      authority_uid: "tenzir-node-tetragon",
-      chain_uid: "tenzir-node-tetragon",
+      authority_uid: "tetragon",
+      chain_uid: "tetragon",
       fingerprint: {
         algorithm_id: 3,
         encoding_id: 1,
         serialization_id: 99,
         serialization: "tenzir-sorted-json-snn",
-        value: "c39a1658b7453d3ed05f53dfcf5ad9ab4a0fa741d7cd044e0bcca1d40bfe2673",
+        value: "5bd2580e4cd80af704b58e456bf7667119eb5a0baa699473468485fb748b91cd",
       },
     },
   ],

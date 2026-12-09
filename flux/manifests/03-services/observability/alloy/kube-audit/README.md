@@ -4,7 +4,7 @@
 
 Dedicated Grafana Alloy DaemonSet that tails
 `/var/log/audit/kube/kube-apiserver.log` on every control plane and dual-writes
-each line to Loki and to the Tenzir detection node (`accept_otlp` 4318). The
+each line to Loki and to the Tenzir core deployment (`accept_otlp` 4318). The
 path is the Talos 1.14 default (live apiserver `--audit-log-path`).
 
 ## Why it is not part of the shared Alloy
@@ -26,7 +26,7 @@ smallest root surface that can read the file.
     `node="<K8S_NODE_NAME>"`)
   - Tenzir leg: `otelcol.receiver.filelog` (public-preview) ->
     `otelcol.exporter.otlphttp` at
-    `tenzir-node-core.tenzir.svc:4318`
+    `core.tenzir.svc:4318`
 - Both legs start at end-of-file: the pre-existing node-local backlog is
   not re-shipped on first deploy
 - Node identity rides in both legs: `node` Loki label and

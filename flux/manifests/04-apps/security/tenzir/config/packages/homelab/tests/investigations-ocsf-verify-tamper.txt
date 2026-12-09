@@ -1,4 +1,7 @@
 {
+  "records_checked": 6
+}
+{
   metadata: {
     uid: "attest-break-case-attest-1-case-attest-1-open",
     version: "1.9.0",
@@ -27,47 +30,9 @@
     chain_uid: "case-attest-1",
     record_uid: "case-attest-1-open",
     record_time: 2026-10-17T09:00:00Z,
-    stored_fingerprint: "7b475e28326c7cb50f3dedaceccbf46a0aa0bf540029b816c4545a7e3b3f9043",
-    computed_fingerprint: "20dcc352156fc91c2d9bbffb870632cfdb57c10789d9678beaabab847dcee88b",
+    stored_fingerprint: "ce907107cf9510a39915289bfbb812daf4af9131108f8d1e4cd4099e352a9244",
+    computed_fingerprint: "3a5f3ae72242dabaa69f3734f1d7b8179dcee63e583078afac5995ecb5f7963d",
     prev_event_fingerprint: null,
-    predecessor_fingerprint: null,
-  },
-}
-{
-  "records_checked": 6
-}
-{
-  metadata: {
-    uid: "attest-break-case-attest-4-case-attest-4-close",
-    version: "1.9.0",
-    correlation_uid: "case-attest-4",
-    product: {
-      name: "homelab-investigations",
-      vendor_name: "apocrathia",
-      version: "0.1.0",
-    },
-  },
-  time: 2026-10-17T11:00:00Z,
-  category_uid: 2,
-  class_uid: 2004,
-  activity_id: 1,
-  severity_id: 4,
-  status_id: 1,
-  type_uid: 200401,
-  finding_info: {
-    uid: "investigations-attest-case-attest-4",
-    title: "Investigations record chain break",
-    created_time: 2026-10-17T10:15:00Z,
-    desc: "chain_head_missing on record case-attest-4-close of case case-attest-4",
-  },
-  unmapped: {
-    break: "chain_head_missing",
-    chain_uid: "case-attest-4",
-    record_uid: "case-attest-4-close",
-    record_time: 2026-10-17T10:15:00Z,
-    stored_fingerprint: "a7f4831c330608ccd88d22e93246952b691b49e89075b807810c03ff75b89d9e",
-    computed_fingerprint: "a7f4831c330608ccd88d22e93246952b691b49e89075b807810c03ff75b89d9e",
-    prev_event_fingerprint: "f0ac636f7ab25323fe1206a5d7131de0d25c9edc923e9ec431f93594666c1a9f",
     predecessor_fingerprint: null,
   },
 }
@@ -100,9 +65,44 @@
     chain_uid: "case-attest-1",
     record_uid: "case-attest-1-close",
     record_time: 2026-10-17T10:00:00Z,
-    stored_fingerprint: "9800c528e3e572d71d0d3ff451744dda759ea10b945deff3efc68f0fdfbea324",
-    computed_fingerprint: "9800c528e3e572d71d0d3ff451744dda759ea10b945deff3efc68f0fdfbea324",
-    prev_event_fingerprint: "2fbf7379feab1d7c28c386da32c6d3cc96f1fec18ae95eac2b4fc443dd00cc65",
-    predecessor_fingerprint: "7b475e28326c7cb50f3dedaceccbf46a0aa0bf540029b816c4545a7e3b3f9043",
+    stored_fingerprint: "3c48d2b41680e743863e980e582f0af736b1ca5baec07fa598818d0c1fa1f6b1",
+    computed_fingerprint: "3c48d2b41680e743863e980e582f0af736b1ca5baec07fa598818d0c1fa1f6b1",
+    prev_event_fingerprint: "b0bc2a9cfde537b6e477da199a5f8d389d75c72e39807839c31b1241e4eaa172",
+    predecessor_fingerprint: "ce907107cf9510a39915289bfbb812daf4af9131108f8d1e4cd4099e352a9244",
+  },
+}
+{
+  metadata: {
+    uid: "attest-break-case-attest-4-case-attest-4-close",
+    version: "1.9.0",
+    correlation_uid: "case-attest-4",
+    product: {
+      name: "homelab-investigations",
+      vendor_name: "apocrathia",
+      version: "0.1.0",
+    },
+  },
+  time: 2026-10-17T11:00:00Z,
+  category_uid: 2,
+  class_uid: 2004,
+  activity_id: 1,
+  severity_id: 4,
+  status_id: 1,
+  type_uid: 200401,
+  finding_info: {
+    uid: "investigations-attest-case-attest-4",
+    title: "Investigations record chain break",
+    created_time: 2026-10-17T10:15:00Z,
+    desc: "chain_head_missing on record case-attest-4-close of case case-attest-4",
+  },
+  unmapped: {
+    break: "chain_head_missing",
+    chain_uid: "case-attest-4",
+    record_uid: "case-attest-4-close",
+    record_time: 2026-10-17T10:15:00Z,
+    stored_fingerprint: "4146b1794c70aaa89cd16e6b1f2679a8a0287afbf130f965be65fe4f652a254b",
+    computed_fingerprint: "4146b1794c70aaa89cd16e6b1f2679a8a0287afbf130f965be65fe4f652a254b",
+    prev_event_fingerprint: "da69c447c13fe52d0f9369243c8a0f5d8eb9004763d2b890e053ebb7dd57db3b",
+    predecessor_fingerprint: null,
   },
 }

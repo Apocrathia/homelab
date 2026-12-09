@@ -20,7 +20,6 @@ here.
 
 Only `package.yaml` and `operators/` are runtime content; this copy
 ships exactly that plus this README. `tests/`, `examples/`, and
-`changelog/` dropped at the v7 copy (the v6 tree that carried them is
-deleted; git history is the archive); re-copy the whole directory from
-a pinned-or-newer upstream commit when refreshing, then prune back to
-the runtime subset.
+`changelog/` are dropped from this copy (git history is the archive);
+re-copy the whole directory from a pinned-or-newer upstream commit
+when refreshing, then prune back to the runtime subset.

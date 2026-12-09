@@ -44,7 +44,7 @@ spec:
         name: tenzir-engine
         # Listener ports (accept_otlp 4317/4318, accept_http 8080 in
         # config/deployments/core/pipelines/); declarations only, the
-        # sender-facing Service is service.yaml in this dir.
+        # chart Service below fronts them for senders.
         port: 4318
         extraPorts:
           - containerPort: 4317
@@ -99,9 +99,9 @@ spec:
         limits:
           cpu: "4"
           memory: 10Gi
-      # Chart service (ClusterIP `core`): an in-cluster alias mirroring
-      # the sender-facing tenzir-node-core ports. The chart cannot name
-      # a Service tenzir-node-core, so senders keep service.yaml.
+      # Chart service (ClusterIP `core`): the sender-facing ingest
+      # front door; the alloy OTLP fan-outs POST :4318, the fleet
+      # webhook and the trivy report-reader POST :8080.
       service:
         type: ClusterIP
         port: 4318

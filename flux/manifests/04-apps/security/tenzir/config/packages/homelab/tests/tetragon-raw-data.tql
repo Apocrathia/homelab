@@ -7,8 +7,8 @@ from_file env("TENZIR_INPUT") {
 this = {tetragon: this}
 homelab::tetragon::ocsf::map tetragon, ocsf
 this = move ocsf
-ocsf_derive
-ocsf_cast
+this = ocsf_derive(this)
+this = ocsf_cast(this)
 drop_null_fields
 
 assert raw_data? != null, message="raw_data survives the tetragon map"

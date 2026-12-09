@@ -31,7 +31,7 @@ spec:
 
     ## The investigations platform — write lane and query lane
 
-    - Write lane: `http://tenzir-node-investigations.tenzir.svc.cluster.local:8080`
+    - Write lane: `http://investigations.tenzir.svc.cluster.local:8080`
       — POST JSON envelopes (cases, evidence pins) to the investigations
       deployment (in-cluster only). No auth header (the deployment's
       NetworkPolicy scopes who may call). The store is append-only: nothing you do
@@ -96,7 +96,7 @@ spec:
     Open (POST to `http://...:8080/cases`):
 
     ```bash
-    BASE=http://tenzir-node-investigations.tenzir.svc.cluster.local:8080
+    BASE=http://investigations.tenzir.svc.cluster.local:8080
     curl -s -o /dev/null -w '%{http_code}\n' -X POST "$BASE/cases" \
       -H 'Content-Type: application/json' -d '{
         "kind": "case",

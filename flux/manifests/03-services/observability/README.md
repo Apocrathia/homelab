@@ -82,10 +82,9 @@ Usage: annotate pods with
 
 ### 7. **NetFlow → Tenzir**
 
-- The dedicated Tenzir netflow node owns NetFlow natively via its
-  the dedicated Tenzir netflow node owns NetFlow natively via its
+- The Tenzir netflow deployment owns NetFlow natively via its
   `read_netflow` operator behind
-  [`tenzir-ingest-lb`](../../04-apps/security/tenzir/nodes/netflow/service-ingest.yaml)
+  [`tenzir-ingest-lb`](../../04-apps/security/tenzir/deployments/netflow/service-ingest.yaml)
   (`:2055/UDP` on the shared pool IP, Tenzir namespace); UniFi exporters
   keep their `:2055` target.
 
@@ -130,7 +129,7 @@ See [`tailscale2otel/README.md`](./tailscale2otel/README.md).
 ### 12. kube-audit alloy (`alloy/kube-audit/`)
 
 Tails the kube-apiserver audit log on control planes and dual-writes it to
-Loki and the Tenzir detection node. Deployed as a dedicated root DaemonSet
+Loki and the Tenzir core deployment. Deployed as a dedicated root DaemonSet
 from the Grafana Alloy chart (the audit file is root-only; the shared Alloy
 runs non-root). See [`alloy/kube-audit/README.md`](./alloy/kube-audit/README.md).
 
@@ -138,7 +137,7 @@ runs non-root). See [`alloy/kube-audit/README.md`](./alloy/kube-audit/README.md)
 
 Root DaemonSet that tails the tetragon agents' JSON export files (0600
 root-owned, out of reach of the shared Alloy) and pushes them as OTLP/HTTP
-logs to the Tenzir tetragon node; no raw tetragon stream in Loki
+logs to the Tenzir tetragon deployment; no raw tetragon stream in Loki
 (export-stdout sidecar dropped). See
 [`alloy/tetragon/README.md`](./alloy/tetragon/README.md).
 

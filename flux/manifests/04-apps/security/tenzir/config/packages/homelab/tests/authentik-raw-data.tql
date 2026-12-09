@@ -6,8 +6,8 @@ from_file env("TENZIR_INPUT") {
   read_json
 }
 homelab::authentik::ocsf::map
-ocsf_derive
-ocsf_cast
+this = ocsf_derive(this)
+this = ocsf_cast(this)
 
 assert raw_data? != null, message="raw_data survives the authentik map"
 _src = parse_json(raw_data)

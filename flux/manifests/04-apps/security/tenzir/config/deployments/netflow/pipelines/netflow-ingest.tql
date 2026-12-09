@@ -21,8 +21,8 @@ accept_udp "0.0.0.0:2055", binary=true
 read_netflow
 where netflow.record_type == "flow"
 netflow::ocsf::normalize
-ocsf_derive
-ocsf_cast
+this = ocsf_derive(this)
+this = ocsf_cast(this)
 context_enrich "geo-open", key=src_endpoint?.ip, into=src_endpoint.geo
 context_enrich "geo-open", key=dst_endpoint?.ip, into=dst_endpoint.geo
 // OSINT indicator stamp from the ocsf-osint context (filled by
@@ -57,7 +57,7 @@ drop_null_fields src_endpoint, dst_endpoint
 // The windowed sort is order-deterministic (same key pair the verify
 // walk re-sorts on) so the chain reconstructs clean without the lake
 // as the ordering buffer. The chain is per-node (chain_uid =
-// tenzir-node-netflow).
+// netflow).
 //
 // Only one class reaches this fork (Network Activity; the
 // read_netflow dispatch drops options records, and the netflow OCSF
@@ -77,13 +77,13 @@ fork {
   // ~42 records/window; noise.
   window size=60s, on=time, tolerance=30s, idle_timeout=120s {
     sort time, metadata.uid
-    context_enrich "netflow-chains", key="tenzir-node-netflow", into=prev_tail
-    homelab::record_integrity::attest authority_uid="tenzir-node-netflow",
-      chain_uid="tenzir-node-netflow",
+    context_enrich "netflow-chains", key="netflow", into=prev_tail
+    homelab::record_integrity::attest authority_uid="netflow",
+      chain_uid="netflow",
       genesis=false,
       chain="stream"
     fork {
-      context_update "netflow-chains", key="tenzir-node-netflow",
+      context_update "netflow-chains", key="netflow",
         value={uid: metadata.uid, type_uid: type_uid, fingerprint: attestation_list[0].fingerprint}
     }
   }
@@ -93,7 +93,6 @@ fork {
                 user="tenzir",
                 password=secret("clickhouse-password"),
                 tls=false,
-                mode="append",
                 max_batch_rows=65536
 }
 publish "ocsf"

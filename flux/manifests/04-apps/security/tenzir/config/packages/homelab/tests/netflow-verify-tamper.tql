@@ -34,8 +34,8 @@ homelab::record_integrity::verify product="homelab-detection",
 time = 2018-05-01T07:10:00Z
 // The scheduled pipeline's write leg, as it runs on the node: the
 // finding rides ocsf_derive + ocsf_cast into the lake's class shape.
-ocsf_derive
-ocsf_cast
+this = ocsf_derive(this)
+this = ocsf_cast(this)
 // The alert rule's first arm, executable (the same WHERE proof as
 // detection-verify-finding, now on this node's chain identity):
 //   WHERE class_uid = 2004 AND severity_id >= 4 AND $__timeFilter(time)

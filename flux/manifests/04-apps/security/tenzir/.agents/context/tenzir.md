@@ -47,11 +47,10 @@ Synthesized from the subtree's READMEs (sources at the bottom):
   ClickHouse OCSF query store (one `ocsf.events` table, class is a
   value; the record); querying and alerting run in Grafana over its
   ClickHouse datasource. The investigator agent's read path is Grafana
-  too (operator decision 2026-11-26; the v6 node REST query endpoint is
-  gone).
-- The v6 seven-node tree and its HelmReleases are deleted, and the
-  v6 `packages/` and `detections/` trees with them (the live
-  operators ride `config/packages/`).
+  too (v7 has no node REST query API; operator decision 2026-11-26).
+- The retired `nodes/`, `packages/`, and `detections/` trees are
+  deleted (upstream ships no in-place v6-to-v7 migration; git history
+  is the archive); the live operators ride `config/packages/`.
 
 ## Library-first
 
@@ -97,5 +96,5 @@ Code-level questions beyond the vendored docs:
   the CI job
 - [`clickhouse/README.md`](../../clickhouse/README.md) — the 3x1
   S3-only store, `ocsf.events`, cutover runbook
-- [`grafana/README.md`](../../grafana/README.md) — the five dashboards
+- [`grafana/README.md`](../../grafana/README.md) — the four dashboards
   over `ocsf.events` and `investigations.records`

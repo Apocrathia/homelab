@@ -7,8 +7,8 @@ from_file env("TENZIR_INPUT") {
 this = {tetragon: this}
 homelab::tetragon::ocsf::map tetragon, ocsf
 this = move ocsf
-ocsf_derive
-ocsf_cast
+this = ocsf_derive(this)
+this = ocsf_cast(this)
 // The compaction rule's type scoping, verbatim: the archive rule fires
 // over the stored ocsf types it declares (process_activity,
 // file_system_activity, network_activity — nodes/tetragon/
@@ -46,7 +46,7 @@ if type_uid == 400101 {
 // genesis exactly like a fresh node's first archive pass, and the
 // rest chain via the operator's own lag.
 sort time, metadata.uid
-homelab::record_integrity::attest authority_uid="tenzir-node-tetragon",
-  chain_uid="tenzir-node-tetragon",
+homelab::record_integrity::attest authority_uid="tetragon",
+  chain_uid="tetragon",
   genesis=false,
   chain="stream"

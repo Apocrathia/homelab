@@ -3,9 +3,9 @@
 }
 {
   metadata: {
-    uid: "attest-break-tenzir-node-core-core-det-audit-a2",
+    uid: "attest-break-core-core-det-audit-a2",
     version: "1.9.0",
-    correlation_uid: "tenzir-node-core",
+    correlation_uid: "core",
     product: {
       name: "homelab-detection",
       vendor_name: "apocrathia",
@@ -20,27 +20,27 @@
   status_id: 1,
   type_uid: 200401,
   finding_info: {
-    uid: "detection-attest-tenzir-node-core",
+    uid: "detection-attest-core",
     title: "Detection record chain break",
     created_time: 2026-10-17T08:00:00Z,
-    desc: "fingerprint_mismatch on record core-det-audit-a2 of chain tenzir-node-core",
+    desc: "fingerprint_mismatch on record core-det-audit-a2 of chain core",
   },
   unmapped: {
     break: "fingerprint_mismatch",
-    chain_uid: "tenzir-node-core",
+    chain_uid: "core",
     record_uid: "core-det-audit-a2",
     record_time: 2026-10-17T08:00:00Z,
-    stored_fingerprint: "26d1136ed84edfe4498d52726ac14c206a68112093fae57c66db590946333a96",
-    computed_fingerprint: "cdc357f33b2a29442163f80b38396db9443facfb3c5dff8b221e7b8b20783970",
-    prev_event_fingerprint: "b91edeef779d0c4a162c8622ce83769c02c91caafa7807efe4e5c20ef0e26ce1",
+    stored_fingerprint: "af51eb4e79a78cfb6c13a6a3fe83dc31b550b02e9d5a65bfb4862f80e049666b",
+    computed_fingerprint: "b50bf0bb6e4f3a0cfb187ff71053dda22d1d2df208ee56afbcf53aaf78d3a01d",
+    prev_event_fingerprint: "19ac4040cf6b7d9885bfcf1484f6328a060f8a6936310e6a9e517607d7e9ba2c",
     predecessor_fingerprint: null,
   },
 }
 {
   metadata: {
-    uid: "attest-break-tenzir-node-core-core-det-audit-b",
+    uid: "attest-break-core-core-det-audit-b",
     version: "1.9.0",
-    correlation_uid: "tenzir-node-core",
+    correlation_uid: "core",
     product: {
       name: "homelab-detection",
       vendor_name: "apocrathia",
@@ -55,19 +55,19 @@
   status_id: 1,
   type_uid: 200401,
   finding_info: {
-    uid: "detection-attest-tenzir-node-core",
+    uid: "detection-attest-core",
     title: "Detection record chain break",
     created_time: 2026-10-17T09:05:00Z,
-    desc: "chain_link_mismatch on record core-det-audit-b of chain tenzir-node-core",
+    desc: "chain_link_mismatch on record core-det-audit-b of chain core",
   },
   unmapped: {
     break: "chain_link_mismatch",
-    chain_uid: "tenzir-node-core",
+    chain_uid: "core",
     record_uid: "core-det-audit-b",
     record_time: 2026-10-17T09:05:00Z,
-    stored_fingerprint: "dc005709c98f6629ccdefc4b044fc878a566e1092a108595883a5dcd08323c7d",
-    computed_fingerprint: "dc005709c98f6629ccdefc4b044fc878a566e1092a108595883a5dcd08323c7d",
-    prev_event_fingerprint: "3637b95055d66ac4b40511ebbbe9fff9906e039e9fbeec8886072673b9ea86a0",
-    predecessor_fingerprint: "26d1136ed84edfe4498d52726ac14c206a68112093fae57c66db590946333a96",
+    stored_fingerprint: "384ae53b92206401b409b22196754f09ee3f63e23e99db2fd28ebedfc9e2d7b3",
+    computed_fingerprint: "384ae53b92206401b409b22196754f09ee3f63e23e99db2fd28ebedfc9e2d7b3",
+    prev_event_fingerprint: "2a692f5bede5977abcafa9be02f9f5706a719322938b5b831ed229f5fa7a8f81",
+    predecessor_fingerprint: "af51eb4e79a78cfb6c13a6a3fe83dc31b550b02e9d5a65bfb4862f80e049666b",
   },
 }

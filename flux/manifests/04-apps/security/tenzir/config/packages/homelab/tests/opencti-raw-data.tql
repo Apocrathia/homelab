@@ -6,8 +6,8 @@ from_file env("TENZIR_INPUT") {
   read_json
 }
 homelab::intel::ocsf::normalize
-ocsf_derive
-ocsf_cast
+this = ocsf_derive(this)
+this = ocsf_cast(this)
 assert raw_data? != null, message="raw_data survives the opencti wrapper + vendored map"
 assert unmapped?._raw? == null, message="the stash lifted out of unmapped"
 _src = parse_json(raw_data)

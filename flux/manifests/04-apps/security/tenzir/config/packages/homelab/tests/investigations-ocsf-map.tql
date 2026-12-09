@@ -5,6 +5,6 @@ homelab::investigations::ocsf::map
 // The map mints metadata.uid (uuid) per record; pin it so the baseline is
 // deterministic. The envelopes name time, so the record time already is.
 metadata.uid = "test-record-uid"
-ocsf_derive
-ocsf_cast
+this = ocsf_derive(this)
+this = ocsf_cast(this)
 drop_null_fields

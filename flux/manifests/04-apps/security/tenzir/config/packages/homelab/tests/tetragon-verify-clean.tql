@@ -11,7 +11,7 @@ from_file env("TENZIR_INPUT") {
 // ClickHouse JSON-column write drops anyway. The chain: Process
 // Activity exec (genesis) -> Process Activity exit -> Process Activity
 // kprobe -> File System Activity read -> Network Activity open, one
-// chain per node (chain_uid = tenzir-node-tetragon), links riding
+// chain per node (chain_uid = tetragon), links riding
 // attestation_list[1] (the un-hashed chain-link attestation;
 // attestation_list[0] is the record fingerprint). Expected: the
 // summary line alone — every record walks silently, zero findings.

@@ -19,7 +19,7 @@ metadata:
     app.kubernetes.io/part-of: artificial-intelligence
 spec:
   destinations:
-    - origin: http://tenzir-node-investigations.tenzir.svc.cluster.local:8080
+    - origin: http://investigations.tenzir.svc.cluster.local:8080
     - origin: http://kube-prometheus-stack-grafana.prometheus-system.svc.cluster.local:80
       authentication:
         header: Authorization

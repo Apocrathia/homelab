@@ -18,5 +18,4 @@ to_clickhouse table="ocsf.events",
   user="tenzir",
   password=secret("clickhouse-password"),
   tls=false,
-  mode="append",
   max_batch_rows=65536

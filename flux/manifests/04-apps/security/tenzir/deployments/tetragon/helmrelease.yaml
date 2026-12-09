@@ -43,7 +43,7 @@ spec:
         name: tenzir-engine
         # Listener port (accept_otlp 4318 in
         # config/deployments/tetragon/pipelines/); declarations only,
-        # the sender-facing Service is service.yaml in this dir.
+        # the chart Service below fronts it for senders.
         port: 4318
         env:
           - name: AWS_ACCESS_KEY_ID
@@ -91,10 +91,9 @@ spec:
         limits:
           cpu: "4"
           memory: 12Gi
-      # Chart service (ClusterIP `tetragon`): an in-cluster alias
-      # mirroring the sender-facing tenzir-node-tetragon port. The
-      # chart cannot name a Service tenzir-node-tetragon, so senders
-      # keep service.yaml.
+      # Chart service (ClusterIP `tetragon`): the sender-facing ingest
+      # front door; the tetragon alloy exporter POSTs its OTLP stream
+      # to :4318.
       service:
         type: ClusterIP
         port: 4318

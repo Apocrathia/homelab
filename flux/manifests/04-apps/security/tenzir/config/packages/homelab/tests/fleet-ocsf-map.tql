@@ -2,5 +2,5 @@ from_file env("TENZIR_INPUT") {
   read_json
 }
 homelab::fleet::ocsf::map
-ocsf_derive
-ocsf_cast
+this = ocsf_derive(this)
+this = ocsf_cast(this)

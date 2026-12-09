@@ -8,7 +8,7 @@
 // serialization (the versioned "tenzir-sorted-json-snn" form;
 // previous-scheme rows skip the fingerprint check per-row and
 // ride the skipped-orphan metric below), and walk
-// the per-node prev_event chain (chain_uid = tenzir-node-tetragon); a
+// the per-node prev_event chain (chain_uid = tetragon); a
 // Detection Finding (2004) drops for every break; content tamper
 // (fingerprint_mismatch), deletion (chain_link_mismatch), or splice;
 // while the windowed walk tolerates its own edge (the first record's
@@ -88,14 +88,13 @@ every 1h {
   fork {
     to_stdout { write_json }
   }
-  ocsf_derive
-  ocsf_cast
+  this = ocsf_derive(this)
+  this = ocsf_cast(this)
   to_clickhouse table="ocsf.events",
     host="clickhouse-tenzir.tenzir.svc.cluster.local",
     port=9000,
     user="tenzir",
     password=secret("clickhouse-password"),
     tls=false,
-    mode="append",
     max_batch_rows=65536
 }

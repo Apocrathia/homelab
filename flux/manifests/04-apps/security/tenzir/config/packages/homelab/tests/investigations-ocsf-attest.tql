@@ -28,8 +28,8 @@ if metadata.correlation_uid == "case-attest-4" and time == 2026-10-17T09:45:00Z 
 if metadata.correlation_uid == "case-attest-4" and time == 2026-10-17T10:15:00Z {
   metadata.uid = "case-attest-4-close"
 }
-ocsf_derive
-ocsf_cast
+this = ocsf_derive(this)
+this = ocsf_cast(this)
 // The chain tails the live pipeline supplies via context_enrich on the
 // investigations-chains context (keyed by the case spine); the fixtures
 // bake the previous records' real tails — the exact values the node's
@@ -50,7 +50,7 @@ if metadata.correlation_uid == "case-attest-1" and time == 2026-10-17T09:05:00Z 
       encoding_id: 1,
       serialization_id: 99,
       serialization: "tenzir-sorted-json-snn",
-      value: "7b475e28326c7cb50f3dedaceccbf46a0aa0bf540029b816c4545a7e3b3f9043",
+      value: "ce907107cf9510a39915289bfbb812daf4af9131108f8d1e4cd4099e352a9244",
     },
   }
 }
@@ -63,7 +63,7 @@ if metadata.correlation_uid == "case-attest-1" and time == 2026-10-17T10:00:00Z 
       encoding_id: 1,
       serialization_id: 99,
       serialization: "tenzir-sorted-json-snn",
-      value: "2fbf7379feab1d7c28c386da32c6d3cc96f1fec18ae95eac2b4fc443dd00cc65",
+      value: "b0bc2a9cfde537b6e477da199a5f8d389d75c72e39807839c31b1241e4eaa172",
     },
   }
 }
@@ -76,7 +76,7 @@ if metadata.correlation_uid == "case-attest-4" and time == 2026-10-17T10:15:00Z 
       encoding_id: 1,
       serialization_id: 99,
       serialization: "tenzir-sorted-json-snn",
-      value: "f0ac636f7ab25323fe1206a5d7131de0d25c9edc923e9ec431f93594666c1a9f",
+      value: "da69c447c13fe52d0f9369243c8a0f5d8eb9004763d2b890e053ebb7dd57db3b",
     },
   }
 }
