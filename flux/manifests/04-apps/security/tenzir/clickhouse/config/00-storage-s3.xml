@@ -1,5 +1,6 @@
 <clickhouse>
-    <!-- S3-only storage policy (docs/plans/tenzir-v7-ocsf-store-rebuild.md):
+    <!-- S3-only storage policy (per the OCSF store rebuild plan,
+         delete-on-ship'd; git history is the archive):
          every part writes straight to the tenzir rustfs bucket - no hot
          volume, no volume-to-volume TTL moves. Each shard writes its own
          prefix: the shard macro token in the endpoint is substituted per

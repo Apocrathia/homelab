@@ -45,8 +45,8 @@ from_file env("TENZIR_INPUT") {
   read_json
 }
 homelab::k8s::audit::ocsf::map
-ocsf_derive
-ocsf_cast
+this = ocsf_derive(this)
+this = ocsf_cast(this)
 // The same batch carries every bus class (the rule fires over all
 // stored ocsf types): the Authentication (3002) and Detection Finding
 // (2004) literals ride the batch like the authentik and sigma feeds do
@@ -116,8 +116,8 @@ merge {
     ],
   }
   homelab::findings::stamp
-  ocsf_derive
-  ocsf_cast
+  this = ocsf_derive(this)
+  this = ocsf_cast(this)
 }
 // Pin the uids the attest leg mints with uuid() when absent: pinned
 // fixtures keep the baseline deterministic, and the same-second audit
@@ -142,8 +142,8 @@ if class_uid? == 2004 and time == 2026-10-17T09:10:00Z {
   metadata.uid = "core-det-finding"
 }
 sort time, metadata.uid
-homelab::record_integrity::attest authority_uid="tenzir-node-core",
-  chain_uid="tenzir-node-core",
+homelab::record_integrity::attest authority_uid="core",
+  chain_uid="core",
   genesis=false,
   chain="stream"
 

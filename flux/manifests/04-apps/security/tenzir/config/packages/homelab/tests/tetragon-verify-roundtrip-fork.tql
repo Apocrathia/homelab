@@ -24,8 +24,8 @@ from_file env("TENZIR_INPUT") {
 this = {tetragon: this}
 homelab::tetragon::ocsf::map tetragon, ocsf
 this = move ocsf
-ocsf_derive
-ocsf_cast
+this = ocsf_derive(this)
+this = ocsf_cast(this)
 where class_uid in [ocsf_class_uid("Process Activity"), ocsf_class_uid("File System Activity"), ocsf_class_uid("Network Activity")]
 if type_uid == 100701 {
   metadata.uid = "tet-attest-exec"
@@ -43,8 +43,8 @@ if type_uid == 400101 {
   metadata.uid = "tet-attest-net"
 }
 sort time, metadata.uid
-homelab::record_integrity::attest authority_uid="tenzir-node-tetragon",
-  chain_uid="tenzir-node-tetragon",
+homelab::record_integrity::attest authority_uid="tetragon",
+  chain_uid="tetragon",
   genesis=false,
   chain="stream"
 

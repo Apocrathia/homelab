@@ -1,23 +1,30 @@
-warning: the `ocsf_derive` operator is deprecated
-  --> tests/tetragon-raw-data.tql:10:1
+warning: required field `actor` is missing
+  --> tests/tetragon-raw-data.tql:11:8
    |
-10 | ocsf_derive
-   | ~~~~~~~~~~~
+11 | this = ocsf_cast(this)
+   |        ~~~~~~~~~~~~~~~
    |
-   = note: the function returns `null` for unresolved events instead of dropping them
-   = hint: use the `ocsf_derive` function instead
-   = docs: https://tenzir.com/docs/reference/functions/ocsf_derive
 
-warning: the `ocsf_cast` operator is deprecated
-  --> tests/tetragon-raw-data.tql:11:1
+warning: required field `device.type_id` is missing
+  --> tests/tetragon-raw-data.tql:11:8
    |
-11 | ocsf_cast
-   | ~~~~~~~~~
+11 | this = ocsf_cast(this)
+   |        ~~~~~~~~~~~~~~~
    |
-   = note: the function returns `null` for unresolved events instead of dropping them
-   = note: the function does not assign `@name` and also validates required fields and constraints
-   = hint: use the `ocsf_cast` function instead, preserving any named options
-   = docs: https://tenzir.com/docs/reference/functions/ocsf_cast
+
+warning: required field `process.file.name` is missing
+  --> tests/tetragon-raw-data.tql:11:8
+   |
+11 | this = ocsf_cast(this)
+   |        ~~~~~~~~~~~~~~~
+   |
+
+warning: required field `process.file.type_id` is missing
+  --> tests/tetragon-raw-data.tql:11:8
+   |
+11 | this = ocsf_cast(this)
+   |        ~~~~~~~~~~~~~~~
+   |
 {
   metadata: {
     version: "1.9.0",

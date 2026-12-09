@@ -20,14 +20,14 @@ from_file env("TENZIR_INPUT") {
   read_json
 }
 homelab::k8s::audit::ocsf::map
-ocsf_derive
-ocsf_cast
+this = ocsf_derive(this)
+this = ocsf_cast(this)
 repeat 20000
 // The archive leg, verbatim (nodes/core/pipelines/ocsf-archive.tql).
 metadata.uid = uuid() if metadata.uid? == null
 sort time, metadata.uid
-homelab::record_integrity::attest authority_uid="tenzir-node-core",
-  chain_uid="tenzir-node-core",
+homelab::record_integrity::attest authority_uid="core",
+  chain_uid="core",
   genesis=false,
   chain="stream"
 summarize records = count(), stamped = sum(1 if attestation_list[0]?.fingerprint?.value? != null else 0)

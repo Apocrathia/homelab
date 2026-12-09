@@ -19,15 +19,15 @@ from_file env("TENZIR_INPUT") {
 this = {tetragon: this}
 homelab::tetragon::ocsf::map tetragon, ocsf
 this = move ocsf
-ocsf_derive
-ocsf_cast
+this = ocsf_derive(this)
+this = ocsf_cast(this)
 where class_uid in [ocsf_class_uid("Process Activity"), ocsf_class_uid("File System Activity"), ocsf_class_uid("Network Activity")]
 repeat 20000
 // The write leg, verbatim (the tetragon deployment's tetragon-ocsf stamping sequence).
 metadata.uid = uuid() if metadata.uid? == null
 sort time, metadata.uid
-homelab::record_integrity::attest authority_uid="tenzir-node-tetragon",
-  chain_uid="tenzir-node-tetragon",
+homelab::record_integrity::attest authority_uid="tetragon",
+  chain_uid="tetragon",
   genesis=false,
   chain="stream"
 summarize records = count(), stamped = sum(1 if attestation_list[0]?.fingerprint?.value? != null else 0)

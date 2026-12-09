@@ -1,31 +1,11 @@
-warning: the `ocsf_derive` operator is deprecated
-  --> tests/netflow-verify-tamper.tql:37:1
-   |
-37 | ocsf_derive
-   | ~~~~~~~~~~~
-   |
-   = note: the function returns `null` for unresolved events instead of dropping them
-   = hint: use the `ocsf_derive` function instead
-   = docs: https://tenzir.com/docs/reference/functions/ocsf_derive
-
-warning: the `ocsf_cast` operator is deprecated
-  --> tests/netflow-verify-tamper.tql:38:1
-   |
-38 | ocsf_cast
-   | ~~~~~~~~~
-   |
-   = note: the function returns `null` for unresolved events instead of dropping them
-   = note: the function does not assign `@name` and also validates required fields and constraints
-   = hint: use the `ocsf_cast` function instead, preserving any named options
-   = docs: https://tenzir.com/docs/reference/functions/ocsf_cast
 {
   "records_checked": 4
 }
 {
   "metadata": {
-    "uid": "attest-break-tenzir-node-netflow-netflow-attest-b",
+    "uid": "attest-break-netflow-netflow-attest-b",
     "version": "1.9.0",
-    "correlation_uid": "tenzir-node-netflow",
+    "correlation_uid": "netflow",
     "product": {
       "name": "homelab-detection",
       "vendor_name": "apocrathia",
@@ -40,19 +20,19 @@ warning: the `ocsf_cast` operator is deprecated
   "status_id": 1,
   "type_uid": 200401,
   "finding_info": {
-    "uid": "detection-attest-tenzir-node-netflow",
+    "uid": "detection-attest-netflow",
     "title": "Detection record chain break",
     "created_time": "2018-05-01T06:59:37.916Z",
-    "desc": "fingerprint_mismatch on record netflow-attest-b of chain tenzir-node-netflow"
+    "desc": "fingerprint_mismatch on record netflow-attest-b of chain netflow"
   },
   "unmapped": {
     "break": "fingerprint_mismatch",
-    "chain_uid": "tenzir-node-netflow",
+    "chain_uid": "netflow",
     "record_uid": "netflow-attest-b",
     "record_time": "2018-05-01T06:59:37.916Z",
-    "stored_fingerprint": "11f885b02f85d956aef76ff6443955fe8f4ce8fa8244b95c3e753b978e00c87c",
-    "computed_fingerprint": "0a82f8c076c45eca67f04e0697e7c99a4e2e187009fd57085a01a4b66b542dfe",
-    "prev_event_fingerprint": "ef876ee99dd2b5ebb8744b8708eb0fa4b3ae735b969f0a49bd2b61897c3e9f5b",
+    "stored_fingerprint": "d83f5008a520a5bf423fe3b0f556c0117fa6be433e498eefb82130cc07d5c5ed",
+    "computed_fingerprint": "2ec10406bdf0076c6169b567f44f4664fa2044a8e218358adb01f02c6823084b",
+    "prev_event_fingerprint": "9daad87980a5164c4ec4c1c68099beda3d9c48e61a98f9fbd3a433ae60d56d2b",
     "predecessor_fingerprint": null
   },
   "activity_name": "Create",
@@ -64,9 +44,9 @@ warning: the `ocsf_cast` operator is deprecated
 }
 {
   "metadata": {
-    "uid": "attest-break-tenzir-node-netflow-netflow-attest-e",
+    "uid": "attest-break-netflow-netflow-attest-e",
     "version": "1.9.0",
-    "correlation_uid": "tenzir-node-netflow",
+    "correlation_uid": "netflow",
     "product": {
       "name": "homelab-detection",
       "vendor_name": "apocrathia",
@@ -81,20 +61,20 @@ warning: the `ocsf_cast` operator is deprecated
   "status_id": 1,
   "type_uid": 200401,
   "finding_info": {
-    "uid": "detection-attest-tenzir-node-netflow",
+    "uid": "detection-attest-netflow",
     "title": "Detection record chain break",
     "created_time": "2018-05-01T06:59:38.842Z",
-    "desc": "chain_link_mismatch on record netflow-attest-e of chain tenzir-node-netflow"
+    "desc": "chain_link_mismatch on record netflow-attest-e of chain netflow"
   },
   "unmapped": {
     "break": "chain_link_mismatch",
-    "chain_uid": "tenzir-node-netflow",
+    "chain_uid": "netflow",
     "record_uid": "netflow-attest-e",
     "record_time": "2018-05-01T06:59:38.842Z",
-    "stored_fingerprint": "84b3ea17efb4c6bd967c0aafc7a45e2729468819a34d1905fa7dcd3ab01f483a",
-    "computed_fingerprint": "84b3ea17efb4c6bd967c0aafc7a45e2729468819a34d1905fa7dcd3ab01f483a",
-    "prev_event_fingerprint": "2fa1411c71861ac121c052fe8ba4dda168c0263bb3c05a1e1e83b727acc7227e",
-    "predecessor_fingerprint": "5e53bfa2c7a301d94f4696ec927dce42a4730449638b997bebc7f7f63152313c"
+    "stored_fingerprint": "6c420ae41ac4597cd0e86375754601b5055f3f49af587316d6a5893db78b9211",
+    "computed_fingerprint": "6c420ae41ac4597cd0e86375754601b5055f3f49af587316d6a5893db78b9211",
+    "prev_event_fingerprint": "1ed78ae4bbb170d8bc7201cbcec4cab9c0dd064fd74782c8898b0e9639ab5e5c",
+    "predecessor_fingerprint": "abd11ca2705d03eb6c11c26d1fe58ca5779c6dee1814b3c4e25600370009d93a"
   },
   "activity_name": "Create",
   "category_name": "Findings",

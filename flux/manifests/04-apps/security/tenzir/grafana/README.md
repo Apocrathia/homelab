@@ -2,18 +2,9 @@
 
 > **Navigation**: [← Tenzir](../README.md)
 
-Five dashboards, each in its own ConfigMap generated from the matching
+Four dashboards, each in its own ConfigMap generated from the matching
 JSON, all in the Grafana `Security` folder:
 
-- **Tenzir Node Pipelines** ([`dashboard.json`](./dashboard.json)): the
-  operations view of the node's own metrics and logs: pipeline rate
-  timeseries, a reporting-status state timeline, and error, warning,
-  and detection stats over `tenzir_pipeline_*` / `tenzir_sigma_*` in
-  Mimir, plus the Node Logs and Pipeline Diagnostics rows over node
-  stdout and `job=tenzir-diagnostics` Loki lines. Dark since the v7
-  flip: v7 has no metrics/diagnostics operators, so the series and the
-  Loki stream went with the v6 nodes (the gap and the bridge options live
-  in `../deployments/README.md`).
 - **Tenzir OCSF Exploration** ([`ocsf-exploration.json`](./ocsf-exploration.json)),
   the cross-class hunt over the ClickHouse OCSF store: event rate
   by `class_uid` (every class in `ocsf.events`, fleet inventory 5001

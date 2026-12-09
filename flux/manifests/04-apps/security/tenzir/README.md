@@ -28,12 +28,10 @@ pod walls ([deployments/](./deployments/README.md)):
 Pipeline content lives in [`config/`](./config/README.md), the source
 of truth: four deployment dirs, one platform branch each, assembled by
 the `tenzir-config-sync` CI job on merge to main; every deployment
-auto-deploys from its branch. The v6 world is gone: the seven-node
-`nodes/` tree and its HelmReleases are deleted (the v6 to v7 migration
-path upstream is "planned, not available yet", so the flip meant fresh
-v7 deployments, never in-place node upgrades), and the v6 `packages/`
-and `detections/` trees are deleted with it (the v7 `config/packages/`
-tree carries the live operators).
+auto-deploys from its branch. The retired `nodes/`, `packages/`, and
+`detections/` trees are deleted (upstream ships no in-place v6-to-v7
+migration, so the fleet runs fresh v7 deployments; git history is the
+archive); the live operators ride `config/packages/`.
 
 ## Architecture
 
@@ -57,10 +55,8 @@ agent](../../artificial-intelligence/agents/investigator/README.md)
 rule](../../../03-services/observability/grafana/alerting/tenzir-findings.yaml)),
 reach it via the bridge to homelab-agent delegation, and it works
 cases against `investigations.records` + `ocsf.events`. Its read path
-is Grafana (the ocsf-clickhouse datasource), operator decision
-2026-11-26: the v6 node REST query endpoint died with the v6 tree, and the
-wiring follow-up is
-[`docs/issues/investigator-ocsf-read-path-grafana.md`](../../../../../docs/issues/investigator-ocsf-read-path-grafana.md).
+is Grafana (the ocsf-clickhouse datasource; v7 has no node REST query
+API, operator decision 2026-11-26).
 
 ```mermaid
 flowchart LR
@@ -122,7 +118,7 @@ env-rendered: the operator sets `clickhouse-password`,
 `investigations-writer-password`, and `investigations-reader-password`
 as workspace secrets (`tenzir secret set`, values staged from the same
 vault item), and pipelines resolve them with `secret(...)`
-platform-side. The v6-era node tokens and the `investigations-api-token`
+platform-side. The retired node tokens and the `investigations-api-token`
 field stay on the vault item unrendered by anything live (operator
 state; prune them when convenient).
 
@@ -133,7 +129,7 @@ state; prune them when convenient).
 | `config/`      | v7 source of truth: `deployments/<name>/` pipelines + contexts, shared `packages/`, package tests       |
 | `deployments/` | The four v7 workloads: one HelmRelease each on the shared `generic-app` chart, one S3 store prefix each |
 | `clickhouse/`  | The ClickHouse datalake: CHI (3 shards x 1 replica, S3-only rustfs policy), extracted server config     |
-| `grafana/`     | The five Tenzir dashboards over the `ocsf-clickhouse` datasource                                        |
+| `grafana/`     | The four Tenzir dashboards over the `ocsf-clickhouse` datasource                                        |
 
 Sigma rules are package constants
 ([`config/packages/homelab/constants.tql`](./config/packages/homelab/constants.tql)):
@@ -169,10 +165,10 @@ Retention lives in ClickHouse: `ocsf.events` partitions by
 `(class_uid, month)` with DELETE horizons of 400 days (90 for Network
 Activity, class 4001); `investigations.records` has no TTL by design.
 
-The retired `s3://tenzir/ocsf/` parquet archive and the v6-era
-ClickHouse layout die at the cutover runbook
-([`clickhouse/README.md`](./clickhouse/README.md), operator-gated):
-fresh slate, data forfeit by plan.
+The retired `s3://tenzir/ocsf/` parquet archive and the old 1x3
+replicated ClickHouse cluster are gone (dropped at the operator-gated
+cutover, fresh slate, data forfeit by plan; runbook:
+[`clickhouse/README.md`](./clickhouse/README.md)).
 
 Detail lives in the deployment READMEs
 ([`config/deployments/*/README.md`](./config/deployments/)) and the store README.

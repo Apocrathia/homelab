@@ -13,7 +13,8 @@
              table UUIDs under its own rustfs endpoint prefix, so it
              never collides with another shard's parts.
 
-             Table strategy per docs/plans/tenzir-v7-ocsf-store-rebuild.md:
+             Table strategy per the OCSF store rebuild plan
+             (delete-on-ship'd; git history is the archive):
              ONE ocsf.events table (class is a value, not a DDL object) -
              dashboard-hot typed columns, unmapped JSON, and a
              tenzir:catch_all JSON column absorbing every other field

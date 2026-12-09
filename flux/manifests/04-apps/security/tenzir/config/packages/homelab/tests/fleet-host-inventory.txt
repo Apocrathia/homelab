@@ -1,23 +1,3 @@
-warning: the `ocsf_derive` operator is deprecated
- --> tests/fleet-host-inventory.tql:5:1
-  |
-5 | ocsf_derive
-  | ~~~~~~~~~~~
-  |
-  = note: the function returns `null` for unresolved events instead of dropping them
-  = hint: use the `ocsf_derive` function instead
-  = docs: https://tenzir.com/docs/reference/functions/ocsf_derive
-
-warning: the `ocsf_cast` operator is deprecated
- --> tests/fleet-host-inventory.tql:6:1
-  |
-6 | ocsf_cast
-  | ~~~~~~~~~
-  |
-  = note: the function returns `null` for unresolved events instead of dropping them
-  = note: the function does not assign `@name` and also validates required fields and constraints
-  = hint: use the `ocsf_cast` function instead, preserving any named options
-  = docs: https://tenzir.com/docs/reference/functions/ocsf_cast
 {
   raw_data: "{\"uuid\":\"host-uuid-full\",\"hostname\":\"talos-01\",\"display_name\":\"Ian's Talos node\",\"primary_ip\":\"10.100.1.10\",\"primary_mac\":\"aa:bb:cc:dd:ee:ff\",\"platform\":\"ubuntu\",\"os_version\":\"Ubuntu 22.04.4 LTS\",\"osquery_version\":\"5.12.1\",\"hardware_serial\":\"SER123\",\"hardware_model\":\"OptiPlex 7090\",\"hardware_vendor\":\"Dell Inc.\",\"computer_name\":\"talos-01\",\"status\":\"online\",\"seen_time\":\"2026-11-26T20:00:00Z\",\"refetch_requested\":false,\"display_text\":\"Ian's Talos node (ubuntu)\"}",
   severity_id: 1,

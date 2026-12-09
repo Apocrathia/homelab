@@ -24,13 +24,6 @@ cannot express:
 - `serviceaccount.yaml` — the deployment's SA, bound to the rendered
   pod by a Flux `postRenderers` kustomize patch (the chart has no SA
   support; fleet set the precedent).
-- `service.yaml` — the sender-facing ingest Service keeping the v6
-  name (`tenzir-node-core`, `tenzir-node-tetragon`,
-  `tenzir-node-investigations`): the chart names its Service after
-  `app.name`, so the v6 identity stays a kustomize object selecting
-  the generic-app pod labels (`app: <name>`). The chart's own
-  ClusterIP Service (`<name>`) rides along as an in-cluster alias
-  with the same ports.
 - `service-ingest.yaml` (netflow) — the `tenzir-ingest-lb`
   LoadBalancer on the shared ingest pool IP; the chart's
   loadbalancer block is a different mechanism (L2 announce + /32
@@ -41,15 +34,13 @@ cannot express:
 The deployment is the isolation unit in v7: no per-pipeline subprocess
 walls or restart-on-error exist inside one deployment, so the flood and
 blast-radius splits stay as pod walls. The enrichment, intel, and
-introspection nodes folded into core (low-frequency factory
-pipelines); the v6 `nodes/` tree, its HelmReleases, and the v6
-`packages/` + `detections/` trees are all gone.
+introspection factory pipelines share the core deployment
+(low-frequency pulls and walks); the retired `nodes/`, `packages/`, and
+`detections/` trees are gone, and git history is the archive.
 
-Senders keep their v6 Service names (`tenzir-node-core`,
-`tenzir-node-tetragon`, `tenzir-node-investigations`, the netflow
-`tenzir-ingest-lb` pool IP): only the selectors retarget to the
-generic-app pod labels, so nothing outside this subtree changes at the
-flip.
+Senders reach the deployments through the chart-named Services
+(`core`, `tetragon`, `investigations`; the chart names its Service
+after `app.name`) and the netflow `tenzir-ingest-lb` pool IP.
 
 ## Bootstrap (operator, once)
 
@@ -79,22 +70,22 @@ key plus one pass produces all four.
 
 ## What goes dark without the metrics/diagnostics pipelines
 
-The 19 v6 metrics and diagnostics pipelines have no v7 operator (the
-v6 `metrics "pipeline"` and `diagnostics` sources do not exist in v7;
-telemetry flows to the platform, not to a local stream). Until a
-platform-API bridge lands, these stay dark: the Grafana _Node
-Pipelines_ dashboard's `tenzir_pipeline_*` and `tenzir_sigma_*` Mimir
-series, the Loki `job=tenzir-diagnostics` stream, and the
+v7 has no metrics or diagnostics pipeline operator (telemetry flows to
+the platform, not to a local stream). Until a platform-API bridge
+lands, these stay dark: the `tenzir_pipeline_*` and `tenzir_sigma_*`
+Mimir series, the Loki `job=tenzir-diagnostics` stream, and the
 `tenzir_attest_skipped_orphans` pushes from the verify walks (the
-metric legs ride `to_prometheus`, which still exists — only the
+metric legs ride `to_prometheus`, which still exists; only the
 pipeline/sigma metrics sources are gone). Pipeline state and
-diagnostics are visible in the platform UI in the meantime.
+diagnostics are visible in the platform UI. The data-arrival slice of
+the gap is filed:
+[`docs/issues/tenzir-v7-data-arrival-monitoring.md`](../../../../../../docs/issues/tenzir-v7-data-arrival-monitoring.md).
 
 Also dead by design: the geo-open-loader pipelines (the v7 `geoip`
 context self-loads from the declared URL; see
-[`config/deployments/*/contexts/geo-open.yaml`](../config/deployments/core/contexts/geo-open.yaml))
-and the investigations node's web-api port 5160 (the node REST API has
-no v7 equivalent; the investigator agent's read path is the Grafana
-datasource-query lane — see the investigator agent's README).
+[`config/deployments/*/contexts/geo-open.yaml`](../config/deployments/core/contexts/geo-open.yaml)).
+The investigator agent's read path is the Grafana datasource-query
+lane (v7 has no node REST query API); see the investigator agent's
+README.
 
 > **Navigation**: [← Back to Tenzir README](../README.md)

@@ -31,7 +31,7 @@
 // pre-INSERT shapes its recompute needs. The class set is the core
 // deployment's own (6003 k8s-audit, 3002/3001 authentik, 2004 sigma + trivy
 // findings, 2002 trivy, 0 fleet osquery); every attested row in it is
-// chain tenzir-node-core, and the unattested findings this walk (and
+// chain core, and the unattested findings this walk (and
 // the sibling walks) write never pass the attestation prefilter — the
 // deployment cannot self-feed.
 every 1h {
@@ -71,14 +71,13 @@ every 1h {
   fork {
     to_stdout { write_json }
   }
-  ocsf_derive
-  ocsf_cast
+  this = ocsf_derive(this)
+  this = ocsf_cast(this)
   to_clickhouse table="ocsf.events",
     host="clickhouse-tenzir.tenzir.svc.cluster.local",
     port=9000,
     user="tenzir",
     password=secret("clickhouse-password"),
     tls=false,
-    mode="append",
     max_batch_rows=65536
 }

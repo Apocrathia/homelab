@@ -1,23 +1,9 @@
-warning: the `ocsf_derive` operator is deprecated
- --> tests/k8s-audit-raw-data.tql:9:1
-  |
-9 | ocsf_derive
-  | ~~~~~~~~~~~
-  |
-  = note: the function returns `null` for unresolved events instead of dropping them
-  = hint: use the `ocsf_derive` function instead
-  = docs: https://tenzir.com/docs/reference/functions/ocsf_derive
-
-warning: the `ocsf_cast` operator is deprecated
-  --> tests/k8s-audit-raw-data.tql:10:1
+warning: required field `severity_id` is missing
+  --> tests/k8s-audit-raw-data.tql:10:8
    |
-10 | ocsf_cast
-   | ~~~~~~~~~
+10 | this = ocsf_cast(this)
+   |        ~~~~~~~~~~~~~~~
    |
-   = note: the function returns `null` for unresolved events instead of dropping them
-   = note: the function does not assign `@name` and also validates required fields and constraints
-   = hint: use the `ocsf_cast` function instead, preserving any named options
-   = docs: https://tenzir.com/docs/reference/functions/ocsf_cast
 {
   raw_data: "{\"kind\":\"Event\",\"apiVersion\":\"audit.k8s.io/v1\",\"level\":\"Request\",\"auditID\":\"3915f981-a6b4-427f-8d9f-57e432d9e35\",\"stage\":\"ResponseComplete\",\"requestURI\":\"/api/v1/namespaces/default/pods/nginx/exec?command=sh\",\"verb\":\"create\",\"user\":{\"username\":\"alice@example.com\",\"uid\":\"oidc:alice@example.com\",\"groups\":[\"system:authenticated\",\"team:admins\"]},\"sourceIPs\":[\"10.42.0.5\"],\"userAgent\":\"kubectl/v1.31.0 (darwin/arm64) kubernetes/31f0f1a\",\"objectRef\":{\"resource\":\"pods\",\"namespace\":\"default\",\"name\":\"nginx\",\"subresource\":\"exec\",\"apiVersion\":\"v1\"},\"responseStatus\":{\"metadata\":{},\"code\":200,\"message\":\"OK\"},\"requestObject\":{\"kind\":\"PodExecOptions\",\"apiVersion\":\"v1\",\"command\":[\"/bin/sh\"]},\"requestReceivedTimestamp\":\"2026-10-14T12:00:00.123456Z\",\"stageTimestamp\":\"2026-10-14T12:00:00.456789Z\"}",
   class_uid: 6003,

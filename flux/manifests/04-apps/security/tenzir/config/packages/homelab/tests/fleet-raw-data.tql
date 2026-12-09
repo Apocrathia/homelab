@@ -7,8 +7,8 @@ from_file env("TENZIR_INPUT") {
 }
 homelab::fleet::parse
 homelab::fleet::ocsf::map
-ocsf_derive
-ocsf_cast
+this = ocsf_derive(this)
+this = ocsf_cast(this)
 
 assert raw_data? != null, message="raw_data survives the fleet osquery map"
 _src = parse_json(raw_data)

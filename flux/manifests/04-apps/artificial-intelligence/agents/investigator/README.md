@@ -12,8 +12,7 @@ mold — adversarial, evidence-first, homelab-calibrated.
 
 Investigations are a workflow over two surfaces:
 
-- **Write lane** (`:8080` on the `tenzir-node-investigations` Service, the v7
-  [investigations
+- **Write lane** (`:8080` on the Service of the v7 [investigations
   deployment](../../../security/tenzir/deployments/investigations/README.md),
   in-cluster only) — case open/update/close and evidence-pin envelopes into
   ClickHouse `investigations.records` (append-only; the map operator

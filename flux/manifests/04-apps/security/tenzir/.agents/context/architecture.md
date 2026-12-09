@@ -22,15 +22,14 @@ blast-radius splits stay as pod walls
 [tetragon](../../deployments/tetragon/README.md),
 [netflow](../../deployments/netflow/README.md),
 [investigations](../../deployments/investigations/README.md); content
-per deployment in [`config/deployments/`](../../config/README.md)). Senders keep
-their v6 Service names (`tenzir-node-core`,
-`tenzir-node-tetragon`, `tenzir-node-investigations`, the netflow
-`tenzir-ingest-lb` pool IP): only the selectors retarget to the v7 pod
-labels.
+per deployment in [`config/deployments/`](../../config/README.md)).
+Senders reach the deployments through the chart-named Services
+(`core`, `tetragon`, `investigations`) and the netflow
+`tenzir-ingest-lb` pool IP.
 
-- **Core deployment** — the detection plane plus the three v6 factory
-  planes folded in (enrichment, intel, introspection:
-  low-frequency pulls and walks sharing the detection pod). Kube-apiserver
+- **Core deployment** — the detection plane plus the factory planes
+  (enrichment, intel, introspection: low-frequency pulls and walks
+  sharing the detection pod). Kube-apiserver
   audit, authentik, fleet osquery, and trivy normalize onto the unified
   `ocsf` bus and the one sigma pass runs over it; the factory pipelines are
   the hourly Fleet host-inventory pull (OCSF 5001 into `ocsf.events`),
@@ -101,7 +100,9 @@ Deployment-local contexts (lookup tables: `detection-chains`,
 `fleet_assets`, `geo-open`, `ocsf-osint`, the per-deployment chain contexts)
 persist through the platform to the deployment's S3 store prefix;
 contexts are per-deployment, so every consuming deployment declares its
-own.
+own. How often the platform flushes a context to that prefix is
+unmeasured; the interval bounds how much chain state a pod loss can
+drop, so measure it before trusting the verify walks across restarts.
 
 ## SQL plane (Grafana + ClickHouse)
 
@@ -111,27 +112,23 @@ is a value: per-class panels filter on `class_uid`, shared fields read
 the typed columns, class-specific fields read `event.<path>`
 subcolumns of the JSON catch-all) and the single-JSON-column
 `investigations.records`. Grafana owns notifications; there is no
-other findings egress. The five dashboards live in
+other findings egress. The four dashboards live in
 [`grafana/`](../../grafana/README.md). The investigator agent's read
-path is Grafana too (operator decision 2026-11-26): the v6 :5160 node
-REST query endpoint died with the v6 tree, and the wiring follow-up is
-filed as
-[`docs/issues/investigator-ocsf-read-path-grafana.md`](../../../../../../../docs/issues/investigator-ocsf-read-path-grafana.md).
+path is Grafana too (v7 has no node REST query API; operator decision
+2026-11-26).
 
 ## Metrics plane
 
-Known gap, not a quiet one: the 19 v6 metrics and diagnostics
-pipelines have no v7 operator (the v6 `metrics "pipeline"` and
-`diagnostics` sources do not exist in v7; telemetry flows to the
-platform, not to a local stream). Dark until a platform-API bridge
-lands: the Grafana Node Pipelines dashboard's `tenzir_pipeline_*` and
-`tenzir_sigma_*` Mimir series, the Loki `job=tenzir-diagnostics` stream,
-and the `tenzir_attest_skipped_orphans` pushes from the verify walks
-(the metric legs ride `to_prometheus`, which still exists; only the
-pipeline/sigma metrics sources are gone). Pipeline state and
-diagnostics are visible in the platform UI in the meantime. Bridge
-versus accepting the gap is an open operator call
-([plan](../../../../../../../docs/plans/tenzir-v7-ocsf-store-rebuild.md)).
+Known gap, not a quiet one: v7 has no metrics or diagnostics pipeline
+operator (telemetry flows to the platform, not to a local stream), so
+the `tenzir_pipeline_*` and `tenzir_sigma_*` Mimir series, the Loki
+`job=tenzir-diagnostics` stream, and the `tenzir_attest_skipped_orphans`
+pushes from the verify walks stay dark (the metric legs ride
+`to_prometheus`, which still exists; only the pipeline/sigma metrics
+sources are gone). Pipeline state and diagnostics are visible in the
+platform UI. The data-arrival slice of the gap is filed:
+[`docs/issues/tenzir-v7-data-arrival-monitoring.md`](../../../../../../../docs/issues/tenzir-v7-data-arrival-monitoring.md);
+bridging the rest versus accepting it is an open operator call.
 
 ## Sources
 

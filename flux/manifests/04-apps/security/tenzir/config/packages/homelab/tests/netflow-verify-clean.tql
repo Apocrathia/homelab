@@ -10,7 +10,7 @@ from_file env("TENZIR_INPUT") {
 // schema-unification null paddings (att[0].prev_event /
 // att[1].fingerprint), which the ClickHouse JSON-column write drops
 // anyway. The chain: six Network Activity flows in (time, uid) order,
-// one chain per node (chain_uid = tenzir-node-netflow), the
+// one chain per node (chain_uid = netflow), the
 // 06:59:38.841Z same-timestamp pair uid-ordered — the tie-break is the
 // NORM on this pipeline (v5 datagrams stamp whole batches of flows with
 // one timestamp). Expected: the summary line alone — every record

@@ -234,3 +234,16 @@ re-test trigger after each Network upgrade.
 **Status: stays open**: flows run on a workaround that any config push
 kills; closing waits on the vendor renderer fix. The dark lane now
 pages (`OcsfNetworkActivityStale`, !6198) instead of going unnoticed.
+
+## Update (2026-12-09): arrival alerting retired with the v6 tables
+
+The v7 cutover dropped the per-class `ocsf.*` tables the
+`ocsf-arrival-alerts` PrometheusRule watched, so the rule component
+went with them (deleted at the v6 purge, MR pending). The lane itself
+is unaffected: NetFlow still lands as class 4001, now in
+`ocsf.events`. Arrival monitoring for the v7 store is filed as
+[`tenzir-v7-data-arrival-monitoring.md`](./tenzir-v7-data-arrival-monitoring.md);
+until it lands, a dead exporter goes unnoticed again.
+
+**Status: stays open**: the workaround, the vendor renderer fix
+(ticket 2026-09-21), and the re-test trigger are unchanged.

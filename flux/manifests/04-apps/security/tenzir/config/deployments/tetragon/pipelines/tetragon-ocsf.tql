@@ -17,8 +17,8 @@ subscribe "tetragon.raw"
 this = {tetragon: this}
 homelab::tetragon::ocsf::map tetragon, ocsf
 this = move ocsf
-ocsf_derive
-ocsf_cast
+this = ocsf_derive(this)
+this = ocsf_cast(this)
 fork_merge {
   where class_uid == ocsf_class_uid("Network Activity")
   context_enrich "geo-open", key=src_endpoint?.ip, into=src_endpoint.geo
@@ -101,18 +101,18 @@ fork {
   //   chain_link_mismatch on the next walk). No fixture can exercise
   //   live batch cadence; watch the first windows for exactly this
   //   after any change.
-  // - Insert batch sizing: mode="append" + max_batch_rows=65536;
+  // - Insert batch sizing: max_batch_rows=65536;
   //   the window emits ~48k stamped records per flood minute in
   //   total, so the sink batches per window close.
   window size=60s, on=time, tolerance=30s, idle_timeout=120s {
     sort time, metadata.uid
-    context_enrich "tetragon-chains", key="tenzir-node-tetragon", into=prev_tail
-    homelab::record_integrity::attest authority_uid="tenzir-node-tetragon",
-      chain_uid="tenzir-node-tetragon",
+    context_enrich "tetragon-chains", key="tetragon", into=prev_tail
+    homelab::record_integrity::attest authority_uid="tetragon",
+      chain_uid="tetragon",
       genesis=false,
       chain="stream"
     fork {
-      context_update "tetragon-chains", key="tenzir-node-tetragon",
+      context_update "tetragon-chains", key="tetragon",
         value={uid: metadata.uid, type_uid: type_uid, fingerprint: attestation_list[0].fingerprint}
     }
   }
@@ -122,7 +122,6 @@ fork {
                 user="tenzir",
                 password=secret("clickhouse-password"),
                 tls=false,
-                mode="append",
                 max_batch_rows=65536
 }
 publish "ocsf"

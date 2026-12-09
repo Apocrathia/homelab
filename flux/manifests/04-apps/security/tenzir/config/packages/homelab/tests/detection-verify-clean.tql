@@ -11,7 +11,7 @@ from_file env("TENZIR_INPUT") {
 // JSON-column write drops anyway. The chain: API Activity a1 ->
 // API Activity a2 (same second, uid-ordered) -> Authentication ->
 // API Activity -> Detection Finding, one chain per node
-// (chain_uid = tenzir-node-core), links riding attestation_list[1]
+// (chain_uid = core), links riding attestation_list[1]
 // (the un-hashed chain-link attestation; attestation_list[0] is the
 // record fingerprint). Expected: the summary line alone — every
 // record walks silently, zero findings.

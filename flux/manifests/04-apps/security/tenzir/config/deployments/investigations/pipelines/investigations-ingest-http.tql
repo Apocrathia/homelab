@@ -15,8 +15,8 @@ accept_http "0.0.0.0:8080" {
   read_json
 }
 homelab::investigations::ocsf::map
-ocsf_derive
-ocsf_cast
+this = ocsf_derive(this)
+this = ocsf_cast(this)
 context_enrich "investigations-chains", key=metadata.correlation_uid, into=prev_tail
 homelab::investigations::ocsf::attest
 fork {
@@ -29,5 +29,4 @@ to_clickhouse table="investigations.records",
   user="investigations-writer",
   password=secret("investigations-writer-password"),
   tls=false,
-  mode="append",
   max_batch_rows=65536

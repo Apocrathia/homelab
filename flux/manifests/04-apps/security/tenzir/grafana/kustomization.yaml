@@ -6,7 +6,6 @@ metadata:
   name: tenzir-grafana
 
 resources:
-  - grafana.yaml
   - ocsf-exploration.yaml
   - ocsf-findings.yaml
   - investigations-cases.yaml
@@ -16,10 +15,6 @@ generatorOptions:
   disableNameSuffixHash: true
 
 configMapGenerator:
-  - name: tenzir-node-pipelines
-    namespace: prometheus-system
-    files:
-      - dashboard.json
   - name: tenzir-ocsf-exploration
     namespace: prometheus-system
     files:

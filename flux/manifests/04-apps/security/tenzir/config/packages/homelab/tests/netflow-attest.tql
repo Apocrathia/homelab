@@ -43,7 +43,7 @@ if src_endpoint?.ip == 153.37.6.97 {
 // genesis exactly like a fresh node's first window, and the
 // rest chain via the operator's own lag.
 sort time, metadata.uid
-homelab::record_integrity::attest authority_uid="tenzir-node-netflow",
-  chain_uid="tenzir-node-netflow",
+homelab::record_integrity::attest authority_uid="netflow",
+  chain_uid="netflow",
   genesis=false,
   chain="stream"

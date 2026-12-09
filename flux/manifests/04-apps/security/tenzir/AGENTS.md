@@ -3,11 +3,11 @@
 Four Tenzir v7 deployments in namespace `tenzir` (engine pin
 `v7.0.0-rc.8`), one pod each, on the hosted `homelab` workspace at
 platform.tenzir.com: the core deployment is the detection plane plus
-the enrichment / intel / introspection factory pipelines merged in, the
+the enrichment / intel / introspection factory pipelines, the
 tetragon deployment the flood isolate, the netflow deployment the
 NetFlow collector isolate, the investigations deployment the agent
-investigations plane. The deployment is the isolation unit in v7; the
-v6 seven-node tree and its HelmReleases are deleted. Pipeline content
+investigations plane. The deployment is the isolation unit in v7.
+Pipeline content
 lives in [`config/`](./config/README.md) (the source of truth, synced
 one branch per deployment by the `tenzir-config-sync` CI job); the platform
 workloads live in [`deployments/`](./deployments/README.md). Narrative:

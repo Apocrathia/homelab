@@ -7,8 +7,8 @@
 // response, add a paginate lambda on the `after` +
 // `order_key=hostname` keyset params) and writes each host as one
 // 5001 event per pull — the point-in-time inventory the
-// fleet-assets-loader reads latest-per-uuid. mode="append" fails
-// loudly if the ClickHouse DDL is missing. every 1h fires at pipeline
+// fleet-assets-loader reads latest-per-uuid. The append
+// default fails loudly if the ClickHouse DDL is missing. every 1h fires at pipeline
 // start, then hourly.
 every 1h {
   from_http "https://fleet.gateway.services.apocrathia.com/api/v1/fleet/hosts",
@@ -20,6 +20,9 @@ every 1h {
     // check into `ip in list<string>`, warning and nulling the
     // enrichment key. raw keeps every field a plain JSON string so both
     // compares stay type-correct (warnings are blockers on this node).
+    // v7.0.0-final removes raw= (strings are that version's default);
+    // drop the arg at the engine bump
+    // (docs/issues/tenzir-v7-engine-bump-readiness.md).
     read_json raw=true
   }
   unroll hosts
@@ -52,14 +55,13 @@ every 1h {
     raw_data: _raw,
   }
   homelab::fleet::ocsf::host_inventory
-  ocsf_derive
-  ocsf_cast
+  this = ocsf_derive(this)
+  this = ocsf_cast(this)
   to_clickhouse table="ocsf.events",
                 host="clickhouse-tenzir.tenzir.svc.cluster.local",
                 port=9000,
                 user="tenzir",
                 password=secret("clickhouse-password"),
                 tls=false,
-                mode="append",
                 max_batch_rows=65536
 }

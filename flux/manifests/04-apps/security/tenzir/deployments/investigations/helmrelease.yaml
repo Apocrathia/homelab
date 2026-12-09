@@ -43,7 +43,7 @@ spec:
         name: tenzir-engine
         # Listener port (accept_http 8080 in
         # config/deployments/investigations/pipelines/); declarations
-        # only, the sender-facing Service is service.yaml in this dir.
+        # only, the chart Service below fronts it for senders.
         port: 8080
         env:
           - name: AWS_ACCESS_KEY_ID
@@ -91,10 +91,8 @@ spec:
         limits:
           cpu: "2"
           memory: 2Gi
-      # Chart service (ClusterIP `investigations`): an in-cluster
-      # alias mirroring the sender-facing tenzir-node-investigations
-      # port. The chart cannot name a Service
-      # tenzir-node-investigations, so senders keep service.yaml.
+      # Chart service (ClusterIP `investigations`): the sender-facing
+      # write lane; agents POST case/evidence envelopes to :8080.
       service:
         type: ClusterIP
         port: 8080

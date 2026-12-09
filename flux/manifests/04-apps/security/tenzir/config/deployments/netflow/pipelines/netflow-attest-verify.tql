@@ -8,7 +8,7 @@
 // form; previous-scheme rows skip the fingerprint check per-row and
 // ride the skipped-orphan metric below), and walk the
 // per-node prev_event chain (chain_uid =
-// tenzir-node-netflow); a Detection Finding (2004) drops for every
+// netflow); a Detection Finding (2004) drops for every
 // break; content tamper (fingerprint_mismatch), deletion
 // (chain_link_mismatch), or splice; while the windowed walk
 // tolerates its own edge (the first record's predecessor lives
@@ -41,7 +41,7 @@
 // scope covers them; the chain_uid filter below keeps this walk on
 // its own chain (the tetragon deployment's own walk returns the favor for
 // the netflow chain). A netflow-side break names chain
-// tenzir-node-netflow in the finding; the chain_uid is the finding's
+// netflow in the finding; the chain_uid is the finding's
 // scope, not a duplicate-page bug. If the shared class volume ever
 // grows, the window is the operator's dial.
 every 1h {
@@ -56,7 +56,7 @@ every 1h {
   // tetragon deployment's 4001 rows too; reading them back alongside this
   // deployment's chain breaks the predecessor walk on healthy records.
   // The netflow chain alone is contiguous within the read.
-  where attestation_list[0].chain_uid == "tenzir-node-netflow"
+  where attestation_list[0].chain_uid == "netflow"
   homelab::record_integrity::verify product="homelab-detection",
     title="Detection record chain break",
     uid_prefix="detection",
@@ -84,14 +84,13 @@ every 1h {
   fork {
     to_stdout { write_json }
   }
-  ocsf_derive
-  ocsf_cast
+  this = ocsf_derive(this)
+  this = ocsf_cast(this)
   to_clickhouse table="ocsf.events",
     host="clickhouse-tenzir.tenzir.svc.cluster.local",
     port=9000,
     user="tenzir",
     password=secret("clickhouse-password"),
     tls=false,
-    mode="append",
     max_batch_rows=65536
 }

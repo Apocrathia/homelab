@@ -5,7 +5,8 @@
 # front table per store. No replication and no Keeper: one copy of every
 # row in rustfs, durability is the object store's job. Sharding key is
 # rand() (class_uid would pin the flood class onto one shard). Design
-# rationale: docs/plans/tenzir-v7-ocsf-store-rebuild.md.
+# rationale: the OCSF store rebuild plan (delete-on-ship'd; git
+# history is the archive).
 #
 # In-cluster endpoints (operator-created Services; pattern prefixes are
 # fixed by the operator namer):

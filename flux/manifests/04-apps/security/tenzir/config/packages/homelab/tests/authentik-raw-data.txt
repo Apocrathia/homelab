@@ -1,23 +1,16 @@
-warning: the `ocsf_derive` operator is deprecated
- --> tests/authentik-raw-data.tql:9:1
-  |
-9 | ocsf_derive
-  | ~~~~~~~~~~~
-  |
-  = note: the function returns `null` for unresolved events instead of dropping them
-  = hint: use the `ocsf_derive` function instead
-  = docs: https://tenzir.com/docs/reference/functions/ocsf_derive
+warning: required field `user` is missing
+  --> tests/authentik-raw-data.tql:10:8
+   |
+10 | this = ocsf_cast(this)
+   |        ~~~~~~~~~~~~~~~
+   |
 
-warning: the `ocsf_cast` operator is deprecated
-  --> tests/authentik-raw-data.tql:10:1
+warning: class "Authentication" needs at least one of `service`, `dst_endpoint`, but has none
+  --> tests/authentik-raw-data.tql:10:8
    |
-10 | ocsf_cast
-   | ~~~~~~~~~
+10 | this = ocsf_cast(this)
+   |        ~~~~~~~~~~~~~~~
    |
-   = note: the function returns `null` for unresolved events instead of dropping them
-   = note: the function does not assign `@name` and also validates required fields and constraints
-   = hint: use the `ocsf_cast` function instead, preserving any named options
-   = docs: https://tenzir.com/docs/reference/functions/ocsf_cast
 {
   raw_data: "{\"user\":{\"pk\":5,\"username\":\"ian\",\"email\":\"ian@apocrathia.com\",\"name\":\"Ian\",\"is_active\":true},\"app\":\"authentik_core\",\"context\":{\"http_request\":{\"path\":\"/api/v3/flows/executor/default-authentication-flow/\",\"user_agent\":\"Mozilla/5.0\"}},\"client_ip\":\"10.100.2.44\",\"created\":\"2026-10-10T20:15:00.123456Z\",\"expires\":\"2026-10-11T20:15:00.123456Z\",\"brand\":{\"pk\":1,\"slug\":\"default\",\"name\":\"Default\"},\"pk\":\"5f1c2b30-0000-4000-8000-000000000001\",\"action\":\"login\"}",
   severity_id: 1,

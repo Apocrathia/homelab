@@ -121,7 +121,7 @@ match kind? {
       // the envelope names them — not invented here.
     }
     // Required class attr: the writer endpoint is the write path.
-    src_endpoint = {hostname: "tenzir-node-investigations"}
+    src_endpoint = {hostname: "investigations"}
     actor = {application: {name: "homelab-investigations"}}
     // ai_operation stamping (anthropic/openai library idiom): the envelope's
     // agent object carries the agent identity natively on this class — the

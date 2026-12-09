@@ -63,8 +63,8 @@
   },
   attestation_list: [
     {
-      authority_uid: "tenzir-node-core",
-      chain_uid: "tenzir-node-core",
+      authority_uid: "core",
+      chain_uid: "core",
       fingerprint: {
         algorithm_id: 3,
         encoding_id: 1,
@@ -78,9 +78,9 @@
 }
 {
   metadata: {
-    uid: "attest-break-tenzir-node-core-core-det-audit-b",
+    uid: "attest-break-core-core-det-audit-b",
     version: "1.9.0",
-    correlation_uid: "tenzir-node-core",
+    correlation_uid: "core",
     product: {
       name: "homelab-detection",
       vendor_name: "apocrathia",
@@ -95,19 +95,19 @@
   status_id: 1,
   type_uid: 200401,
   finding_info: {
-    uid: "detection-attest-tenzir-node-core",
+    uid: "detection-attest-core",
     title: "Detection record chain break",
     created_time: 2026-10-17T09:05:00Z,
-    desc: "chain_link_mismatch on record core-det-audit-b of chain tenzir-node-core",
+    desc: "chain_link_mismatch on record core-det-audit-b of chain core",
   },
   unmapped: {
     break: "chain_link_mismatch",
-    chain_uid: "tenzir-node-core",
+    chain_uid: "core",
     record_uid: "core-det-audit-b",
     record_time: 2026-10-17T09:05:00Z,
     stored_fingerprint: "dc005709c98f6629ccdefc4b044fc878a566e1092a108595883a5dcd08323c7d",
     computed_fingerprint: null,
     prev_event_fingerprint: "deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
-    predecessor_fingerprint: "26d1136ed84edfe4498d52726ac14c206a68112093fae57c66db590946333a96",
+    predecessor_fingerprint: "af51eb4e79a78cfb6c13a6a3fe83dc31b550b02e9d5a65bfb4862f80e049666b",
   },
 }
