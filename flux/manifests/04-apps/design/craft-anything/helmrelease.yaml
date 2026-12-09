@@ -45,7 +45,7 @@ spec:
           env:
             # renovate: datasource=github-releases depName=storytold/craft-anything versioning=semver
             - name: CRAFT_ANYTHING_VERSION
-              value: "0.6.1"
+              value: "0.7.0"
           volumeMounts:
             - name: data
               mountPath: /usr/share/nginx/html
