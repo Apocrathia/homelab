@@ -175,9 +175,10 @@ resource "authentik_provider_saml" "okta" {
 
   # Where the IdP-initiated hop (the portal tile) lands: without a
   # RelayState Okta picks the destination itself and drops the operator
-  # into the admin console. The org root redirects an authenticated
-  # session to the end-user dashboard.
-  default_relay_state = "https://okta.apocrathia.com/"
+  # into the admin console, and the org root does the same for an
+  # admin session. The UserHome app URL with fromAdmin=true is the one
+  # path that lands on the end-user dashboard.
+  default_relay_state = "https://okta.apocrathia.com/app/UserHome?fromAdmin=true"
 
   signing_kp = authentik_certificate_key_pair.okta.id
 
