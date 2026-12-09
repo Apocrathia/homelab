@@ -43,15 +43,14 @@ inputs = {
     }
   }
 
-  # SP-initiated sign-ins route through authentik for every user and
-  # app except the admin console (break-glass: an authentik outage must
-  # never lock the operator out of Okta admin).
-  routing_rules = {
-    authentik = {
-      name         = "route-authentik"
-      idp          = "authentik"
-      priority     = 1
-      exclude_apps = ["Okta Admin Console"]
-    }
-  }
+  # No routing_rules: Okta sign-ins stay native. Forced routing broke
+  # off-network access to the cloud services chained to Okta (the
+  # redirect to tailnet-only authentik dead-ends away from home), and
+  # Okta's SP-initiated AuthnRequests carry the per-IdP ACS, which
+  # authentik's ORG-type acs_url pin rejects. The federation keeps the
+  # equivalence the operator wants: the authentik tile is the federated
+  # front door, native Okta login stays a valid entry everywhere, and
+  # the okta OAuth source links the two identities. The module keeps
+  # the routing_rules capability for scoped use (e.g. zone-gated) if
+  # ever wanted.
 }
