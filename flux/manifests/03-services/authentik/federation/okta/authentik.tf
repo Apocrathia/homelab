@@ -150,6 +150,11 @@ resource "authentik_provider_saml" "okta" {
   issuer_override        = "https://auth.gateway.services.apocrathia.com/application/okta/"
   default_name_id_policy = "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress"
 
+  # Okta's ACS is POST-only (its SP metadata declares no redirect
+  # binding); the authentik default is redirect, which lands the
+  # SAMLResponse in a query string and Okta 404s it.
+  sp_binding = "post"
+
   signing_kp = authentik_certificate_key_pair.okta.id
 }
 
