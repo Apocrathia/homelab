@@ -42,4 +42,16 @@ inputs = {
       certificate_x5c = "MIIC/DCCAeSgAwIBAgIUb2xYyW3AvLZ0bghe4Ekm51wXg0UwDQYJKoZIhvcNAQELBQAwHjEcMBoGA1UEAwwTYXV0aGVudGlrLW9rdGEtc2FtbDAeFw0yNjEyMDgyMjM5MjlaFw0zNjEyMDUyMjM5MjlaMB4xHDAaBgNVBAMME2F1dGhlbnRpay1va3RhLXNhbWwwggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQCxjgxdEX7nF642CQkpwh03A7anpabmbu9EWour3+1ebdmNLPk/cT37Hn1/1VBoeuRzs1Kyn+NtGZfjVaQOldjwUPpH5uEH5wVu4c+YmErjxCLOCz0RA+65JTp3A3DxHch3a/v/i6zg9KKr6NVyw8W/VR9Wq/qJsH0s2AhmhYsGt85Fb/wtak90D8VXS7p9ylzRWTdxiFcDjze8N1zWrCoSsJZAMua6F1e24+Yx4097o3UtfUbIyHbXZh6hN92gCymU57iulYwRza9VSsykecpWwcswIfY6nDsOa6AJqv6LTwcmb/KCjZAE8YB3Cecgx1XFLLajQ8R/CU1Ey3dA50vNAgMBAAGjMjAwMB0GA1UdDgQWBBRKmQDEw7RfwrRbZvJ7SRrDANnpXDAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBAQBuzQ5C0qfiJZJ+4C2dWxnn81ToHdW+0qgf0eekqkFKJVXVzvQwm7l8QIHGLJVXdBOpCtRhLEQtQlSS7qukReqOX8xrNwX+ADs8uDRnf44UG2VgdWevba3ToHEV97Vi6cyvqKDwyvWsGqq2APh2tFrI/rZ711N56wButTcMSMI6B9eINZXg5GHfAHMPHPXCmtvGGyB4Y1qTz0zn/+wYZ4NqqIYLXGoTJ+eihZlBl6uktEPRuF6iPKbJYMkV71glPCLdvo1LlduvQJJQzCo8esnCHjOsawO+2x8d8ah/K5dzAvDEFJ2DpMxVv0RzbEURUxbtSofqz5eDTcgPzQQSGsJJ"
     }
   }
+
+  # SP-initiated sign-ins route through authentik for every user and
+  # app except the admin console (break-glass: an authentik outage must
+  # never lock the operator out of Okta admin).
+  routing_rules = {
+    authentik = {
+      name         = "route-authentik"
+      idp          = "authentik"
+      priority     = 1
+      exclude_apps = ["Okta Admin Console"]
+    }
+  }
 }
