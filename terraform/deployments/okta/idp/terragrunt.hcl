@@ -43,14 +43,13 @@ inputs = {
     }
   }
 
-  # SP-initiated sign-ins for the operator's identifier route through
-  # authentik; the admin console stays native (break-glass: an authentik
-  # outage must never lock the operator out of Okta admin).
+  # SP-initiated sign-ins route through authentik for every user and
+  # app except the admin console (break-glass: an authentik outage must
+  # never lock the operator out of Okta admin).
   routing_rules = {
     authentik = {
       name         = "route-authentik"
       idp          = "authentik"
-      identifier   = "ian@apocrathia.com"
       priority     = 1
       exclude_apps = ["Okta Admin Console"]
     }

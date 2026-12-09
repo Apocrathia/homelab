@@ -1,9 +1,8 @@
 variable "routing_rules" {
-  description = "IdP-discovery routing rules. idp keys into saml_idps; identifier is the login identifier to match (EQUALS); exclude_apps lists app LABELS that stay on native auth (break-glass surfaces, e.g. the admin console)."
+  description = "IdP-discovery routing rules. idp keys into saml_idps; exclude_apps lists app LABELS that stay on native auth (break-glass surfaces, e.g. the admin console). Rules are user- and network-agnostic: every sign-in to a non-excluded app routes to the IdP."
   type = map(object({
     name         = string
     idp          = string
-    identifier   = string
     priority     = number
     exclude_apps = list(string)
   }))

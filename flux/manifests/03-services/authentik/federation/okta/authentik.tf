@@ -173,6 +173,12 @@ resource "authentik_provider_saml" "okta" {
   # SAMLResponse in a query string and Okta 404s it.
   sp_binding = "post"
 
+  # Where the IdP-initiated hop (the portal tile) lands: without a
+  # RelayState Okta picks the destination itself and drops the operator
+  # into the admin console. The org root redirects an authenticated
+  # session to the end-user dashboard.
+  default_relay_state = "https://okta.apocrathia.com/"
+
   signing_kp = authentik_certificate_key_pair.okta.id
 
   property_mappings = [

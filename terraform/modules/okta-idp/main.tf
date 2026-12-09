@@ -32,11 +32,15 @@ data "okta_app" "rule_excluded" {
   label    = each.value
 }
 
-# Routing rules: SP-initiated sign-ins matching the identifier go to
-# the named IdP instead of the local login. Non-matches fall through to
-# the default (Okta) rule. Loop guardrail lives on the other side: the
-# authentik login page never auto-redirects to its okta source, so a
-# rule here cannot bounce a user between the two.
+# Routing rules: SP-initiated sign-ins go to the named IdP instead of
+# the local login, for every user and every app NOT excluded. No user
+# or network condition: the org federates to the IdP, full stop, with
+# the exclusions carving out the break-glass surfaces (the admin
+# console must stay native so an IdP outage cannot lock out Okta
+# admin). Non-matches (the exclusions) fall through to the default
+# (Okta) rule. Loop guardrail lives on the other side: the authentik
+# login page never auto-redirects to its okta source, so a rule here
+# cannot bounce a user between the two.
 resource "okta_policy_rule_idp_discovery" "this" {
   for_each = var.routing_rules
 
@@ -45,12 +49,6 @@ resource "okta_policy_rule_idp_discovery" "this" {
   status             = "ACTIVE"
   priority           = each.value.priority
   network_connection = "ANYWHERE"
-
-  user_identifier_type = "IDENTIFIER"
-  user_identifier_patterns {
-    match_type = "EQUALS"
-    value      = each.value.identifier
-  }
 
   idp_providers {
     id   = okta_idp_saml.this[each.value.idp].id
