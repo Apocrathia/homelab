@@ -1,0 +1,8 @@
+---
+# Recyclarr v9 server settings (schedule moved here from CRON_SCHEDULE).
+# Reference: https://recyclarr.dev/guide/upgrade-guide/v9.0/
+server:
+  schedule:
+    cron: "0 * * * *" # hourly, same as the old @hourly
+  logging:
+    format: text # keep kubectl logs readable (v9 defaults to JSON)

@@ -13,3 +13,4 @@ configMapGenerator:
     namespace: recyclarr
     files:
       - recyclarr.yml
+      - settings.yml
