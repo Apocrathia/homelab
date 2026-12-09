@@ -25,7 +25,8 @@ terraform {
 }
 
 inputs = {
-  onepassword_vault_name = "Secrets"
+  onepassword_vault_name            = "Secrets"
+  onepassword_okta_token_item_title = "okta-terraform-secrets"
 
   saml_idps = {
     authentik = {
