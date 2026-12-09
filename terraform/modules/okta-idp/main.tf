@@ -29,8 +29,12 @@ resource "okta_idp_saml" "this" {
   kid             = okta_idp_saml_key.this[each.key].id
 
   # Link-only posture: existing Okta users link by email; no JIT
-  # provisioning, no group sync, no profile mastering.
-  username_template   = "idpuser.email"
+  # provisioning, no group sync, no profile mastering. The username
+  # template is the assertion's NameID (idpuser.subjectNameId): the
+  # IdP-side providers send emailAddress-format NameIDs, and the
+  # attribute-fed idpuser.email needs property mappings the IdP might
+  # not attach (Okta: "Unable to transform email to username").
+  username_template   = "idpuser.subjectNameId"
   subject_match_type  = "EMAIL"
   account_link_action = "AUTO"
   provisioning_action = "DISABLED"

@@ -83,6 +83,24 @@ data "authentik_flow" "invalidation" {
   slug = "default-invalidation-flow"
 }
 
+# The MANAGED SAML mappings the provider's property_mappings list
+# carries (upstream-shipped email/username/name): a provider created
+# with no mappings emits a bare assertion, and Okta's inbound profile
+# mapping finds no attributes to work with. Looked up by MANAGED
+# identifier (stable upstream strings; uuids ride the data sources,
+# never git).
+data "authentik_property_mapping_provider_saml" "email" {
+  managed = "goauthentik.io/providers/saml/email"
+}
+
+data "authentik_property_mapping_provider_saml" "username" {
+  managed = "goauthentik.io/providers/saml/username"
+}
+
+data "authentik_property_mapping_provider_saml" "name" {
+  managed = "goauthentik.io/providers/saml/name"
+}
+
 # Admins-group binding source for the application below.
 # include_users=false keeps the group's member list out of the state
 # Secret (membership stays UI-managed, system/app-access contract).
@@ -156,6 +174,12 @@ resource "authentik_provider_saml" "okta" {
   sp_binding = "post"
 
   signing_kp = authentik_certificate_key_pair.okta.id
+
+  property_mappings = [
+    data.authentik_property_mapping_provider_saml.email.id,
+    data.authentik_property_mapping_provider_saml.username.id,
+    data.authentik_property_mapping_provider_saml.name.id,
+  ]
 }
 
 # Portal tile: the launch URL is authentik's own IdP-initiated SSO
