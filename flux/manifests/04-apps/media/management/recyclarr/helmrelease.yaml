@@ -23,13 +23,18 @@ spec:
       image: ghcr.io/recyclarr/recyclarr:9.0.0@sha256:4973d11b18b5ef09fb226f4161eecb16434ff7e6b43c56d50fceb52fb22c66c7
       container:
         name: recyclarr
-        # No port needed - this is a background utility, not a web service
+        # v9 server port (HTTP API; cluster-internal only, no httproute)
+        port: 7982
         env:
           - name: TZ
             value: "America/Denver"
-          - name: CRON_SCHEDULE
-            value: "@hourly"
+          # v9: image runs a persistent server; schedule moved to settings.yml
           # API Keys from 1Password
+          - name: RECYCLARR_API_KEY
+            valueFrom:
+              secretKeyRef:
+                name: recyclarr-secrets
+                key: recyclarr-api-key
           - name: SONARR_API_KEY
             valueFrom:
               secretKeyRef:
@@ -73,6 +78,11 @@ spec:
             configMapName: recyclarr-config
             mountPath: /config/recyclarr.yml
             subPath: recyclarr.yml
+            readOnly: true
+          - name: settings-file
+            configMapName: recyclarr-config
+            mountPath: /config/settings.yml
+            subPath: settings.yml
             readOnly: true
 
     secrets:

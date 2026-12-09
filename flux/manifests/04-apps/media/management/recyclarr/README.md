@@ -12,7 +12,7 @@ Recyclarr is a command-line utility that runs periodically to keep your media ma
 
 Recyclarr configuration is managed via GitOps:
 
-- **ConfigMap**: `recyclarr.yml` is generated from source files via Kustomize and mounted directly to `/config/recyclarr.yml`
+- **ConfigMap**: `recyclarr.yml` and `settings.yml` are generated from source files via Kustomize and mounted at `/config/`
 - **Environment variables**: Sensitive data (API keys) sourced from 1Password
 
 ### Quality Profiles Configured
@@ -33,7 +33,7 @@ Recyclarr configuration is managed via GitOps:
 
 ### Key Features
 
-- **Automated Synchronization**: cron-scheduled TRaSH Guides sync (schedule in the CronJob)
+- **Automated Synchronization**: server-scheduled TRaSH Guides sync (schedule in `settings.yml`)
 - **Multiple Services**: Supports both Sonarr and Radarr instances
 - **Custom Formats**: Synchronizes custom format definitions and scores
 - **Quality Profiles**: Updates quality profiles with recommended settings
