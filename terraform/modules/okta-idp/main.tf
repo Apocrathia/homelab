@@ -17,6 +17,55 @@ resource "okta_idp_saml_key" "this" {
   x5c      = [each.value.certificate_x5c]
 }
 
+# The org's single IdP-discovery policy (every org ships one): the
+# routing rules hang off it.
+data "okta_policy" "idp_discovery" {
+  name = "Idp Discovery Policy"
+  type = "IDP_DISCOVERY"
+}
+
+# Apps a rule keeps on native auth, looked up by LABEL so no Okta
+# instance ids ride git. The admin console is the break-glass surface:
+# an authentik outage must never lock the operator out of Okta admin.
+data "okta_app" "rule_excluded" {
+  for_each = toset(distinct(flatten([for k, v in var.routing_rules : v.exclude_apps])))
+  label    = each.value
+}
+
+# Routing rules: SP-initiated sign-ins matching the identifier go to
+# the named IdP instead of the local login. Non-matches fall through to
+# the default (Okta) rule. Loop guardrail lives on the other side: the
+# authentik login page never auto-redirects to its okta source, so a
+# rule here cannot bounce a user between the two.
+resource "okta_policy_rule_idp_discovery" "this" {
+  for_each = var.routing_rules
+
+  policy_id          = data.okta_policy.idp_discovery.id
+  name               = each.value.name
+  status             = "ACTIVE"
+  priority           = each.value.priority
+  network_connection = "ANYWHERE"
+
+  user_identifier_type = "IDENTIFIER"
+  user_identifier_patterns {
+    match_type = "EQUALS"
+    value      = each.value.identifier
+  }
+
+  idp_providers {
+    id   = okta_idp_saml.this[each.value.idp].id
+    type = "SAML2"
+  }
+
+  dynamic "app_exclude" {
+    for_each = toset(each.value.exclude_apps)
+    content {
+      id   = data.okta_app.rule_excluded[app_exclude.value].id
+      type = "APP"
+    }
+  }
+}
+
 resource "okta_idp_saml" "this" {
   for_each = var.saml_idps
 
