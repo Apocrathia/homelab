@@ -50,7 +50,7 @@ spec:
               # Same ClickHouse tree as the server image in cluster.yaml; the
               # operator's default is clickhouse/clickhouse-keeper:latest.
               # renovate: datasource=docker depName=clickhouse/clickhouse-keeper
-              image: clickhouse/clickhouse-keeper:26.10.3.7@sha256:f6e6c8e64d44358179f5ab33f4f925cc365bd02d1907d60183e57bb0c27f4bf1
+              image: clickhouse/clickhouse-keeper:26.11.14.9@sha256:913b7516b657c407d0a828a93118931e2b9ec228ef7f5a14291dc3e59df8483b
               resources:
                 requests:
                   cpu: 100m
