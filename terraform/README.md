@@ -59,6 +59,7 @@ those. Okta's own `_acme-challenge.okta` challenge is an exception
 | -------------------- | -------------------- | --------------------------------------------------- |
 | `okta/app`           | `okta-app`           | OIDC apps + OIN SAML apps + Everyone assignment     |
 | `okta/authenticator` | `okta-authenticator` | Org authenticators + WebAuthn passkey method        |
+| `okta/idp`           | `okta-idp`           | Inbound SAML IdPs (authentik); inert until routed   |
 | `okta/network-zone`  | `okta-network-zone`  | IP / dynamic zones; home egress probed at plan time |
 | `okta/policy-signon` | `okta-policy-signon` | Sign-on policy wiring the network zones             |
 
