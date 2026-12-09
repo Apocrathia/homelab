@@ -35,7 +35,7 @@ A local database path, an in-memory database name, or a Quack URI. For a file pa
 
 Use `":memory:"` for a private in-memory database that vanishes when the pipeline ends.
 
-Use a named in-memory database, such as `":memory:alerts"`, to share data between pipelines in the same node. Pipelines using different names remain isolated. Named databases exist only while at least one operator holds them open. Once the last operator releases the database, its data disappears; reopening the same name creates an empty database. Separate nodes or CLI processes never share named in-memory databases.
+Use a named in-memory database, such as `":memory:alerts"`, to share data between pipelines in the same deployment. Pipelines using different names remain isolated. Named databases exist only while at least one operator holds them open. Once the last operator releases the database, its data disappears; reopening the same name creates an empty database. Separate deployments or CLI processes never share named in-memory databases.
 
 Use `"quack:host[:port]"` to connect to a remote DuckDB server over [Quack](https://duckdb.org/docs/current/quack/overview). The alternative `"quack://host[:port]"` spelling is also accepted. The default port is `9494`; set the port explicitly for a TLS reverse proxy, such as `"quack:analytics.example.com:443"`. Set `token` for authentication and keep the table name in `table`, not in the URI.
 
@@ -45,7 +45,7 @@ The Quack server’s authentication token. Required for a `quack:` database and 
 
 ### `tls = bool | record (optional)`
 
-Controls TLS for Quack connections. Defaults to `false` for `localhost`, `127.0.0.1`, and `[::1]`, and `true` for other hosts. A record enables TLS and accepts `cacert` for a custom CA certificate file and `skip_peer_verification` to disable certificate verification. Verification is enabled by default. Node-wide TLS defaults apply.
+Controls TLS for Quack connections. Defaults to `false` for `localhost`, `127.0.0.1`, and `[::1]`, and `true` for other hosts. A record enables TLS and accepts `cacert` for a custom CA certificate file and `skip_peer_verification` to disable certificate verification. Verification is enabled by default. Deployment-wide TLS defaults apply.
 
 The Quack client does not support client certificates, a minimum TLS version, or custom cipher lists. Unsupported TLS settings produce an error rather than being ignored. This option is not accepted for local databases.
 
@@ -69,7 +69,7 @@ A top-level field to declare as the table’s `PRIMARY KEY` when creating the ta
 
 ### `checkpoint_interval = duration (optional)`
 
-How often the operator asks DuckDB to checkpoint, that is, to move committed data from the write-ahead log into the database file. Every batch of events is committed as soon as it is written and is immediately visible to readers in the same node; a checkpoint additionally bounds the size of the write-ahead log and what a crash could roll back. The operator also checkpoints once when the pipeline ends.
+How often the operator asks DuckDB to checkpoint, that is, to move committed data from the write-ahead log into the database file. Every batch of events is committed as soon as it is written and is immediately visible to readers in the same deployment; a checkpoint additionally bounds the size of the write-ahead log and what a crash could roll back. The operator also checkpoints once when the pipeline ends.
 
 Must be at least `1s` for local databases. Defaults to `10s`.
 
@@ -111,7 +111,7 @@ For local databases, a batch is written completely or not at all. DuckDB rejects
 
 Each operator keeps its credentials and TLS settings isolated from other operators. Local-file locking rules do not apply to remote connections.
 
-Remote connections require a DuckDB 2.0 server; DuckDB 1.x servers are not supported. Our [DuckDB integration](https://tenzir.com/product/integrations/duckdb#quack) describes the bundled extensions and tested client and server versions.
+Remote connections require a DuckDB 2.0 server; DuckDB 1.x servers are not supported. Our [DuckDB integration](https://tenzir.com/product/integrations/duckdb.md#quack) describes the bundled extensions and tested client and server versions.
 
 Check remote writes before retrying
 
@@ -119,11 +119,11 @@ An interrupted connection can leave the outcome of a write unknown. Tenzir does 
 
 ## Concurrency
 
-Several pipelines in the same node can write to the same database file at the same time, even to the same table: DuckDB’s transactions keep appends from conflicting.
+Several pipelines in the same deployment can write to the same database file at the same time, even to the same table: DuckDB’s transactions keep appends from conflicting.
 
-DuckDB enforces one rule for database files: a process opens a file either for reading or for writing. While a `to_duckdb` runs, every [`from_duckdb`](from_duckdb.md) in the same node shares its database and can read the file, but no other process can open the file at all. Stop the writing pipelines before opening the file with the `duckdb` CLI or another tool.
+DuckDB enforces one rule for database files: a process opens a file either for reading or for writing. While a `to_duckdb` runs, every [`from_duckdb`](from_duckdb.md) in the same deployment shares its database and can read the file, but no other process can open the file at all. Stop the writing pipelines before opening the file with the `duckdb` CLI or another tool.
 
-Conversely, `to_duckdb` cannot open a file that a [`from_duckdb`](from_duckdb.md) without `live=true` in the same node still reads, because that reader opened it read-only.
+Conversely, `to_duckdb` cannot open a file that a [`from_duckdb`](from_duckdb.md) without `live=true` in the same deployment still reads, because that reader opened it read-only.
 
 ## Examples
 
@@ -153,7 +153,7 @@ to_duckdb "quack:analytics.example.com:443",
 
 ### Share an in-memory database
 
-A running writer keeps a named database available to other pipelines in the same node. The table becomes available after the first batch is written:
+A running writer keeps a named database available to other pipelines in the same deployment. The table becomes available after the first batch is written:
 
 ```tql
 subscribe "alerts"
@@ -197,4 +197,6 @@ to_duckdb "ocsf.duckdb", table="network_activity", checkpoint_interval=1min
 * [Send to destinations](../../guides/route/send-to-destinations.md)
 * [`from_duckdb`](from_duckdb.md)
 * [`to_clickhouse`](to_clickhouse.md)
-* [Duckdb](https://tenzir.com/product/integrations/duckdb)
+* [DuckDB](https://tenzir.com/product/integrations/duckdb.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

@@ -16,7 +16,7 @@ to_google_cloud_logging log_id=string, [project=string, organization=string,
           billing_account=string, folder=string,] [resource_type=string,
           resource_labels=record, payload=string, severity=string,
           timestamp=time, service_credentials=string, batch_timeout=duration,
-          max_batch_size=int, parallel=int]
+          max_batch_size=int, parallel=int, compress=bool]
 ```
 
 ## Description
@@ -95,6 +95,12 @@ The maximum number of concurrent requests per operator instance.
 
 Defaults to `10`. Must be at least `1`.
 
+### `compress = bool (optional)`
+
+Whether to compress write requests with gzip. Cloud Logging decompresses the requests transparently, so compression reduces network traffic without changing the ingested log entries.
+
+Defaults to `true`.
+
 ## Parallelism
 
 In a [parallel pipeline](../../explanations/executor.md#parallel-execution), each instance of `to_google_cloud_logging` batches, authenticates, and sends independently with its own client and credentials. Because `parallel` bounds the requests in flight within one instance, the pipeline-wide bound is `parallel` times the number of instances.
@@ -129,6 +135,8 @@ to_google_cloud_logging log_id="LOG_ID", project="PROJECT_ID"
 ## See Also
 
 * [`to_google_secops`](to_google_secops.md)
-* [Cloud logging](https://tenzir.com/product/integrations/google/cloud-logging)
+* [Google Cloud Logging](https://tenzir.com/product/integrations/google/cloud-logging.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.
 
 Parallelizable: a parallel pipeline may run this operator on several cores at once.

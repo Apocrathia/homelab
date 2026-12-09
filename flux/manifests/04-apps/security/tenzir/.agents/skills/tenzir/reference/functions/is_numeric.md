@@ -37,3 +37,5 @@ from {x: "1234".is_numeric()}
 * [`is_alpha`](is_alpha.md)
 * [`is_luhn_valid`](is_luhn_valid.md)
 * [Manipulate strings](../../guides/shape/manipulate-strings.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

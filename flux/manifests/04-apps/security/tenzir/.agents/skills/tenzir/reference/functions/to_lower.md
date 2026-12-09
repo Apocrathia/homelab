@@ -38,3 +38,5 @@ from {x: "HELLO".to_lower()}
 * [`to_title`](to_title.md)
 * [`to_upper`](to_upper.md)
 * [Manipulate strings](../../guides/shape/manipulate-strings.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

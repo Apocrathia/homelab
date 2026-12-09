@@ -12,7 +12,7 @@ section: "Docs"
 Parses an incoming Syslog stream into events.
 
 ```tql
-read_syslog [accept_pri_only=bool, raw_message=field, merge=bool, raw=bool, schema=string, selector=string, schema_only=bool, unflatten_separator=string]
+read_syslog [accept_pri_only=bool, raw_message=field, merge=bool, infer_types=bool, schema=string, selector=string, schema_only=bool, unflatten_separator=string]
 ```
 
 ## Description
@@ -22,6 +22,8 @@ read_syslog [accept_pri_only=bool, raw_message=field, merge=bool, raw=bool, sche
 Tenzir supports reading syslog messages in both the standardized “Syslog Protocol” format ([RFC 5424](https://tools.ietf.org/html/rfc5424)), and the older “BSD syslog Protocol” format ([RFC 3164](https://tools.ietf.org/html/rfc3164)).
 
 It also accepts common Check Point structured-data variants, including `key:"value"` parameters, semicolon separators, and messages with no SD-ID.
+
+A parameter name that repeats within a structured-data element yields a list of its values in their original order. Check Point, for example, repeats its match-table fields such as `layer_name` once per matching policy layer.
 
 Depending on the syslog format, the result can be different. Here’s an example of a syslog message in RFC 5424 format:
 
@@ -46,7 +48,7 @@ With this input, the parser will produce the following output, with the schema n
     structured_data: {
       "exampleSDID@32473": {
         eventSource: "Application",
-        eventID: 1011,
+        eventID: "1011",
       },
     },
     message: "Event log entry",
@@ -130,6 +132,42 @@ Some RFC 3164 emitters prepend structured-data blocks to the message content usi
 
 If the leading brackets don’t contain valid structured data, the parser leaves the content intact and uses the regular `syslog.rfc3164` schema.
 
+### RFC 3164 tags
+
+In RFC 3164 messages, the parser extracts the tag into `app_name` (and an optional `[pid]` into `process_id`) whether or not a colon follows the tag.
+
+Colon-delimited tags such as `sshd[42]: message` work as expected. When no colon is present, the parser treats the first word after the hostname as `app_name` if it meets all of the following rules:
+
+* It contains only letters, digits, `-`, `_`, or `.`, with at least one letter.
+* It optionally ends with `[pid]`.
+* It is followed by spaces or tabs and additional content on the same line.
+
+For example, this message has a space-delimited tag:
+
+```text
+<181>Nov 30 16:56:30 ise-psn01 CISE_RADIUS_Accounting 0032763176 1 0 NOTICE Radius-Accounting: RADIUS Accounting stop request
+```
+
+```tql
+{
+  facility: 22,
+  severity: 5,
+  timestamp: "Nov 30 16:56:30",
+  hostname: "ise-psn01",
+  app_name: "CISE_RADIUS_Accounting",
+  process_id: null,
+  content: "0032763176 1 0 NOTICE Radius-Accounting: RADIUS Accounting stop request",
+}
+```
+
+Tokens that do not match these rules remain in `content` with `app_name` set to `null`. This includes purely numeric tokens, numeric dates such as `2026-11-30`, IP addresses, `-`, bracketed prefixes such as `[ERROR]`, `key=value` pairs, JSON payloads, `app:value` with no space after the colon, and single-word messages.
+
+Because the colon is optional, an untagged message that starts with a plain word yields that first word as `app_name`. For example, `<34>Oct 11 22:14:15 host some free text` sets `app_name` to `"some"` and `content` to `"free text"`. If you need an unambiguous `app_name`, configure senders to terminate tags with a colon (`TAG:`).
+
+RFC 3164 hostnames cannot contain `[`. When a message omits the hostname, such as `<34>Oct 11 22:14:15 sshd[42] Accepted password for sam`, the parser sets `hostname` to `null`, `app_name` to `"sshd"`, and `process_id` to `"42"`. Bracketed hostnames such as `[192.0.2.1]` are not recognized as hostnames and stay in `content`.
+
+The header must be on the first line of a message. Everything after a line break stays in `content`, so the parser never takes `hostname`, `app_name`, or `process_id` from a later line.
+
 ### Cisco headers
 
 For supported Cisco legacy dialects, the parser stores the Cisco message identifier in `app_name`, without the leading `%` or trailing colon. The remaining description goes into `content`. For example:
@@ -212,13 +250,13 @@ For input such as `<45>Some message`, the priority must be between 0 and 191, wi
 }
 ```
 
-When enabled, this fallback preserves everything after `>`, including leading whitespace and unrecognized or malformed headers. It also accepts an empty body. Each line with a valid PRI prefix starts a new event instead of continuing the previous event. Lines without a recognized header can still continue a previous event.
+When enabled, this fallback preserves everything after `>`, including leading whitespace and unrecognized or malformed headers. It also accepts an empty body. Each line with a valid PRI prefix starts a new event instead of continuing the previous event. With non-transparent framing, lines without a recognized header can still continue a previous event.
 
 Automatic format detection with [`read_auto`](read_auto.md) requires a recognizable syslog header; a PRI prefix alone is insufficient. Select `read_syslog` explicitly for streams containing only PRI-prefixed text. Set `accept_pri_only=true` for those streams. Automatic detection leaves this option disabled, including after it selects `read_syslog`.
 
 **Enabling this option can hide malformed syslog headers.** For example, an RFC 5424 message missing the space between structured data and its message body can be returned successfully as PRI-prefixed text. Only `facility` and `severity` are extracted; the malformed header and body remain in `content`, and the other header fields are null. No warning identifies this fallback.
 
-With the option disabled, unrecognized input keeps the existing behavior: an unmatched line can continue the preceding message, or becomes an unknown record if there is no preceding recognized message.
+With the option disabled, unrecognized input keeps the existing behavior: with non-transparent framing, an unmatched line can continue the preceding message. Otherwise, it becomes an unknown record.
 
 ### Framing
 
@@ -236,7 +274,7 @@ The length `50` has no brackets. The angle brackets around the priority value `1
 
 The length prefix can contain up to 10 digits and must not start with zero. The priority must contain 1–3 digits with a value from 0 through 191 and no leading zeros except for `<0>`. Detection waits for more input while this signature is incomplete. If the signature does not match, or input ends before it is complete, the reader uses non-transparent framing and preserves all buffered bytes. Legacy timestamps such as `2 18:` and `2026 Apr` therefore continue to use non-transparent framing.
 
-Counted messages can contain embedded newlines and do not require a trailing newline. Use `octet_counting=true` for counted streams whose first message has no PRI header. This explicit setting preserves the existing permissive parsing behavior and emits a deprecation warning.
+Counted messages can contain embedded newlines and do not require a trailing newline. Each counted message becomes an event of its own and never continues the previous one, even when it fails to parse. Use `octet_counting=true` for counted streams whose first message has no PRI header. This explicit setting preserves the existing permissive parsing behavior and emits a deprecation warning.
 
 The selected framing stays fixed for the lifetime of the stream. When used inside [`accept_tcp`](accept_tcp.md), detection runs independently for each connection. After selecting octet counting, malformed lengths remain errors; the reader does not switch to non-transparent framing.
 
@@ -261,9 +299,11 @@ For multi-line messages, the raw message includes all lines joined with newlines
 
 This option has no effect and only exists for backward compatibility. Tenzir keeps events with different schemas in the same batch, so heterogeneous input needs no merging.
 
-### `raw = bool (optional)`
+### `infer_types = bool (optional)`
 
-Use only the raw types that are native to the parsed format. Fields that have a type specified in the chosen `schema` will still be parsed according to the schema.
+Infer the types of values that the parsed format represents as strings. With `infer_types=true`, strings that spell numbers, booleans, IP addresses, subnets, times, or durations get those types. Fields that have a type in the chosen `schema` always get that type.
+
+Defaults to `false`.
 
 ### `schema = string (optional)`
 
@@ -445,7 +485,7 @@ from_file "checkpoint.txt" {
     checkpoint_2620: {
       action: "Accept",
       conn_direction: "Incoming",
-      flags: 8667398,
+      flags: "8667398",
     },
   },
   message: null,
@@ -513,4 +553,6 @@ from_file "/var/log/auth.log" {
 
 * [`write_syslog`](write_syslog.md)
 * [`parse_syslog`](../functions/parse_syslog.md)
-* [Syslog](https://tenzir.com/product/integrations/syslog)
+* [Syslog](https://tenzir.com/product/integrations/syslog.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

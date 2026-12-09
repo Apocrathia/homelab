@@ -55,7 +55,7 @@ The AWS account ID or external ID you chose when creating the Amazon Security La
 
 Note
 
-The user running the Tenzir Node must have permissions to write to the given partition:
+The user running the Tenzir deployment must have permissions to write to the given partition:
 
 ```plaintext
 {s3_uri}/region={region}/accountId={account_id}/
@@ -118,4 +118,6 @@ to_amazon_security_lake $s3_uri,
 * [`ocsf_cast`](../functions/ocsf_cast.md)
 * [`to_s3`](to_s3.md)
 * [Write partitioned files](../../guides/store/write-partitioned-files.md)
-* [Security lake](https://tenzir.com/product/integrations/amazon/security-lake)
+* [Amazon Security Lake](https://tenzir.com/product/integrations/amazon/security-lake.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

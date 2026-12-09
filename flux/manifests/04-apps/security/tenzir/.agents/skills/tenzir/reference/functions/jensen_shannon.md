@@ -49,3 +49,5 @@ select lifecycle_drift=jensen_shannon([3, 1, 1, 0], [1, 1, 2, 1])
 * [`model_divergence`](model_divergence.md)
 * [`kolmogorov_smirnov`](kolmogorov_smirnov.md)
 * [`wasserstein`](wasserstein.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

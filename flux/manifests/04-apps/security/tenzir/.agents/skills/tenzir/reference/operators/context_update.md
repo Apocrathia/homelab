@@ -140,3 +140,5 @@ context_update "seen-hashes", key=sha256
 * [Enrich with asset inventory](../../guides/enrich/enrich-with-asset-inventory.md)
 * [Onboard a data source](../../tutorials/onboard-a-data-source.md)
 * [Enrichment](../../explanations/enrichment.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

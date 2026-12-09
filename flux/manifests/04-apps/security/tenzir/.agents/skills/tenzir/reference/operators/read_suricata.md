@@ -12,7 +12,7 @@ section: "Docs"
 Parse an incoming [Suricata EVE JSON](https://suricata.readthedocs.io/en/latest/output/eve/eve-json-output.html) stream into events.
 
 ```tql
-read_suricata [schema_only=bool, raw=bool]
+read_suricata [schema_only=bool, infer_types=bool]
 ```
 
 ## Description
@@ -25,9 +25,11 @@ Tenzir’s [`JSON`](read_json.md) can handle EVE JSON correctly, but for the sch
 
 When working with an existing schema, this option will ensure that the output schema has *only* the fields from that schema.
 
-### `raw = bool (optional)`
+### `infer_types = bool (optional)`
 
-Use only the raw types that are native to the parsed format. Fields that have a type specified in the chosen `schema` will still be parsed according to the schema.
+Infer the types of values that the parsed format represents as strings. With `infer_types=true`, strings that spell numbers, booleans, IP addresses, subnets, times, or durations get those types. Fields that have a type in the chosen `schema` always get that type.
+
+Defaults to `false`.
 
 This means that JSON numbers will be parsed as numbers, but every JSON string remains a string, unless the field is in the `schema`.
 
@@ -77,4 +79,6 @@ Suricata’s `unix-command` socket is separate from EVE output. It is a control 
 
 * [`read_json`](read_json.md)
 * [`accept_unix_socket`](accept_unix_socket.md)
-* [Suricata](https://tenzir.com/product/integrations/suricata)
+* [Suricata](https://tenzir.com/product/integrations/suricata.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

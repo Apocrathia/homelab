@@ -58,3 +58,5 @@ from {x: hash_crc32("123456789")}
 * [`hash_xxh3`](hash_xxh3.md)
 * [`hmac`](hmac.md)
 * [Mask sensitive data](../../guides/protect/mask-sensitive-data.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

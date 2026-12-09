@@ -7,9 +7,9 @@ section: "Docs"
 
 # AWS Authentication
 
-> Tenzir’s AWS operators authenticate with AWS using the AWS SDK’s default credential chain, an OIDC web identity token, or static credentials. This page describes the shared awsiam option used by froms3, tos3, fromamazonsqs, toamazonsqs, fromamazoncloudwatch, toamazoncloudwatch, fromkafka, tokafka, and toiceberg. For toiceberg against an AWS-managed catalog, one resolved provider signs both the catalog requests and the S3 data-file operations.
+> Tenzir’s AWS operators authenticate with AWS using the AWS SDK’s default credential chain, an OIDC web identity token, or static credentials. This page describes the shared awsiam option used by froms3, tos3, fromamazonsqs, toamazonsqs, fromamazoncloudwatch, toamazoncloudwatch, fromkafka, tokafka, fromiceberg, toiceberg, and fromlokistorage. For fromiceberg and toiceberg against an AWS-managed catalog, one resolved provider signs both the catalog requests and the S3 data-file operations.
 
-Tenzir’s AWS operators authenticate with AWS using the AWS SDK’s default credential chain, an OIDC web identity token, or static credentials. This page describes the shared `aws_iam` option used by [`from_s3`](operators/from_s3.md), [`to_s3`](operators/to_s3.md), [`from_amazon_sqs`](operators/from_amazon_sqs.md), [`to_amazon_sqs`](operators/to_amazon_sqs.md), [`from_amazon_cloudwatch`](operators/from_amazon_cloudwatch.md), [`to_amazon_cloudwatch`](operators/to_amazon_cloudwatch.md), [`from_kafka`](operators/from_kafka.md), [`to_kafka`](operators/to_kafka.md), and [`to_iceberg`](operators/to_iceberg.md). For [`to_iceberg`](operators/to_iceberg.md) against an AWS-managed catalog, one resolved provider signs both the catalog requests and the S3 data-file operations.
+Tenzir’s AWS operators authenticate with AWS using the AWS SDK’s default credential chain, an OIDC web identity token, or static credentials. This page describes the shared `aws_iam` option used by [`from_s3`](operators/from_s3.md), [`to_s3`](operators/to_s3.md), [`from_amazon_sqs`](operators/from_amazon_sqs.md), [`to_amazon_sqs`](operators/to_amazon_sqs.md), [`from_amazon_cloudwatch`](operators/from_amazon_cloudwatch.md), [`to_amazon_cloudwatch`](operators/to_amazon_cloudwatch.md), [`from_kafka`](operators/from_kafka.md), [`to_kafka`](operators/to_kafka.md), [`from_iceberg`](operators/from_iceberg.md), [`to_iceberg`](operators/to_iceberg.md), and [`from_loki_storage`](operators/from_loki_storage.md). For [`from_iceberg`](operators/from_iceberg.md) and [`to_iceberg`](operators/to_iceberg.md) against an AWS-managed catalog, one resolved provider signs both the catalog requests and the S3 data-file operations.
 
 ## Local usage with the AWS CLI
 
@@ -33,7 +33,7 @@ from_s3 "s3://my-bucket/data.json"
 
 ### Named profiles
 
-To use a profile other than `default`, set the `AWS_PROFILE` environment variable before starting `tenzir` or `tenzir-node`:
+To use a profile other than `default`, set the `AWS_PROFILE` environment variable before starting `tenzir`:
 
 ```bash
 export AWS_PROFILE=my-profile
@@ -44,9 +44,9 @@ Profiles defined in `~/.aws/config` can chain into other profiles, assume roles 
 
 ### Configuring credentials for the service user
 
-The AWS CLI writes its configuration files under `~/.aws`, which only the owning user can read. Configure credentials for the same user account that runs `tenzir` and `tenzir-node`.
+The AWS CLI writes its configuration files under `~/.aws`, which only the owning user can read. Configure credentials for the same user account that runs `tenzir`.
 
-The `tenzir-node` systemd unit by default creates a `tenzir` user and runs as that user, so AWS credentials must be configured for that user and `~/.aws` must be readable by it.
+When running a deployment as a systemd service (`tenzir.service`), configure AWS credentials for the service user and `~/.aws` must be readable by it.
 
 ## Ambient credentials
 
@@ -128,7 +128,7 @@ export AWS_PROFILE=tenzir-writer
 export AWS_REGION=eu-central-1
 ```
 
-The signing helper is a separate AWS executable, not included with Tenzir. Download it and verify its published checksum as described in the [AWS credential helper documentation](https://docs.aws.amazon.com/rolesanywhere/latest/userguide/credential-helper.html), and keep the private key readable only by the user that runs `tenzir-node`.
+The signing helper is a separate AWS executable, not included with Tenzir. Download it and verify its published checksum as described in the [AWS credential helper documentation](https://docs.aws.amazon.com/rolesanywhere/latest/userguide/credential-helper.html), and keep the private key readable only by the user that runs `tenzir`.
 
 The AWS SDK reruns the `credential_process` before the temporary credentials expire, so long-running pipelines keep authenticating without restarts. Do not copy the temporary credentials the helper returns into static `aws_iam` fields: they never refresh there, and the pipeline stops authenticating when they expire. When one process needs multiple AWS identities, reference the profile explicitly with `aws_iam={profile: "tenzir-writer"}`; otherwise prefer the default chain with `AWS_PROFILE`.
 
@@ -159,7 +159,9 @@ The role’s trust policy must allow your active principal (for example an EC2 i
 ## See Also
 
 * [`from_amazon_cloudwatch`](operators/from_amazon_cloudwatch.md)
+* [`from_iceberg`](operators/from_iceberg.md)
 * [`from_kafka`](operators/from_kafka.md)
+* [`from_loki_storage`](operators/from_loki_storage.md)
 * [`from_s3`](operators/from_s3.md)
 * [`from_amazon_sqs`](operators/from_amazon_sqs.md)
 * [`to_amazon_cloudwatch`](operators/to_amazon_cloudwatch.md)
@@ -169,9 +171,11 @@ The role’s trust policy must allow your active principal (for example an EC2 i
 * [`to_s3`](operators/to_s3.md)
 * [`to_amazon_sqs`](operators/to_amazon_sqs.md)
 * [Azure Authentication](azure-authentication.md)
-* [Cloudwatch](https://tenzir.com/product/integrations/amazon/cloudwatch)
-* [Glue](https://tenzir.com/product/integrations/amazon/glue)
-* [Msk](https://tenzir.com/product/integrations/amazon/msk)
-* [S3](https://tenzir.com/product/integrations/amazon/s3)
-* [Security lake](https://tenzir.com/product/integrations/amazon/security-lake)
-* [Sqs](https://tenzir.com/product/integrations/amazon/sqs)
+* [Amazon CloudWatch Logs](https://tenzir.com/product/integrations/amazon/cloudwatch.md)
+* [AWS Glue](https://tenzir.com/product/integrations/amazon/glue.md)
+* [Amazon MSK](https://tenzir.com/product/integrations/amazon/msk.md)
+* [Amazon S3](https://tenzir.com/product/integrations/amazon/s3.md)
+* [Amazon Security Lake](https://tenzir.com/product/integrations/amazon/security-lake.md)
+* [Amazon SQS](https://tenzir.com/product/integrations/amazon/sqs.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

@@ -72,16 +72,22 @@ A pinned snapshot never changes, so this version drops the `reload-interval`. Ch
 
 ## Enrich events
 
-Apply the context to both endpoints of an OCSF Network Activity event, after the Amazon package has mapped it:
+Compose the Amazon normalization operator and the GeoIP enrichment in one pipeline, then write the enriched OCSF events to storage:
 
 pipelines/enrich-ocsf-geo.tql
 
 ```tql
-subscribe "ocsf"
+from_file "s3://example-flow-logs/AWSLogs/**/*.log.gz", watch=true {
+  decompress_gzip
+  read_lines
+}
+amazon::vpc_flow::ocsf::normalize line
 where category_uid == 4
 context_enrich "geo-open", key=src_endpoint?.ip, into=src_endpoint.geo
 context_enrich "geo-open", key=dst_endpoint?.ip, into=dst_endpoint.geo
-publish "ocsf-geo"
+to_s3 "s3://security-lake/ocsf/network/{uuid}.parquet" {
+  write_parquet
+}
 ```
 
 A miss writes `null` into the target field. The `?` on the key keeps that silent when an event has only one endpoint IP, which happens often enough that a warning per event would drown out real ones.

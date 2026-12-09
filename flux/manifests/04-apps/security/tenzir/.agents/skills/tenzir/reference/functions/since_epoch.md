@@ -36,3 +36,5 @@ from { x: since_epoch(2021-02-24) }
 * [`from_epoch`](from_epoch.md)
 * [`now`](now.md)
 * [Calculate with time](../../guides/shape/calculate-with-time.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

@@ -180,7 +180,7 @@ The supported YARA-X modules are `console`, `crx`, `dex`, `dotnet`, `elf`, `hash
 
 The `vt` and `cuckoo` modules are rejected because their rules require runtime data that Tenzir does not provide. The optional `magic` module is not enabled, and experimental and test modules are excluded. An unsupported import produces a compiler diagnostic instead of changing rule behavior.
 
-Rule paths and includes can read local files, so treat them as trusted node configuration. Filesystem-backed rules compile when the operator starts. They do not hot-reload, so restart or replace the pipeline after changing them.
+Rule paths and includes can read local files, so treat them as trusted deployment configuration. Filesystem-backed rules compile when the operator starts. They do not hot-reload, so restart or replace the pipeline after changing them.
 
 ## Scan files continuously
 

@@ -40,3 +40,5 @@ decoded = bytes.decode_base64()
 
 * [`encode_base64`](encode_base64.md)
 * [Manipulate strings](../../guides/shape/manipulate-strings.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

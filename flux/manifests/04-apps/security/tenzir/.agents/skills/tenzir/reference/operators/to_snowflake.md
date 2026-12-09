@@ -86,4 +86,6 @@ to_snowflake \
 ## See Also
 
 * [Send to destinations](../../guides/route/send-to-destinations.md)
-* [Snowflake](https://tenzir.com/product/integrations/snowflake)
+* [Snowflake](https://tenzir.com/product/integrations/snowflake.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

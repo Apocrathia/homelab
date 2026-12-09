@@ -1188,7 +1188,7 @@ value.print_avro(schema={type: "long"})
 Prints records as Common Event Format (CEF) messages
 
 ```tql
-extension.print_cef(cef_version="0", device_vendor="Tenzir", device_product="Tenzir Node", device_version="5.5.0", signature_id=id, name="description", severity="7")
+extension.print_cef(cef_version="0", device_vendor="Tenzir", device_product="Tenzir", device_version="7.0.0", signature_id=id, name="description", severity="7")
 ```
 
 ### [print\_csv](functions/print_csv.md)
@@ -1220,7 +1220,7 @@ record.print_kv()
 Prints records as LEEF messages
 
 ```tql
-attributes.print_leef(vendor="Tenzir",product_name="Tenzir Node", product_name="5.5.0",event_class_id=id)
+attributes.print_leef(vendor="Tenzir",product_name="Tenzir", product_version="7.0.0",event_class_id=id)
 ```
 
 ### [print\_ndjson](functions/print_ndjson.md)
@@ -1357,7 +1357,7 @@ record.values()
 
 ### [config](functions/config.md)
 
-Reads Tenzir's configuration file.
+Reads Tenzir's configuration.
 
 ```tql
 config()
@@ -1381,7 +1381,7 @@ secret("KEY")
 
 ### [version](functions/version.md)
 
-Returns the version of the Tenzir node.
+Returns the version of Tenzir.
 
 ```tql
 version()
@@ -1652,6 +1652,14 @@ years(100)
 ### [search](functions/search.md)
 
 Searches for a value within data structures recursively.
+
+```tql
+this.search("value")
+```
+
+### [contains](functions/contains.md)
+
+Deprecated: An alias for `search`.
 
 ```tql
 this.search("value")

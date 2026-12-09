@@ -100,6 +100,29 @@ TQL uses newlines to separate statements. When spreading operator arguments acro
 
 A newline immediately after an operator name ends the statement. For example, `drop` followed by a newline is a complete statement that drops all fields.
 
+Inside an expression, a binary operator at the end of a line also continues the statement, while a line that starts with one begins a new statement:
+
+```tql
+// Continues: the line ends with `and`.
+where src_ip.is_private() and
+  dst_port == 443
+
+
+// Continues: the backslash joins the lines.
+where src_ip.is_private() \
+  and dst_port == 443
+
+
+// Continues: the parentheses hold the expression together.
+where (src_ip.is_private()
+  and dst_port == 443)
+
+
+// Fails: the second line starts a new statement with `and`.
+where src_ip.is_private()
+  and dst_port == 443
+```
+
 ## Assignment
 
 An assignment statement in TQL is structured as `<place> = <expression>`, where `<place>` typically refers to a field or item of a list. If the specified place already exists, the assignment will overwrite its current value. If it does not exist, a new field will be created.
@@ -190,6 +213,8 @@ if src_ip.is_private() {
 }
 ```
 
+To run an operator only for some events, wrap it in an `if` statement, as in `if y { drop x }`. A trailing `if` doesn’t make an operator conditional: in `drop x if y`, the `x if y` is a [conditional expression](expressions.md#conditional-expressions), and the pipeline fails because `drop` expects a field path.
+
 ## `match`
 
 The `match` statement routes events by comparing one expression against patterns. Tenzir evaluates the expression for each event, checks the arms from top to bottom, and sends the event to the first matching arm.
@@ -233,6 +258,8 @@ match record_type {
 ```
 
 Branch pipelines follow the same output type rules as `if` branches.
+
+The `match` statement routes events and isn’t an expression, so `x = match y { … }` doesn’t parse. To choose a value, use a record lookup such as `$codes[y]? else 0`, or a [conditional expression](expressions.md#conditional-expressions).
 
 ### Guards
 
@@ -315,3 +342,5 @@ match status {
   }
 }
 ```
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

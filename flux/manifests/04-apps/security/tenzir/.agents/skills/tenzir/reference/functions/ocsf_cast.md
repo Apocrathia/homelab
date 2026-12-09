@@ -194,3 +194,5 @@ The function returns both events unchanged. The first event emits a warning beca
 * [`ocsf_derive`](ocsf_derive.md)
 * [`ocsf_trim`](ocsf_trim.md)
 * [Map to OCSF](../../guides/normalize/map-to-ocsf.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

@@ -127,4 +127,6 @@ Microsoft also describes [advanced hunting with connected Sentinel data](https:/
 
 ## See also
 
-[Defender](https://tenzir.com/product/integrations/microsoft/defender)
+[Microsoft Defender](https://tenzir.com/product/integrations/microsoft/defender.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

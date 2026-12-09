@@ -69,7 +69,7 @@ TLS configuration. Provide an empty record (`tls={}`) to enable TLS with default
 
 The `client_ca` and `require_client_cert` options are only valid for operators that accept incoming client connections.
 
-Any value not specified in the record will either be picked up from the configuration or if not configured will not be used by the operator.
+A field that the record leaves out takes its value from the deployment’s `TENZIR_TLS__*` environment variables, as our reference on [deployment settings](../deployment.md#tls-for-operators) describes. Without such a variable, the operator doesn’t use the field.
 
 ## Examples
 
@@ -99,5 +99,7 @@ accept_opensearch "0.0.0.0:8443",
 
 * [`to_opensearch`](to_opensearch.md)
 * [`accept_elasticsearch`](accept_elasticsearch.md)
-* [Opensearch](https://tenzir.com/product/integrations/opensearch)
-* [Elasticsearch](https://tenzir.com/product/integrations/elasticsearch)
+* [OpenSearch](https://tenzir.com/product/integrations/opensearch.md)
+* [Elasticsearch](https://tenzir.com/product/integrations/elasticsearch.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

@@ -16,7 +16,7 @@ Before you begin
 
 * You need a [deployment](add-a-deployment.md). A new one follows the branch `main` with **Auto deploy** on, so every commit to `main` reaches it.
 * The built-in **Member** role grants every step except writing a protected branch. Our [IAM reference](../reference/iam.md#permissions-in-the-app) lists the permission behind each step.
-* For the CLI steps, sign in with `tenzir auth login` and select a target with `tenzir use <org>/<workspace>/<deployment>`.
+* For the CLI steps, [install the Tenzir CLI](installation.md), sign in with `tenzir auth login`, and select a target with `tenzir use <org>/<workspace>/<deployment>`.
 
 ## Change the configuration
 
@@ -27,25 +27,32 @@ Every change to a configuration ends as a commit on a branch of its repository. 
   Ask your agent for the change:
 
   ```prompt
-  Write a pipeline that keeps only Suricata alerts with severity 1 and publishes them to the topic "alerts". Add it to my configuration on main, but don't commit it yet.
+  Write a pipeline that keeps only Suricata alerts with severity 1 and forwards them to Splunk. Add it to my configuration on main, but don't commit it yet.
   ```
 
   The agent writes the change into your draft of the branch, so that you can review it in the next step.
 
 * App
 
-  1. Open **Files** with the branch selected.
-  2. Edit a file, or select **Create file** to add one, such as `pipelines/alerts.tql`. The editor saves your changes into your draft of the branch as you type.
-  3. To throw the draft away, select **Discard** in the top bar.
+  1. Use the path picker in the top bar (available on every page) to select a deployment or a branch. The picker lists each configuration with the deployments that run it beneath, followed by other branches (each showing `off <origin>` when made from a configuration) and **New branch…**.
+  2. Open **Files** under **Configuration** in the sidebar.
+  3. Edit a file, or select **Create file** to add one, such as `pipelines/alerts.tql`. The editor saves your changes into your draft of the branch as you type.
+  4. To throw the draft away, select **Discard** in the top bar.
+
+  To work locally instead, select **Clone** in the workspace top bar and copy the command from the **Tenzir CLI** tab.
+
+  When you select a branch without a deployment, runtime pages under **Deployment** stay clickable and tell you they need a deployment. The **Pipelines** page shows each pipeline’s **Pipeline** name, its **File** path, and (when the branch has an origin) a **Changes** column marking pipelines **Added**, **Modified**, or **Deleted** compared with the origin configuration, including your uncommitted edits. Pipelines that merging the branch would delete appear struck through below the branch’s pipelines.
 
 * CLI
 
-  Clone the configuration to edit it with your own editor and Git:
+  Clone the configuration to edit it with your own editor and Git. For example, to clone the `prod` workspace in your selected organization:
 
   ```sh
   tenzir config clone prod
   cd tenzir-workspace
   ```
+
+  If the CLI isn’t configured for your platform, pass its URL with `--url`. Our [CLI settings reference](../reference/cli.md#settings) describes the defaults.
 
   * tenzir-workspace/
 
@@ -65,6 +72,16 @@ Every change to a configuration ends as a commit on a branch of its repository. 
 
 Our reference on the [directory layout](../reference/directory-layout.md) lists every file a configuration may contain.
 
+### Clone with Git
+
+You can clone the workspace repository without installing the Tenzir CLI:
+
+1. In the workspace top bar, select **Clone** → **Git** and copy the URL.
+2. Run `git clone <clone-url> tenzir-workspace` with the copied URL.
+3. If Git asks for a username, enter `git`. For the password, use a personal API key with [permission to read the configuration](../reference/iam.md#permissions-in-the-app).
+
+Run `cd tenzir-workspace` to work in the clone. If you plan to push, the key also needs permission to write the configuration.
+
 ## Review and commit the change
 
 Look at the change before it becomes a commit, and once more before it reaches a deployment:
@@ -74,16 +91,17 @@ Look at the change before it becomes a commit, and once more before it reaches a
   Ask your agent:
 
   ```prompt
-  Show me what my draft on main changes, then commit it with the message "Publish severe Suricata alerts".
+  Show me what my draft on main changes, then commit it with the message "Forward severe Suricata alerts".
   ```
 
   For a commit that exists already, ask for its diff, such as “What changed in the last commit on main?”.
 
 * App
 
-  1. Open **History**. Your draft appears at the top, marked **Draft**, and every commit of the branch follows.
+  1. Open **History**. Your draft appears at the top, marked **Draft**, above the branch’s commit graph.
   2. Select the draft or a commit to see the files it changes, each with its diff.
-  3. Commit the draft from the top bar.
+  3. Select **Commit** in the top bar to open the commit review.
+  4. When you have permission to write the branch, your draft commits directly to it by default. On a configuration, you can instead select **Commit to a new branch** to commit your draft to a new working branch made from that configuration (which runs nowhere until merged back). When you may not write the configuration, such as a protected branch, committing to a new branch is the only option.
 
 * CLI
 
@@ -91,16 +109,16 @@ Look at the change before it becomes a commit, and once more before it reaches a
 
   ```sh
   git diff
-  tenzir config apply -m 'Publish severe Suricata alerts'
+  tenzir config apply -m 'Forward severe Suricata alerts'
   ```
 
-  The `config apply` command commits every change in the clone and pushes it to the checked-out branch. To review a commit that someone else pushed, read its changed files and the diff of one of them:
+  The `config apply` command commits every change in the clone and pushes it to the branch the workspace serves, or the one that `--branch` names. To review a commit that someone else pushed, read its changed files and the diff of one of them:
 
   ```sh
   git pull
   git log --format='%H %s' -5
-  tenzir config commit <full-commit-sha>
-  tenzir config diff <full-commit-sha> pipelines/alerts.tql
+  tenzir platform config log --commit <full-commit-sha>
+  tenzir platform config log --commit <full-commit-sha> --path pipelines/alerts.tql
   ```
 
 With **Auto deploy** on, the commit now goes to every deployment that follows the branch. The next sections show how to choose that.
@@ -126,11 +144,11 @@ A **deployment tracker** selects the branch that a deployment follows and whethe
 * CLI
 
   ```sh
-  tenzir deployment tracker get <deployment>
-  tenzir deployment tracker set <deployment> --branch main --auto-deploy true
+  tenzir deployment info <deployment>
+  tenzir deployment configuration follow <deployment> --branch main
   ```
 
-  Pass `--branch`, `--auto-deploy true|false`, or both. An omitted setting stays unchanged.
+  Add `--manual` to follow the branch with **Auto deploy** off.
 
 Turning **Auto deploy** on, or changing the branch while it is on, deploys the branch’s latest commit. Turning it off keeps what the deployment runs. Our CLI reference lists [every rule of the tracker](../reference/cli.md#deployment-trackers).
 
@@ -154,27 +172,19 @@ With **Auto deploy** on, every commit to the tracked branch deploys automaticall
   2. In the **Configuration** card, select **Deploy**.
   3. Wait for the message “The deployment accepted the configuration.”
 
-  With **Auto deploy** off, the top bar also offers **Deploy** once the tracked branch has commits that the deployment doesn’t run yet, with a count when the platform knows how many, such as **Deploy 3**. It deploys the latest commit of the selected deployment’s tracked branch, not uncommitted edits, and not each pending commit in turn.
+  With **Auto deploy** off, the top bar also offers **Deploy** once the tracked branch has commits that the deployment doesn’t run yet, with a count when the platform knows how many, such as **Deploy 3**. **Deploy** only appears on a deployment with **Auto deploy** off that is behind its branch; on a working branch selected alone, the top bar offers **Merge** instead. **Deploy** delivers the latest commit of the selected deployment’s tracked branch, not uncommitted edits, and not each pending commit in turn.
 
   With **Auto deploy** on, the top bar shows a notification instead: *Deployed* means that the deployment accepted the latest commit, and *Not deployed* means that it refused it and names the reason.
 
 * CLI
 
-  Read the current status first:
+  Deploy the latest commit of the tracked branch:
 
   ```sh
-  tenzir deployment configuration status <deployment> --json
+  tenzir deployment configuration deploy <deployment>
   ```
 
-  Copy the full SHA in `latest` and the `generation` of the `deployed` revision, or `0` if nothing was deployed yet, then deploy:
-
-  ```sh
-  tenzir deployment configuration deploy <deployment> \
-    --commit <full-commit-sha> \
-    --expected-deployed-generation <generation>
-  ```
-
-  The command returns once the deployment accepted the configuration. If another deploy happened in between, it fails with a conflict: read the status again and retry.
+  The command refuses a deployment with **Auto deploy** on. It returns once the deployment accepted the configuration. If another deploy happened in between, it fails with a conflict: read the status with `tenzir deployment configuration status <deployment>` and retry.
 
 Deploying the latest commit by hand doesn’t turn **Auto deploy** off.
 
@@ -204,8 +214,8 @@ To test a change on one deployment before production sees it, give the test depl
   Create the branch and point the test deployment at it:
 
   ```sh
-  tenzir config branch create staging --base main
-  tenzir deployment tracker set edge-staging --branch staging --auto-deploy true
+  tenzir platform config branch create staging --base main
+  tenzir deployment configuration follow edge-staging --branch staging
   ```
 
   Switch your clone to the branch, then change and apply as before:
@@ -213,10 +223,88 @@ To test a change on one deployment before production sees it, give the test depl
   ```sh
   git fetch origin
   git switch staging
-  tenzir config apply -m 'Try the new alert filter'
+  tenzir config apply --branch staging -m 'Try the new alert filter'
   ```
 
-Once the change works on the test deployment, bring it to `main` with Git, such as `git switch main`, `git merge staging`, and `tenzir config apply` in your clone. If `main` is protected, merging into it takes Protected Branches → Write, as our guide on [protecting production branches](control-access.md#protect-production-branches) explains.
+Once the change works on the test deployment, bring it to `main` by merging the branch in the app (see [Merge a branch into a configuration](change-configurations.md#merge-a-branch-into-a-configuration)) or with Git, such as `git switch main`, `git merge staging`, and `tenzir config apply` in your clone. If `main` is protected, merging into it takes **Protected Branches** → **Write**, as our guide on [protecting production branches](control-access.md#protect-production-branches) explains.
+
+## Merge a branch into a configuration
+
+When you commit changes to a working branch (such as one created via **Commit to a new branch** or pushed with Git), merge it into a configuration to ship those commits:
+
+* MCP
+
+  Ask your agent:
+
+  ```prompt
+  Merge my branch alice/main into its configuration in the workspace prod.
+  ```
+
+  The `merge_workspace_configuration_branch` tool defaults the target to the branch’s recorded origin when you don’t name one, asks you to confirm when deployments follow the target automatically, and returns the merge commit along with which deployments run the target branch and whether each deploys it automatically.
+
+* App
+
+  1. Select the working branch in the top-bar picker.
+
+  2. Select **Merge** in the top bar to open the **Merge into …** dialog.
+
+     * If the branch was made from a configuration, that origin configuration is preselected.
+     * If the branch has no recorded origin (for example, a branch pushed with Git), choose the target configuration from the list.
+
+  3. Review the commits the merge brings, and select **Show diff** to inspect all their changes together against the target configuration.
+
+  4. If you still have uncommitted edits on the branch, commit them first: only commits merge.
+
+  5. Check the summary of which deployments will deploy the merge automatically and which require **Deploy** by hand, and decide whether to keep **Delete `<branch>` once merged** selected (enabled by default; the branch is kept if someone committed to it in the meantime).
+
+  6. Select **Merge**.
+
+* CLI
+
+  Merge into the branch’s recorded origin and delete the merged branch afterward:
+
+  ```sh
+  tenzir platform config branch merge alice/main --delete
+  ```
+
+  Pass `--into <branch>` when the branch has no recorded origin (for example, a branch pushed with Git), `-m <message>` to customize the merge commit message, or `--expected <commit-sha>` to pin a specific reviewed tip. Without `--expected`, the command pins the merge (and `--delete`) to the tip it reads before merging so unseen commits aren’t merged or deleted.
+
+Merging requires `WorkspaceBranch.merge` on the target branch (included in **Configuration** → **Write** for unprotected branches and **Protected Branches** → **Write** for protected branches). Merging updates the configuration branch; whether each deployment tracking that branch deploys the result automatically or waits for **Deploy** depends on its **Auto deploy** setting.
+
+## Manage branches
+
+View, rename, and delete workspace branches from the **Branches** page, the CLI, or MCP:
+
+* MCP
+
+  Ask your agent:
+
+  ```prompt
+  Rename the branch alice/main to alice/suricata-alerts in the workspace prod.
+  ```
+
+  You can also ask your agent to list, create, merge, or delete branches.
+
+* App
+
+  1. Open **Branches** under **Platform** in the sidebar. The table lists each configuration with the deployments that run it and the branches made from it nested beneath, followed by **Other branches**.
+  2. To rename a branch, select the rename (pencil) button on its row, enter the new name, and select **Rename branch**. Renaming keeps the branch’s commits, its origin, any branches made from it (which then point to the new name), and every user’s saved draft on it. If you have unsaved edits on that branch or edits kept only in your browser, save or resolve them before renaming.
+  3. To delete a branch, select the delete button on its row and confirm. Deleting a branch also removes every user’s draft on it.
+
+  Both renaming and deleting are refused while any deployment tracks the branch: point those deployments at another branch first.
+
+* CLI
+
+  ```sh
+  tenzir platform config branch create alice/suricata-alerts --base main
+  tenzir platform config branch rename alice/suricata-alerts alice/suricata-v2
+  tenzir platform config branch merge alice/suricata-v2 --delete
+  tenzir platform config branch delete alice/suricata-v2
+  ```
+
+When someone renames a branch (through the app, REST API, MCP, or CLI), the platform remembers the rename and forwards the old name to the new one, including across chained renames. Other open browser tabs and saved links holding the old name follow the rename automatically to the same page on the new branch. Saved drafts move with the branch. Edits that a browser hasn’t saved yet stay with the old name, which is why the app waits to rename a branch until your own edits on it are saved. Forwarding ends once another branch is created or pushed with the old name, or once the renamed branch is deleted.
+
+Renaming a branch requires `WorkspaceBranch.rename` on the branch and `WorkspaceBranch.create` on the new name, both subject to branch protection. Deleting a branch requires `WorkspaceBranch.delete`, also subject to branch protection.
 
 ## Fix a refused deploy
 
@@ -271,13 +359,11 @@ Deploy an older revision to roll back fast, without moving a branch or creating 
 
   ```sh
   git log --format='%H %s' -10
-  tenzir deployment tracker set <deployment> --auto-deploy false
-  tenzir deployment configuration deploy <deployment> \
-    --commit <full-commit-sha> \
-    --expected-deployed-generation <generation>
+  tenzir deployment configuration follow <deployment> --branch <branch> --manual
+  tenzir deployment configuration deploy <deployment> --commit <full-commit-sha>
   ```
 
-  Unlike the history dialog, the deploy command doesn’t change the tracker, so turn **Auto deploy** off first to keep the revision deployed.
+  Unlike the history dialog, the deploy command doesn’t change the tracker, and it refuses a deployment with **Auto deploy** on, so turn **Auto deploy** off first.
 
 The commit must exist in the workspace’s repository, but needn’t belong to the tracked branch. To resume following new commits, turn **Auto deploy** on again, which deploys the branch’s latest commit.
 
@@ -290,7 +376,7 @@ A deployed revision from history is a stopgap: the branch still holds the change
   Ask your agent:
 
   ```prompt
-  Revert the commit "Publish severe Suricata alerts" on main, show me the draft, and commit it once I agree.
+  Revert the commit "Forward severe Suricata alerts" on main, show me the draft, and commit it once I agree.
   ```
 
 * App
@@ -340,9 +426,9 @@ Start or stop a pipeline of the configuration without changing the configuration
 * CLI
 
   ```sh
-  tenzir deployment start-pipeline <deployment> pipelines/onboard-suricata.tql
-  tenzir deployment stop-pipeline <deployment> pipelines/onboard-suricata.tql
-  tenzir deployment stop-pipeline <deployment> pipelines/onboard-suricata.tql --force
+  tenzir pipeline start pipelines/onboard-suricata.tql --deployment <deployment>
+  tenzir pipeline stop pipelines/onboard-suricata.tql --deployment <deployment>
+  tenzir pipeline stop pipelines/onboard-suricata.tql --deployment <deployment> --force
   ```
 
 A start runs the deployed definition, not pending changes on the branch. A stop lets the pipeline drain its events, and a forced stop ends it at once, also one that is stopping already, losing the events in flight. To keep a pipeline from starting with the next deploy, mark it [`disabled`](../reference/directory-layout.md#pipelines) in the configuration instead.
@@ -372,8 +458,8 @@ Check that the deployment runs what you expect, and that its pipelines are healt
 
   ```sh
   tenzir deployment configuration status <deployment>
-  tenzir deployment pipelines <deployment>
-  tenzir deployment pipeline-diagnostics <deployment> pipelines/alerts.tql
+  tenzir pipeline list --deployment <deployment>
+  tenzir pipeline diagnostics pipelines/alerts.tql --deployment <deployment>
   ```
 
 A difference between the latest and the deployed revision is intentional when **Auto deploy** is off, and otherwise points to a pending or refused deploy. An accepted configuration doesn’t confirm that its pipelines run: a pipeline that doesn’t compile fails on its own while the rest of the configuration runs. Our CLI reference describes [every field of the status](../reference/cli.md#configuration-status).

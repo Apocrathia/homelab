@@ -62,3 +62,5 @@ request = request.map_keys(key => key.to_lower())
 * [`keys`](keys.md)
 * [`select_matching`](select_matching.md)
 * [Shape records](../../guides/shape/shape-records.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

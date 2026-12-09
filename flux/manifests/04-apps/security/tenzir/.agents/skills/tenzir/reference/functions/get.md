@@ -70,3 +70,5 @@ select x = this.get("x", -1), y = this.get("y", -1)
 
 * [`keys`](keys.md)
 * [Shape lists](../../guides/shape/shape-lists.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

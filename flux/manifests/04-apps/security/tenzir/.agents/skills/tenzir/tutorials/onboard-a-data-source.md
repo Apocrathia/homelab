@@ -33,9 +33,11 @@ Every line is 14 space-separated fields in an order Amazon documents: version, a
 
 `NODATA` in the last line means Amazon captured no traffic in that window, so its zero counters are not measurements. A `-` appears wherever Amazon cannot fill a field.
 
+For your own sources, collect samples from every way their events reach you, such as native log files, a syslog relay, or an agent like Winlogbeat. The same event can look different on each path, because a relay can split or reformat records and an agent can leave out fields, so a parser that only saw one path fails on the others.
+
 ### Parse one line
 
-Take the first line into a pipeline, split it on the documented field order with `parse_ssv`, and turn the two epochs into timestamps:
+Take the first line into a pipeline, split it on the documented field order with `parse_ssv` with `infer_types=true` so that the values get their types, and turn the two epochs into timestamps:
 
 ```tql
 from {
@@ -44,6 +46,7 @@ from {
 vpc_flow = message.parse_ssv(
   header="version account_id interface_id srcaddr dstaddr srcport dstport protocol packets bytes start end action log_status",
   null_value="-",
+  infer_types=true,
 )
 vpc_flow.start = vpc_flow.start.seconds().from_epoch()
 vpc_flow.end = vpc_flow.end.seconds().from_epoch()
@@ -71,7 +74,7 @@ vpc_flow.end = vpc_flow.end.seconds().from_epoch()
 }
 ```
 
-Addresses are `ip` values, ports and counters are numbers, and `start` and `end` are timestamps. The `parse_ssv` call produced the fields, and the last two lines produced the types. Both halves are necessary: `where vpc_flow.start > now() - 1h` needs a `time`, and `where vpc_flow.srcaddr in 10.0.0.0/8` needs an `ip`.
+Addresses are `ip` values, ports and counters are numbers, and `start` and `end` are timestamps. The `parse_ssv` call produced the fields with their inferred types, and the last two lines produced the timestamps. Both halves are necessary: `where vpc_flow.start > now() - 1h` needs a `time`, and `where vpc_flow.srcaddr in 10.0.0.0/8` needs an `ip`.
 
 Cleaning belongs to parsing
 
@@ -111,6 +114,7 @@ amazon/operators/vpc\_flow/parse\_v2.tql
 $vpc_flow = $log.parse_ssv(
   header=amazon::$vpc_flow_v2_header,
   null_value="-",
+  infer_types=true,
 )
 // AWS account IDs are 12-digit strings, and `parse_ssv` infers an integer
 // that drops leading zeroes.
@@ -347,7 +351,7 @@ That is a complete OCSF Network Activity event. The `unmapped` record is empty b
 
 ### Map each event class
 
-Amazon’s mapper delegates the mapping itself to [`amazon::vpc_flow::ocsf::events::network_activity`](https://tenzir.com/docs/packages/amazon/operators/vpc_flow/ocsf/events/network_activity.tql), which receives the same two fields and fills in the class. One event type needs one leaf.
+Amazon’s mapper delegates the mapping itself to [`amazon::vpc_flow::ocsf::events::network_activity`](https://tenzir.com/packages/amazon/operators/vpc_flow/ocsf/events/network_activity.tql), which receives the same two fields and fills in the class. One event type needs one leaf.
 
 A product that emits several keeps the same shape and dispatches. Leaving Amazon aside for a moment, here is that mapper for a `vendor` package with three event types:
 
@@ -607,7 +611,7 @@ this = ocsf_derive(this)
 
 The second example, `vpc-flow-line-to-ocsf-staged.tql`, is the staged version from [creating the mapper](onboard-a-data-source.md#create-the-mapper). Both produce the same event.
 
-The pipeline that reads a bucket and picks a topic belongs to the deployment:
+The pipeline that reads a bucket and writes to a destination belongs to the deployment:
 
 ```tql
 from_file "s3://example-flow-logs/AWSLogs/**/*.log.gz", watch=true {
@@ -615,7 +619,9 @@ from_file "s3://example-flow-logs/AWSLogs/**/*.log.gz", watch=true {
   read_lines
 }
 amazon::vpc_flow::ocsf::normalize line
-publish "ocsf"
+to_s3 "s3://security-lake/ocsf/network/{uuid}.parquet" {
+  write_parquet
+}
 ```
 
 Expose what varies as operator arguments. They are typed, checked when a pipeline compiles, and free to differ per call.

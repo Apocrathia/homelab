@@ -657,6 +657,13 @@ let $ports = [80, 443]
 third = $ports[2]? else 8080  // Fallback when index doesn't exist
 ```
 
+Indexing takes a single position. TQL has no `x[a:b]` slice syntax, so use [`slice`](functions/slice.md) for a range of a list or a string:
+
+```tql
+from {name: "hello"}
+part = name.slice(begin=1, end=3)  // "el"
+```
+
 #### Record Indexing
 
 Bracket notation accesses fields with special characters or runtime values:
@@ -664,6 +671,13 @@ Bracket notation accesses fields with special characters or runtime values:
 ```tql
 let $answers = {"the ultimate question": 42}
 result = $answers["the ultimate question"]
+```
+
+Bracket notation also reaches fields whose names are keywords, such as `in`, `if`, or `match`, which can’t appear as bare field names:
+
+```tql
+from {"in": 1}
+inbound = this["in"]
 ```
 
 Access fields based on runtime values:
@@ -717,6 +731,35 @@ Key points
 
 * Only usable in expression position (right side of `=`)
 * Only works with fields, not arbitrary expressions
+* Not allowed in a branch that a conditional expression may skip
+
+An assignment removes every field it moves, for all events. Within a conditional expression, a `move` may therefore only appear where TQL always evaluates it: in the condition of `if` and on the left side of `else`. For example, `x = move y? else z` removes `y` and falls back to `z` when `y` is missing or `null`.
+
+A `move` in a branch that the expression may skip is an error, because it would remove the field even where the branch is not taken. This covers `a` in `a if condition`, `b` in `a else b`, and therefore both branches of `a if condition else b`:
+
+```tql
+from {proto: "icmp", port: 0}
+dst_port = (move port) if proto == "tcp" else null
+```
+
+```txt
+error: `move` is not allowed in a conditional branch
+```
+
+When an expression should consume several fields in every case, move each of them unconditionally and pick the value afterwards. For example, `x = first([move y?, move z?])` removes both `y` and `z`, and [`first`](functions/first.md) takes the first of them that is not `null`.
+
+When the field must survive the cases that the expression doesn’t cover, move it inside an [`if` statement](statements.md#if), which only runs the branch that applies. An `if` statement can change the order of events, so prefer an expression when order matters:
+
+```tql
+from {proto: "icmp", port: 0}
+if proto == "tcp" {
+  dst_port = move port
+}
+```
+
+```tql
+{proto: "icmp", port: 0}
+```
 
 ### Metadata
 
@@ -772,6 +815,13 @@ Binary operators work on two operands. The supported operations depend on the da
 | Subtraction    | `a - b` | Returns null on underflow        |
 | Multiplication | `a * b` | Returns null on overflow         |
 | Division       | `a / b` | Returns null on division by zero |
+
+TQL has no remainder operator `%`. Compute a remainder from division and [`floor`](functions/floor.md):
+
+```tql
+from {a: 7, b: 3}
+remainder = a - (a / b).floor() * b  // 1
+```
 
 #### Time and Duration Arithmetic Summary
 
@@ -1171,6 +1221,8 @@ where timestamp > $start_time - 1h
 
 They are evaluated once at pipeline start, and the result is treated as a constant.
 
+The patterns of a [`match` statement](statements.md#match) must be constant too. A pattern that refers to a field fails with `match patterns must be constant expressions`.
+
 ### Runtime Evaluation
 
 Most expressions evaluate per event at runtime:
@@ -1181,3 +1233,5 @@ score = impact * likelihood
 is_recent = timestamp > now() - 5min
 formatted = f"Alert: {severity} at {timestamp}"
 ```
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

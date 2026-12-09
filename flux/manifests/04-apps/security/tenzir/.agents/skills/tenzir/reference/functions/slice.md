@@ -124,3 +124,5 @@ xs = xs.slice(stride=-1)
 * [Shape lists](../../guides/shape/shape-lists.md)
 * [Manipulate strings](../../guides/shape/manipulate-strings.md)
 * [Mask sensitive data](../../guides/protect/mask-sensitive-data.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

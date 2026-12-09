@@ -70,3 +70,5 @@ output = input.match_regex("^[E|e]xample[!]?$")
 * [`starts_with`](starts_with.md)
 * [`ends_with`](ends_with.md)
 * [Manipulate strings](../../guides/shape/manipulate-strings.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

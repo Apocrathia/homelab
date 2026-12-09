@@ -87,7 +87,7 @@ TLS configuration. Provide an empty record (`tls={}`) to enable TLS with default
 
 The `client_ca` and `require_client_cert` options are only valid for operators that accept incoming client connections.
 
-Any value not specified in the record will either be picked up from the configuration or if not configured will not be used by the operator.
+A field that the record leaves out takes its value from the deployment’s `TENZIR_TLS__*` environment variables, as our reference on [deployment settings](../deployment.md#tls-for-operators) describes. Without such a variable, the operator doesn’t use the field.
 
 ### `include_nulls = bool (optional)`
 
@@ -115,7 +115,7 @@ Defaults to `8`. Must be at least `1`.
 
 ### `compress = bool (optional)`
 
-Whether to compress the message body using standard gzip.
+Whether to compress the message body using standard gzip. OpenSearch decompresses gzip-compressed requests transparently, so compression reduces the bytes sent over the network without further configuration. Set `compress=false` for endpoints that don’t accept compressed requests.
 
 Defaults to `true`.
 
@@ -139,8 +139,10 @@ to_opensearch "localhost:9200", action="create", index="main"
 * [`accept_opensearch`](accept_opensearch.md)
 * [`to_elasticsearch`](to_elasticsearch.md)
 * [Map to ECS](../../guides/normalize/map-to-ecs.md)
-* [Opensearch](https://tenzir.com/product/integrations/opensearch)
-* [Elasticsearch](https://tenzir.com/product/integrations/elasticsearch)
-* [Victorialogs](https://tenzir.com/product/integrations/victorialogs)
+* [OpenSearch](https://tenzir.com/product/integrations/opensearch.md)
+* [Elasticsearch](https://tenzir.com/product/integrations/elasticsearch.md)
+* [VictoriaLogs](https://tenzir.com/product/integrations/victorialogs.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.
 
 Parallelizable: a parallel pipeline may run this operator on several cores at once.

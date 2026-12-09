@@ -72,3 +72,5 @@ this = type_of(this)
 
 * [`type_id`](type_id.md)
 * [`type_kind`](type_kind.md)
+
+Stability: Deprecated. Scheduled for removal. The page names a replacement if there is one.

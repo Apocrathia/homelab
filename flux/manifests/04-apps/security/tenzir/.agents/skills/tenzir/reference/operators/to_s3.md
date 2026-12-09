@@ -153,4 +153,6 @@ to_s3 "s3://my-bucket/logs/events_{uuid}.json.gz", max_size=10M {
 * [`from_s3`](from_s3.md)
 * [`to_s3`](to_s3.md)
 * [`to_file`](to_file.md)
-* [S3](https://tenzir.com/product/integrations/amazon/s3)
+* [Amazon S3](https://tenzir.com/product/integrations/amazon/s3.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

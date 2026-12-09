@@ -39,3 +39,5 @@ decoded = bytes.decode_base58()
 ## See Also
 
 * [`encode_base58`](encode_base58.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

@@ -233,6 +233,8 @@ The secret type ensures sensitive data is never accidentally exposed in logs, ou
 
 ## Comparison to Arrow
 
-Tenzir converts events to and from [Apache Arrow](https://arrow.apache.org) where they cross a boundary, for example when reading or writing Parquet and Feather files or when a node stores events. The `ip` and `subnet` types map to Arrow [extension types](https://arrow.apache.org/docs/format/Columnar.html#extension-types).
+Tenzir converts events to and from [Apache Arrow](https://arrow.apache.org) where they cross a boundary, for example when reading or writing Parquet and Feather files. The `ip` and `subnet` types map to Arrow [extension types](https://arrow.apache.org/docs/format/Columnar.html#extension-types).
 
 When reading Arrow data, Tenzir keeps the width of integer and floating-point columns, decodes dictionary-encoded columns, turns enumerations into strings, and turns maps from strings to strings into records. Values still behave like their TQL type, so an 8-bit integer column reads as `int`. Our explanation of the [data model](../explanations/data-model.md#logical-types-physical-representations) covers these physical representations.
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

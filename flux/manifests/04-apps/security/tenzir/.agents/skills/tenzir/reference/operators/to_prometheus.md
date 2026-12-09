@@ -188,7 +188,7 @@ TLS configuration. Provide an empty record (`tls={}`) to enable TLS with default
 
 The `client_ca` and `require_client_cert` options are only valid for operators that accept incoming client connections.
 
-Any value not specified in the record will either be picked up from the configuration or if not configured will not be used by the operator.
+A field that the record leaves out takes its value from the deployment’s `TENZIR_TLS__*` environment variables, as our reference on [deployment settings](../deployment.md#tls-for-operators) describes. Without such a variable, the operator doesn’t use the field.
 
 ### `flush_interval = duration (optional)`
 
@@ -267,4 +267,6 @@ The operator currently supports scalar samples only. It does not support native 
 
 * [`to_google_cloud_monitoring`](to_google_cloud_monitoring.md)
 * [`to_http`](to_http.md)
-* [Prometheus](https://tenzir.com/product/integrations/prometheus)
+* [Prometheus](https://tenzir.com/product/integrations/prometheus.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

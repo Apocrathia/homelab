@@ -33,3 +33,5 @@ Use [`write_bitz`](write_bitz.md) to create `.bitz` files that you can later loa
 * [`read_parquet`](read_parquet.md)
 * [`write_bitz`](write_bitz.md)
 * [Parse binary data](../../guides/parse/parse-binary-data.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

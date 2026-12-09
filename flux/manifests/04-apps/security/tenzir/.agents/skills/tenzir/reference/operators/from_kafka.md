@@ -24,7 +24,7 @@ The `from_kafka` operator consumes messages from a Kafka topic and produces even
 
 The implementation uses the official [librdkafka](https://github.com/confluentinc/librdkafka) from Confluent and supports all [configuration options](https://github.com/confluentinc/librdkafka/blob/master/CONFIGURATION.md). You can specify them via `options` parameter as `{key: value, ...}`.
 
-The operator injects the following default librdkafka configuration values in case no configuration file is present, or when the configuration does not include them:
+The operator injects the following default librdkafka configuration values unless the deployment’s settings or `options` include them:
 
 * `bootstrap.servers`: `localhost`
 * `client.id`: `tenzir`
@@ -73,7 +73,7 @@ A record of key-value configuration options for [librdkafka](https://github.com/
 
 The `from_kafka` operator passes the key-value pairs directly to [librdkafka](https://github.com/confluentinc/librdkafka). Consult the list of available [configuration options](https://github.com/confluentinc/librdkafka/blob/master/CONFIGURATION.md) to configure Kafka according to your needs.
 
-We recommend factoring these options into the plugin-specific `kafka.yaml` so that they are independent of the `from_kafka` arguments.
+To set an option for every pipeline of a deployment, set an environment variable of the deployment that starts with `TENZIR_PLUGINS__KAFKA__` and separates the parts of the option with `__`, such as `TENZIR_PLUGINS__KAFKA__BOOTSTRAP__SERVERS` for `bootstrap.servers`. The `options` record takes precedence. Our reference on [deployment settings](../deployment.md#plugins-and-schemas) describes how variables become settings.
 
 ### `batch_size = int (optional)`
 
@@ -131,11 +131,11 @@ The operator falls back to a single instance when an argument ties the run to on
 
 * `count`, because the limit applies per instance. Ten instances with `count=3` would emit 30 messages instead of 3.
 * `offset`, unless it is `"stored"`. Every other value is re-applied whenever a consumer is assigned a partition, so a partition moving between instances would rewind or skip ahead instead of resuming from the group’s committed offset.
-* `group.instance.id`, set either in `options` or in `kafka.yaml`, because it names one static member of the group. The broker fences instances that share the name as duplicates.
+* `group.instance.id`, set either in `options` or in the deployment’s settings, because it names one static member of the group. The broker fences instances that share the name as duplicates.
 
 ## Amazon MSK
 
-The operator supports [Amazon MSK](https://tenzir.com/product/integrations/amazon/msk) with IAM authentication.
+The operator supports [Amazon MSK](https://tenzir.com/product/integrations/amazon/msk.md) with IAM authentication.
 
 ### `aws_iam = record (optional)`
 
@@ -198,6 +198,8 @@ from_kafka "^tenant-.*\\.alerts$", offset="beginning"
 ## See Also
 
 * [`to_kafka`](to_kafka.md)
-* [Kafka](https://tenzir.com/product/integrations/kafka)
+* [Kafka](https://tenzir.com/product/integrations/kafka.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.
 
 Parallelizable: a parallel pipeline may run this operator on several cores at once.

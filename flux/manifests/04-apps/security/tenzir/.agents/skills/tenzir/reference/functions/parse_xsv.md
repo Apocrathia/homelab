@@ -15,7 +15,7 @@ Parses a string as delimiter separated values.
 parse_xsv(input:string, field_separator=string, list_separator=string, null_value=string,
           header=list<string>|string,
          [auto_expand=bool, auto_fill=bool, quotes=string, schema=string,
-          selector=string, schema_only=bool, raw=bool,
+          selector=string, schema_only=bool, infer_types=bool,
           unflatten_separator=string]) -> record
 ```
 
@@ -49,7 +49,7 @@ The string denoting an absent value.
 
 ### `auto_expand = bool (optional)`
 
-Automatically add fields to the schema when encountering events with too many values instead of dropping the excess values.
+Add a field for every excess value instead of dropping the excess values. The added fields are named `unnamed1`, `unnamed2`, and so on. Each string gets only the fields for its own excess values, independent of other strings.
 
 ### `auto_fill = bool (optional)`
 
@@ -61,9 +61,11 @@ A string of not escaped characters that are supposed to be considered as quotes.
 
 Defaults to the characters `"'`.
 
-### `raw = bool (optional)`
+### `infer_types = bool (optional)`
 
-Use only the raw types that are native to the parsed format. Fields that have a type specified in the chosen `schema` will still be parsed according to the schema.
+Infer the types of values that the parsed format represents as strings. With `infer_types=true`, strings that spell numbers, booleans, IP addresses, subnets, times, or durations get those types. Fields that have a type in the chosen `schema` always get that type.
+
+Defaults to `false`.
 
 ### `schema = string (optional)`
 
@@ -180,9 +182,9 @@ output = input.parse_xsv(
 {
   input: "1,2,3",
   output: {
-    a: 1,
-    b: 2,
-    c: 3,
+    a: "1",
+    b: "2",
+    c: "3",
   },
 }
 ```
@@ -193,3 +195,5 @@ output = input.parse_xsv(
 * [`parse_csv`](parse_csv.md)
 * [`parse_ssv`](parse_ssv.md)
 * [`parse_tsv`](parse_tsv.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

@@ -17,9 +17,9 @@ quiet { … }
 
 ## Description
 
-Subject to change
+Internal use
 
-This operator is experimental and intended for internal use. Its behavior can change without notice.
+We built this operator for internal use.
 
 The `quiet` operator executes its nested pipeline and suppresses the warnings it emits at runtime, including warnings from further nested pipelines. Events and bytes flow through as usual. Errors still fail the pipeline, and diagnostics emitted during compilation remain visible. Warnings outside the nested pipeline are unaffected.
 
@@ -42,3 +42,5 @@ if ts == null {
 ```
 
 The invalid timestamp produces `null` without a runtime warning. The following `if` statement replaces it with the current time.
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

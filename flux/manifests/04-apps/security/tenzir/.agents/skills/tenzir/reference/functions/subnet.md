@@ -88,3 +88,5 @@ from {x: subnet("2001:db8::1")}
 * [`string`](string.md)
 * [`time`](time.md)
 * [`uint`](uint.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

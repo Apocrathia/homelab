@@ -57,3 +57,5 @@ dst = dst.encrypt_cryptopan(seed=$seed)
 * [`decrypt_cryptopan`](decrypt_cryptopan.md)
 * [Manipulate strings](../../guides/shape/manipulate-strings.md)
 * [Mask sensitive data](../../guides/protect/mask-sensitive-data.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

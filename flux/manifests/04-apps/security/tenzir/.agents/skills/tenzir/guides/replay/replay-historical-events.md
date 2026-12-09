@@ -123,14 +123,17 @@ from_file "s3://security-lake/ocsf/network/**/day=17/*.parquet" {
   read_parquet
 }
 sort time
-publish "ocsf"
+soc::detect::smb_traffic_spike
+to_file "/tmp/replay-findings.ndjson" {
+  write_ndjson
+}
 ```
 
-Every subscriber receives the archive as fast as the pipeline can process it. Event-time windows still evaluate the historical timestamps.
+The packaged detection operator evaluates the archive as fast as the pipeline can read it. Event-time windows still evaluate the historical timestamps.
 
 ## Simulate a live stream
 
-The following pipeline accepts up to two minutes of timestamp disorder, moves the incident to the current timeline, replays it at 20 times the original speed, and publishes it:
+The following pipeline accepts up to two minutes of timestamp disorder, moves the incident to the current timeline, replays it at 20 times the original speed, and sends it to a staging Kafka topic:
 
 ```tql
 from_file "s3://security-lake/ocsf/network/**/day=17/*.parquet" {
@@ -140,7 +143,7 @@ reorder on=time, tolerance=2min
 original_time = time
 timeshift time, start=now()
 delay time, speed=20.0
-publish "ocsf"
+to_kafka "ocsf-replay"
 ```
 
 The glob can exceed the tolerance
@@ -153,7 +156,7 @@ For finite input with unbounded disorder, replace `reorder` with `sort time`. Re
 
 ## Isolate replay side effects
 
-Send output to a dedicated topic or non-production destination. A replayed alert, context update, notification, or ticket can otherwise be indistinguishable from a live one.
+Send output to a non-production destination or test file. A replayed alert, context update, notification, or ticket can otherwise be indistinguishable from a live one.
 
 Add an explicit marker when downstream pipelines need to distinguish replayed events:
 
@@ -164,7 +167,7 @@ replay = {
 }
 ```
 
-Branch on that marker before any sink with external effects. Do not rely only on the topic name after events leave Tenzir.
+Branch on that marker before any sink with external effects. Do not rely only on the destination name after events leave Tenzir.
 
 ## Account for wall-clock state
 

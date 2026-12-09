@@ -12,7 +12,7 @@ section: "Docs"
 Parses an incoming Common Event Format (CEF) stream into events.
 
 ```tql
-read_cef [merge=bool, raw=bool, schema=string, selector=string, schema_only=bool, unflatten_separator=string]
+read_cef [merge=bool, infer_types=bool, schema=string, selector=string, schema_only=bool, unflatten_separator=string]
 ```
 
 ## Description
@@ -60,9 +60,11 @@ Output (shortened)
 
 This option has no effect and only exists for backward compatibility. Tenzir keeps events with different schemas in the same batch, so heterogeneous input needs no merging.
 
-### `raw = bool (optional)`
+### `infer_types = bool (optional)`
 
-Use only the raw types that are native to the parsed format. Fields that have a type specified in the chosen `schema` will still be parsed according to the schema.
+Infer the types of values that the parsed format represents as strings. With `infer_types=true`, strings that spell numbers, booleans, IP addresses, subnets, times, or durations get those types. Fields that have a type in the chosen `schema` always get that type.
+
+Defaults to `false`.
 
 ### `schema = string (optional)`
 
@@ -168,4 +170,6 @@ When you provide a `schema` or `selector`, the last value of a repeated key wins
 * [`read_leef`](read_leef.md)
 * [`parse_cef`](../functions/parse_cef.md)
 * [`print_cef`](../functions/print_cef.md)
-* [Syslog](https://tenzir.com/product/integrations/syslog)
+* [Syslog](https://tenzir.com/product/integrations/syslog.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

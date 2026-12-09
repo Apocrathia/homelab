@@ -79,6 +79,8 @@ username: guest
 password: guest
 ```
 
+To set a default for every pipeline of a deployment, set the environment variable `TENZIR_PLUGINS__AMQP__<OPTION>` of the deployment, such as `TENZIR_PLUGINS__AMQP__HOSTNAME`, as our reference on [deployment settings](../deployment.md#plugins-and-schemas) describes. The `options` record takes precedence over these defaults, and the URL over both.
+
 ### `queue_arguments = record (optional)`
 
 A record of AMQP field-table arguments to pass to the queue declaration.
@@ -179,6 +181,8 @@ from_amqp "amqp://broker/vhost",
 
 * [`to_amqp`](to_amqp.md)
 * [Read from message brokers](../../guides/collect/read-from-message-brokers.md)
-* [Amqp](https://tenzir.com/product/integrations/amqp)
+* [AMQP](https://tenzir.com/product/integrations/amqp.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.
 
 Parallelizable: a parallel pipeline may run this operator on several cores at once.

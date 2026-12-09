@@ -110,3 +110,5 @@ from_s3 "s3://security-archive/events.parquet" {
 
 * [`read_feather`](read_feather.md)
 * [`write_parquet`](write_parquet.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

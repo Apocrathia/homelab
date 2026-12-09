@@ -54,3 +54,5 @@ from {x: community_id(src_ip=1.2.3.4, dst_ip=43.3.132.3, proto="udp")}
 * [`decrypt_cryptopan`](decrypt_cryptopan.md)
 * [`encrypt_cryptopan`](encrypt_cryptopan.md)
 * [Manipulate strings](../../guides/shape/manipulate-strings.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

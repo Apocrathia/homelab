@@ -115,3 +115,5 @@ summarize schema, events=sum(events)
 ```tql
 {schema: "suricata.dns", events: 65948}
 ```
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

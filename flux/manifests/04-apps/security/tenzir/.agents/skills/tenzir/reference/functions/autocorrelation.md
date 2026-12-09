@@ -58,3 +58,5 @@ select ys = xs.autocorrelation(max_lag=2)
 
 * [`periodogram`](periodogram.md)
 * [`dominant_period`](dominant_period.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

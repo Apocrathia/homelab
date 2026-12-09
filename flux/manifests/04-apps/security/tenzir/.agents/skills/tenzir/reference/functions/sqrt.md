@@ -40,3 +40,5 @@ from {x: sqrt(-1)}
 ```tql
 {x: null}
 ```
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

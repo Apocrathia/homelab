@@ -21,7 +21,7 @@ from_nats subject:string, [url=secret, durable=string, count=int, tls=record,
 
 The `from_nats` operator consumes messages from a NATS JetStream subject. The operator produces one event per NATS message with a `message` field of type `blob`. It acknowledges messages after the events were pushed downstream.
 
-The NATS server must have a JetStream stream that captures the subject you consume from. The operator uses the default URL `nats://localhost:4222` unless you provide `url` or configure `plugins.nats.url`.
+The NATS server must have a JetStream stream that captures the subject you consume from. The operator uses the default URL `nats://localhost:4222` unless you provide `url` or set the environment variable `TENZIR_PLUGINS__NATS__URL` of the deployment.
 
 Durable consumers must use explicit acknowledgments. If `from_nats` creates the durable consumer, it configures the consumer with explicit acknowledgments. If a durable consumer already exists with a different acknowledgment policy, the operator exits with an error.
 
@@ -93,7 +93,7 @@ TLS configuration. Provide an empty record (`tls={}`) to enable TLS with default
 
 The `client_ca` and `require_client_cert` options are only valid for operators that accept incoming client connections.
 
-Any value not specified in the record will either be picked up from the configuration or if not configured will not be used by the operator.
+A field that the record leaves out takes its value from the deployment’s `TENZIR_TLS__*` environment variables, as our reference on [deployment settings](../deployment.md#tls-for-operators) describes. Without such a variable, the operator doesn’t use the field.
 
 NATS uses the standard Tenzir `tls` record. The nats.c library doesn’t expose a minimum TLS version setting, so `tls.min_version` is accepted for record compatibility but ignored with a warning.
 
@@ -147,4 +147,6 @@ this = string(message).parse_json()
 
 * [`to_nats`](to_nats.md)
 * [Read from message brokers](../../guides/collect/read-from-message-brokers.md)
-* [Nats](https://tenzir.com/product/integrations/nats)
+* [NATS](https://tenzir.com/product/integrations/nats.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

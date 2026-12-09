@@ -121,3 +121,5 @@ select result = xs.ewm_variance(halflife=1d, times=times)
 * [`ewma`](ewma.md)
 * [`mad`](mad.md)
 * [`variance`](variance.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

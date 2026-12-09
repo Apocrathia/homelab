@@ -66,3 +66,5 @@ contains_null = this.contains_null()
 * [`search`](search.md)
 * [`has`](has.md)
 * [`is_empty`](is_empty.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

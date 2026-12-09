@@ -37,3 +37,5 @@ from {x: "hello".is_lower()}
 * [`is_upper`](is_upper.md)
 * [`to_lower`](to_lower.md)
 * [Manipulate strings](../../guides/shape/manipulate-strings.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

@@ -18,7 +18,7 @@ to_google_cloud_monitoring [project=string, service_credentials=string,
     sum=number, bucket_counts=list<int>, explicit_bounds=list<number>,
     metric_prefix=string, resource_type=string, resource_labels=record,
     flush_interval=duration, max_pending_series=int, timeout=duration,
-    max_retry_count=int]
+    max_retry_count=int, compress=bool]
 ```
 
 ## Description
@@ -242,6 +242,12 @@ Maximum number of retries per request.
 
 Defaults to `5`.
 
+### `compress = bool (optional)`
+
+Whether to compress the request bodies with gzip. Cloud Monitoring decompresses them transparently.
+
+Defaults to `true`.
+
 ## Examples
 
 ### Send a metric
@@ -292,4 +298,6 @@ to_google_cloud_monitoring project="my-project",
 ## See Also
 
 * [`to_prometheus`](to_prometheus.md)
-* [Cloud monitoring](https://tenzir.com/product/integrations/google/cloud-monitoring)
+* [Google Cloud Monitoring](https://tenzir.com/product/integrations/google/cloud-monitoring.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

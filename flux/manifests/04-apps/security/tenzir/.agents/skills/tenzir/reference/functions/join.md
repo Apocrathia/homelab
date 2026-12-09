@@ -46,3 +46,5 @@ from {x: join(["a", "b", "c"], "-")}
 * [`split`](split.md)
 * [`split_regex`](split_regex.md)
 * [Manipulate strings](../../guides/shape/manipulate-strings.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

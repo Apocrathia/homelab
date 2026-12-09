@@ -59,3 +59,5 @@ from {
 * [`is_private`](is_private.md)
 * [`is_v4`](is_v4.md)
 * [`is_v6`](is_v6.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

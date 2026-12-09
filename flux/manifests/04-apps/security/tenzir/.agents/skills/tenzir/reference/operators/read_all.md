@@ -57,3 +57,5 @@ from_file "data.bin" {
 * [`read_delimited`](read_delimited.md)
 * [`read_delimited_regex`](read_delimited_regex.md)
 * [`read_lines`](read_lines.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

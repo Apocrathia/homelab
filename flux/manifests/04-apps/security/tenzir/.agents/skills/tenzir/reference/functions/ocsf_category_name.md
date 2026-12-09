@@ -24,3 +24,5 @@ The `category_uid` for which `category_name` should be returned.
 ## See Also
 
 * [`ocsf_category_uid`](ocsf_category_uid.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

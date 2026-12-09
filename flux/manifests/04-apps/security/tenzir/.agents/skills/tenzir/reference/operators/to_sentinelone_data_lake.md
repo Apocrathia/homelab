@@ -51,7 +51,7 @@ The token to use for authorization.
 
 ### `session_info = record (optional)`
 
-Some additional sessionInfo to send with each batch of events, as the `sessionInfo` field in the request body. If this option is used, it is recommended that it contains a field `serverHost` to identify the Node.
+Some additional sessionInfo to send with each batch of events, as the `sessionInfo` field in the request body. If this option is used, it is recommended that it contains a field `serverHost` to identify the deployment.
 
 This can also contain a field `parser`, which names a SentinelOne parser that will be applied to the data field `message`. This can be used to ingest unstructured data.
 
@@ -80,7 +80,7 @@ TLS configuration. Provide an empty record (`tls={}`) to enable TLS with default
 
 The `client_ca` and `require_client_cert` options are only valid for operators that accept incoming client connections.
 
-Any value not specified in the record will either be picked up from the configuration or if not configured will not be used by the operator.
+A field that the record leaves out takes its value from the deployment’s `TENZIR_TLS__*` environment variables, as our reference on [deployment settings](../deployment.md#tls-for-operators) describes. Without such a variable, the operator doesn’t use the field.
 
 For SentinelOne endpoints that use a private CA, set `tls={cacert: "/path/to/ca.pem"}`.
 
@@ -105,8 +105,8 @@ to_sentinelone_data_lake "https://ingest.eu1.sentinelone.net",
 to_sentinelone_data_lake "https://ingest.eu1.sentinelone.net",
   token=secret("sentinelone-token"),
   session_info={
-    serverHost: "Node 42",
-    serverType: "Tenzir Node",
+    serverHost: "tenzir-deployment-42",
+    serverType: "Tenzir",
     region: "Planet Earth",
   }
 ```
@@ -120,7 +120,7 @@ select message = this.print_ndjson();         // Format the entire event as JSON
 to_sentinelone_data_lake "https://ingest.eu1.sentinelone.net",
   token=secret("sentinelone-token"),
   session_info={
-    serverHost: "Node 42",
+    serverHost: "tenzir-deployment-42",
     parser: "json",                            // Have SentinelOne parse the data
   }
 ```
@@ -134,6 +134,8 @@ If you already have structured data in Tenzir, prefer sending structured data, a
 ## See Also
 
 * [`from_sentinelone_data_lake`](from_sentinelone_data_lake.md)
-* [Sentinelone data lake](https://tenzir.com/product/integrations/sentinelone-data-lake)
+* [SentinelOne Data Lake](https://tenzir.com/product/integrations/sentinelone-data-lake.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.
 
 Parallelizable: a parallel pipeline may run this operator on several cores at once.

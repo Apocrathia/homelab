@@ -19,7 +19,7 @@ strict { … }
 
 The `strict` operator takes a pipeline as an argument and treats all warnings emitted by the execution of the pipeline as errors. This is useful when you want to stop a pipeline on warnings or unexpected diagnostics.
 
-To suppress runtime warnings instead, use the experimental [`quiet`](quiet.md) operator.
+To suppress runtime warnings instead, use the [`quiet`](quiet.md) operator.
 
 ## Examples
 
@@ -36,3 +36,5 @@ strict {
 
 * [`assert`](assert.md)
 * [Learn idiomatic TQL](../../tutorials/learn-idiomatic-tql.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

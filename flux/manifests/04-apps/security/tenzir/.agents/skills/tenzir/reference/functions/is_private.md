@@ -67,3 +67,5 @@ from {
 * [`is_v4`](is_v4.md)
 * [`is_v6`](is_v6.md)
 * [Learn idiomatic TQL](../../tutorials/learn-idiomatic-tql.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

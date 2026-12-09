@@ -61,3 +61,5 @@ from {x: uint("0x42", base=16)}
 * [`string`](string.md)
 * [`subnet`](subnet.md)
 * [`time`](time.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

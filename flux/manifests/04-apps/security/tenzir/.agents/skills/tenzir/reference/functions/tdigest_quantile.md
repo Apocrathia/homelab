@@ -42,3 +42,5 @@ select median = tdigest_quantile(model, 0.5),
 
 * [`tdigest`](tdigest.md)
 * [`tdigest_cdf`](tdigest_cdf.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

@@ -40,11 +40,16 @@ All Velociraptor client-to-server communication is mutually authenticated and en
    velociraptor-binary -c server.yaml config api_client name tenzir client.yaml
    ```
 
-   Copy the generated `client.yaml` to your Tenzir plugin configuration directory as `velociraptor.yaml` so that the operator can find it:
+   Pass the values of the generated `client.yaml` to your deployment as environment variables, so that the operator can find them:
 
-   ```bash
-   cp client.yaml /etc/tenzir/plugin/velociraptor.yaml
-   ```
+   | Key in `client.yaml`    | Variable                                              |
+   | ----------------------- | ----------------------------------------------------- |
+   | `api_connection_string` | `TENZIR_PLUGINS__VELOCIRAPTOR__API_CONNECTION_STRING` |
+   | `ca_certificate`        | `TENZIR_PLUGINS__VELOCIRAPTOR__CA_CERTIFICATE`        |
+   | `client_cert`           | `TENZIR_PLUGINS__VELOCIRAPTOR__CLIENT_CERT`           |
+   | `client_private_key`    | `TENZIR_PLUGINS__VELOCIRAPTOR__CLIENT_PRIVATE_KEY`    |
+
+   The certificates and the key span several lines. Our guide on adding a deployment shows how to set variables on a [self-hosted deployment](../../guides/add-a-deployment.md#change-the-settings-of-a-self-hosted-deployment) and on a [Tenzir-hosted deployment](../../guides/add-a-deployment.md#set-environment-variables-of-a-tenzir-hosted-deployment), which takes a value that spans lines as a JSON string.
 
 3. Run the frontend with the server configuration:
 
@@ -90,27 +95,15 @@ Defaults to `1s`.
 
 ### `profile = string (optional)`
 
-Specifies the configuration profile for the Velociraptor instance. This enables connecting to multiple Velociraptor instances from the same Tenzir node.
+Specifies the configuration profile for the Velociraptor instance. This enables connecting to multiple Velociraptor instances from the same Tenzir deployment.
 
-To use profiles, edit your `velociraptor.yaml` configuration like this, where `<config>` refers to the contents of the configuration file created by Velociraptor, and `<profile>` to the desired profile name.
+To define a profile, put `PROFILES__<PROFILE>__` in front of the key in each variable of the connection. These variables define the profile `prod-eu`, because the deployment lowercases the name and turns `_` into `-`:
 
-```yaml
----
-title: before
----
-
-
-<config>
-
-
----
-title: after
----
-
-
-profiles:
-  <profile>:
-    <config>
+```sh
+TENZIR_PLUGINS__VELOCIRAPTOR__PROFILES__PROD_EU__API_CONNECTION_STRING=...
+TENZIR_PLUGINS__VELOCIRAPTOR__PROFILES__PROD_EU__CA_CERTIFICATE=...
+TENZIR_PLUGINS__VELOCIRAPTOR__PROFILES__PROD_EU__CLIENT_CERT=...
+TENZIR_PLUGINS__VELOCIRAPTOR__PROFILES__PROD_EU__CLIENT_PRIVATE_KEY=...
 ```
 
 If profiles are defined, the operator defaults to the first profile.
@@ -135,4 +128,6 @@ from_velociraptor subscribe="Windows"
 
 ## See Also
 
-* [Velociraptor](https://tenzir.com/product/integrations/velociraptor)
+* [Velociraptor](https://tenzir.com/product/integrations/velociraptor.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

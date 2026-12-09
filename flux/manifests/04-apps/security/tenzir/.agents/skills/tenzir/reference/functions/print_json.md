@@ -90,3 +90,5 @@ x = x.print_json(strip_null_fields=true)
 * [`write_json`](../operators/write_json.md)
 * [`parse_json`](parse_json.md)
 * [`print_ndjson`](print_ndjson.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

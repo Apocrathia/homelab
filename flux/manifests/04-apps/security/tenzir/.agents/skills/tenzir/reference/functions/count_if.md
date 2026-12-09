@@ -44,3 +44,5 @@ summarize total=x.count_if(x => x > 1)
 
 * [`count`](count.md)
 * [Aggregate event streams](../../guides/analyze/aggregate-event-streams.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

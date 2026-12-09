@@ -19,6 +19,8 @@ print_csv(input:record, [list_separator=str, null_value=str]) -> string
 
 The `print_csv` function prints a record’s values as a comma separated string.
 
+A nested record contributes the values of its fields. A `null` nested record prints as a single `null_value`, like any other `null`.
+
 ### `input: record`
 
 The record you want to print.
@@ -59,3 +61,5 @@ output = this.print_csv()
 
 * [`write_csv`](../operators/write_csv.md)
 * [`parse_csv`](parse_csv.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

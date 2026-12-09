@@ -15,7 +15,7 @@ The TQL examples in this guide use nested records that serialize to ECS field pa
 
 ## Use the ECS skill
 
-Install the `tenzir-ecs` skill when you want an agent to help with ECS schema decisions. See [Set up your agent](../set-up-your-agent.md#use-the-ecs-skill) for installation and usage examples.
+Install the `tenzir-ecs` skill when you want an agent to help with ECS schema decisions. See [Set up your agent](../set-up-your-agent.md#use-the-schema-skills) for installation and usage examples.
 
 Ask the agent to choose `event.kind`, `event.category`, and `event.type` values before it maps fieldsets. ECS treats `event.category` and `event.type` as lists, and values such as `allowed` or `denied` belong in `event.type` or `event.action`, not automatically in `event.outcome`.
 
@@ -45,10 +45,10 @@ These rules are specific to ECS:
 
 ## Send ECS to Elastic-compatible destinations
 
-After you map events to ECS, send them to Elasticsearch or OpenSearch with the Bulk API operators:
+After you map events to ECS with an operator in your own mapping package (for example `soc::ecs::map` in an in-house `soc` package), send them to Elasticsearch or OpenSearch with the Bulk API operators:
 
 ```tql
-elastic::ecs::map ocsf, ecs
+soc::ecs::map ocsf, ecs
 this = move ecs
 to_elasticsearch "https://elasticsearch.example.com:9200",
   action="index",
@@ -59,7 +59,7 @@ The mapper reads one field and writes another, so a pipeline holding an OCSF eve
 
 ```tql
 this = {ocsf: this}
-elastic::ecs::map ocsf, ecs
+soc::ecs::map ocsf, ecs
 this = move ecs
 to_elasticsearch "https://elasticsearch.example.com:9200",
   action="index",
@@ -73,13 +73,13 @@ Use [`to_opensearch`](../../reference/operators/to_opensearch.md) instead when t
 * [`to_elasticsearch`](../../reference/operators/to_elasticsearch.md)
 * [`to_opensearch`](../../reference/operators/to_opensearch.md)
 * [Clean up values](../parse/clean-up-values.md)
-* [Set up your agent](../set-up-your-agent.md#use-the-ecs-skill)
+* [Set up your agent](../set-up-your-agent.md#use-the-schema-skills)
 * [Map to ASIM](map-to-asim.md)
 * [Map to CIM](map-to-cim.md)
 * [Map to OCSF](map-to-ocsf.md)
 * [Map to UDM](map-to-udm.md)
 * [Manage packages](../manage-packages.md)
 * [Write tests](../write-tests.md)
-* [Elasticsearch](https://tenzir.com/product/integrations/elasticsearch)
-* [Opensearch](https://tenzir.com/product/integrations/opensearch)
+* [Elasticsearch](https://tenzir.com/product/integrations/elasticsearch.md)
+* [OpenSearch](https://tenzir.com/product/integrations/opensearch.md)
 * [Onboard a data source](../../tutorials/onboard-a-data-source.md)

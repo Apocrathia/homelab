@@ -52,3 +52,5 @@ select drift = model_divergence(
 * [`model_distance`](model_distance.md)
 * [`histogram`](histogram.md)
 * [`frequency_table`](frequency_table.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

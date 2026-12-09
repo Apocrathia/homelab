@@ -63,3 +63,5 @@ select users = hll_cardinality(model)
 
 * [`hll`](hll.md)
 * [`model_merge`](model_merge.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

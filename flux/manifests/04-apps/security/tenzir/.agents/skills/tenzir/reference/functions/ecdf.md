@@ -48,3 +48,5 @@ select span_rank=ecdf([17, 100, 373, 1000], 373),
 * [`tdigest_cdf`](tdigest_cdf.md)
 * [`kolmogorov_smirnov`](kolmogorov_smirnov.md)
 * [`wasserstein`](wasserstein.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

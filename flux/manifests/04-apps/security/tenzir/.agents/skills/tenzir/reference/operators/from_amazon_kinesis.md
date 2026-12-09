@@ -173,4 +173,6 @@ from_amazon_kinesis "security-events",
 
 * [`to_amazon_kinesis`](to_amazon_kinesis.md)
 * [Read from message brokers](../../guides/collect/read-from-message-brokers.md)
-* [Kinesis](https://tenzir.com/product/integrations/amazon/kinesis)
+* [Amazon Kinesis](https://tenzir.com/product/integrations/amazon/kinesis.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

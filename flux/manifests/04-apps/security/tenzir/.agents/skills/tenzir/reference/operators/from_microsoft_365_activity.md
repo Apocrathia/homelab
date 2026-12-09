@@ -190,3 +190,5 @@ from_microsoft_365_activity auth={
 ## See Also
 
 * [`from_microsoft_graph`](from_microsoft_graph.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

@@ -114,3 +114,5 @@ select period = beat.period, strength = round(beat.strength * 100) / 100
 * [`autocorrelation`](autocorrelation.md)
 * [`periodogram`](periodogram.md)
 * [`collect`](collect.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

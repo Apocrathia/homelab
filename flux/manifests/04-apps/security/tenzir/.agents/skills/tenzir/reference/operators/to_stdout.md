@@ -58,3 +58,5 @@ to_stdout
 
 * [`from_stdin`](from_stdin.md)
 * [`to_file`](to_file.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

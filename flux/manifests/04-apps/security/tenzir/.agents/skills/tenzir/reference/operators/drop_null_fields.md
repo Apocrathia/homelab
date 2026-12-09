@@ -170,4 +170,6 @@ In this example:
 * [`where`](where.md)
 * [Learn idiomatic TQL](../../tutorials/learn-idiomatic-tql.md)
 
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.
+
 Parallelizable: a parallel pipeline may run this operator on several cores at once.

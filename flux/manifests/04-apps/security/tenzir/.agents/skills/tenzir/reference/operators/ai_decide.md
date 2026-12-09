@@ -431,3 +431,5 @@ where ai.decide.answer? == null or ai.decide.answer.probability >= 0.5
 
 * [`ai_prompt`](ai_prompt.md)
 * [Enrich events with AI](../../guides/enrich/enrich-events-with-ai.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

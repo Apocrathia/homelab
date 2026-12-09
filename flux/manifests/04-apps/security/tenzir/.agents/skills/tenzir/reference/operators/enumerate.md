@@ -70,3 +70,5 @@ count = count + 1
 {count: 2, x: 1}
 {count: 2, x: 2}
 ```
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

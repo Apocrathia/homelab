@@ -7,9 +7,9 @@ section: "Docs"
 
 # Azure Authentication
 
-> Tenzir’s Azure operators authenticate with Microsoft Entra ID using the Azure SDK’s default credential chain, a shared account key, an application client secret, or workload identity federation. This page describes the shared azureauth option used by fromazureblobstorage and toazureblobstorage.
+> Tenzir’s Azure operators authenticate with Microsoft Entra ID using the Azure SDK’s default credential chain, a shared account key, an application client secret, or workload identity federation. This page describes the shared azureauth option used by fromazureblobstorage, toazureblobstorage, and fromlokistorage.
 
-Tenzir’s Azure operators authenticate with Microsoft Entra ID using the Azure SDK’s default credential chain, a shared account key, an application client secret, or workload identity federation. This page describes the shared `azure_auth` option used by [`from_azure_blob_storage`](operators/from_azure_blob_storage.md) and [`to_azure_blob_storage`](operators/to_azure_blob_storage.md).
+Tenzir’s Azure operators authenticate with Microsoft Entra ID using the Azure SDK’s default credential chain, a shared account key, an application client secret, or workload identity federation. This page describes the shared `azure_auth` option used by [`from_azure_blob_storage`](operators/from_azure_blob_storage.md), [`to_azure_blob_storage`](operators/to_azure_blob_storage.md), and [`from_loki_storage`](operators/from_loki_storage.md).
 
 ## Ambient credentials
 
@@ -22,9 +22,9 @@ If you omit both `azure_auth` and `account_key`, the operators use the Azure SDK
 * `AZURE_CLIENT_CERTIFICATE_PATH`
 * `AZURE_FEDERATED_TOKEN_FILE`
 
-The chain also picks up a workload identity that Azure Kubernetes Service (AKS) projects into the pod and the session that `az login` writes on a developer machine, which makes it the simplest option when the node talks to a single Entra tenant.
+The chain also picks up a workload identity that Azure Kubernetes Service (AKS) projects into the pod and the session that `az login` writes on a developer machine, which makes it the simplest option when the deployment talks to a single Entra tenant.
 
-Operators that use ambient credentials share the node’s configured identity. Use `azure_auth` to configure an identity for each operator instance, for example when a node must reach storage accounts in several tenants.
+Operators that use ambient credentials share the deployment’s configured identity. Use `azure_auth` to configure an identity for each operator instance, for example when a deployment must reach storage accounts in several tenants.
 
 ## Account key
 
@@ -158,11 +158,13 @@ The [`from_microsoft_graph`](operators/from_microsoft_graph.md) operator uses an
 
 ## Azure Log Analytics queries
 
-The experimental [`from_azure_log_analytics`](operators/from_azure_log_analytics.md) operator requires an `azure_auth` record with `tenant_id`, `client_id`, and `client_secret`. It also accepts `scope` and `authority`; the default scope is `https://api.loganalytics.io/.default`. This differs from the Logs Ingestion API scope used by [`to_azure_log_analytics`](operators/to_azure_log_analytics.md).
+The [`from_azure_log_analytics`](operators/from_azure_log_analytics.md) operator requires an `azure_auth` record with `tenant_id`, `client_id`, and `client_secret`. It also accepts `scope` and `authority`; the default scope is `https://api.loganalytics.io/.default`. This differs from the Logs Ingestion API scope used by [`to_azure_log_analytics`](operators/to_azure_log_analytics.md).
 
 Grant the application query access to the target workspace, for example with the **Log Analytics Reader** role. The query operator doesn’t support ambient credentials or `web_identity`. It uses the shared client-credentials token provider rather than the Azure SDK credential chain.
 
 ## See Also
 
 * [AWS Authentication](aws-authentication.md)
-* [Azure blob storage](https://tenzir.com/product/integrations/microsoft/azure-blob-storage)
+* [Azure Blob Storage](https://tenzir.com/product/integrations/microsoft/azure-blob-storage.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

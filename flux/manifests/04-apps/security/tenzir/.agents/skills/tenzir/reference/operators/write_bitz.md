@@ -31,3 +31,5 @@ Use [`write_bitz`](write_bitz.md) when you want to persist events in a compact c
 * [`write_feather`](write_feather.md)
 * [`write_parquet`](write_parquet.md)
 * [Parse binary data](../../guides/parse/parse-binary-data.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

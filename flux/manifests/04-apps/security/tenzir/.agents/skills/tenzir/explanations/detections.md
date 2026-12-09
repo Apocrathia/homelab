@@ -52,7 +52,7 @@ A match can stand on its own or become one input to a broader judgment:
 * A **multi-stage detection** combines independent sightings for the same entity, either in any order or as a sequence.
 * A **stateful detection** uses a context when memory must outlive one window or pipeline restart.
 
-Correlation increases context, not automatically confidence. The quality of a combined verdict still depends on the stages, grouping keys, time semantics, and thresholds. The guides on [detecting over time windows](../guides/detect/detect-over-time-windows.md), [detecting periodic behavior](../guides/detect/detect-periodic-behavior.md), and [creating multi-stage detectors](../guides/detect/create-multi-stage-detectors.md) cover these tradeoffs.
+Correlation increases context, not automatically confidence. The quality of a combined verdict still depends on the stages, grouping keys, time semantics, and thresholds. Instead of a dedicated pattern sub-language like SQL `MATCH_RECOGNIZE`, EQL, or KQL `scan`, TQL composes sequences from `window`, `summarize`, and streaming interval `join`. Our guides on [detecting over time windows](../guides/detect/detect-over-time-windows.md), [detecting periodic behavior](../guides/detect/detect-periodic-behavior.md), and [creating multi-stage detectors](../guides/detect/create-multi-stage-detectors.md) cover these patterns and map concepts from other query languages to TQL.
 
 ## Distinguish matches, findings, alerts, and incidents
 
@@ -85,9 +85,9 @@ The posture is independent of the analytic method recorded in `analytic.type_id`
 
 ## Compose detections for operation
 
-Package matching and result modeling together when they form one reusable detection. Keep source and destination wiring outside that operator so the same detection can run over historical data, a live topic, or a test fixture.
+Package matching and result modeling together when they form one reusable detection. Keep source and destination wiring outside that operator so the same detection can run over historical data, a live stream, or a test fixture.
 
-Topics decouple producers from consumers. A stage can publish every finding without knowing which combinators consume it, while each combinator owns its correlation and suppression policy. This keeps stage evidence available for counting, sequencing, and future compositions.
+Compose stage operators inside one pipeline with [`fork_merge`](../reference/operators/fork_merge.md), [`merge`](../reference/operators/merge.md), or [`join`](../reference/operators/join.md) so stages and combinators share end-to-end back pressure. Each stage operator emits every sighting without knowing which combinator consumes it, while the combinator owns its correlation and suppression policy. This keeps stage evidence available for counting, sequencing, and future compositions.
 
 Treat detections as versioned content: give analytics stable identities, test them against representative example data and historical events, and package related operators, pipelines, contexts, and tests together. Our guide on [adding operators to a package](../guides/manage-packages.md) explains how to expose reusable detection logic as a user-defined operator. Our [`tenzir` package](https://github.com/tenzir/library/tree/main/tenzir) applies this model and ships streaming network detectors under the `tenzir::detect::network` namespace.
 

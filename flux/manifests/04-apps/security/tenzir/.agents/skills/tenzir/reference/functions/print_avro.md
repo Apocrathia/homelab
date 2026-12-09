@@ -107,6 +107,8 @@ The consumer must know the matching writer schema because `print_avro` does not 
 
 ## See Also
 
-* [Avro](https://tenzir.com/product/integrations/avro)
+* [Apache Avro](https://tenzir.com/product/integrations/avro.md)
 * [`parse_avro`](parse_avro.md)
 * [`to_kafka`](../operators/to_kafka.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

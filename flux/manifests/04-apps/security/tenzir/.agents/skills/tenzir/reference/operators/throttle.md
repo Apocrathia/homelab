@@ -120,3 +120,5 @@ throttle rate=500, drop=true
 
 * [`assert_throughput`](assert_throughput.md)
 * [`batch`](batch.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

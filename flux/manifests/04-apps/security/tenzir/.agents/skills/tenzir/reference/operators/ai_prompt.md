@@ -148,3 +148,5 @@ select summary=enrichment.ai.text,
 * [`from_http`](from_http.md)
 * [`to_http`](to_http.md)
 * [Enrich events with AI](../../guides/enrich/enrich-events-with-ai.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

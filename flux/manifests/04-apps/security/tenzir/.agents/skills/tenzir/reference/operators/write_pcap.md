@@ -103,3 +103,5 @@ to_file "/tmp/trace-copy.pcap" {
 
 * [`from_nic`](from_nic.md)
 * [`read_pcap`](read_pcap.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

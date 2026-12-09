@@ -106,3 +106,5 @@ write_tql strip_null_fields=true
 * [`read_tql`](read_tql.md)
 * [`write_json`](write_json.md)
 * [Onboard a data source](../../tutorials/onboard-a-data-source.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

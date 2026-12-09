@@ -14,7 +14,7 @@ Read TSV (Tab-Separated Values) from a byte stream.
 ```tql
 read_tsv [list_separator=string, null_value=string, comments=bool, header=string,
           quotes=string, auto_expand=bool, auto_fill=bool,
-          schema=string, selector=string, schema_only=bool, raw=bool, unflatten_separator=string]
+          schema=string, selector=string, schema_only=bool, infer_types=bool, unflatten_separator=string]
 ```
 
 ## Description
@@ -59,9 +59,11 @@ Defaults to the characters `"'`.
 
 This option has no effect and only exists for backward compatibility. Tenzir keeps events with different schemas in the same batch, so heterogeneous input needs no merging.
 
-### `raw = bool (optional)`
+### `infer_types = bool (optional)`
 
-Use only the raw types that are native to the parsed format. Fields that have a type specified in the chosen `schema` will still be parsed according to the schema.
+Infer the types of values that the parsed format represents as strings. With `infer_types=true`, strings that spell numbers, booleans, IP addresses, subnets, times, or durations get those types. Fields that have a type in the chosen `schema` always get that type.
+
+Defaults to `false`.
 
 ### `schema = string (optional)`
 
@@ -190,3 +192,5 @@ read_tsv
 * [`read_ssv`](read_ssv.md)
 * [`read_xsv`](read_xsv.md)
 * [`parse_tsv`](../functions/parse_tsv.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

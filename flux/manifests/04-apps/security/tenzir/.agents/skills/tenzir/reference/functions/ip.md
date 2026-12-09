@@ -47,3 +47,5 @@ from {x: ip("1.2.3.4")}
 * [`subnet`](subnet.md)
 * [`time`](time.md)
 * [`uint`](uint.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

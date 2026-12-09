@@ -14,7 +14,7 @@ Queries SentinelOne Singularity Data Lake with TQL.
 ```tql
 from_sentinelone_data_lake url:string, token=string,
                            [query=string, start=time, end=time,
-                            account_ids=list<string>, tenant=bool, timeout=duration, raw=bool,
+                            account_ids=list<string>, tenant=bool, timeout=duration, infer_types=bool,
                             pushdown=bool]
 ```
 
@@ -93,11 +93,11 @@ The total time budget for launching and polling queries, including all pages and
 
 When the budget expires, the operator attempts to delete the active server-side query and reports an error. Earlier pages may already have been emitted; that run is incomplete. Cleanup can take additional time. Increase this value for longer reads, for example `timeout=5min`, or narrow the search. Neither successful polls nor new pages reset the budget.
 
-### `raw = bool (optional)`
+### `infer_types = bool (optional)`
 
-Whether to skip parsing strings as typed data.
+Whether to parse strings as typed data, such as IP addresses and subnets.
 
-Defaults to `false`. Dotted attribute names still become nested records, `timestamp` metadata remains a time value, and counts remain integers.
+Defaults to `false`. Either way, dotted attribute names become nested records, `timestamp` metadata is a time value, and counts are integers.
 
 ### `pushdown = bool (optional)`
 
@@ -146,4 +146,6 @@ from_sentinelone_data_lake "https://<tenant>.sentinelone.net",
 ## See Also
 
 * [`to_sentinelone_data_lake`](to_sentinelone_data_lake.md)
-* [Sentinelone data lake](https://tenzir.com/product/integrations/sentinelone-data-lake)
+* [SentinelOne Data Lake](https://tenzir.com/product/integrations/sentinelone-data-lake.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

@@ -63,3 +63,5 @@ head 5
 * [`summarize`](summarize.md)
 * [`top`](top.md)
 * [Aggregate event streams](../../guides/analyze/aggregate-event-streams.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

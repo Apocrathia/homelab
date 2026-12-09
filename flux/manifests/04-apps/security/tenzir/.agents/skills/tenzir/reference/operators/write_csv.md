@@ -59,3 +59,5 @@ x,y,z
 * [`write_tsv`](write_tsv.md)
 * [`write_xsv`](write_xsv.md)
 * [Convert data formats](../../guides/shape/convert-data-formats.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

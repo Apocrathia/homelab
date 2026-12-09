@@ -64,3 +64,5 @@ x/y/z
 * [`write_lines`](write_lines.md)
 * [`write_ssv`](write_ssv.md)
 * [`write_tsv`](write_tsv.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

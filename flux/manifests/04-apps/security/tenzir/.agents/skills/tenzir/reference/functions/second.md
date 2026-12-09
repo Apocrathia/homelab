@@ -65,3 +65,5 @@ full_second = ts.second().floor()
 * [`hour`](hour.md)
 * [`minute`](minute.md)
 * [Calculate with time](../../guides/shape/calculate-with-time.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

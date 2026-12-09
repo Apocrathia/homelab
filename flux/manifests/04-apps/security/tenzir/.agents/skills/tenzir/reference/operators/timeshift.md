@@ -67,3 +67,5 @@ timeshift ts, start=1984-01-01, speed=0.01
 
 * [`delay`](delay.md)
 * [Replay historical events](../../guides/replay/replay-historical-events.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

@@ -58,7 +58,7 @@ Our library catalog and the **Packages** page of the app show `name`, `descripti
 
 ### The id
 
-The id names the package in `dependencies`, in `package.lock`, and in code, where it prefixes the package’s operators and constants, as in `acme_firewall::ocsf::normalize`. Our reference on the [package layout](directory-layout.md#module-names) shows how names form.
+The id names the package in `dependencies`, in `package.lock`, and in code, where it prefixes the package’s operators and constants, as in `vendor::ocsf::normalize`. Our reference on the [package layout](directory-layout.md#module-names) shows how names form.
 
 An id is a TQL identifier: it matches `[A-Za-z_][A-Za-z0-9_]*`, so it has no dashes or dots. It must not be a keyword that TQL reads as something other than a name: `_`, `and`, `as`, `def`, `else`, `false`, `fn`, `for`, `function`, `if`, `in`, `is`, `let`, `match`, `mod`, `module`, `move`, `not`, `null`, `or`, `return`, `self`, `super`, `this`, `true`, `use`, or `while`.
 
@@ -84,7 +84,7 @@ Where Tenzir takes a package’s version from depends on how a dependency names 
 
 Our reference on [package dependencies](dependencies.md#pinned-revisions) covers pinned revisions in full.
 
-The `version` stays at the last released version between releases. In package mode, [`tenzir-ship release create`](https://tenzir.com/docs/reference/ship-framework/) writes the version it releases into `version`, so the release and its manifest agree. Our library’s CI refuses a release whose manifest states another version, and a change of `version` without a release. Our guide on [releasing a package](../guides/manage-packages.md#release-a-package) walks through a release.
+The `version` stays at the last released version between releases. In package mode, [`tenzir-ship release create`](ship-framework.md) writes the version it releases into `version`, so the release and its manifest agree. Our library’s CI refuses a release whose manifest states another version, and a change of `version` without a release. Our guide on [releasing a package](../guides/manage-packages.md#release-a-package) walks through a release.
 
 ### The description
 
@@ -115,3 +115,5 @@ An empty file, an empty `dependencies:`, or no `package.yaml` at all lists no pa
 Tenzir tells the two manifests apart by one key: a `package.yaml` with a `name` is a package’s, and one without is a configuration’s. A package’s manifest therefore needs a `name`, and a configuration’s must not have one.
 
 Where the manifest sits decides what it belongs to. The [package commands](cli.md#where-the-package-commands-work) and `tenzir run` start at the current directory and take the nearest `package.yaml` at or above it. A package’s manifest directly under the `packages/` folder of a configuration belongs to that configuration. Any other package’s manifest is a root of its own, with a lock of its own.
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

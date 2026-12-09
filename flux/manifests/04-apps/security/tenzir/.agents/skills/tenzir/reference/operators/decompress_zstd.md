@@ -38,3 +38,5 @@ import
 * [`decompress_bz2`](decompress_bz2.md)
 * [`decompress_gzip`](decompress_gzip.md)
 * [`decompress_lz4`](decompress_lz4.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

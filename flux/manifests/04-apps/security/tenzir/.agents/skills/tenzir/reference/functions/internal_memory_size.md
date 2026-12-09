@@ -63,3 +63,5 @@ to_amqp "amqp://user:pass@localhost:5672/"
 * [`type_id`](type_id.md)
 * [`type_kind`](type_kind.md)
 * [`type_of`](type_of.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

@@ -37,3 +37,5 @@ from {n: [1, 2, 3].length()}
 * [`length_bytes`](length_bytes.md)
 * [`length_chars`](length_chars.md)
 * [Shape lists](../../guides/shape/shape-lists.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

@@ -1,6 +1,6 @@
 ---
 title: "Baseline behavior from stored events"
-description: "Learn per-entity baselines from stored events on a schedule, publish them as lookup tables, and judge live streams with robust scores"
+description: "Learn per-entity baselines from stored events on a schedule, store them in lookup tables, and judge live streams with robust scores"
 canonical: https://tenzir.com/docs/guides/detect/baseline-from-stored-events
 source: https://tenzir.com/docs/guides/detect/baseline-from-stored-events.md
 section: "Docs"
@@ -8,11 +8,11 @@ section: "Docs"
 
 # Baseline behavior from stored events
 
-> Learn per-entity baselines from stored events on a schedule, publish them as lookup tables, and judge live streams with robust scores
+> Learn per-entity baselines from stored events on a schedule, store them in lookup tables, and judge live streams with robust scores
 
-This guide shows you how to learn what is normal for each entity from events that your data lake already stores, publish that knowledge as a lookup table, and judge a live stream against it. Use this pattern when the learning horizon spans days or weeks and should not live inside a streaming window.
+This guide shows you how to learn what is normal for each entity from events that your data lake already stores, store that knowledge in a lookup table, and judge a live stream against it. Use this pattern when the learning horizon spans days or weeks and should not live inside a streaming window.
 
-The solution uses one opinionated execution boundary: ClickHouse reduces raw events to the same 15-minute buckets that the detector observes, while TQL computes median and MAD, owns the daily schedule, and publishes the result. This keeps the statistical policy in the pipeline without moving raw events out of the lake.
+The solution uses one opinionated execution boundary: ClickHouse reduces raw events to the same 15-minute buckets that the detector observes, while TQL computes median and MAD, owns the daily schedule, and writes the result to a lookup table. This keeps the statistical policy in the pipeline without moving raw events out of the lake.
 
 ## Declare the baseline context
 
@@ -29,7 +29,7 @@ The context is the contract between the two pipelines. The learner updates one r
 
 ## Learn the baseline on a schedule
 
-This guide uses ClickHouse as the lake. Our [Clickhouse](https://tenzir.com/product/integrations/clickhouse) integration keeps Network Activity queryable as `ocsf.Network_Activity`.
+This guide uses ClickHouse as the lake. Our [ClickHouse](https://tenzir.com/product/integrations/clickhouse.md) integration keeps Network Activity queryable as `ocsf.Network_Activity`.
 
 Run the learner daily. The SQL query reduces a week of Network Activity to one outbound byte sum per asset and 15-minute bucket. TQL then reduces those buckets to one robust baseline per asset:
 
@@ -64,14 +64,15 @@ Because the learner queries retained events, its first run can use the full lear
 Aggregate outbound traffic over the same 15-minute window, enrich each result with its stored baseline, and calculate a modified z-score. Branch immediately after enrichment so missing and stale baselines do not disappear silently:
 
 ```tql
-subscribe "ocsf"
+from_kafka "ocsf-network", options={"group.id": "egress-baseline-detector"}
+this = message.parse_json(infer_types=true)
 where class_uid == 4001 and activity_id == 6
 where src_endpoint.network_scope_id == 1 and
       dst_endpoint.network_scope_id == 2
 window size=15min, on=time, tolerance=1min, idle_timeout=5min {
-  group src_endpoint.ip {
+  group $asset=src_endpoint.ip {
     summarize bytes_out=sum(traffic.bytes_out)
-    asset = $group
+    asset = $asset
     start = $window.start
     end = $window.end
   }
@@ -123,7 +124,7 @@ Once the basic loop works, adapt the key and learning query to the behavior you 
 
 * **Seasonality.** One value per asset averages away daily rhythm. Include an hour band in the key in both pipelines, for example `f"{asset}|{time.hour()}"`.
 * **Poisoning.** The learner absorbs whatever the horizon contains. Exclude periods that produced findings, and treat a baseline that suddenly widens as evidence of its own.
-* **Execution placement.** This guide deliberately keeps the robust reduction in TQL. If bucket transfer dominates the workload, materialize bucket sums or the full baseline in the lake while preserving the enrichment context as the detector-facing interface. Our discussion of [where computation and state should live](https://tenzir.com/blog/per-asset-baselines-for-detection-over-streaming-ocsf#choose-where-computation-and-state-live) develops that trade-off.
+* **Execution placement.** This guide deliberately keeps the robust reduction in TQL. If bucket transfer dominates the workload, materialize bucket sums or the full baseline in the lake while preserving the enrichment context as the detector-facing interface. Our discussion of [where computation and state should live](https://tenzir.com/blog/per-asset-baselines-for-detection-over-streaming-ocsf.md#choose-where-computation-and-state-live) develops that trade-off.
 
 The guide on [detecting over time windows](detect-over-time-windows.md#compare-observations-with-a-rolling-baseline) covers the alternative where recent history remains inside the stream.
 
@@ -133,6 +134,6 @@ The guide on [detecting over time windows](detect-over-time-windows.md#compare-o
 * [Enrichment](../../explanations/enrichment.md)
 * [`median`](../../reference/functions/median.md)
 * [`mad`](../../reference/functions/mad.md)
-* [Clickhouse](https://tenzir.com/product/integrations/clickhouse)
+* [ClickHouse](https://tenzir.com/product/integrations/clickhouse.md)
 * [Detect over time windows](detect-over-time-windows.md)
 * [Create multi-stage detectors](create-multi-stage-detectors.md)

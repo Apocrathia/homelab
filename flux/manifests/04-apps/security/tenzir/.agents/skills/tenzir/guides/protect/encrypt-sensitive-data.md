@@ -269,16 +269,21 @@ With symmetric keys, every pipeline that encrypts can also decrypt. When pipelin
 
 ```tql
 let $public_key = file_contents("/etc/tenzir/keys/public.pem")
-subscribe "logins"
+from_kafka "logins", options={"group.id": "logins-hpke-archive"}
+this = message.parse_json()
 user.email = user.email.encrypt_hpke(public_key=$public_key)
-publish "logins-protected"
+to_s3 "s3://archive/logins/{uuid}.parquet" {
+  write_parquet
+}
 ```
 
-Only a pipeline with the private key can decrypt the values, for example when an investigator needs to re-identify a user:
+Only a pipeline with the private key can decrypt the stored values, for example when an investigator needs to re-identify a user:
 
 ```tql
 let $private_key = secret("hpke-private-key")
-subscribe "logins-protected"
+from_s3 "s3://archive/logins/*.parquet" {
+  read_parquet
+}
 user.email = user.email.decrypt_hpke(private_key=$private_key).string()
 ```
 
@@ -337,18 +342,23 @@ A ciphertext does not identify the key that encrypted it. To rotate keys without
 
 ```tql
 let $key = secret("pii-key-2026").decode_hex()
-subscribe "logins"
+from_kafka "logins", options={"group.id": "logins-key-rotation-archive"}
+this = message.parse_json()
 user.email = user.email.encrypt_aes_gcm_siv(key=$key)
 key_id = "2026"
-publish "logins-protected"
+to_s3 "s3://archive/logins/{uuid}.parquet" {
+  write_parquet
+}
 ```
 
-When you decrypt, select the key by its identifier:
+When you decrypt archived records, select the key by its identifier:
 
 ```tql
 let $key_2025 = secret("pii-key-2025").decode_hex()
 let $key_2026 = secret("pii-key-2026").decode_hex()
-subscribe "logins-protected"
+from_s3 "s3://archive/logins/*.parquet" {
+  read_parquet
+}
 if key_id == "2025" {
   user.email = user.email.decrypt_aes_gcm_siv(key=$key_2025)
 } else {

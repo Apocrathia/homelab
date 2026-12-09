@@ -71,8 +71,10 @@ this = message.parse_avro(schema={
 
 ## See Also
 
-* [Avro](https://tenzir.com/product/integrations/avro)
+* [Apache Avro](https://tenzir.com/product/integrations/avro.md)
 * [`print_avro`](print_avro.md)
 * [`read_avro`](../operators/read_avro.md)
 * [`decode_hex`](decode_hex.md)
 * [`from_kafka`](../operators/from_kafka.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

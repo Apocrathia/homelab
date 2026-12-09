@@ -223,3 +223,5 @@ where timestamp > $start_time       // Constant comparison
 current_time = 2024-01-15T10:30:00  // Would be now() in real usage
 age = current_time - timestamp      // Runtime calculation
 ```
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

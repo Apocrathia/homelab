@@ -94,3 +94,5 @@ from_nic "en1" {
 * [`from_nic`](from_nic.md)
 * [`write_pcap`](write_pcap.md)
 * [`decapsulate`](../functions/decapsulate.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

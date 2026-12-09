@@ -198,3 +198,5 @@ timestamp = timestamp.parse_time(
 * [`format_time`](format_time.md)
 * [`time`](time.md)
 * [Normalize event timestamps](../../guides/shape/normalize-event-timestamps.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

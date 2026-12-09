@@ -66,3 +66,5 @@ select merged = model_merge([a, b])
 * [`frequency_table`](frequency_table.md)
 * [`tdigest`](tdigest.md)
 * [`hll`](hll.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

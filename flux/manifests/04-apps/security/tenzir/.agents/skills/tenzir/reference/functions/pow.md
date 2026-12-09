@@ -41,3 +41,5 @@ from {x: pow(9, 0.5)}
 ```tql
 {x: 3.0}
 ```
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

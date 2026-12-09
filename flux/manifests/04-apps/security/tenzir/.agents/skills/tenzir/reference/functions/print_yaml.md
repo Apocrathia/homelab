@@ -47,3 +47,5 @@ x = x.print_yaml()
 
 * [`parse_yaml`](parse_yaml.md)
 * [`write_yaml`](../operators/write_yaml.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

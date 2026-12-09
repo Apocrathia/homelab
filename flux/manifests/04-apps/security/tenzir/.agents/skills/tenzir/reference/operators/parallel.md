@@ -122,3 +122,5 @@ to_file "/tmp/tenzir/high-severity.json" { write_ndjson }
 * [`load_balance`](load_balance.md)
 * [Executor](../../explanations/executor.md)
 * [Fan out with subpipelines](../../guides/route/fan-out-with-subpipelines.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

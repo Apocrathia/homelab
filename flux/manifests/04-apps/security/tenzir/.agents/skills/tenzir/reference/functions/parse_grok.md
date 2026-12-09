@@ -15,7 +15,7 @@ Parses a string according to a grok pattern.
 parse_grok(input:string, pattern:string, [pattern_definitions=record|string,
            indexed_captures=bool, include_unnamed=bool,
            schema=string, selector=string, schema_only=bool,
-           raw=bool, unflatten_separator=string]) -> record
+           infer_types=bool, unflatten_separator=string]) -> record
 ```
 
 ## Description
@@ -26,7 +26,7 @@ In short, `pattern` consists of replacement fields, that look like `%{SYNTAX[:SE
 
 * `SYNTAX` is a reference to a pattern, either built-in or user-defined through the `pattern_defintions` option.
 * `SEMANTIC` is an identifier that names the field in the parsed record.
-* `CONVERSION` is either `infer` (default), `string` (default with `raw=true`), `int`, or `float`.
+* `CONVERSION` is either `infer`, `string`, `int`, or `float`. The default is `string`. With `infer_types=true`, the default is `infer`, and `infer` behaves like `string` otherwise.
 
 The supported regular expression syntax is the one supported by [Boost.Regex](https://www.boost.org/doc/libs/1_81_0/libs/regex/doc/html/boost_regex/syntax/perl_syntax.html), which is effectively Perl-compatible.
 
@@ -70,9 +70,11 @@ By default, only fields that were given a name with `SEMANTIC`, or with the regu
 
 With `include_unnamed=true`, replacement fields without a `SEMANTIC` are included in the output, using their `SYNTAX` value as the record field name.
 
-### `raw = bool (optional)`
+### `infer_types = bool (optional)`
 
-Use only the raw types that are native to the parsed format. Fields that have a type specified in the chosen `schema` will still be parsed according to the schema.
+Infer the types of values that the parsed format represents as strings. With `infer_types=true`, strings that spell numbers, booleans, IP addresses, subnets, times, or durations get those types. Fields that have a type in the chosen `schema` always get that type.
+
+Defaults to `false`.
 
 ### `schema = string (optional)`
 
@@ -178,7 +180,7 @@ When you provide a `schema` or `selector`, the last value of a repeated key wins
 ```tql
 let $pattern = "%{IP:client} %{WORD} %{URIPATHPARAM:req} %{NUMBER:bytes} %{NUMBER:dur}"
 from { input: "55.3.244.1 GET /index.html 15824 0.043" }
-output = input.parse_grok($pattern)
+output = input.parse_grok($pattern, infer_types=true)
 output.dur = output.dur * 1s
 ```
 
@@ -189,7 +191,7 @@ output.dur = output.dur * 1s
     client: 55.3.244.1,
     req: "/index.html",
     bytes: 15824,
-    dur: 43.0ms
+    dur: 43ms,
   }
 }
 ```
@@ -198,3 +200,5 @@ output.dur = output.dur * 1s
 
 * [`read_grok`](../operators/read_grok.md)
 * [Parse string fields](../../guides/parse/parse-string-fields.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

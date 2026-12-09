@@ -22,9 +22,9 @@ The `from_redis` operator reads from a Redis server. It produces one event per l
 
 By default, the operator pops items from the right end of one or more lists. Producers that push to the left end then form a queue that the operator consumes in FIFO order. The operator waits on the server with a blocking pop instead of polling.
 
-Popping an item removes it from the list. When the pipeline stops gracefully, the operator lets a pop in flight finish and emits its items, which takes up to a second with a responsive server. When the pipeline is cancelled, such as by a second interrupt, the operator stops at once. It then pushes the items that it popped but did not emit back to the end of the list that they came from, so that the next consumer receives them in their original order. If that fails for 10 seconds, the node logs an error with the number of items. Items that downstream operators drop, such as [`head`](head.md) after its limit, count as emitted. Use `count` instead of [`head`](head.md) to pop an exact number of items.
+Popping an item removes it from the list. When the pipeline stops gracefully, the operator lets a pop in flight finish and emits its items, which takes up to a second with a responsive server. When the pipeline is cancelled, such as by a second interrupt, the operator stops at once. It then pushes the items that it popped but did not emit back to the end of the list that they came from, so that the next consumer receives them in their original order. If that fails for 10 seconds, Tenzir logs an error with the number of items. Items that downstream operators drop, such as [`head`](head.md) after its limit, count as emitted. Use `count` instead of [`head`](head.md) to pop an exact number of items.
 
-A cancelled pipeline also hands back the items of the pop in flight, as long as the server answers it within 1.5 seconds. Otherwise, the node logs an error.
+A cancelled pipeline also hands back the items of the pop in flight, as long as the server answers it within 1.5 seconds. Otherwise, Tenzir logs an error.
 
 When the connection drops, the operator emits a warning and reconnects with exponential backoff. An item that the server sent while the connection failed is lost.
 
@@ -105,7 +105,7 @@ TLS configuration. Provide an empty record (`tls={}`) to enable TLS with default
 
 The `client_ca` and `require_client_cert` options are only valid for operators that accept incoming client connections.
 
-Any value not specified in the record will either be picked up from the configuration or if not configured will not be used by the operator.
+A field that the record leaves out takes its value from the deployment’s `TENZIR_TLS__*` environment variables, as our reference on [deployment settings](../deployment.md#tls-for-operators) describes. Without such a variable, the operator doesn’t use the field.
 
 Without `tls`, the scheme of the URL decides whether the operator uses TLS.
 
@@ -145,8 +145,8 @@ A D4 server keeps the queues of its analyzers in database 2. For sensor data of 
 ```tql
 from_redis "analyzer:1:2b5c0f6a-9d3c-4b8e-8f1d-7a1b2c3d4e5f",
   url="redis://d4.example.org:6380", db=2
-each {
-  from_file string($this.message) {
+each $path=string(message) {
+  from_file $path {
     decompress_gzip
     read_pcap
   }
@@ -158,5 +158,7 @@ this = decapsulate(this)
 
 * [`to_redis`](to_redis.md)
 * [Read from message brokers](../../guides/collect/read-from-message-brokers.md)
-* [Redis](https://tenzir.com/product/integrations/redis)
-* [D4](https://tenzir.com/product/integrations/d4)
+* [Redis](https://tenzir.com/product/integrations/redis.md)
+* [D4 Project](https://tenzir.com/product/integrations/d4.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

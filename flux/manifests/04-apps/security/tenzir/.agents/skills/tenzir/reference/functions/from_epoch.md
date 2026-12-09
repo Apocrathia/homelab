@@ -52,3 +52,5 @@ from {x: from_epoch(50y + 12w + 20m)}
 * [`since_epoch`](since_epoch.md)
 * [Normalize event timestamps](../../guides/shape/normalize-event-timestamps.md)
 * [Learn idiomatic TQL](../../tutorials/learn-idiomatic-tql.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

@@ -88,3 +88,5 @@ x = x.format_time("%d.%m.%Y")
 * [`time`](time.md)
 * [Normalize event timestamps](../../guides/shape/normalize-event-timestamps.md)
 * [Mask sensitive data](../../guides/protect/mask-sensitive-data.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.
