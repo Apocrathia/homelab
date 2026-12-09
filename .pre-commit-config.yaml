@@ -113,3 +113,10 @@ repos:
         pass_filenames: false
         files: ^(AGENTS\.md|CLAUDE\.md|\.agents/.*\.md)$
         stages: [pre-commit, pre-push]
+      - id: no-force-push
+        name: no force push
+        entry: bash scripts/no-force-push.sh
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
