@@ -1,44 +1,20 @@
 # -----------------------------------------------------------------------------
 # Okta inbound SAML identity providers
 # -----------------------------------------------------------------------------
-# Okta as SP trusting an external SAML IdP. The signing cert rides an
-# ephemeral 1Password item (never in state, never in git): the SAME item
-# the authentik-side workspace materializes as files, so both stacks pin
-# one public cert and share no generated values. acs_type stays ORG: the
-# ACS carries no per-IdP id, so the IdP's authentik counterpart pins it
-# without cross-stack coupling. IdPs are inert until an IdP-discovery
-# routing rule references them (separate module, operator-gated).
-
-data "onepassword_vault" "secrets" {
-  name = var.onepassword_vault_name
-}
-
-ephemeral "onepassword_item" "certs" {
-  for_each = var.saml_idps
-  vault    = data.onepassword_vault.secrets.uuid
-  title    = each.value.certificate_item_title
-}
-
-locals {
-  # PEM -> x5c: strip the armor and the newlines; what remains IS the
-  # base64(DER) Okta wants.
-  certs_x5c = {
-    for k, v in var.saml_idps : k => replace(
-      replace(
-        replace(
-          trimspace(ephemeral.onepassword_item.certs[k][v.certificate_field]),
-          "-----BEGIN CERTIFICATE-----", ""
-        ),
-        "-----END CERTIFICATE-----", ""
-      ),
-      "\n", ""
-    )
-  }
-}
+# Okta as SP trusting an external SAML IdP. The signing cert is PUBLIC
+# material and rides each IdP's certificate_x5c input (base64 DER): the
+# same keypair the authentik side materializes from the
+# okta-authentik-secrets 1Password item (whose private half never
+# leaves the vault-to-cluster path). Rotation: new keypair in the vault
+# item (authentik re-applies) plus this input (Okta re-applies), same
+# change. acs_type stays ORG: the ACS carries no per-IdP id, so the
+# IdP's authentik counterpart pins it without cross-stack coupling.
+# IdPs are inert until an IdP-discovery routing rule references them
+# (separate module, operator-gated).
 
 resource "okta_idp_saml_key" "this" {
   for_each = var.saml_idps
-  x5c      = [local.certs_x5c[each.key]]
+  x5c      = [each.value.certificate_x5c]
 }
 
 resource "okta_idp_saml" "this" {
