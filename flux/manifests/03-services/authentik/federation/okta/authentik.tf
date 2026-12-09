@@ -161,6 +161,7 @@ resource "authentik_application" "okta" {
   group = "Platform"
 
   meta_launch_url = "https://auth.gateway.services.apocrathia.com/application/saml/okta/init/"
+  meta_icon       = "https://cdn.gateway.services.apocrathia.com/homelab/flux/manifests/03-services/authentik/federation/okta/icon.svg"
   open_in_new_tab = true
 
   protocol_provider = authentik_provider_saml.okta.id
