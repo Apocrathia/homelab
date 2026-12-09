@@ -170,10 +170,12 @@ Enrich events with [`context_enrich`](../../reference/operators/context_enrich.m
 pipelines/enrich-network-events.tql
 
 ```tql
-subscribe "network-events"
+from_kafka "network-events", options={"group.id": "threat-intel-enrichment"}
+this = message.parse_json(infer_types=true)
 context_enrich "threat-indicators", key=dst_ip, into=threat
 where threat != null
-publish "alerts"
+to_splunk "https://splunk.internal:8088",
+          hec_token=secret("SPLUNK_HEC_TOKEN")
 ```
 
 When the context holds the key, the `into` field holds the stored value. Our guide on [using lookup tables](use-lookup-tables.md) shows where results belong in OCSF events.

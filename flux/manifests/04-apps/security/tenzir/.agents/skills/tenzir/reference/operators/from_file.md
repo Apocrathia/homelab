@@ -125,6 +125,8 @@ from_file "/logs/*.json", max_age=1h
 * [`from_file`](from_file.md)
 * [Enrich with asset inventory](../../guides/enrich/enrich-with-asset-inventory.md)
 * [Use lookup tables](../../guides/enrich/use-lookup-tables.md)
-* [File](https://tenzir.com/product/integrations/file)
+* [File](https://tenzir.com/product/integrations/file.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.
 
 Parallelizable: a parallel pipeline may run this operator on several cores at once.

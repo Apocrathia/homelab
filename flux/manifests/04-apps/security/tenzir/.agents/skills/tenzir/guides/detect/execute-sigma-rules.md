@@ -25,12 +25,14 @@ Use `path=` for a managed repository and `rules=` for content embedded in the pi
 A `path=` value can name one file, one directory, or a non-empty list that mixes both:
 
 ```tql
-subscribe "ocsf.process-activity"
+from_kafka "ocsf-process-activity", options={"group.id": "sigma-windows-detector"}
+this = message.parse_json(infer_types=true)
 sigma path=[
   "/etc/tenzir/sigma/windows/",
   "/etc/tenzir/sigma/local/encoded-powershell.yml",
 ], refresh_interval=30s
-publish "detections.sigma"
+to_splunk "https://splunk.internal:8088",
+          hec_token=secret("SPLUNK_HEC_TOKEN")
 ```
 
 Directories are searched recursively in lexical order and include `.yaml` and `.yml` files. An explicitly named rule file can use another extension. Overlapping entries are deduplicated. A file can contain several `---`-separated YAML documents, which lets you keep detection rules and their global filters together.
@@ -76,7 +78,7 @@ Keyword selections have no field name. They recursively inspect every string lea
 An OCSF-native field path that has no stock projection also resolves directly in automatic mode:
 
 ```tql
-subscribe "ocsf"
+from_file "ocsf.ndjson" { read_ndjson infer_types=true }
 sigma rules=r#"
 title: OCSF-native process path
 detection:
@@ -89,7 +91,7 @@ detection:
 Use `mapping="direct"` as the explicit opt-out when a rule intentionally names custom fields on OCSF events:
 
 ```tql
-subscribe "custom-ocsf"
+from_file "custom-ocsf.ndjson" { read_ndjson infer_types=true }
 sigma path="rules/custom-ocsf.yml", mapping="direct"
 ```
 
@@ -178,7 +180,7 @@ Sigma v3
 
 An omitted `sigma-version` resolves to major 2. Declaring major 2 explicitly is also accepted. A different major is rejected instead of being interpreted with v2 semantics. Provisional Sigma v3 array selectors such as `[any]`, `[all]`, `[none]`, `[all_or_empty]`, and positional indices are therefore not part of the current operator contract.
 
-Sigma correlation documents are also rejected. Express temporal and aggregate correlations with [`window`](../../reference/operators/window.md), [`group`](../../reference/operators/group.md), and [`summarize`](../../reference/operators/summarize.md), as our guide on [creating multi-stage detectors](create-multi-stage-detectors.md) shows.
+Sigma correlation documents are also rejected. Express temporal and aggregate correlations with [`join`](../../reference/operators/join.md), [`window`](../../reference/operators/window.md), [`group`](../../reference/operators/group.md), and [`summarize`](../../reference/operators/summarize.md), as our guide on [creating multi-stage detectors](create-multi-stage-detectors.md) shows.
 
 ## Consume the OCSF finding
 
@@ -234,4 +236,4 @@ this = {
 * [Create multi-stage detectors](create-multi-stage-detectors.md)
 * [Manage packages](../manage-packages.md)
 * [Map to OCSF](../normalize/map-to-ocsf.md)
-* [Windows event logs](https://tenzir.com/product/integrations/microsoft/windows-event-logs)
+* [Microsoft Windows Event Logs](https://tenzir.com/product/integrations/microsoft/windows-event-logs.md)

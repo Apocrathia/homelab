@@ -7,7 +7,9 @@ section: "Docs"
 
 # Build from source
 
-> Tenzir uses CMake as build system with a C++23 compiler.
+> Building from GitHub compiles the open-source pipeline execution engine core (TQL, the core runtime, and open plugins) under the Apache License 2.0 (Apache-2.0) for running standalone local pipelines with tenzir run. For deployments, platform integration, and proprietary plugins, use an official open-core build from our installation guide.
+
+Building from [GitHub](https://github.com/tenzir/tenzir) compiles the open-source pipeline execution engine core (TQL, the core runtime, and open plugins) under the Apache License 2.0 (`Apache-2.0`) for running standalone local pipelines with `tenzir run`. For deployments, platform integration, and proprietary plugins, use an official open-core build from our [installation guide](../installation.md).
 
 Tenzir uses [CMake](https://cmake.org) as build system with a C++23 compiler.
 
@@ -109,12 +111,6 @@ Build the default image:
 
 ```sh
 docker build -t tenzir/tenzir .
-```
-
-Build the node image (runs `tenzir-node` as entrypoint):
-
-```sh
-docker build -t tenzir/tenzir-node --target tenzir-node .
 ```
 
 Build the development image with all build-time dependencies for creating custom plugins:

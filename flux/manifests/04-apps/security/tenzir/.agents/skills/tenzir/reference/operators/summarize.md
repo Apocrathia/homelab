@@ -37,6 +37,8 @@ To group by a certain field, use the syntax `<field>` or `<field>=<field>`. For 
 
 The [aggregation functions](../functions.md#aggregation) applied to each group are specified with `f(…)` or `<field>=f(…)`, where `f` is the name of an aggregation function (see below) and `<field>` is an optional name for the result. The aggregation function will produce a single result for each group.
 
+Each aggregation must be a single function call, so `x=sum(a)+1` doesn’t parse. Compute such values in an assignment after `summarize`.
+
 If no name is specified, the aggregation function call will automatically generate one. If processing continues after `summarize`, we strongly recommend to specify a custom name.
 
 ### `options`
@@ -148,9 +150,9 @@ The source can read only `host` and `bytes`, without an explicit [`select`](sele
 
 All grouping keys and aggregate inputs remain required, even if a later selection drops their results. An aggregation that reads the whole event or uses dynamic field access prevents narrowing. Trigger output, event output, and periodic summaries retain their optimization barriers. Projection is also withheld while options are unresolved in a runtime-bound subpipeline, such as [`group`](group.md) or [`window`](window.md).
 
-The [`top`](top.md) and [`rare`](rare.md) operators use `summarize` internally and benefit from the same input-field optimization. Our [aggregation input projection reference](../optimizations.md#aggregation-input-projections) explains the generated query and the shared rules across sources.
+The [`top`](top.md) and [`rare`](rare.md) operators use `summarize` internally and benefit from the same input-field optimization. Our explanation of [aggregation input projections](../../explanations/transpilation.md#aggregation-input-projections) explains the generated query and the shared rules across sources.
 
-The database sources [`from_clickhouse`](from_clickhouse.md), [`from_duckdb`](from_duckdb.md), [`from_microsoft_sql`](from_microsoft_sql.md), and [`from_mysql`](from_mysql.md) compute a final summary that directly follows them in the database, which then returns one row per group. [`from_splunk`](from_splunk.md), [`from_sentinelone_data_lake`](from_sentinelone_data_lake.md), [`from_microsoft_defender`](from_microsoft_defender.md), and [`from_azure_log_analytics`](from_azure_log_analytics.md) let Splunk, SentinelOne, Defender, and Log Analytics compute such a summary as well. The [optimizations reference](../optimizations.md#aggregations-in-the-source) lists the conditions. These sources also take over the [`where`](where.md), [`sort`](sort.md), and [`head`](head.md) that follow the summary, and the database runs them with its own semantics.
+The database sources [`from_clickhouse`](from_clickhouse.md), [`from_duckdb`](from_duckdb.md), [`from_microsoft_sql`](from_microsoft_sql.md), and [`from_mysql`](from_mysql.md) compute a final summary that directly follows them in the database, which then returns one row per group. [`from_splunk`](from_splunk.md), [`from_sentinelone_data_lake`](from_sentinelone_data_lake.md), [`from_microsoft_defender`](from_microsoft_defender.md), and [`from_azure_log_analytics`](from_azure_log_analytics.md) let Splunk, SentinelOne, Defender, and Log Analytics compute such a summary as well. The [transpilation explanation](../../explanations/transpilation.md#summaries-and-computed-expressions) lists the conditions. These sources also take over the [`where`](where.md), [`sort`](sort.md), and [`head`](head.md) that follow the summary, and the database runs them with its own semantics.
 
 ## Examples
 
@@ -302,5 +304,7 @@ Timer emission uses processing time. For fixed or hopping event-time ranges, use
 * [Shape aggregation results](../../guides/analyze/shape-aggregation-results.md)
 * [Window event streams](../../guides/analyze/window-event-streams.md)
 * [Learn idiomatic TQL](../../tutorials/learn-idiomatic-tql.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.
 
 Parallelizable: a parallel pipeline may run this operator on several cores at once.

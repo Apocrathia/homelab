@@ -86,3 +86,5 @@ select moved = this.select_matching($pattern),
 * [`match_regex`](match_regex.md)
 * [Shape records](../../guides/shape/shape-records.md)
 * [Filter and select data](../../guides/optimize/filter-and-select-data.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

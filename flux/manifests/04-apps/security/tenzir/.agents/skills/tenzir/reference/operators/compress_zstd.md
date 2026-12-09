@@ -55,3 +55,5 @@ to_file "out.zstd" {
 * [`compress_gzip`](compress_gzip.md)
 * [`compress_lz4`](compress_lz4.md)
 * [`decompress_zstd`](decompress_zstd.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

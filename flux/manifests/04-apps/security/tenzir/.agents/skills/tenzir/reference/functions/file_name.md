@@ -35,3 +35,5 @@ from {x: file_name("/path/to/log.json")}
 
 * [`parent_dir`](parent_dir.md)
 * [Manipulate strings](../../guides/shape/manipulate-strings.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

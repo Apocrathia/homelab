@@ -68,3 +68,5 @@ from {x: "--hello--world--".trim("-")}
 * [`trim_start`](trim_start.md)
 * [`trim_end`](trim_end.md)
 * [Manipulate strings](../../guides/shape/manipulate-strings.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

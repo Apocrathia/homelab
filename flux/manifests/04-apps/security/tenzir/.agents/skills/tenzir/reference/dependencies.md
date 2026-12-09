@@ -217,3 +217,5 @@ A requirement makes a package visible only to whoever states it:
 * A package that only other packages depend on is locked and shipped to the deployment, but no pipeline can call it.
 
 A package can therefore change its own dependencies without breaking whoever uses it. To call a package that another package pulls in, list it in your own `dependencies`. Our guide on [using other packages](../guides/manage-packages.md#use-other-packages) shows how.
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

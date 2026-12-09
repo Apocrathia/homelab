@@ -17,9 +17,7 @@ secret(name:string) -> secret
 
 ## Description
 
-Tenzir resolves the secret once, before the first event arrives. It first looks up the value in the environment or configuration of the Tenzir Node. A `tenzir` client process can use secrets only if it has a Tenzir Node to connect to.
-
-If the secret is not found in the node, a request is made to the Tenzir Platform. Should the platform also not be able to find the secret, an error is raised.
+Tenzir resolves the secret once, before the first event arrives. On a deployment connected to the Tenzir Platform, Tenzir resolves managed secrets from the platform’s secret store (and checks local environment or configuration secrets where configured). If the secret cannot be found, an error is raised.
 
 See [Secrets](../../explanations/secrets.md) for more details.
 
@@ -31,7 +29,7 @@ The name of the secret to use. This must be a constant.
 
 The configuration option `tenzir.legacy-secret-model` changes the behavior of the `secret` function to return a `string` instead of a `secret`.
 
-The legacy model only allows using secrets from the Tenzir Node’s configuration. No secrets from the Tenzir Platform’s secret store will be available.
+The legacy model only allows using secrets from local configuration. No secrets from the Tenzir Platform’s secret store will be available.
 
 We do not recommend enabling this option.
 
@@ -63,3 +61,5 @@ Tenzir stores the string `"***"` instead of the secret and emits a warning. Pass
 
 * [`config`](config.md)
 * [`env`](env.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

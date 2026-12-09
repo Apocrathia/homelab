@@ -45,3 +45,5 @@ from {x: hash_sha3_512("foo")}
 * [`hash_sha3_384`](hash_sha3_384.md)
 * [`hash_xxh3`](hash_xxh3.md)
 * [Manipulate strings](../../guides/shape/manipulate-strings.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

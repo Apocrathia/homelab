@@ -131,3 +131,5 @@ events = events.map(x => ocsf_derive(x))
 * [`ocsf_compact`](ocsf_compact.md)
 * [`ocsf_trim`](ocsf_trim.md)
 * [Map to OCSF](../../guides/normalize/map-to-ocsf.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

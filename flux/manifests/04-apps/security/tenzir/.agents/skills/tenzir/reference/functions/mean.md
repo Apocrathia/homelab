@@ -47,3 +47,5 @@ summarize avg=mean(x)
 * [`variance`](variance.md)
 * [Aggregate event streams](../../guides/analyze/aggregate-event-streams.md)
 * [Learn idiomatic TQL](../../tutorials/learn-idiomatic-tql.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

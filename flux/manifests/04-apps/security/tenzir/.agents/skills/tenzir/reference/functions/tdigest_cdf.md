@@ -47,3 +47,5 @@ select probability = tdigest_cdf(model, 3.0)
 
 * [`tdigest`](tdigest.md)
 * [`tdigest_quantile`](tdigest_quantile.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

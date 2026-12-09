@@ -83,3 +83,5 @@ x.y.z=0 y.y2=42 a=string
 * [`print_kv`](../functions/print_kv.md)
 * [`read_kv`](read_kv.md)
 * [`write_lines`](write_lines.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

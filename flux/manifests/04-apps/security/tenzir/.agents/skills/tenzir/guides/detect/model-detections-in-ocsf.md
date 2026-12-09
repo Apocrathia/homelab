@@ -143,7 +143,8 @@ Downstream logic can route every alertable event without knowing its activity cl
 
 ```tql
 where is_alert? == true
-publish "alerts"
+to_splunk "https://splunk.internal:8088",
+          hec_token=secret("SPLUNK_HEC_TOKEN")
 ```
 
 The original Process Activity shape remains available to the consumer. The guide on [sending data to destinations](../route/send-to-destinations.md) covers the delivery side.
@@ -242,7 +243,7 @@ this = {
     last_seen_time: time,
     analytic: {
       name: "Sensitive File Dump Via Print.EXE",
-      uid: "windows_threats::print_sensitive_dump",
+      uid: "soc::print_sensitive_dump",
       type_id: 1,
       version: "1.0.0",
     },
@@ -291,7 +292,7 @@ type_uid = class_uid * 100 + activity_id
     last_seen_time: 2026-04-28T10:01:00Z,
     analytic: {
       name: "Sensitive File Dump Via Print.EXE",
-      uid: "windows_threats::print_sensitive_dump",
+      uid: "soc::print_sensitive_dump",
       type_id: 1,
       version: "1.0.0",
     },

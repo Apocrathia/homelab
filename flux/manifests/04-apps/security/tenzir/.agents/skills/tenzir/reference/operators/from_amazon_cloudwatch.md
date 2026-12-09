@@ -49,7 +49,7 @@ Supported values:
 * `search`: Search historical events in one log group with `FilterLogEvents`. Use this mode for investigations, bounded backfills, and exports across one or more streams in the group.
 * `replay`: Replay one known log stream with `GetLogEvents`. This mode requires exactly one `stream`.
 
-Defaults to `live`. For detailed mode selection guidance, see [Cloudwatch](https://tenzir.com/product/integrations/amazon/cloudwatch).
+Defaults to `live`. For detailed mode selection guidance, see [Amazon CloudWatch Logs](https://tenzir.com/product/integrations/amazon/cloudwatch.md).
 
 ### `stream = string|list<string> (optional)`
 
@@ -184,4 +184,6 @@ from_amazon_cloudwatch "/aws/lambda/api",
 ## See Also
 
 * [`to_amazon_cloudwatch`](to_amazon_cloudwatch.md)
-* [Cloudwatch](https://tenzir.com/product/integrations/amazon/cloudwatch)
+* [Amazon CloudWatch Logs](https://tenzir.com/product/integrations/amazon/cloudwatch.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

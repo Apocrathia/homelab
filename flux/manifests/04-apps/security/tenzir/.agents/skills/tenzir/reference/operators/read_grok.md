@@ -14,7 +14,7 @@ Parses lines of input with a grok pattern.
 ```tql
 read_grok pattern:string, [pattern_definitions=record|string, indexed_captures=bool,
           include_unnamed=bool, schema=string, selector=string,
-          schema_only=bool, merge=bool, raw=bool, unflatten_separator=string]
+          schema_only=bool, merge=bool, infer_types=bool, unflatten_separator=string]
 ```
 
 ## Description
@@ -25,7 +25,7 @@ In short, `pattern` consists of replacement fields, that look like `%{SYNTAX[:SE
 
 * `SYNTAX` is a reference to a pattern, either built-in or user-defined through the `pattern_defintions` option.
 * `SEMANTIC` is an identifier that names the field in the parsed record.
-* `CONVERSION` is either `infer` (default), `string` (default with `raw=true`), `int`, or `float`.
+* `CONVERSION` is either `infer`, `string`, `int`, or `float`. The default is `string`. With `infer_types=true`, the default is `infer`, and `infer` behaves like `string` otherwise.
 
 The supported regular expression syntax is the one supported by [Boost.Regex](https://www.boost.org/doc/libs/1_81_0/libs/regex/doc/html/boost_regex/syntax/perl_syntax.html), which is effectively Perl-compatible.
 
@@ -69,9 +69,11 @@ With `include_unnamed=true`, replacement fields without a `SEMANTIC` are include
 
 This option has no effect and only exists for backward compatibility. Tenzir keeps events with different schemas in the same batch, so heterogeneous input needs no merging.
 
-### `raw = bool (optional)`
+### `infer_types = bool (optional)`
 
-Use only the raw types that are native to the parsed format. Fields that have a type specified in the chosen `schema` will still be parsed according to the schema.
+Infer the types of values that the parsed format represents as strings. With `infer_types=true`, strings that spell numbers, booleans, IP addresses, subnets, times, or durations get those types. Fields that have a type in the chosen `schema` always get that type.
+
+Defaults to `false`.
 
 ### `schema = string (optional)`
 
@@ -179,7 +181,7 @@ When you provide a `schema` or `selector`, the last value of a repeated key wins
 ```tql
 // Input: 55.3.244.1 GET /index.html 15824 0.043
 let $pattern = "%{IP:client} %{WORD} %{URIPATHPARAM:req} %{NUMBER:bytes} %{NUMBER:dur}"
-read_grok $pattern
+read_grok $pattern, infer_types=true
 ```
 
 ```tql
@@ -194,3 +196,5 @@ read_grok $pattern
 ## See Also
 
 * [`parse_grok`](../functions/parse_grok.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

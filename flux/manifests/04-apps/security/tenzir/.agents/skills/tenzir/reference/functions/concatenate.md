@@ -66,3 +66,5 @@ right = concatenate(xs, [2])
 * [`zip`](zip.md)
 * [Shape lists](../../guides/shape/shape-lists.md)
 * [Learn idiomatic TQL](../../tutorials/learn-idiomatic-tql.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

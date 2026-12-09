@@ -20,7 +20,7 @@ set field=expr...
 
 Assigns a value to a field, creating it if necessary. If the field does not exist, it is appended to the end. If the field name is a path such as `foo.bar.baz`, records for `foo` and `bar` will be created if they do not exist yet. Use brackets to compute a path segment at runtime, as in `foo[key] = value`. The index expression must return a string. Otherwise, Tenzir emits a warning and skips the assignment for that event.
 
-Within assignments, the `move` keyword in front of a field causes a field to be removed from the input after evaluation.
+Within assignments, the `move` keyword in front of a field causes a field to be removed from the input after evaluation. The `move` keyword cannot appear in a branch that a conditional expression may skip, such as `move x if condition` or `y else move x`. See the [`move` keyword](../expressions.md#moving-fields) for details.
 
 Implied operator
 
@@ -85,5 +85,7 @@ b = move a
 * [Statements](../statements.md)
 * [Filter and select data](../../guides/optimize/filter-and-select-data.md)
 * [Onboard a data source](../../tutorials/onboard-a-data-source.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.
 
 Parallelizable: a parallel pipeline may run this operator on several cores at once.

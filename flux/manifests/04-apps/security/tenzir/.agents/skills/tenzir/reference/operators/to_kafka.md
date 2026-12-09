@@ -22,10 +22,11 @@ The `to_kafka` operator sends one message per event to a Kafka topic.
 
 The implementation uses the official [librdkafka](https://github.com/confluentinc/librdkafka) from Confluent and supports all [configuration options](https://github.com/confluentinc/librdkafka/blob/master/CONFIGURATION.md). You can specify them via `options` parameter as `{key: value, ...}`.
 
-The operator injects the following default librdkafka configuration values in case no configuration file is present, or when the configuration does not include them:
+The operator injects the following default librdkafka configuration values unless the deployment’s settings or `options` include them:
 
 * `bootstrap.servers`: `localhost`
 * `client.id`: `tenzir`
+* `compression.type`: `zstd`, as described in [Compression](to_kafka.md#compression)
 
 ### `topic: string`
 
@@ -51,7 +52,7 @@ A record of key-value configuration options for [librdkafka](https://github.com/
 
 The `to_kafka` operator passes the key-value pairs directly to [librdkafka](https://github.com/confluentinc/librdkafka). Consult the list of available [configuration options](https://github.com/confluentinc/librdkafka/blob/master/CONFIGURATION.md) to configure Kafka according to your needs.
 
-We recommend factoring these options into the plugin-specific `kafka.yaml` so that they are independent of the `to_kafka` arguments.
+To set an option for every pipeline of a deployment, set an environment variable of the deployment that starts with `TENZIR_PLUGINS__KAFKA__` and separates the parts of the option with `__`, such as `TENZIR_PLUGINS__KAFKA__BOOTSTRAP__SERVERS` for `bootstrap.servers`. The `options` record takes precedence. Our reference on [deployment settings](../deployment.md#plugins-and-schemas) describes how variables become settings.
 
 ### `aws_iam = record (optional)`
 
@@ -83,6 +84,14 @@ In a [parallel pipeline](../../explanations/executor.md#parallel-execution), eac
 Kafka orders messages only within a partition, and without a `key` the partitioner spreads messages across all of them, so a topic never reflects the pipeline’s event order. Parallelism does change what a single partition sees: instead of a contiguous run of events from one producer, it receives messages interleaved from all of them. Keep parallelism disabled if a consumer of the topic relies on the order within one partition.
 
 Setting `key` keeps the operator on a single instance. The key is one constant for the whole run, so every message hashes to the same partition. Independent producers would interleave their requests into that partition without gaining any throughput, because a partition accepts writes at the same rate no matter how many producers target it.
+
+## Compression
+
+The operator compresses messages with zstd by default to reduce the bytes it sends over the network. Kafka consumers decompress messages transparently, so readers of the topic need no changes. A batch that compression would not make smaller, such as a single very short message, goes out uncompressed.
+
+Brokers accept zstd-compressed messages from Kafka 2.1 onwards. For older brokers, or to trade compression ratio for lower CPU usage, set `compression.type` to `lz4`, `snappy`, or `gzip` in `options`. To disable compression, set it to `none`, as in `options={"compression.type": "none"}`. A value for `compression.type` or its alias `compression.codec` in `options` or in the deployment’s settings takes precedence over the default.
+
+The operator’s bytes-written metrics count the message payload before compression.
 
 ## Examples
 
@@ -124,9 +133,20 @@ metrics
 to_kafka "metrics", message=this.print_ndjson(), key="server-01"
 ```
 
+### Send uncompressed messages
+
+Disable the default zstd compression, for example when a broker or consumer cannot handle compressed messages:
+
+```tql
+subscribe "logs"
+to_kafka "events", options={"compression.type": "none"}
+```
+
 ## See Also
 
 * [`from_kafka`](from_kafka.md)
-* [Kafka](https://tenzir.com/product/integrations/kafka)
+* [Kafka](https://tenzir.com/product/integrations/kafka.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.
 
 Parallelizable: a parallel pipeline may run this operator on several cores at once.

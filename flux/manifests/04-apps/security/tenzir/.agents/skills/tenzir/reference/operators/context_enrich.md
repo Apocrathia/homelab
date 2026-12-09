@@ -162,4 +162,6 @@ context_enrich "ctx", key=x, into=enrichments, mode="append"
 * [Learn idiomatic TQL](../../tutorials/learn-idiomatic-tql.md)
 * [Enrichment](../../explanations/enrichment.md)
 
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.
+
 Parallelizable: a parallel pipeline may run this operator on several cores at once.

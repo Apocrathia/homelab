@@ -92,3 +92,5 @@ select model, login_count = frequency_table_count(model, "login")
 * [`model_divergence`](model_divergence.md)
 * [`model_merge`](model_merge.md)
 * [`value_counts`](value_counts.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

@@ -85,3 +85,5 @@ Keep events within 50 kilometers of Berlin:
 ```tql
 where geo_distance(longitude, latitude, 13.405, 52.52) <= 50_000
 ```
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

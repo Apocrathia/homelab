@@ -58,3 +58,5 @@ subscribe "alerts", "notices", "critical"
 * [`publish`](publish.md)
 * [Split and merge streams](../../guides/route/split-and-merge-streams.md)
 * [Learn idiomatic TQL](../../tutorials/learn-idiomatic-tql.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

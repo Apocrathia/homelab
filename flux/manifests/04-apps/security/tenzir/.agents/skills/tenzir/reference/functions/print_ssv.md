@@ -19,6 +19,8 @@ print_ssv(input:record, [list_separator=str, null_value=str]) -> string
 
 The `print_ssv` function prints a record’s values as a space separated string.
 
+A nested record contributes the values of its fields. A `null` nested record prints as a single `null_value`, like any other `null`.
+
 ### `input: record`
 
 The record you want to print.
@@ -57,3 +59,5 @@ output = this.print_ssv()
 
 * [`write_ssv`](../operators/write_ssv.md)
 * [`parse_ssv`](parse_ssv.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

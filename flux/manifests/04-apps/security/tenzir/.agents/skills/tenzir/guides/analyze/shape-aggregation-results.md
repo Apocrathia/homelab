@@ -82,7 +82,7 @@ Use a trailing [`window`](../../reference/operators/window.md) when only a bound
 from {user: "alice", ts: 2024-01-01T10:00:00Z, bytes: 10},
      {user: "alice", ts: 2024-01-01T10:01:00Z, bytes: 20},
      {user: "bob", ts: 2024-01-01T10:02:00Z, bytes: 5}
-group user {
+group $user=user {
   window size=5min, trailing=true, on=ts, tolerance=30s {
     summarize rolling_bytes=sum(bytes), events=count()
     this = {
@@ -158,7 +158,7 @@ Both forms emit a final partial summary when the input ends. They differ from [`
 
 ## Aggregate periodic snapshots
 
-Use [`every`](../../reference/operators/every.md) when the aggregation is tied to a wall-clock schedule, such as polling an inventory API every 10 minutes and publishing a current count of endpoint states. This pattern works well for dashboards, reports, cache refreshes, and external API polling where each run describes the current snapshot.
+Use [`every`](../../reference/operators/every.md) when the aggregation is tied to a wall-clock schedule, such as polling an inventory API every 10 minutes and emitting a current count of endpoint states. This pattern works well for dashboards, reports, cache refreshes, and external API polling where each run describes the current snapshot.
 
 Don’t use [`every`](../../reference/operators/every.md) for streaming detections where delayed or out-of-order events can change the answer. Use [`window`](../../reference/operators/window.md) for event-time detections.
 
@@ -174,7 +174,7 @@ head 2
 sort status
 ```
 
-Each run fetches a fresh snapshot, groups endpoints by current status, and adds the run time. The `from` block stands in for an inventory API response; in a long-running pipeline, replace it with [`from_http`](../../reference/operators/from_http.md), remove [`head`](../../reference/operators/head.md), and publish the compact summary to a channel or destination.
+Each run fetches a fresh snapshot, groups endpoints by current status, and adds the run time. The `from` block stands in for an inventory API response; in a long-running pipeline, replace it with [`from_http`](../../reference/operators/from_http.md), remove [`head`](../../reference/operators/head.md), and send the compact summary to a destination.
 
 The wall-clock schedule is not an event-time window. If the pipeline starts at 09:00, [`every`](../../reference/operators/every.md) runs the subpipeline for `[09:00, 09:10)`, then restarts it for `[09:10, 09:20)`, and so on. The boundaries depend on when the pipeline starts, not on timestamps in the fetched data.
 

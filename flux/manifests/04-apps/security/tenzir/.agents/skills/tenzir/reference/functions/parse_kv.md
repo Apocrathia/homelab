@@ -14,7 +14,7 @@ Parses a string as key-value pairs.
 ```tql
 parse_kv(input:string, [field_split=string, value_split=string, quotes=string,
          schema=string, selector=string, schema_only=bool,
-         raw=bool, unflatten_separator=string]) -> record
+         infer_types=bool, unflatten_separator=string]) -> record
 ```
 
 ## Description
@@ -68,9 +68,11 @@ A string of not escaped characters that are supposed to be considered as quotes.
 
 Defaults to the characters `"'`.
 
-### `raw = bool (optional)`
+### `infer_types = bool (optional)`
 
-Use only the raw types that are native to the parsed format. Fields that have a type specified in the chosen `schema` will still be parsed according to the schema.
+Infer the types of values that the parsed format represents as strings. With `infer_types=true`, strings that spell numbers, booleans, IP addresses, subnets, times, or durations get those types. Fields that have a type in the chosen `schema` always get that type.
+
+Defaults to `false`.
 
 ### `schema = string (optional)`
 
@@ -188,7 +190,7 @@ output = input.parse_kv(field_split=r"\s*,\s*", value_split=r"\s*:\s*")
   output: {
     surname: "John",
     family_name: "Smith",
-    date_of_birth: 1995-05-26,
+    date_of_birth: "1995-05-26",
   },
 }
 ```
@@ -202,10 +204,10 @@ this = { ...input.parse_kv() }
 
 ```tql
 {
-  x: 1,
-  y: 2,
+  x: "1",
+  y: "2",
   z: "3 4 5",
-  a: 6,
+  a: "6",
 }
 ```
 
@@ -214,3 +216,5 @@ this = { ...input.parse_kv() }
 * [`print_kv`](print_kv.md)
 * [`read_kv`](../operators/read_kv.md)
 * [Parse string fields](../../guides/parse/parse-string-fields.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

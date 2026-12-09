@@ -149,3 +149,5 @@ this = flatten(this)
 * [`unflatten`](unflatten.md)
 * [Shape records](../../guides/shape/shape-records.md)
 * [Reshape complex data](../../guides/shape/reshape-complex-data.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

@@ -110,3 +110,5 @@ where type == "fifo"
 * [`processes`](processes.md)
 * [`to_file`](to_file.md)
 * [`sockets`](sockets.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

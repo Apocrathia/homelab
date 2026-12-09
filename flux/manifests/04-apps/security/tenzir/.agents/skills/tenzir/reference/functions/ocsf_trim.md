@@ -128,3 +128,5 @@ select retained, required
 * [`ocsf_cast`](ocsf_cast.md)
 * [`ocsf_derive`](ocsf_derive.md)
 * [Map to OCSF](../../guides/normalize/map-to-ocsf.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

@@ -80,3 +80,5 @@ A perfectly regular beacon has zero-dispersion intervals and yields exactly `0.0
 * [`quantile`](quantile.md)
 * [`stddev`](stddev.md)
 * [Aggregate event streams](../../guides/analyze/aggregate-event-streams.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

@@ -51,3 +51,5 @@ select pid, local_addr, remote_addr
 
 * [`files`](files.md)
 * [`processes`](processes.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

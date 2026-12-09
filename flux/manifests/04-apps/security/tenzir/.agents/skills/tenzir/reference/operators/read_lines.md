@@ -83,3 +83,5 @@ this = line.parse_syslog()
 * [`read_tsv`](read_tsv.md)
 * [`read_xsv`](read_xsv.md)
 * [`write_lines`](write_lines.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

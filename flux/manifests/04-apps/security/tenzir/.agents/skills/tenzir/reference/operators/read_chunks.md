@@ -51,3 +51,5 @@ to_file "output.bin" {
 * [`read_all`](read_all.md)
 * [`read_delimited`](read_delimited.md)
 * [`write_chunks`](write_chunks.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

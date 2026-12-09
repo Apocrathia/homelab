@@ -15,7 +15,7 @@ CIM is organized around data models and datasets rather than a single event reco
 
 ## Use the CIM skill
 
-Install the `tenzir-cim` skill when you want an agent to help with CIM schema decisions. See [Set up your agent](../set-up-your-agent.md#use-the-cim-skill) for installation and usage examples.
+Install the `tenzir-cim` skill when you want an agent to help with CIM schema decisions. See [Set up your agent](../set-up-your-agent.md#use-the-schema-skills) for installation and usage examples.
 
 Ask the agent to choose the data model and dataset before it maps fields. The skill can inspect tags, constraints, recommended fields, calculated fields, and lookup-backed values for the selected dataset.
 
@@ -81,12 +81,12 @@ Use the `index` option when the destination index differs per event.
 
 * [`to_splunk`](../../reference/operators/to_splunk.md)
 * [Clean up values](../parse/clean-up-values.md)
-* [Set up your agent](../set-up-your-agent.md#use-the-cim-skill)
+* [Set up your agent](../set-up-your-agent.md#use-the-schema-skills)
 * [Map to ASIM](map-to-asim.md)
 * [Map to ECS](map-to-ecs.md)
 * [Map to OCSF](map-to-ocsf.md)
 * [Map to UDM](map-to-udm.md)
 * [Manage packages](../manage-packages.md)
 * [Write tests](../write-tests.md)
-* [Splunk](https://tenzir.com/product/integrations/splunk)
+* [Splunk](https://tenzir.com/product/integrations/splunk.md)
 * [Onboard a data source](../../tutorials/onboard-a-data-source.md)

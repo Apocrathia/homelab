@@ -17,7 +17,7 @@ Want the full walkthrough?
 
 ## Use the OCSF skill
 
-Install the `tenzir-ocsf` skill when you want an agent to help with OCSF schema decisions. See [Set up your agent](../set-up-your-agent.md#use-the-ocsf-skill) for installation and usage examples.
+Install the `tenzir-ocsf` skill when you want an agent to help with OCSF schema decisions. See [Set up your agent](../set-up-your-agent.md#use-the-schema-skills) for installation and usage examples.
 
 Ask the agent to choose the OCSF version, event class, and profiles before it maps attributes. OCSF mappings should produce the required classification and occurrence attributes first, then add primary, context, and profile-specific attributes.
 
@@ -41,7 +41,7 @@ Put the target schema first in mapping namespaces, and let the vendor that owns 
 
 A product with several event types needs a dispatcher that routes each recognized event type to an operator under `ocsf/events/` and falls back to the OCSF Base Event. Our tutorial on [creating the mapper](../../tutorials/onboard-a-data-source.md#create-the-mapper) shows that hierarchy together with the normalizer that wraps it, and our guide on [testing packages](../write-tests.md) covers the tests and baselines that go with it.
 
-How much of that hierarchy a package needs depends on its source. The [`amazon` package](https://tenzir.com/docs/packages/amazon/operators/vpc_flow/ocsf/map.tql) owns the parsing and ships a normalizer, because VPC Flow Logs have no built-in reader. A source that Tenzir reads natively, such as Zeek through [`read_zeek_tsv`](../../reference/operators/read_zeek_tsv.md) or [`read_zeek_json`](../../reference/operators/read_zeek_json.md), needs neither: its package starts at the mapper and dispatches on the log type.
+How much of that hierarchy a package needs depends on its source. The [`amazon` package](https://tenzir.com/packages/amazon/operators/vpc_flow/ocsf/map.tql) owns the parsing and ships a normalizer, because VPC Flow Logs have no built-in reader. A source that Tenzir reads natively, such as Zeek through [`read_zeek_tsv`](../../reference/operators/read_zeek_tsv.md) or [`read_zeek_json`](../../reference/operators/read_zeek_json.md), needs neither: its package starts at the mapper and dispatches on the log type.
 
 ## Use native OCSF functions
 
@@ -95,10 +95,14 @@ Assign the result to a new field to preserve an unresolved event for inspection 
 ```tql
 validated = ocsf_cast(ocsf)
 if validated == null {
-  publish "ocsf-quarantine"
+  to_s3 "s3://security-lake/ocsf-quarantine/{uuid}.ndjson" {
+    write_ndjson
+  }
 } else {
   ocsf = move validated
-  publish "ocsf"
+  to_s3 "s3://security-lake/ocsf/{uuid}.parquet" {
+    write_parquet
+  }
 }
 ```
 
@@ -129,7 +133,7 @@ They also make a mapping readable in the other direction. Writing `where class_u
 
 * [Model detections in OCSF](../detect/model-detections-in-ocsf.md)
 * [Clean up values](../parse/clean-up-values.md)
-* [Set up your agent](../set-up-your-agent.md#use-the-ocsf-skill)
+* [Set up your agent](../set-up-your-agent.md#use-the-schema-skills)
 * [Map to ASIM](map-to-asim.md)
 * [Map to CIM](map-to-cim.md)
 * [Map to ECS](map-to-ecs.md)

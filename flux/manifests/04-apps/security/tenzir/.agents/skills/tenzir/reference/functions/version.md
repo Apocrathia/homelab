@@ -7,9 +7,9 @@ section: "Docs"
 
 # version
 
-> Returns the version of the Tenzir node.
+> Returns the version of Tenzir.
 
-Returns the version of the Tenzir node.
+Returns the version of Tenzir.
 
 ```tql
 version() -> record
@@ -17,9 +17,9 @@ version() -> record
 
 ## Description
 
-The `version` function returns a record with the version of the Tenzir node, its build configuration, and the versions of its dependencies.
+The `version` function returns a record with the version of Tenzir, its build configuration, and the versions of its dependencies.
 
-The function returns the same value for every event, so you can use it anywhere in an expression, such as to annotate events with the version of the node that processed them.
+The function returns the same value for every event, so you can use it anywhere in an expression, such as to annotate events with the version of the deployment that processed them.
 
 ### Fields
 
@@ -60,7 +60,7 @@ Each record in `dependencies` has the following fields:
 
 ## Examples
 
-### Annotate events with the node version
+### Annotate events with the Tenzir version
 
 ```tql
 from {x: 1}
@@ -77,3 +77,5 @@ tenzir_version = version().version
 ## See Also
 
 * [`config`](config.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

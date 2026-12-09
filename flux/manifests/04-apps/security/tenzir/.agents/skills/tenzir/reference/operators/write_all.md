@@ -67,3 +67,5 @@ to_file "/tmp/payload.bin" {
 * [`to_stdout`](to_stdout.md)
 * [`write_chunks`](write_chunks.md)
 * [`write_lines`](write_lines.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

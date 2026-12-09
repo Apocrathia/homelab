@@ -232,3 +232,5 @@ exact_subnet = search(subnet, 10.0.0.0/8, exact=true)
 * [`has`](has.md)
 * [`match_regex`](match_regex.md)
 * [Manipulate strings](../../guides/shape/manipulate-strings.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

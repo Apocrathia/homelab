@@ -39,7 +39,7 @@ An invitation is a link that adds whoever redeems it to your organization. The p
 * CLI
 
   ```sh
-  tenzir organization member invite 'Jane Doe' --org acme
+  tenzir platform organization member invite 'Jane Doe' --org acme
   ```
 
   The command prints the link that admits the invitee.
@@ -121,12 +121,12 @@ This example creates a role that may only read the configurations of every works
   Create the role, which prints its id, and assign it:
 
   ```sh
-  tenzir organization role create --org acme --label Auditor \
+  tenzir platform organization role create --org acme --label Auditor \
     --policy "$(cat auditor.json)"
-  tenzir organization role assign <role-id> <member-id> --org acme
+  tenzir platform organization role assign <role-id> <member-id> --org acme
   ```
 
-  The `<member-id>` is the member’s id, not the user’s, as `tenzir organization member list --org acme` shows it. A built-in role goes by `org.owner` or `org.member` instead of a UUID.
+  The `<member-id>` is the member’s id, not the user’s, as `tenzir platform organization member list --org acme` shows it. A built-in role goes by `org.owner` or `org.member` instead of a UUID.
 
 * API
 
@@ -175,14 +175,14 @@ Create a key with that policy, or give an existing key a new one:
 * CLI
 
   ```sh
-  tenzir api-key create --name ci \
+  tenzir platform api-key create --name ci \
     --policy '[[{"target":{"_tag":"Workspace"},"relationships":[]},["Workspace.listDeployments"]]]'
   ```
 
   The command prints the secret once. To change the policy of an existing key:
 
   ```sh
-  tenzir api-key update ci \
+  tenzir platform api-key update ci \
     --policy '[[{"target":{"_tag":"Workspace"},"relationships":[]},["Workspace.listDeployments"]]]'
   ```
 
@@ -190,13 +190,13 @@ Give each script its own key with the smallest policy that works. A request that
 
 Agents act as you
 
-An agent that you connect via MCP acts as you, with exactly your permissions. Every connected agent appears under **Settings** → **Sessions** → **Agent sessions**, with when it connected and when it was last active.
+An agent that you sign in via MCP or claim acts as you, with exactly your permissions. Every connected agent appears under **Settings** → **Sessions** → **Agent sessions**, with when it connected and when it was last active.
 
-Two safeguards apply to every agent. Before an agent deploys a configuration, the platform asks you to confirm, as a form in your client or in the conversation if your client can’t show forms. And secrets never pass through an agent: create them in the app or with `tenzir secret set`.
+Two safeguards apply to every agent that works through MCP. Before an agent deploys a configuration, the platform asks you to confirm, as a form in your client or in the conversation if your client can’t show forms. And secrets never pass through an agent: create them in the app or with `tenzir platform secret set`. An agent that you [claimed](set-up-your-agent.md#claim-your-agent) and that uses the API or the `tenzir` command instead acts like you in a terminal, without these safeguards.
 
 ## Protect production branches
 
-A deployment runs what its tracked branch holds, so whoever may write that branch decides what runs in production. Protect the branches that production deployments follow, so that committing or pushing to them takes **Protected Branches** → **Write**:
+A deployment runs what its tracked branch holds, so whoever may write that branch decides what runs in production. Protect the branches that production deployments follow, so that committing, merging, pushing, renaming, or deleting them takes **Protected Branches** → **Write**:
 
 * MCP
 
@@ -213,12 +213,12 @@ A deployment runs what its tracked branch holds, so whoever may write that branc
 * CLI
 
   ```sh
-  tenzir config branch protection set main 'release/*' --org acme --workspace prod
+  tenzir platform config branch protection set main 'release/*' --org acme --workspace prod
   ```
 
   The command replaces every pattern, so list all of them. Without a pattern, it lifts the protection from every branch.
 
-A pattern’s `*` matches any characters but `/`, and `**` matches any characters. The built-in **Member** role can’t write protected branches, but can still draft changes on them, and commit to other branches and propose the change from there. Setting the patterns takes **Protected Branches** → **Change Protection**, which can lift any protection, so grant it as sparingly as **Owner**.
+A pattern’s `*` matches any characters but `/`, and `**` matches any characters. The built-in **Member** role can’t write protected branches, but can still draft changes on them and commit the draft to a new working branch made from the protected configuration, ready for someone with **Protected Branches** → **Write** to review and merge. Setting the patterns takes **Protected Branches** → **Change Protection**, which can lift any protection, so grant it as sparingly as **Owner**.
 
 ## Remove a member
 
@@ -240,8 +240,8 @@ Removing a member ends the membership and every role assignment at once, includi
 * CLI
 
   ```sh
-  tenzir organization member list --org acme
-  tenzir organization member remove <member-id> --org acme
+  tenzir platform organization member list --org acme
+  tenzir platform organization member remove <member-id> --org acme
   ```
 
   The `list` command shows each member’s id, also for pending invitations.
@@ -259,16 +259,16 @@ The same recovery rule applies: the platform refuses to remove the last member w
 
 Revoke access as soon as you no longer trust it:
 
-| To revoke…           | Do this                                                                                                                                   |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| A member             | [Remove the member](control-access.md#remove-a-member) from the organization.                              |
-| A member’s role      | Remove the role on the member’s page under **Settings** → **IAM** → **People**, or run `tenzir organization role revoke <role> <member>`. |
-| An agent             | Select **Disconnect** under **Settings** → **Sessions** → **Agent sessions**.                                                             |
-| Every agent of yours | Select **Disconnect all** in the same place.                                                                                              |
-| An API key           | Select **Revoke** on the key’s page under **Settings** → **API keys**, or run `tenzir api-key revoke <key>`.                              |
-| A browser session    | Sign it out under **Settings** → **Sessions** → **User sessions**.                                                                        |
+| To revoke…           | Do this                                                                                                                                                                                               |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A member             | [Remove the member](control-access.md#remove-a-member) from the organization.                                                                                          |
+| A member’s role      | Remove the role on the member’s page under **Settings** → **IAM** → **People**, or run `tenzir platform organization role revoke <role> <member>`.                                                    |
+| An agent             | Select **Disconnect** under **Settings** → **Sessions** → **Agent sessions**, whether you signed it in via MCP or [claimed it](set-up-your-agent.md#claim-your-agent). |
+| Every agent of yours | Select **Disconnect all** in the same place.                                                                                                                                                          |
+| An API key           | Select **Revoke** on the key’s page under **Settings** → **API keys**, or run `tenzir platform api-key revoke <key>`.                                                                                 |
+| A browser session    | Sign it out under **Settings** → **Sessions** → **User sessions**.                                                                                                                                    |
 
-A revoked agent or key fails on its next request.
+A disconnected agent or a revoked key fails on its next request.
 
 ## Next steps
 

@@ -89,4 +89,6 @@ to_file "trace.pcap" {
 * [`nics`](nics.md)
 * [`read_pcap`](read_pcap.md)
 * [`write_pcap`](write_pcap.md)
-* [Nic](https://tenzir.com/product/integrations/nic)
+* [Network Interface Card](https://tenzir.com/product/integrations/nic.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

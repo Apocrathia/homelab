@@ -36,3 +36,5 @@ Defaults to `8192`.
 Specifies a maximum latency for events passing through the batch operator. If no new events arrive within the timeout period, any buffered events are flushed.
 
 Defaults to `1min`.
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

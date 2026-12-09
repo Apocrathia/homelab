@@ -73,7 +73,7 @@ The same holds for [`from_mysql`](../../reference/operators/from_mysql.md), [`fr
 
 ## Shape results with SQL
 
-Use `sql=...` for what the operators cannot express, such as joins, casts, or functions of the data store that TQL lacks. Tenzir sends the query as is.
+Use `sql=...` for what the operators cannot express inside a single database, such as in-database joins, casts, or store-specific functions. Tenzir sends the query as is. When you need to correlate a database query with a separate event stream or file, use [`join`](../../reference/operators/join.md) inside your pipeline as shown in our guide on [joining event streams](../enrich/join-event-streams.md).
 
 Unnest an array column in ClickHouse, one event per tag:
 
@@ -167,7 +167,7 @@ from_mysql table="audit_log",
 where severity == "high"
 ```
 
-With DuckDB, live mode picks up rows that other pipelines in the same node append to the table:
+With DuckDB, live mode picks up rows that other pipelines in the same deployment append to the table:
 
 ```tql
 from_duckdb "alerts.duckdb", table="alerts", live=true, tracking_column="id"
@@ -203,6 +203,6 @@ This lets you treat database rows like any other event stream in Tenzir.
 * [Send to destinations](../route/send-to-destinations.md)
 * [`from_clickhouse`](../../reference/operators/from_clickhouse.md)
 * [`from_mysql`](../../reference/operators/from_mysql.md)
-* [Clickhouse](https://tenzir.com/product/integrations/clickhouse)
-* [Hydrolix](https://tenzir.com/product/integrations/hydrolix)
-* [Mysql](https://tenzir.com/product/integrations/mysql)
+* [ClickHouse](https://tenzir.com/product/integrations/clickhouse.md)
+* [Hydrolix](https://tenzir.com/product/integrations/hydrolix.md)
+* [MySQL](https://tenzir.com/product/integrations/mysql.md)

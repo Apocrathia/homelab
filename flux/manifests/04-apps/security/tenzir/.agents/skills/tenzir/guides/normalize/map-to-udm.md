@@ -19,7 +19,7 @@ The TQL examples in this guide build API-facing UDM records, so they use lowerCa
 
 ## Use the UDM skill
 
-Install the `tenzir-udm` skill when you want an agent to help with UDM schema decisions. See [Set up your agent](../set-up-your-agent.md#use-the-udm-skill) for installation and usage examples.
+Install the `tenzir-udm` skill when you want an agent to help with UDM schema decisions. See [Set up your agent](../set-up-your-agent.md#use-the-schema-skills) for installation and usage examples.
 
 Ask the agent to use ingestion object field names when it maps logs into UDM event or entity objects for Google SecOps UDM API ingestion. When generated UDM field headings show two forms, choose the right-side lowerCamelCase ingestion object form. For example, use `metadata.eventType` and `network.ipProtocol` in the TQL output. If a heading has one name, use that spelling.
 
@@ -49,7 +49,7 @@ These rules are specific to UDM:
 
 * [`to_google_secops`](../../reference/operators/to_google_secops.md)
 * [Clean up values](../parse/clean-up-values.md)
-* [Set up your agent](../set-up-your-agent.md#use-the-udm-skill)
+* [Set up your agent](../set-up-your-agent.md#use-the-schema-skills)
 * [Map to ASIM](map-to-asim.md)
 * [Map to CIM](map-to-cim.md)
 * [Map to ECS](map-to-ecs.md)

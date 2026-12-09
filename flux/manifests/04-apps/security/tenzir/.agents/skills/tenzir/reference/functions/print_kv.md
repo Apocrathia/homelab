@@ -84,3 +84,5 @@ output = input.print_kv()
 * [`parse_kv`](parse_kv.md)
 * [`read_kv`](../operators/read_kv.md)
 * [`write_kv`](../operators/write_kv.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

@@ -70,3 +70,5 @@ publish "api"
 
 * [`each`](each.md)
 * [`every`](every.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

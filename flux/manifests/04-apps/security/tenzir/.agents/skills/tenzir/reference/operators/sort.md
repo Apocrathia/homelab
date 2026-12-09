@@ -47,7 +47,7 @@ The sort stages of [`top`](top.md) and [`rare`](rare.md) use the same optimizati
 
 Use `--dump-opt-ir` to inspect the retained sort bound and upstream projection.
 
-A remote source, such as [`from_mysql`](from_mysql.md) or [`from_splunk`](from_splunk.md), may take over a `sort` that follows it and run it in its target, with the target’s semantics: text sorts under the collation of its column, the target decides where `null` sorts, and events that tie arrive in the target’s order. Our [optimizations reference](../optimizations.md#results-follow-the-targets-semantics) lists the sources and how their targets differ. With `pushdown=false` on the source, the sort runs in Tenzir.
+A remote source, such as [`from_mysql`](from_mysql.md) or [`from_splunk`](from_splunk.md), may take over a `sort` that follows it and run it in its target, with the target’s semantics: text sorts under the collation of its column, the target decides where `null` sorts, and events that tie arrive in the target’s order. Our [transpilation explanation](../../explanations/transpilation.md#native-semantics-vs-tql-semantics) lists the sources and how their targets differ. With `pushdown=false` on the source, the sort runs in Tenzir.
 
 ## Examples
 
@@ -84,3 +84,5 @@ sort src_ip, -dest_ip
 * [`rare`](rare.md)
 * [`reverse`](reverse.md)
 * [`top`](top.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

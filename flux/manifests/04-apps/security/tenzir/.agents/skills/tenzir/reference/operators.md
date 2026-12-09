@@ -325,10 +325,10 @@ discard
 
 ### [each](operators/each.md)
 
-Spawns a subpipeline for every incoming event, with the event bound to `$this`.
+Spawns a subpipeline for every incoming event, binding per-event values into the subpipeline.
 
 ```tql
-each { from $this }
+each $event=this { from $event }
 ```
 
 ### [every](operators/every.md)
@@ -360,7 +360,15 @@ fork_merge { summarize sum(x) }, { summarize count() }
 Routes events with the same key through the same subpipeline.
 
 ```tql
-group tenant { summarize count() }
+group $tenant=tenant { summarize count() }
+```
+
+### [join](operators/join.md)
+
+Combines events from the pipeline input with events from a source subpipeline on matching keys.
+
+```tql
+join src_ip == ip, kind="left", into=asset { from_file "assets.json" { read_json } }
 ```
 
 ### [load\_balance](operators/load_balance.md)
@@ -368,7 +376,7 @@ group tenant { summarize count() }
 Routes the data to one of multiple subpipelines.
 
 ```tql
-load_balance $over { publish $over }
+load_balance $target=["a", "b"] { publish $target }
 ```
 
 ### [merge](operators/merge.md)
@@ -645,6 +653,22 @@ Receives events from an Apache Kafka topic.
 
 ```tql
 from_kafka "logs"
+```
+
+### [from\_loki](operators/from_loki.md)
+
+Queries and streams logs and metrics from a live Grafana Loki server over HTTP.
+
+```tql
+from_loki "https://loki.example.com"
+```
+
+### [from\_loki\_storage](operators/from_loki_storage.md)
+
+Reads Grafana Loki 4 archives directly from object storage or local filesystems without running a Loki server.
+
+```tql
+from_loki_storage "s3://loki-archive"
 ```
 
 ### [from\_microsoft\_365\_activity](operators/from_microsoft_365_activity.md)
@@ -1111,6 +1135,14 @@ Sends messages to an Apache Kafka topic.
 
 ```tql
 to_kafka "topic"
+```
+
+### [to\_loki](operators/to_loki.md)
+
+Sends events to Grafana Loki's HTTP Push API.
+
+```tql
+to_loki "https://loki.example.com"
 ```
 
 ### [to\_nats](operators/to_nats.md)

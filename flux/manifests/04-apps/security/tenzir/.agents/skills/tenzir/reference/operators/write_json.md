@@ -100,3 +100,5 @@ write_json strip_null_fields=true
 * [`read_json`](read_json.md)
 * [`write_tql`](write_tql.md)
 * [Convert data formats](../../guides/shape/convert-data-formats.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

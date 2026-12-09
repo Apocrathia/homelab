@@ -66,3 +66,5 @@ from {x: replace_regex("hellolo", "l+", "y", max=1)}
 * [`replace`](replace.md)
 * [Manipulate strings](../../guides/shape/manipulate-strings.md)
 * [Mask sensitive data](../../guides/protect/mask-sensitive-data.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

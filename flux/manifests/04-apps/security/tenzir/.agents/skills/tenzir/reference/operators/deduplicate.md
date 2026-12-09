@@ -161,7 +161,7 @@ diagnostics live=true
 deduplicate pipeline_id, run, limit=10, create_timeout=1h
 ```
 
-### Get an event whenever the node disconnected from the Tenzir Platform
+### Get an event whenever the deployment disconnected from the Tenzir Platform
 
 ```tql
 metrics "platform", live=true
@@ -197,5 +197,7 @@ The first event has a count of `0`. When the next event with `x: 1` is emitted a
 * [`sample`](sample.md)
 * [Detect over time windows](../../guides/detect/detect-over-time-windows.md)
 * [Deduplicate events](../../guides/optimize/deduplicate-events.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.
 
 Parallelizable: a parallel pipeline may run this operator on several cores at once.

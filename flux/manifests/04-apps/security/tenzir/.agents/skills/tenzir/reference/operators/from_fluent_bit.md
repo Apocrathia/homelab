@@ -14,7 +14,7 @@ Receives events via Fluent Bit.
 ```tql
 from_fluent_bit plugin:string, [options=record, fluent_bit_options=record,
                 schema=string, selector=string, schema_only=bool, merge=bool,
-                raw=bool, unflatten=string, tls=record]
+                infer_types=bool, unflatten=string, tls=record]
 ```
 
 ## Description
@@ -55,15 +55,17 @@ Sets global properties of the Fluent Bit service., e.g., `fluent_bit_options={fl
 
 Consult the list of available [key-value pairs](https://docs.fluentbit.io/manual/administration/configuring-fluent-bit/classic-mode/configuration-file#config_section) to configure Fluent Bit according to your needs.
 
-We recommend factoring these options into the plugin-specific `fluent-bit.yaml` so that they are independent of the `fluent-bit` operator arguments.
+To set a service property for every pipeline of a deployment, set the environment variable `TENZIR_PLUGINS__FLUENT_BIT__<PROPERTY>` of the deployment, such as `TENZIR_PLUGINS__FLUENT_BIT__FLUSH=1`. A property in `fluent_bit_options` takes precedence. Our reference on [deployment settings](../deployment.md#plugins-and-schemas) describes how variables become settings.
 
 ### `merge = bool (optional)`
 
 This option has no effect and only exists for backward compatibility. Tenzir keeps events with different schemas in the same batch, so heterogeneous input needs no merging.
 
-### `raw = bool (optional)`
+### `infer_types = bool (optional)`
 
-Use only the raw types that are native to the parsed format. Fields that have a type specified in the chosen `schema` will still be parsed according to the schema.
+Infer the types of values that the parsed format represents as strings. With `infer_types=true`, strings that spell numbers, booleans, IP addresses, subnets, times, or durations get those types. Fields that have a type in the chosen `schema` always get that type.
+
+Defaults to `false`.
 
 ### `schema = string (optional)`
 
@@ -183,7 +185,7 @@ TLS configuration. Provide an empty record (`tls={}`) to enable TLS with default
 
 The `client_ca` and `require_client_cert` options are only valid for operators that accept incoming client connections.
 
-Any value not specified in the record will either be picked up from the configuration or if not configured will not be used by the operator.
+A field that the record leaves out takes its value from the deployment’s `TENZIR_TLS__*` environment variables, as our reference on [deployment settings](../deployment.md#tls-for-operators) describes. Without such a variable, the operator doesn’t use the field.
 
 ## Direct operator usage
 
@@ -220,4 +222,6 @@ The input emits the MQTT topic and stores the JSON message under `payload`.
 
 ## See also
 
-* [Fluent bit](https://tenzir.com/product/integrations/fluent-bit)
+* [Fluent Bit](https://tenzir.com/product/integrations/fluent-bit.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

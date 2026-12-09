@@ -145,3 +145,5 @@ When the platform builds a configuration’s commit for a deploy, it takes the p
 4. It adds the files of each package under `packages/<id>/` to the archive that it sends to the deployment, next to the configuration’s own packages.
 
 The deployment never fetches a package itself. It runs exactly the code that the commit locked, even when a newer release appears or a tag moves. The archive is subject to the size limits that our reference on the [package layout](directory-layout.md#size-limits) lists.
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

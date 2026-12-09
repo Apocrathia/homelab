@@ -104,3 +104,5 @@ result = this.print_ndjson(strip_null_fields=true)
 * [`write_ndjson`](../operators/write_ndjson.md)
 * [`parse_json`](parse_json.md)
 * [`print_json`](print_json.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

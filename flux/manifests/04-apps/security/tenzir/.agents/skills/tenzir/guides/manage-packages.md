@@ -24,7 +24,7 @@ You install a package by adding it to the dependencies of your workspace’s con
 
 ### Find a package
 
-Our [library catalog](https://tenzir.com/product/library) lists every released package of our library with the use cases it covers and its operators. You can also search from where you work:
+Our [library catalog](https://tenzir.com/product/library.md) lists every released package of our library with the use cases it covers and its operators. You can also search from where you work:
 
 * MCP
 
@@ -232,7 +232,7 @@ Look for newer package releases before deciding which to apply. The app includes
 
 ### Apply updates
 
-An update moves packages to the newest versions that their requirements in `package.yaml` accept, and only `package.lock` changes. An update to the newest release, which the app always makes and the CLI’s `--latest` and the `latest` option of `update_draft_packages` ask for, also rewrites a requirement in `package.yaml` that rules that release out. Before you commit, read the release notes of each new version on its page in our [library catalog](https://tenzir.com/product/library). A requirement such as `^1.2` lets in data changes, such as a mapping that fills another OCSF attribute, and those can affect detections or dashboards that rely on the events.
+An update moves packages to the newest versions that their requirements in `package.yaml` accept, and only `package.lock` changes. An update to the newest release, which the app always makes and the CLI’s `--latest` and the `latest` option of `update_draft_packages` ask for, also rewrites a requirement in `package.yaml` that rules that release out. Before you commit, read the release notes of each new version on its page in our [library catalog](https://tenzir.com/product/library.md). A requirement such as `^1.2` lets in data changes, such as a mapping that fills another OCSF attribute, and those can affect detections or dashboards that rely on the events.
 
 * MCP
 
@@ -393,7 +393,7 @@ A package of your own turns the TQL you would otherwise copy between pipelines i
 
 Create a folder named after the package’s id, with these files and folders:
 
-* vendor/
+* soc/
 
   * package.yaml Manifest: descriptive fields, metadata, and dependencies
 
@@ -433,14 +433,14 @@ package.yaml
 
 ```yaml
 # The unique ID of the package, which is also its module name, as in
-# `vendor::ocsf::normalize`. Defaults to the name of the folder, but our
+# `soc::ocsf::normalize`. Defaults to the name of the folder, but our
 # release tool `tenzir-ship` needs it stated.
-id: vendor
+id: soc
 
 
 # The display name of the package (required) and a path to an icon for the
 # package.
-name: My Package
+name: SOC Package
 package_icon: https://example.com/icon.svg
 
 
@@ -451,15 +451,15 @@ author_icon: https://github.com/yourusername.png
 
 # A user-facing description of what the package is for.
 description: |
-  Parses the logs of Acme firewalls and maps them to
-  [OCSF](https://schema.ocsf.io).
+  Normalizes internal authentication logs to [OCSF](https://schema.ocsf.io) and
+  provides detection operators for the SOC.
 
 
 # Tags that the Packages page and our library catalog filter by, such as
 # sources, destinations, mappings, or detections.
 categories:
-  - sources
   - mappings
+  - detections
 ```
 
 Leave out `version` for now. Cutting the first release with `tenzir-ship` sets it to the released version, as in `version: "0.1.0"`, and every later release raises it, as the section on [releasing a package](manage-packages.md#release-a-package) shows. Our reference on the [package manifest](../reference/manifest.md#package-manifest) lists every field.
@@ -500,8 +500,8 @@ package.yaml
 
 ```yaml
 metadata:
-  vendor: Vendor
-  source: https://github.com/vendor/tenzir-packages
+  owner: soc
+  source: https://github.com/acme/soc-package
 ```
 
 Unknown top-level keys fail validation, so put anything Tenzir does not define under `metadata`.
@@ -525,7 +525,7 @@ A package provides operators and constants, and the pipelines that run belong to
 
 ### Add examples
 
-The `examples` folder holds self-contained snippets that run after installation. For a package in our library, they appear in our [library catalog](https://tenzir.com/product/library), which makes them the first TQL most users see from your package, so they run on a literal event rather than on live credentials. Start with the shortest path through the package:
+The `examples` folder holds self-contained snippets that run after installation. For a package in our library, they appear in our [library catalog](https://tenzir.com/product/library.md), which makes them the first TQL most users see from your package, so they run on a literal event rather than on live credentials. Start with the shortest path through the package:
 
 examples/basic-usage.tql
 
@@ -538,7 +538,7 @@ description: |
 
 
 from {message: "2026-01-15T10:30:00Z auth alice success"}
-vendor::ocsf::normalize message
+soc::ocsf::normalize message
 ```
 
 Then show a snippet per use case the package supports:
@@ -549,14 +549,13 @@ examples/alert-on-high-severity.tql
 ---
 name: Alert on high severity
 description: |
-  Publishes normalized events with a high severity to the `alerts` topic.
+  Filters normalized events down to high-severity matches.
 ---
 
 
 from {message: "2026-01-15T10:31:00Z auth root failure"}
-vendor::ocsf::normalize message
+soc::ocsf::normalize message
 where severity_id >= 4
-publish "alerts"
 ```
 
 One example, one use case. An example that needs a paragraph of setup belongs in a test. Give each example file a `name` and a `description` in its frontmatter, as above. Those are the only keys that [an example’s frontmatter](../reference/directory-layout.md#examples) accepts. Put examples here rather than in the package’s `description`, as the section on [describing what the package is for](manage-packages.md#describe-what-the-package-is-for) explains.
@@ -573,11 +572,11 @@ package.yaml
 
 ```yaml
 dependencies:
-  vendor:
-    path: packages/vendor
+  soc:
+    path: packages/soc
 ```
 
-To share it, [contribute it to our library](manage-packages.md#contribute-to-the-library), or [host it in a repository of your own](manage-packages.md#host-a-package-repository) and let configurations depend on it with `git`. Either way, the configuration’s pipelines can then call `vendor::ocsf::normalize`. Our explanation of [packages in a configuration](../explanations/packages.md#packages-in-a-configuration) describes how the platform locks and ships them.
+To share it, [contribute it to our library](manage-packages.md#contribute-to-the-library), or [host it in a repository of your own](manage-packages.md#host-a-package-repository) and let configurations depend on it with `git`. Either way, the configuration’s pipelines can then call `soc::ocsf::normalize`. Our explanation of [packages in a configuration](../explanations/packages.md#packages-in-a-configuration) describes how the platform locks and ships them.
 
 ## Add operators
 
@@ -589,7 +588,7 @@ Our tutorial on onboarding a data source puts these patterns to work: it [create
 
 **User-defined operators (UDOs)** are reusable building blocks that you can use in your pipelines. Place operator files in the `operators` folder of your package.
 
-Tenzir names operators using the convention `<package>::[dirs...]::<basename>`. For example, a file at `operators/ocsf/map.tql` in a package with ID `vendor` becomes the operator `vendor::ocsf::map`. The `::` separator forms a [module](../explanations/packages.md#modules), which only packages use, so no builtin can shadow your operators. Our reference on [module names](../reference/directory-layout.md#module-names) lists the rules.
+Tenzir names operators using the convention `<package>::[dirs...]::<basename>`. For example, a file at `operators/ocsf/map.tql` in a package with ID `soc` becomes the operator `soc::ocsf::map`. The `::` separator forms a [module](../explanations/packages.md#modules), which only packages use, so no builtin can shadow your operators. Our reference on [module names](../reference/directory-layout.md#module-names) lists the rules.
 
 operators/ocsf/auth.tql
 
@@ -608,18 +607,21 @@ drop username, user_id, src_ip, dst_ip, outcome
 After installing the package, use the operator in any pipeline of the configuration:
 
 ```tql
-from_file "auth.json"
-vendor::ocsf::auth
-publish "ocsf-events"
+from_file "auth.ndjson" {
+  read_ndjson
+}
+soc::ocsf::auth
+to_s3 "s3://security-lake/ocsf/auth/{uuid}.parquet" {
+  write_parquet
+}
 ```
 
 #### Choose a namespace
 
-Name the package after the vendor and give each of the vendor’s products a folder below it, so operator names read `vendor::product::<operator>`. Our `amazon` package does this: `amazon::vpc_flow::parse_v2` sits next to `amazon::route53::ocsf::map`, and adding another AWS service means adding a folder rather than renaming anything.
+Choose the package ID based on what the package owns:
 
-Drop the product level when the vendor ships one thing, or when vendor and product are the same name. Our `zeek` package is `zeek::ocsf::map`, not `zeek::zeek::ocsf::map`.
-
-Examples in this guide use the single-level form, as in `vendor::ocsf::map`, because a second placeholder segment adds length without teaching anything. Read them as the one-product case, and insert your product level where a vendor package needs it.
+* **In-house content packages:** Name the package after your team or purpose, such as `soc`, and organize operators by function beneath it, as in `soc::detect::brute_force` or `soc::ocsf::auth`. The authoring examples in this guide follow this convention.
+* **Vendor integration packages:** Name the package after the vendor and give each of the vendor’s products a folder below it, so operator names read `vendor::product::<operator>`. For example, our `amazon` package puts `amazon::vpc_flow::parse_v2` next to `amazon::route53::ocsf::map`, and our `fortinet` package puts FortiGate mappings under `fortinet::fortigate::ocsf::map`, so adding another product means adding a folder rather than renaming anything. Drop the product level when the vendor ships one product or when vendor and product share a name, as in `zeek::ocsf::map` (not `zeek::zeek::ocsf::map`) or `paloalto::ocsf::map`.
 
 ### Add parameters to operators
 
@@ -649,7 +651,7 @@ Call this operator with positional arguments:
 
 ```tql
 from {x: 1}
-vendor::tag name, "Alice"
+soc::tag name, "Alice"
 ```
 
 ```tql
@@ -684,7 +686,7 @@ Call this operator with both positional and named arguments:
 
 ```tql
 from {x: 1}
-vendor::tag name, "Alice", prefix="User: "
+soc::tag name, "Alice", prefix="User: "
 ```
 
 ```tql
@@ -714,7 +716,7 @@ Calling the operator without arguments uses the default value:
 
 ```tql
 from {}
-vendor::greet
+soc::greet
 ```
 
 ```tql
@@ -725,7 +727,7 @@ Passing an explicit argument overrides the default:
 
 ```tql
 from {}
-vendor::greet "Alice"
+soc::greet "Alice"
 ```
 
 ```tql
@@ -754,7 +756,7 @@ Using the operator:
 
 ```tql
 from {count: 5, score: 10}
-vendor::double_value count
+soc::double_value count
 ```
 
 ```tql
@@ -787,7 +789,7 @@ Using the operator:
 
 ```tql
 from {event: {}}
-vendor::tag_nested event, "dynamic-status", "ok"
+soc::tag_nested event, "dynamic-status", "ok"
 ```
 
 ```tql
@@ -823,7 +825,7 @@ Calling the operator without arguments wraps the whole event:
 
 ```tql
 from {name: "Alice"}
-vendor::wrap
+soc::wrap
 ```
 
 ```tql
@@ -838,7 +840,7 @@ Passing an explicit selector wraps just that field:
 
 ```tql
 from {name: "Alice"}
-vendor::wrap field=name
+soc::wrap field=name
 ```
 
 ```tql
@@ -875,7 +877,7 @@ When the caller omits `suffix`, the operator leaves the field alone:
 
 ```tql
 from {name: "alice"}
-vendor::tag name
+soc::tag name
 ```
 
 ```tql
@@ -886,7 +888,7 @@ When the caller provides `suffix`, the operator appends it:
 
 ```tql
 from {name: "alice"}
-vendor::tag name, suffix="@acme"
+soc::tag name, suffix="@acme"
 ```
 
 ```tql
@@ -915,7 +917,7 @@ Without `source`, the operator falls back to `"unknown"`:
 
 ```tql
 from {host: "web-1"}
-vendor::label
+soc::label
 ```
 
 ```tql
@@ -926,7 +928,7 @@ With `source`, it takes the label from that field:
 
 ```tql
 from {host: "web-1"}
-vendor::label source=host
+soc::label source=host
 ```
 
 ```tql
@@ -954,7 +956,7 @@ args:
 ---
 
 
-vendor::scale $field, factor=$multiplier
+soc::scale $field, factor=$multiplier
 ```
 
 To call the operators of another package, declare it as the section on [using other packages](manage-packages.md#use-other-packages) shows.
@@ -963,7 +965,7 @@ To call the operators of another package, declare it as the section on [using ot
 
 Constants give the thresholds, enumerations, and lookup tables that your operators share one name and one place, instead of a copy in every operator. Pipelines that use your package can reference them too, so a consumer reuses your values rather than hardcoding its own. Our reference on [constant files](../reference/directory-layout.md#constants) lists the rules that each binding must satisfy.
 
-Our tutorial on [onboarding a data source](../tutorials/onboard-a-data-source.md#create-the-parser) shows how package constants publish reusable classifiers, patterns, headers, and pattern definitions.
+Our tutorial on [onboarding a data source](../tutorials/onboard-a-data-source.md#create-the-parser) shows how package constants expose reusable classifiers, patterns, headers, and pattern definitions.
 
 ### Define constants
 
@@ -980,21 +982,21 @@ A constant can be any value that doesn’t depend on events or on the time, such
 
 ### Reference constants
 
-Reference a constant with `<package>::$name`, using your package’s ID as the prefix. In a package with ID `vendor`, the bindings above become `vendor::$threshold` and `vendor::$severities`.
+Reference a constant with `<package>::$name`, using your package’s ID as the prefix. In a package with ID `soc`, the bindings above become `soc::$threshold` and `soc::$severities`.
 
 Inside the package, operators reference constants so the same value lives in exactly one place:
 
 operators/ocsf/map.tql
 
 ```tql
-ocsf.severity_id = vendor::$severities[severity]
+ocsf.severity_id = soc::$severities[severity]
 ```
 
-The pipelines of a configuration whose `package.yaml` lists the `vendor` package reference its constants the same way:
+The pipelines of a configuration whose `package.yaml` lists the `soc` package reference its constants the same way:
 
 ```tql
 from {severity: 9}, {severity: 3}
-where severity >= vendor::$threshold
+where severity >= soc::$threshold
 ```
 
 ```tql
@@ -1025,21 +1027,21 @@ A package can build on the operators of other packages, the way our `ismalicious
 Run `tenzir package add` from inside your package’s folder. The command edits the nearest `package.yaml`, which is your package’s own:
 
 ```sh
-cd acme
+cd soc
 tenzir package add stix
 ```
 
 Your manifest now lists the package, and your operators can call it:
 
-acme/package.yaml
+soc/package.yaml
 
 ```yaml
-name: ACME
+name: SOC Package
 dependencies:
   stix: ^0.0.1
 ```
 
-acme/operators/ocsf/normalize.tql
+soc/operators/ocsf/normalize.tql
 
 ```tql
 stix::ocsf::normalize
@@ -1072,7 +1074,7 @@ Download the locked packages once, then run pipelines from inside your package�
 
 ```sh
 tenzir package fetch
-tenzir run 'from {message: "test"} | acme::ocsf::map'
+tenzir run 'from {message: "test"} | soc::ocsf::map'
 ```
 
 The `tenzir run` command finds your package’s `package.yaml`, loads your package with the packages it declares, and lets the pipeline call all of them. Run `tenzir package fetch` again whenever the lock changes.
@@ -1093,7 +1095,7 @@ The harness detects the package, runs every test with `tenzir run`, and download
 
 ## Release a package
 
-A release gives a state of your package a version that configurations can depend on. It consists of release notes, the version in your `package.yaml`, and a Git tag on the released commit. You record each change as you make it, then cut, version, and tag the release with our release tool [`tenzir-ship`](https://tenzir.com/docs/reference/ship-framework/).
+A release gives a state of your package a version that configurations can depend on. It consists of release notes, the version in your `package.yaml`, and a Git tag on the released commit. You record each change as you make it, then cut, version, and tag the release with our release tool [`tenzir-ship`](../reference/ship-framework.md).
 
 ### Record each change
 
@@ -1113,9 +1115,9 @@ The type of each entry decides the next version number, and with it which config
 
 | Type       | When                                                                                                                                                             | Example                                                     |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `breaking` | The way callers use your operators changes: you remove or rename an operator or a constant, remove, rename, or retype an argument, or make an argument required. | `vendor::parse` becomes `vendor::parse_json`.               |
+| `breaking` | The way callers use your operators changes: you remove or rename an operator or a constant, remove, rename, or retype an argument, or make an argument required. | `soc::parse` becomes `soc::parse_json`.                     |
 | `change`   | Only the data changes: an operator emits different events, while every call stays valid.                                                                         | The mapping fills `src_endpoint.hostname` from a new field. |
-| `feature`  | You add an operator, a constant, or an optional argument.                                                                                                        | `vendor::fetch` gains an optional `limit`.                  |
+| `feature`  | You add an operator, a constant, or an optional argument.                                                                                                        | `soc::fetch` gains an optional `limit`.                     |
 | `bugfix`   | You fix a defect.                                                                                                                                                | The parser no longer drops lines with a trailing space.     |
 
 A `change` can still matter downstream, for example to a detection that matches on a field you renamed in the output. Say so in the entry, so that users read it before they update.
@@ -1163,8 +1165,8 @@ The exception is a planned sequence of changes that only make sense together, su
 4. Commit the release notes and the manifest together, and tag that commit. A package at the root of its repository takes a tag such as `v0.3.0`, and a package in a folder takes the folder as a prefix:
 
    ```sh
-   git tag -a acme/v0.3.0 -m "acme 0.3.0"
-   git push origin acme/v0.3.0
+   git tag -a soc/v0.3.0 -m "soc 0.3.0"
+   git push origin soc/v0.3.0
    ```
 
    In our library, CI creates the tag for you once the pull request merges, as the section on [contributing to the library](manage-packages.md#contribute-to-the-library) explains.
@@ -1273,7 +1275,7 @@ jobs:
         run: uvx tenzir-test firewall proxy
 ```
 
-The job needs nothing but uv with Python 3.13, which `tenzir-test` requires. Without a `tenzir` on the runner’s `PATH`, the harness runs the pipelines with `uvx tenzir`, the latest Tenzir release. Before the tests of each package, it downloads the locked dependencies with `tenzir package fetch --locked`, which needs Git and network access but no sign-in, and the cache keeps them between runs. To learn early whether your packages work with the next Tenzir release, run the tests a second time with `TENZIR_BINARY: uvx --prerelease allow tenzir` in the step’s `env`, as our library does. Our reference on the [test framework](https://tenzir.com/docs/reference/test-framework/#binary-resolution) lists how the harness finds Tenzir.
+The job needs nothing but uv with Python 3.13, which `tenzir-test` requires. Without a `tenzir` on the runner’s `PATH`, the harness runs the pipelines with `uvx tenzir`, the latest Tenzir release. Before the tests of each package, it downloads the locked dependencies with `tenzir package fetch --locked`, which needs Git and network access but no sign-in, and the cache keeps them between runs. To learn early whether your packages work with the next Tenzir release, run the tests a second time with `TENZIR_BINARY: uvx --prerelease allow tenzir` in the step’s `env`, as our library does. Our reference on the [test framework](../reference/test-framework.md#binary-resolution) lists how the harness finds Tenzir.
 
 With many packages, test only those a pull request touches, as the [detection script](https://github.com/tenzir/library/blob/main/.github/scripts/detect-touched-packages.sh) of our library does.
 
@@ -1304,7 +1306,7 @@ tenzir package search --git https://github.com/acme/acme-packages.git
 
 ## Contribute to the library
 
-Our library at [github.com/tenzir/library](https://github.com/tenzir/library) collects the packages that we and the community maintain. A package in the library is one short line away for every Tenzir user, as in `suricata: ^1.2.0`, and appears in our [library catalog](https://tenzir.com/product/library) and on the app’s **Packages** page. Your package joins it through a pull request that CI and a maintainer check, and CI releases it once the pull request merges.
+Our library at [github.com/tenzir/library](https://github.com/tenzir/library) collects the packages that we and the community maintain. A package in the library is one short line away for every Tenzir user, as in `suricata: ^1.2.0`, and appears in our [library catalog](https://tenzir.com/product/library.md) and on the app’s **Packages** page. Your package joins it through a pull request that CI and a maintainer check, and CI releases it once the pull request merges.
 
 Get feedback first
 

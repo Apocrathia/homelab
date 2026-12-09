@@ -14,7 +14,7 @@ Parses a string as XML and extracts elements matching an XPath expression.
 ```tql
 parse_xml(input:string, [xpath=string, attr_prefix=string, text_key=string,
           key_attr=string, force_list=list, max_depth=int, namespaces=string,
-          schema=string, selector=string, schema_only=bool, raw=bool,
+          schema=string, selector=string, schema_only=bool, infer_types=bool,
           unflatten_separator=string]) -> any
 ```
 
@@ -107,9 +107,11 @@ Defaults to `"strip"`.
 * `"strip"` - removes namespace prefixes from element and attribute names
 * `"keep"` - preserves namespace prefixes in names
 
-### `raw = bool (optional)`
+### `infer_types = bool (optional)`
 
-Use only the raw types that are native to the parsed format. Fields that have a type specified in the chosen `schema` will still be parsed according to the schema.
+Infer the types of values that the parsed format represents as strings. With `infer_types=true`, strings that spell numbers, booleans, IP addresses, subnets, times, or durations get those types. Fields that have a type in the chosen `schema` always get that type.
+
+Defaults to `false`.
 
 ### `schema = string (optional)`
 
@@ -374,4 +376,6 @@ output = xml.parse_xml(xpath="/record", key_attr="name")
 * [`parse_winlog`](parse_winlog.md)
 * [`parse_json`](parse_json.md)
 * [`parse_yaml`](parse_yaml.md)
-* [Windows event logs](https://tenzir.com/product/integrations/microsoft/windows-event-logs)
+* [Microsoft Windows Event Logs](https://tenzir.com/product/integrations/microsoft/windows-event-logs.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

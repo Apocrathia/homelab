@@ -182,3 +182,5 @@ encrypted = encrypt_ff1(pin, key=$key)
 * [`encrypt_hpke`](encrypt_hpke.md)
 * [Encrypt sensitive data](../../guides/protect/encrypt-sensitive-data.md)
 * [Encryption](../../explanations/encryption.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

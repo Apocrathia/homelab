@@ -73,3 +73,5 @@ to_file "out.gzip" {
 * [`compress_lz4`](compress_lz4.md)
 * [`compress_zstd`](compress_zstd.md)
 * [`decompress_gzip`](decompress_gzip.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

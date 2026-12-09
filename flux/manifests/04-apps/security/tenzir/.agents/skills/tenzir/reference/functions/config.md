@@ -7,9 +7,9 @@ section: "Docs"
 
 # config
 
-> Reads Tenzir’s configuration file.
+> Reads Tenzir’s configuration.
 
-Reads Tenzir’s configuration file.
+Reads Tenzir’s configuration.
 
 ```tql
 config() -> record
@@ -17,24 +17,22 @@ config() -> record
 
 ## Description
 
-The `config` function retrieves Tenzir’s configuration, including values from various `tenzir.yaml` files, plugin-specific configuration files, environment variables, and command-line options.
+The `config` function retrieves Tenzir’s configuration. A deployment takes it from the `TENZIR_*` environment variables of its host, as our guide on [changing the settings of a self-hosted deployment](../../guides/add-a-deployment.md#change-the-settings-of-a-self-hosted-deployment) shows. A variable such as `TENZIR_TLS__TLS_MIN_VERSION` becomes the field `tenzir.tls.tls-min-version`. Our reference on [deployment settings](../deployment.md) lists the naming rules and the settings that a deployment acts on.
 
 Note that the `tenzir.secrets`, `tenzir.token` and `caf` options are omitted from the returned record. The former to avoid leaking secrets, the latter as it only contains internal performance-related that are developer-facing and should not be relied upon within TQL.
 
 ## Examples
 
-### Provide a name mapping in the config file
+### Provide a name mapping in the environment
 
-/opt/tenzir/etc/tenzir/tenzir.yaml
+Start the deployment with these variables:
 
-```yaml
-flags:
-  de: 🇩🇪
-  us: 🇺🇸
+```sh
+TENZIR_FLAGS__DE=🇩🇪 TENZIR_FLAGS__US=🇺🇸 tenzir up laptop
 ```
 
 ```tql
-let $flags = config().flags
+let $flags = config().tenzir.flags
 from (
   {country: "de"},
   {country: "us"},
@@ -54,3 +52,5 @@ select flag = $flags.get(country, "unknown")
 * [`env`](env.md)
 * [`secret`](secret.md)
 * [`version`](version.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

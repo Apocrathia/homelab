@@ -97,3 +97,5 @@ select score
 * [`ewma`](ewma.md)
 * [`mad`](mad.md)
 * [`stddev`](stddev.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

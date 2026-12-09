@@ -4,14 +4,16 @@ description: >-
   Answer questions using the documentation of Tenzir 7.0.0. Use whenever the
   user asks about TQL syntax, pipeline operators, functions, data parsing or
   transformation, normalization, OCSF mapping, enrichment, lookup tables,
-  contexts, packages, nodes, platform setup, deployment, configuration,
-  integrations with tools like Splunk, Kafka, S3, Elasticsearch, or any other
-  Tenzir feature. Also use when the user asks how to collect, route, filter,
+  contexts, packages, platform setup, deployments, configuration, integrations
+  with tools like Splunk, Kafka, S3, Elasticsearch, or any other Tenzir
+  feature. Also use when the user asks how to collect, route, filter,
   aggregate, or export security data with Tenzir, or needs help writing or
   debugging TQL pipelines, even if they don't mention 'Tenzir' explicitly but
-  are clearly working in a Tenzir context. Also use for questions about Tenzir
-  the company or product, release notes and changelog, blog posts, and
-  solution use cases.
+  are clearly working in a Tenzir context. Also use before you write, edit,
+  run, or test TQL: .tql files, Tenzir packages (package.yaml, operators,
+  tests), and the tenzir and tenzir-test commands. Also use for questions
+  about Tenzir the company or product, release notes and changelog, blog
+  posts, and solution use cases.
 ---
 
 # Tenzir Documentation Map
@@ -20,9 +22,16 @@ description: >-
 
 This map covers the documentation of Tenzir 7.0.0, the newest version, which is in preview.
 If the user works with an older version, read that version's index at <https://tenzir.com/docs/v<version>/llms.txt> instead; <https://tenzir.com/docs/versions.json> lists the published versions.
-Every link below is relative to <https://tenzir.com/docs/> and leads to the Markdown version of a page, which you can read on its own.
+Every link below is relative to this map and leads to the Markdown version of a page, which you can read on its own. Online, the same pages are at <https://tenzir.com/docs/>.
 
 ## How to use this skill
+
+When this map comes with local copies of the pages, as the `tenzir` agent
+skill does, read and `grep` those files first, such as
+`reference/functions/search.md`, and search them for a name or a topic
+before you fetch anything from the web. When the Tenzir MCP server is
+connected, its `read_docs` tool searches the same pages with `query`, and
+the schema skills such as `tenzir-ocsf` with `skill`.
 
 Navigate the documentation based on the type of question:
 
@@ -31,16 +40,25 @@ Navigate the documentation based on the type of question:
 | "How do I…" tasks | [Guides](guides.md) — step-by-step instructions organized by task |
 | Operator or function syntax | [Operator Index](reference/operators.md) or [Function Index](reference/functions.md), then the specific page |
 | Integration setup (Splunk, Kafka, S3…) | <https://tenzir.com/product/integrations.md> — per-product setup and pipeline examples |
-| Concepts (nodes, pipelines, deployment) | [Explanations](explanations.md) — architecture and design |
+| Concepts (deployments, workspaces, pipelines) | [Explanations](explanations.md) — architecture and design |
 | Learning from scratch | [Tutorials](tutorials.md) — guided lessons |
+| Mapping events to OCSF | [Map to OCSF](guides/normalize/map-to-ocsf.md) — return minimal OCSF: set `class_uid`, `metadata.version`, and the integer enums such as `activity_id`, and leave their string siblings to [ocsf_derive](reference/functions/ocsf_derive.md), which adds them where a consumer needs them. Validate the mapping with [ocsf_cast](reference/functions/ocsf_cast.md) in the package tests |
+| Running pipelines and other `tenzir` commands | [CLI](reference/cli.md) — look a command up here before you run it |
 | TQL language rules | [Language](explanations/language.md), [Expressions](reference/expressions.md), [Statements](reference/statements.md) |
 
 Always read the relevant page before answering. Prefer TQL examples from the
 documentation over inventing syntax.
 
+Before you write or change TQL:
+
+1. Look up every operator and function you use in the [Operator Index](reference/operators.md) or the [Function Index](reference/functions.md). Don't assume that a name exists.
+2. Start from an example on its reference page.
+3. Run the pipeline. When it fails, read the reference page of the failing operator or function before you try variations.
+4. Don't carry over syntax from SQL, Python, or other pipeline languages. When an expression or statement doesn't behave as you expect, read [Expressions](reference/expressions.md) and [Statements](reference/statements.md).
+
 ## Beyond the docs
 
-This map covers only the documentation of Tenzir nodes. For anything else
+This map covers only the versioned Tenzir documentation. For anything else
 about Tenzir, fetch these live pages on demand instead of answering from
 memory:
 
@@ -70,7 +88,7 @@ with the operator reference.
 
 Guides are practical step-by-step explanation to help you achieve a specific goal.
 
-### Get Started
+### Get started
 
 #### [Quickstart](guides/quickstart.md)
 
@@ -86,13 +104,13 @@ Connect your AI agent via MCP, sign in with the tenzir command, or create an API
 
 #### [Set up your agent](guides/set-up-your-agent.md)
 
-Give an AI agent what it needs to operate your deployments, write and test pipelines on your machine, and map events to security schemas.
+Give an AI agent what it needs to try Tenzir before you sign up, operate your deployments, write and test pipelines on your machine, and map events to security schemas.
 
 ### Operate
 
 #### [Add a deployment](guides/add-a-deployment.md)
 
-Add a deployment that runs your pipelines, hosted by Tenzir or on your own machine or server, keep it running and up to date, find out why it doesn't connect, and delete it when you no longer need it.
+Add a deployment that runs your pipelines, hosted by Tenzir or on your own machine or server, keep it running, configured, and up to date, find out why it doesn't connect, and delete it when you no longer need it.
 
 #### [Change configurations](guides/change-configurations.md)
 
@@ -110,27 +128,11 @@ Write and run tests for your pipelines and packages, with fixtures, custom runne
 
 Invite members and give them the roles they need, limit what scripts and AI agents may do, protect production branches, and remove access you no longer trust.
 
-### Work with Data
+#### [Manage billing](guides/manage-billing.md)
 
-#### [Overview](guides/analyze.md)
+Switch plans, manage your payment method and billing details, buy credit packs, set a monthly budget, download invoices, and resolve failed payments in the Tenzir Platform.
 
-Summarize event streams and compare current activity with prior behavior.
-
-##### [Aggregate event streams](guides/analyze/aggregate-event-streams.md)
-
-##### [Shape aggregation results](guides/analyze/shape-aggregation-results.md)
-
-##### [Window event streams](guides/analyze/window-event-streams.md)
-
-##### [Calculate aggregate statistics](guides/analyze/calculate-aggregate-statistics.md)
-
-##### [Find unseen and rare values](guides/analyze/find-unseen-and-rare-values.md)
-
-##### [Set adaptive thresholds from a baseline](guides/analyze/set-adaptive-thresholds-from-a-baseline.md)
-
-##### [Identify distribution drift](guides/analyze/identify-distribution-drift.md)
-
-##### [Find cardinality spikes](guides/analyze/find-cardinality-spikes.md)
+### Collect
 
 #### [Overview](guides/collect.md)
 
@@ -148,65 +150,7 @@ Read events and bytes from files, APIs, brokers, stores, and networks.
 
 ##### [Receive events with ingest endpoints](guides/collect/receive-events-with-ingest-endpoints.md)
 
-#### [Overview](guides/detect.md)
-
-Match security activity and model the resulting findings.
-
-##### [Match events with TQL](guides/detect/match-events-with-tql.md)
-
-##### [Model detections in OCSF](guides/detect/model-detections-in-ocsf.md)
-
-##### [Detect over time windows](guides/detect/detect-over-time-windows.md)
-
-##### [Baseline behavior from stored events](guides/detect/baseline-from-stored-events.md)
-
-##### [Detect periodic behavior](guides/detect/detect-periodic-behavior.md)
-
-##### [Create multi-stage detectors](guides/detect/create-multi-stage-detectors.md)
-
-##### [Execute Sigma rules](guides/detect/execute-sigma-rules.md)
-
-##### [Check Sigma rule compatibility with OCSF](guides/detect/check-sigma-rule-compatibility-with-ocsf.md)
-
-##### [Scan bytes with YARA](guides/detect/scan-bytes-with-yara.md)
-
-#### [Overview](guides/enrich.md)
-
-Add context that the original event does not contain.
-
-##### [Declare contexts](guides/enrich/declare-contexts.md)
-
-##### [Use lookup tables](guides/enrich/use-lookup-tables.md)
-
-##### [Enrich with asset inventory](guides/enrich/enrich-with-asset-inventory.md)
-
-##### [Enrich with threat intel](guides/enrich/enrich-with-threat-intel.md)
-
-##### [Enrich events with AI](guides/enrich/enrich-events-with-ai.md)
-
-#### [Overview](guides/normalize.md)
-
-Map source-specific events into a shared schema.
-
-##### [Map to ASIM](guides/normalize/map-to-asim.md)
-
-##### [Map to CIM](guides/normalize/map-to-cim.md)
-
-##### [Map to ECS](guides/normalize/map-to-ecs.md)
-
-##### [Map to OCSF](guides/normalize/map-to-ocsf.md)
-
-##### [Map to UDM](guides/normalize/map-to-udm.md)
-
-#### [Overview](guides/optimize.md)
-
-Reduce data volume and processing work in a pipeline.
-
-##### [Filter and select data](guides/optimize/filter-and-select-data.md)
-
-##### [Slice and sample data](guides/optimize/slice-and-sample-data.md)
-
-##### [Deduplicate events](guides/optimize/deduplicate-events.md)
+### Parse
 
 #### [Overview](guides/parse.md)
 
@@ -220,37 +164,7 @@ Turn byte streams and text fields into structured events.
 
 ##### [Clean up values](guides/parse/clean-up-values.md)
 
-#### [Overview](guides/protect.md)
-
-Limit sensitive-data exposure while preserving useful structure.
-
-##### [Mask sensitive data](guides/protect/mask-sensitive-data.md)
-
-##### [Encrypt sensitive data](guides/protect/encrypt-sensitive-data.md)
-
-#### [Overview](guides/replay.md)
-
-Run stored events through live pipelines again.
-
-##### [Replay historical events](guides/replay/replay-historical-events.md)
-
-#### [Overview](guides/route.md)
-
-Deliver event streams to the systems that need them.
-
-##### [Send to destinations](guides/route/send-to-destinations.md)
-
-##### [Expose data as a server](guides/route/expose-data-as-server.md)
-
-##### [Split and merge streams](guides/route/split-and-merge-streams.md)
-
-##### [Fan out with subpipelines](guides/route/fan-out-with-subpipelines.md)
-
-##### [Load-balance pipelines](guides/route/load-balance-pipelines.md)
-
-#### [Overview](guides/search.md)
-
-Query stored events and continue processing the results.
+### Shape
 
 #### [Overview](guides/shape.md)
 
@@ -274,11 +188,151 @@ Prepare event fields and records for downstream processing.
 
 ##### [Convert data formats](guides/shape/convert-data-formats.md)
 
+### Normalize
+
+#### [Overview](guides/normalize.md)
+
+Map source-specific events into a shared schema.
+
+##### [Map to ASIM](guides/normalize/map-to-asim.md)
+
+##### [Map to CIM](guides/normalize/map-to-cim.md)
+
+##### [Map to ECS](guides/normalize/map-to-ecs.md)
+
+##### [Map to OCSF](guides/normalize/map-to-ocsf.md)
+
+##### [Map to UDM](guides/normalize/map-to-udm.md)
+
+### Optimize
+
+#### [Overview](guides/optimize.md)
+
+Reduce data volume and processing work in a pipeline.
+
+##### [Filter and select data](guides/optimize/filter-and-select-data.md)
+
+##### [Slice and sample data](guides/optimize/slice-and-sample-data.md)
+
+##### [Deduplicate events](guides/optimize/deduplicate-events.md)
+
+### Protect
+
+#### [Overview](guides/protect.md)
+
+Limit sensitive-data exposure while preserving useful structure.
+
+##### [Mask sensitive data](guides/protect/mask-sensitive-data.md)
+
+##### [Encrypt sensitive data](guides/protect/encrypt-sensitive-data.md)
+
+### Enrich
+
+#### [Overview](guides/enrich.md)
+
+Add context that the original event does not contain.
+
+##### [Declare contexts](guides/enrich/declare-contexts.md)
+
+##### [Use lookup tables](guides/enrich/use-lookup-tables.md)
+
+##### [Enrich with asset inventory](guides/enrich/enrich-with-asset-inventory.md)
+
+##### [Enrich with threat intel](guides/enrich/enrich-with-threat-intel.md)
+
+##### [Enrich events with AI](guides/enrich/enrich-events-with-ai.md)
+
+##### [Join event streams](guides/enrich/join-event-streams.md)
+
+### Analyze
+
+#### [Overview](guides/analyze.md)
+
+Summarize event streams and compare current activity with prior behavior.
+
+##### [Aggregate event streams](guides/analyze/aggregate-event-streams.md)
+
+##### [Shape aggregation results](guides/analyze/shape-aggregation-results.md)
+
+##### [Window event streams](guides/analyze/window-event-streams.md)
+
+##### [Calculate aggregate statistics](guides/analyze/calculate-aggregate-statistics.md)
+
+##### [Find unseen and rare values](guides/analyze/find-unseen-and-rare-values.md)
+
+##### [Set adaptive thresholds from a baseline](guides/analyze/set-adaptive-thresholds-from-a-baseline.md)
+
+##### [Identify distribution drift](guides/analyze/identify-distribution-drift.md)
+
+##### [Find cardinality spikes](guides/analyze/find-cardinality-spikes.md)
+
+### Detect
+
+#### [Overview](guides/detect.md)
+
+Match security activity and model the resulting findings.
+
+##### [Match events with TQL](guides/detect/match-events-with-tql.md)
+
+##### [Model detections in OCSF](guides/detect/model-detections-in-ocsf.md)
+
+##### [Detect over time windows](guides/detect/detect-over-time-windows.md)
+
+##### [Baseline behavior from stored events](guides/detect/baseline-from-stored-events.md)
+
+##### [Detect periodic behavior](guides/detect/detect-periodic-behavior.md)
+
+##### [Create multi-stage detectors](guides/detect/create-multi-stage-detectors.md)
+
+##### [Execute Sigma rules](guides/detect/execute-sigma-rules.md)
+
+##### [Check Sigma rule compatibility with OCSF](guides/detect/check-sigma-rule-compatibility-with-ocsf.md)
+
+##### [Scan bytes with YARA](guides/detect/scan-bytes-with-yara.md)
+
+### Store
+
 #### [Overview](guides/store.md)
 
 Persist events for later search, replay, and analysis.
 
 ##### [Write partitioned files](guides/store/write-partitioned-files.md)
+
+### Search
+
+#### [Overview](guides/search.md)
+
+Push selective queries to data stores, search across heterogeneous backends in one pipeline, and scan Parquet archives in place.
+
+##### [Push queries to data stores](guides/search/push-queries-to-data-stores.md)
+
+##### [Search across data stores](guides/search/search-across-data-stores.md)
+
+##### [Query open archives in place](guides/search/query-open-archives-in-place.md)
+
+### Route
+
+#### [Overview](guides/route.md)
+
+Deliver event streams to the systems that need them.
+
+##### [Send to destinations](guides/route/send-to-destinations.md)
+
+##### [Expose data as a server](guides/route/expose-data-as-server.md)
+
+##### [Split and merge streams](guides/route/split-and-merge-streams.md)
+
+##### [Fan out with subpipelines](guides/route/fan-out-with-subpipelines.md)
+
+##### [Load-balance pipelines](guides/route/load-balance-pipelines.md)
+
+### Replay
+
+#### [Overview](guides/replay.md)
+
+Run stored events through live pipelines again.
+
+##### [Replay historical events](guides/replay/replay-historical-events.md)
 
 ### Contribute
 
@@ -300,7 +354,7 @@ Install TQL language extensions for syntax highlighting in your editor
 
 #### [Build from source](guides/development/build-from-source.md)
 
-Tenzir uses CMake as build system with a C++23 compiler.
+Building from GitHub compiles the open-source pipeline execution engine core (TQL, the core runtime, and open plugins) under the Apache License 2.0 (Apache-2.0) for running standalone local pipelines with tenzir run.
 
 ### Other
 
@@ -346,7 +400,7 @@ Explanations are big-picture explanations of higher-level Tenzir concepts.
 
 #### [Platform](explanations/platform.md)
 
-Understand how the platform organizes organizations, workspaces, and deployments, how deployments connect to it, and which data it sees.
+Understand how the platform organizes organizations, workspaces, deployments, and ingest endpoints, how deployments connect to it, and which data it sees.
 
 #### [Configuration](explanations/configuration.md)
 
@@ -398,9 +452,13 @@ Understand what a package contains, how a configuration and its packages depend 
 
 Encryption turns a value into ciphertext that only the holders of a key can turn back into the original.
 
-#### [Ingest endpoints](explanations/ingest-endpoints.md)
+#### [Transpilation](explanations/transpilation.md)
 
-Understand how ingest endpoints accept events over HTTPS, buffer them on the platform, and hand them to the pipelines of your deployments.
+Understand how Tenzir compiles TQL operators after a remote source into the target's native query language, how native semantics differ from TQL, and when operators stay in Tenzir.
+
+#### [Metering](explanations/metering.md)
+
+Understand where Tenzir measures ingress, egress, and transport bytes across your pipelines and ingest endpoints, what counts toward billing, and how usage converts into credits under Community and Enterprise.
 
 ### Help
 
@@ -432,7 +490,7 @@ TQL programs compose statements into complete data processing workflows that can
 
 #### [Overview](reference/optimizations.md)
 
-Tenzir runs part of a pipeline where the data lives.
+This reference lists which operators each source pushes down, compares what the query-language targets compute, and links a page per remote target with its native spellings and semantic differences.
 
 ### Configuration
 
@@ -456,6 +514,20 @@ The dependencies key of a manifest lists the packages that a configuration or a 
 
 The package.lock file pins every package that a configuration uses to one version, one commit, and a hash of its files, including the packages that these use in turn.
 
+### Executables
+
+#### [Deployment](reference/deployment.md)
+
+A deployment is the program that runs your pipelines.
+
+#### [Test Framework](reference/test-framework.md)
+
+The tenzir-test harness discovers and runs integration tests for pipelines, fixtures, and custom runners.
+
+#### [Ship Framework](reference/ship-framework.md)
+
+tenzir-ship ships as a Python package that requires Python 3.12 or later.
+
 ### Security
 
 #### [AWS Authentication](reference/aws-authentication.md)
@@ -468,13 +540,13 @@ Tenzir’s Azure operators authenticate with Microsoft Entra ID using the Azure 
 
 #### [IAM](reference/iam.md)
 
-The platform decides every request with role-based access control: a member’s roles grant actions on resources, an API key’s policy narrows its member’s actions, and an agent connected via MCP acts with its user’s actions.
+The platform decides every request with role-based access control: a member’s roles grant actions on resources, an API key’s policy narrows its member’s actions, and an agent acts with the actions of the person who signed it in or claimed it.
 
 ### Interfaces
 
-#### [API](reference/api.md)
+#### [Overview](reference/terraform.md)
 
-The platform’s REST API offers everything that the app, the CLI, and the MCP server do, under the same permissions, for your own scripts and tools.
+The Tenzir Terraform provider manages the platform as code: organizations, workspaces, access, secrets, ingest endpoints, deployments, and the files of a workspace’s configuration.
 
 #### [MCP](reference/mcp.md)
 
@@ -482,7 +554,17 @@ The platform’s MCP server lets an AI agent do what you do in the app, with you
 
 #### [CLI](reference/cli.md)
 
-The tenzir command runs pipelines on your machine and on your deployments, runs a deployment on your machine, and does everything the platform offers from a terminal.
+The tenzir command runs pipelines on your machine and on your deployments, runs a deployment on your machine, and does everything the platform offers from a terminal, under the same permissions as the app, the API, and the MCP server.
+
+#### [Stability](reference/stability.md)
+
+Every reference page states how far you can rely on what it describes, so you know before you build on an operator, a command, or an API whether its interface may still change.
+
+### API
+
+#### [Overview](reference/api.md)
+
+The platform’s REST API offers everything that the app, the MCP server, and the CLI do, under the same permissions, for your own scripts and tools.
 
 ### Operators
 
@@ -504,10 +586,12 @@ For the complete function listing by category, read [Function Index](reference/f
 
 #### Overview Index
 
+- [Axiom](reference/optimizations/axiom.md)
 - [ClickHouse](reference/optimizations/clickhouse.md)
 - [CloudWatch Logs](reference/optimizations/cloudwatch.md)
 - [DuckDB](reference/optimizations/duckdb.md)
 - [KQL](reference/optimizations/kql.md)
+- [LogQL](reference/optimizations/logql.md)
 - [Microsoft Graph](reference/optimizations/microsoft-graph.md)
 - [Microsoft SQL Server](reference/optimizations/microsoft-sql.md)
 - [MySQL](reference/optimizations/mysql.md)

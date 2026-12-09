@@ -17,7 +17,7 @@ from_splunk url:string, [search=string], [spl2=string],
             earliest=string|time, latest=string|time, headers=record,
             [options=record, tls=record, timeout=duration,
             connection_timeout=duration, max_retry_count=int,
-            retry_delay=duration, raw=bool, pushdown=bool]
+            retry_delay=duration, infer_types=bool, pushdown=bool]
 ```
 
 ## Description
@@ -44,11 +44,11 @@ Splunk field names are flat. The operator keeps a name such as `obj.k` or `tags{
 
 ### Result types
 
-Splunk returns every field value as a string. The operator infers numbers, booleans, IP addresses, subnets, timestamps, and durations from these strings, so that you can compare the values like other typed values, as in `where status >= 500`. Strings that don’t spell one of these types remain strings. Splunk returns multivalue fields as lists, and the operator infers the types of their elements in the same way.
+Splunk returns every field value as a string, and the operator keeps it that way by default. Set [`infer_types=true`](from_splunk.md#infer_types--bool-optional) to infer numbers, booleans, IP addresses, subnets, timestamps, and durations from these strings, so that you can compare the values like other typed values, as in `where status >= 500`. Strings that don’t spell one of these types remain strings. Splunk returns multivalue fields as lists, and the operator infers the types of their elements in the same way.
 
-Inference can change how a value reads. For example, the string `"007"` becomes the number `7`. Set [`raw=true`](from_splunk.md#raw--bool-optional) to keep every value as the string that Splunk returns.
+Inference can change how a value reads. For example, the string `"007"` becomes the number `7`.
 
-Splunk renders `_time` as a string in the search user’s time zone. Tenzir infers a `time` value when the string uses a supported timestamp format. This includes timestamps with `GMT`, `UTC`, `UT`, `Z`, or a numeric UTC offset.
+Splunk renders `_time` as a string in the search user’s time zone. With `infer_types=true`, Tenzir infers a `time` value when the string uses a supported timestamp format. This includes timestamps with `GMT`, `UTC`, `UT`, `Z`, or a numeric UTC offset.
 
 Tenzir currently doesn’t parse named non-zero-offset zones such as `PDT`, `EST`, or `CET`. These abbreviations can be ambiguous, so `_time` remains a string when Splunk returns one of them. Format `_time` with a numeric offset in the search to get a `time` value regardless of the search user’s time zone:
 
@@ -196,11 +196,11 @@ The base delay between retry attempts. The operator uses the same retry behavior
 
 Defaults to `1s`.
 
-### `raw = bool (optional)`
+### `infer_types = bool (optional)`
 
-Whether to keep every field value as the string that Splunk returns instead of inferring types, as [Result types](from_splunk.md#result-types) describes.
+Whether to infer types from the strings that Splunk returns, as [Result types](from_splunk.md#result-types) describes.
 
-Defaults to `false`. With `raw=true`, filters that stay in Tenzir compare strings, as in `where status == "500"`. Counts of a summary that Splunk computes are integers also with `raw=true`.
+Defaults to `false`. Without inference, filters that stay in Tenzir compare strings, as in `where status == "500"`. Counts of a summary that Splunk computes are always integers.
 
 ### `pushdown = bool (optional)`
 
@@ -227,7 +227,7 @@ TLS configuration. Provide an empty record (`tls={}`) to enable TLS with default
 
 The `client_ca` and `require_client_cert` options are only valid for operators that accept incoming client connections.
 
-Any value not specified in the record will either be picked up from the configuration or if not configured will not be used by the operator.
+A field that the record leaves out takes its value from the deployment’s `TENZIR_TLS__*` environment variables, as our reference on [deployment settings](../deployment.md#tls-for-operators) describes. Without such a variable, the operator doesn’t use the field.
 
 To trust a private certificate authority, set `tls.cacert` to its CA bundle:
 
@@ -394,4 +394,6 @@ When the pipeline ends while an SPL2 search job is still running, the operator d
 * [`every`](every.md)
 * [`from_http`](from_http.md)
 * [`to_splunk`](to_splunk.md)
-* [Splunk](https://tenzir.com/product/integrations/splunk)
+* [Splunk](https://tenzir.com/product/integrations/splunk.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

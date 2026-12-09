@@ -46,3 +46,5 @@ from {x: shift_left(5, 2)}
 * [`bit_or`](bit_or.md)
 * [`bit_xor`](bit_xor.md)
 * [`shift_right`](shift_right.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

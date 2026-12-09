@@ -145,7 +145,7 @@ TLS configuration. Provide an empty record (`tls={}`) to enable TLS with default
 
 The `client_ca` and `require_client_cert` options are only valid for operators that accept incoming client connections.
 
-Any value not specified in the record will either be picked up from the configuration or if not configured will not be used by the operator.
+A field that the record leaves out takes its value from the deployment’s `TENZIR_TLS__*` environment variables, as our reference on [deployment settings](../deployment.md#tls-for-operators) describes. Without such a variable, the operator doesn’t use the field.
 
 OTLP/gRPC supports server certificates and mTLS. It rejects `tls.min_version`, `tls.ciphers`, and password-protected private keys because the supported gRPC API can’t configure them per listener.
 
@@ -266,4 +266,6 @@ Configure OpenTelemetry SDKs or the OpenTelemetry Collector to use `http/protobu
 ## See also
 
 * [Get data from the network](../../guides/collect/get-data-from-the-network.md)
-* [Http](https://tenzir.com/product/integrations/http)
+* [HTTP](https://tenzir.com/product/integrations/http.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

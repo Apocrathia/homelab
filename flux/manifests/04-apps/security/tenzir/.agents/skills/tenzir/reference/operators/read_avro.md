@@ -84,7 +84,9 @@ from_file "events.bin" {
 
 ## See Also
 
-* [Avro](https://tenzir.com/product/integrations/avro)
+* [Apache Avro](https://tenzir.com/product/integrations/avro.md)
 * [`parse_avro`](../functions/parse_avro.md)
 * [`print_avro`](../functions/print_avro.md)
 * [`from_file`](from_file.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

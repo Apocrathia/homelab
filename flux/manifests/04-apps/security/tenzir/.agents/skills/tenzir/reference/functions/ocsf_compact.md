@@ -178,3 +178,5 @@ this = ocsf_derive(this)
 * [`ocsf_derive`](ocsf_derive.md)
 * [`ocsf_cast`](ocsf_cast.md)
 * [Map to OCSF](../../guides/normalize/map-to-ocsf.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

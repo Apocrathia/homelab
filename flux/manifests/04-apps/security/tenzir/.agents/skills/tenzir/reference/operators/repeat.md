@@ -70,3 +70,5 @@ repeat 5
 {number: 1, "text": "one"}
 {number: 1, "text": "one"}
 ```
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

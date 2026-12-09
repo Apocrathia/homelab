@@ -99,3 +99,5 @@ write_ndjson strip_null_fields=true
 * [`read_ndjson`](read_ndjson.md)
 * [`write_json`](write_json.md)
 * [Convert data formats](../../guides/shape/convert-data-formats.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

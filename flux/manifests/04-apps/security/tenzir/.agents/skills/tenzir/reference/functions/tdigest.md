@@ -84,3 +84,5 @@ select p95 = tdigest_quantile(latency_model, 0.95)
 * [`tdigest_cdf`](tdigest_cdf.md)
 * [`model_distance`](model_distance.md)
 * [`model_merge`](model_merge.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

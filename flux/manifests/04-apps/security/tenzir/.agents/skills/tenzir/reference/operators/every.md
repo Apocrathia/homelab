@@ -105,3 +105,5 @@ every 1h {
 * [Window event streams](../../guides/analyze/window-event-streams.md)
 * [Use lookup tables](../../guides/enrich/use-lookup-tables.md)
 * [Onboard a data source](../../tutorials/onboard-a-data-source.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

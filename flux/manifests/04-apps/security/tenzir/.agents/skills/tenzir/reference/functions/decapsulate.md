@@ -95,3 +95,5 @@ If the trace contains 802.1Q traffic, then the output includes a `vlan` record:
   community_id: "1:1eiKaTUjqP9UT1/1yu/o0frHlCk=",
 }
 ```
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

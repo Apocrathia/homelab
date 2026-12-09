@@ -39,3 +39,5 @@ Use this when you want to retain serialized data without indexing it as a string
 * [`string`](string.md)
 * [`print_ndjson`](print_ndjson.md)
 * [Transform values](../../guides/shape/transform-values.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

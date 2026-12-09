@@ -59,3 +59,5 @@ assert_throughput 1k, within=1s, max_events=5k
 * [`accept_udp`](accept_udp.md)
 * [`assert`](assert.md)
 * [`throttle`](throttle.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

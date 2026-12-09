@@ -31,3 +31,5 @@ select ip = subnet.network()
 ```tql
 {ip: 192.168.0.0}
 ```
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

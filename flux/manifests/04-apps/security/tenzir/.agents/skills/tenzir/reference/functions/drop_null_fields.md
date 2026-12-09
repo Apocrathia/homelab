@@ -123,3 +123,5 @@ this = drop_null_fields(this)
 * [`drop_matching`](drop_matching.md)
 * [`select_matching`](select_matching.md)
 * [`has`](has.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

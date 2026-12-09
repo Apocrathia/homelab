@@ -7,9 +7,11 @@ section: "Docs"
 
 # Glossary
 
-> This page defines the terms that name things you work with in Tenzir: the components, the entities a pipeline manipulates, and the units we ship. For the names of the transformations themselves, see Learn the data lifecycle.
+> This page defines the terms that name things you work with in Tenzir: the components, the entities a pipeline manipulates, and the units we ship. For the names of the transformations themselves, see
 
-This page defines the terms that name things you work with in Tenzir: the components, the entities a pipeline manipulates, and the units we ship. For the names of the transformations themselves, see [Learn the data lifecycle](../tutorials/learn-the-data-lifecycle.md).
+This page defines the terms that name things you work with in Tenzir: the components, the entities a pipeline manipulates, and the units we ship. For the names of the transformations themselves, see
+
+[Learn the data lifecycle](../tutorials/learn-the-data-lifecycle.md).
 
 Missing term?
 
@@ -22,6 +24,15 @@ A [pipeline](glossary.md#pipeline) that runs once on a [deployment](glossary.md#
 The Explorer in the [app](glossary.md#app), `tenzir run -r`, [MCP](glossary.md#mcp), and the [API](glossary.md#api) start ad-hoc pipelines. Their events stream to you through the [platform](glossary.md#platform), and the deployment never stores them, so a restart ends them.
 
 * Read more about [where pipelines run](pipeline.md#where-pipelines-run)
+
+## Agent sandbox
+
+A temporary [organization](glossary.md#organization) that an AI agent gets when it signs up for the [platform](glossary.md#platform) by itself, without a person.
+
+A sandbox holds one [workspace](glossary.md#workspace) and room for one hosted [deployment](glossary.md#deployment) of the smallest type, and lasts a day. A person who claims the agent becomes its owner and keeps what the agent built.
+
+* [Set up your agent](../guides/set-up-your-agent.md#let-your-agent-sign-up-by-itself)
+* [IAM](../reference/iam.md#agent-sandboxes)
 
 ## API
 
@@ -68,6 +79,14 @@ Contexts come in various types, such as a lookup table, Bloom filter, and GeoIP 
 * [Declare contexts](../guides/enrich/declare-contexts.md)
 * [Add enrichment contexts](../tutorials/add-enrichment-contexts.md)
 
+## Credit
+
+The unit of metered usage on the [platform](glossary.md#platform) for Tenzir-hosted [deployments](glossary.md#deployment), ingest endpoints, and Enterprise organizations.
+
+Credits price metered [ingress](glossary.md#ingress) per decimal gigabyte and Tenzir-hosted deployment runtime per running hour. Organizations on Enterprise draw eligible unexpired grants earliest-expiration-first and bill remaining usage as pay-as-you-go at list price.
+
+* Read how Tenzir [meters usage and credits](metering.md#credits-and-rates)
+
 ## Deployment
 
 A running Tenzir instance that runs the pipelines and contexts of one [configuration](glossary.md#configuration).
@@ -88,7 +107,7 @@ A new deployment tracks `main` with auto deploy on. With auto deploy off, the de
 
 ## Destination
 
-A [pipeline](glossary.md#pipeline) that ends in an [output](glossary.md#output) operator and starts with [`subscribe`](../reference/operators/subscribe.md).
+An external system that receives data from a [pipeline](glossary.md#pipeline) through a [sink](glossary.md#sink) operator, such as a SIEM, data lake, or message broker.
 
 * Learn more about [pipelines](pipeline.md)
 
@@ -96,10 +115,18 @@ A [pipeline](glossary.md#pipeline) that ends in an [output](glossary.md#output) 
 
 Your personal, uncommitted changes to one branch of a [configuration](glossary.md#configuration).
 
-The [app](glossary.md#app) and [MCP](glossary.md#mcp) collect edits in a draft, which nobody else sees and which changes nothing until you commit it. Committing turns the draft into a commit on the branch, and discarding throws it away.
+The [app](glossary.md#app) and [MCP](glossary.md#mcp) collect edits in a draft, which nobody else sees and which changes nothing until you commit it. Committing turns the draft into a commit on the branch (or on a new working branch made from a configuration), and discarding throws it away.
 
 * Read why [every change is a commit](configuration.md#every-change-is-a-commit)
 * [Change configurations](../guides/change-configurations.md#review-and-commit-the-change)
+
+## Egress
+
+The data that a [pipeline](glossary.md#pipeline) delivers outside its [deployment](glossary.md#deployment), measured at the [printer](glossary.md#printer) or direct [sink](glossary.md#sink): the [events](glossary.md#event) that enter (**egress events**) and the uncompressed payload bytes produced before any compression (**egress bytes**).
+
+Tenzir reports what a sink writes to its destination after compression separately as outbound transport bytes. Egress is an operational pipeline metric alongside [ingress](glossary.md#ingress) and is never billed: self-hosted egress is free and never billed, and Tenzir-hosted egress carries no separate Tenzir charge under our Fair Use Policy.
+
+* Read how Tenzir [measures egress](metering.md#egress)
 
 ## Event
 
@@ -126,6 +153,14 @@ A function acts on single values, while an [operator](glossary.md#operator) acts
 
 * See available [functions](../reference/functions.md)
 
+## Ingress
+
+The external data that a [pipeline](glossary.md#pipeline) takes in from outside its [deployment](glossary.md#deployment), measured at the [parser](glossary.md#parser) or direct [source](glossary.md#source): the decompressed payload bytes entering the parser (**ingress bytes**) and the [events](glossary.md#event) it produces (**ingress events**). The HTTP request bodies posted to a platform [ingest endpoint](platform.md#ingest-endpoints) count as ingress too, once upon `202 Accepted`.
+
+Ingress bytes are the billed quantity behind organization usage and [credit](glossary.md#credit) billing. Tenzir reports what a source reads before decompression separately as inbound transport bytes, which are never billed. Internal traffic, such as topics and [`ingest`](../reference/operators/ingest.md) operator reads of ingest endpoints, never counts.
+
+* Read how Tenzir [measures ingress](metering.md#ingress)
+
 ## Input
 
 An [operator](glossary.md#operator) that only produces data, without consuming anything. A pipeline starts with one.
@@ -138,12 +173,12 @@ Documentation and prebuilt TQL for working with one third-party product.
 
 An integration tells you which operators to use for a given vendor, what to configure on their side, and which [package](glossary.md#package) provides operators for it if one exists.
 
-* List of [all integrations](https://tenzir.com/product/integrations)
-* [Does Tenzir have an integration for my system or format?](https://tenzir.com/faqs/does-tenzir-have-an-integration-for-x)
+* List of [all integrations](https://tenzir.com/product/integrations.md)
+* [Does Tenzir have an integration for my system or format?](https://tenzir.com/faqs/does-tenzir-have-an-integration-for-x.md)
 
 ## Library
 
-A public collection of [packages](glossary.md#package) that a [configuration](glossary.md#configuration) can depend on by version, browsable in our [library catalog](https://tenzir.com/product/library) and in the [app](glossary.md#app).
+A public collection of [packages](glossary.md#package) that a [configuration](glossary.md#configuration) can depend on by version, browsable in our [library catalog](https://tenzir.com/product/library.md) and in the [app](glossary.md#app).
 
 The library is [freely available on GitHub](https://github.com/tenzir/library), where we and the community maintain its packages and CI tests and tags every release. A [configuration](glossary.md#configuration) can also depend on packages from other public Git repositories.
 
@@ -154,7 +189,7 @@ The library is [freely available on GitHub](https://github.com/tenzir/library), 
 
 The [Model Context Protocol](https://modelcontextprotocol.io), through which an AI agent works with the [platform](glossary.md#platform).
 
-The platform’s MCP server offers the same operations as the [API](glossary.md#api). An agent signs in through your browser and acts on your behalf, with the permissions of your roles.
+The platform’s MCP server offers the same operations as the [API](glossary.md#api). You sign an agent in through your browser, and it acts on your behalf, with the permissions of your roles.
 
 * [Connect to Tenzir](../guides/connect-to-tenzir.md)
 * [MCP](../reference/mcp.md)
@@ -166,12 +201,15 @@ Telemetry about [pipelines](glossary.md#pipeline) that a [deployment](glossary.m
 Metrics answer operational questions: how many events and bytes a pipeline read and wrote, when it started, finished, or failed, and which diagnostics it reported. The platform shows them for each deployment.
 
 * Read what [flows between deployment and platform](platform.md#how-deployments-connect)
+* Read how Tenzir [measures ingress and egress](metering.md)
 
 ## Module
 
 A namespace for the [operators](glossary.md#operator) and [functions](glossary.md#function) of a [package](glossary.md#package), written with `::` as separator, as in `vendor::ocsf::map`.
 
-Modules are exclusive to packages, and the package identifier is always the leading segment. Builtin operators and functions use flat names, such as [`ai_prompt`](../reference/operators/ai_prompt.md), so no builtin can shadow a package’s entities.
+Modules are exclusive to packages, and the package identifier is always the leading segment. Builtin operators and functions use flat names, such as
+
+[`ai_prompt`](../reference/operators/ai_prompt.md), so no builtin can shadow a package’s entities.
 
 * Read more about [modules](packages.md#modules)
 * [Manage packages](../guides/manage-packages.md#add-operators)
@@ -229,7 +267,7 @@ Parsers appear as the `read_*` operators, and as `parse_*` [functions](glossary.
 
 A sequence of [operators](glossary.md#operator) that data flows through, written in [TQL](glossary.md#tql).
 
-A pipeline can run once and return a result, or run continuously until you stop it. Pipelines connect to each other through topics with [`publish`](../reference/operators/publish.md) and [`subscribe`](../reference/operators/subscribe.md), which is how a deployment ends up as many small pipelines rather than one large one.
+A pipeline can run once and return a result, or run continuously until you stop it. Package reusable logic as user-defined operators and compose them inside pipelines, using [`fork`](../reference/operators/fork.md), [`fork_merge`](../reference/operators/fork_merge.md), and [`merge`](../reference/operators/merge.md) when a flow branches or combines sources.
 
 * Learn more about [pipelines](pipeline.md)
 * [Where pipelines run](pipeline.md#where-pipelines-run)
@@ -255,9 +293,11 @@ Printers appear as the `write_*` operators, and as `print_*` [functions](glossar
 
 Moving a requirement of a later [operator](glossary.md#operator) toward the [source](glossary.md#source) of a [pipeline](glossary.md#pipeline), so that upstream operators can act on it early.
 
-Before a pipeline runs, Tenzir carries the predicates of `where`, the row limit of `head`, the fields that `select` keeps, and the ordering that downstream operators need upstream. A source such as `from_clickhouse` acts on what it understands, for example by adding a `WHERE` clause to the SQL query it sends, and a [parser](glossary.md#parser) that learns the order does not matter can split its work across several jobs. Results stay the same whether or not an operator acts on a pushed-down requirement.
+Before a pipeline runs, Tenzir carries filter predicates, field projections, row limits, summaries, and ordering requirements upstream. Local readers such as `read_parquet` act on physical hints while downstream operators stay in the pipeline, keeping exact TQL results. Remote sources such as `from_clickhouse` instead compile eligible downstream operators into the target system’s native query language; those transpiled operators leave the pipeline and run with the target’s native semantics unless you set `pushdown=false`.
 
-* Learn more about [pipeline optimization](pipeline.md#optimization)
+* Understand how remote sources compile TQL in our explanation of [transpilation](transpilation.md)
+* Learn how the optimizer rewrites predicates in [pipeline optimization](pipeline.md#optimization)
+* See what each target computes in our [optimizations reference](../reference/optimizations.md)
 
 ## Role
 
@@ -288,9 +328,9 @@ A sink is the dual to a [source](glossary.md#source). It consumes events or byte
 
 ## Source
 
-An [operator](glossary.md#operator) that reads from an external resource, or a [pipeline](glossary.md#pipeline) that starts with an [input](glossary.md#input) operator and ends in [`publish`](../reference/operators/publish.md).
+An [operator](glossary.md#operator) that reads from an external resource and emits events or bytes into a [pipeline](glossary.md#pipeline).
 
-The operator sense is the dual to a [sink](glossary.md#sink): it has no input and emits events or bytes into the pipeline. The pipeline sense is the counterpart to a [destination](glossary.md#destination).
+A source is the dual to a [sink](glossary.md#sink): it has no input and produces the stream that downstream operators process.
 
 * Learn more about [pipelines](pipeline.md)
 

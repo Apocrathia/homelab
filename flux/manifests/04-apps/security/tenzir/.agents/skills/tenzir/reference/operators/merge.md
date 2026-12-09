@@ -63,3 +63,5 @@ merge {
 * [`fork`](fork.md)
 * [`fork_merge`](fork_merge.md)
 * [Split and merge streams](../../guides/route/split-and-merge-streams.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

@@ -12,7 +12,7 @@ section: "Docs"
 Parse an incoming Zeek JSON stream into events.
 
 ```tql
-read_zeek_json [schema_only=bool, raw=bool]
+read_zeek_json [schema_only=bool, infer_types=bool]
 ```
 
 ## Description
@@ -21,9 +21,11 @@ read_zeek_json [schema_only=bool, raw=bool]
 
 When working with an existing schema, this option will ensure that the output schema has *only* the fields from that schema.
 
-### `raw = bool (optional)`
+### `infer_types = bool (optional)`
 
-Use only the raw types that are native to the parsed format. Fields that have a type specified in the chosen `schema` will still be parsed according to the schema.
+Infer the types of values that the parsed format represents as strings. With `infer_types=true`, strings that spell numbers, booleans, IP addresses, subnets, times, or durations get those types. Fields that have a type in the chosen `schema` always get that type.
+
+Defaults to `false`.
 
 This means that JSON numbers will be parsed as numbers, but every JSON string remains a string, unless the field is in the `schema`.
 
@@ -99,4 +101,6 @@ read_zeek_json
 
 * [`read_zeek_tsv`](read_zeek_tsv.md)
 * [`write_zeek_tsv`](write_zeek_tsv.md)
-* [Zeek](https://tenzir.com/product/integrations/zeek)
+* [Zeek](https://tenzir.com/product/integrations/zeek.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

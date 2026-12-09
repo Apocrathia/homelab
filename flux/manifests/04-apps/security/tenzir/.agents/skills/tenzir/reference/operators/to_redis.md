@@ -107,7 +107,7 @@ TLS configuration. Provide an empty record (`tls={}`) to enable TLS with default
 
 The `client_ca` and `require_client_cert` options are only valid for operators that accept incoming client connections.
 
-Any value not specified in the record will either be picked up from the configuration or if not configured will not be used by the operator.
+A field that the record leaves out takes its value from the deployment’s `TENZIR_TLS__*` environment variables, as our reference on [deployment settings](../deployment.md#tls-for-operators) describes. Without such a variable, the operator doesn’t use the field.
 
 Without `tls`, the scheme of the URL decides whether the operator uses TLS.
 
@@ -158,5 +158,7 @@ to_redis "user:" + user, command="hset", field=attribute, message=value
 
 * [`from_redis`](from_redis.md)
 * [Send to destinations](../../guides/route/send-to-destinations.md)
-* [Redis](https://tenzir.com/product/integrations/redis)
-* [D4](https://tenzir.com/product/integrations/d4)
+* [Redis](https://tenzir.com/product/integrations/redis.md)
+* [D4 Project](https://tenzir.com/product/integrations/d4.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

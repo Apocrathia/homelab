@@ -42,3 +42,5 @@ from {hostname: file_contents("/etc/hostname")}
 * [`file_name`](file_name.md)
 * [`parent_dir`](parent_dir.md)
 * [Manipulate strings](../../guides/shape/manipulate-strings.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

@@ -144,3 +144,5 @@ Pipelines refer to a context by its name:
 * [`context_enrich`](operators/context_enrich.md) enriches events from any type of context.
 
 A pipeline that refers to a name the configuration doesn’t declare fails. A pipeline that uses a context keeps running when a deploy replaces the context with an empty one of the same type, and continues with the new context. It fails when a deploy changes the type or removes the context.
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

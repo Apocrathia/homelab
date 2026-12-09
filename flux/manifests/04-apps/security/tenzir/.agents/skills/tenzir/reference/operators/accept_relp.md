@@ -9,7 +9,7 @@ section: "Docs"
 
 > Receives Syslog messages over the Reliable Event Logging Protocol (RELP).
 
-Receives Syslog messages over the [Reliable Event Logging Protocol (RELP)](https://tenzir.com/product/integrations/relp).
+Receives Syslog messages over the [Reliable Event Logging Protocol (RELP)](https://tenzir.com/product/integrations/relp.md).
 
 ```tql
 accept_relp endpoint:string, [max_message_size=int, max_connections=int,
@@ -74,13 +74,13 @@ TLS configuration. Provide an empty record (`tls={}`) to enable TLS with default
 
 The `client_ca` and `require_client_cert` options are only valid for operators that accept incoming client connections.
 
-Any value not specified in the record will either be picked up from the configuration or if not configured will not be used by the operator.
+A field that the record leaves out takes its value from the deployment’s `TENZIR_TLS__*` environment variables, as our reference on [deployment settings](../deployment.md#tls-for-operators) describes. Without such a variable, the operator doesn’t use the field.
 
 ### `auto_detect_tls = bool (optional)`
 
 Accept plaintext and TLS RELP clients on the same endpoint. Connections that start with a TLS ClientHello use the configured TLS settings. Other connections continue as plaintext.
 
-Enable TLS either with the `tls` option or with the node-level `tenzir.tls.enable` setting. `auto_detect_tls` defaults to `false`.
+Enable TLS either with the `tls` option or with the deployment-level `tenzir.tls.enable` setting. `auto_detect_tls` defaults to `false`.
 
 ## Output schema
 
@@ -125,3 +125,5 @@ accept_relp "0.0.0.0:2514", tls={
 ```
 
 The [`tls` option](accept_relp.md#tls--record-optional) lists the other TLS fields, such as `min_version` and `ciphers`.
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

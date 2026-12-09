@@ -64,15 +64,15 @@ fields = log.parse_kv()
 {
   log: "status=200 method=GET path=/api/users duration=45ms",
   fields: {
-    status: 200,
+    status: "200",
     method: "GET",
     path: "/api/users",
-    duration: 45ms,
+    duration: "45ms",
   },
 }
 ```
 
-The function automatically detects separators and converts numeric values and durations.
+The function detects separators and keeps every value a string. Pass `infer_types=true` to turn values such as `200` and `45ms` into numbers and durations.
 
 Specify separators when defaults don’t apply:
 
@@ -87,7 +87,7 @@ fields = log.parse_kv(field_split=" ", value_split=":")
   fields: {
     user: "alice",
     action: "login",
-    time: 2024-01-15T00:00:00Z,
+    time: "2024-01-15",
   },
 }
 ```
@@ -110,7 +110,7 @@ record = line.parse_csv(header=["name", "age", "role", "location"])
   line: "alice,30,engineer,SF",
   record: {
     name: "alice",
-    age: 30,
+    age: "30",
     role: "engineer",
     location: "SF",
   },
@@ -131,7 +131,7 @@ record = line.parse_tsv(header=["name", "age", "role"])
   line: "alice\t30\tengineer",
   record: {
     name: "alice",
-    age: 30,
+    age: "30",
     role: "engineer",
   },
 }
@@ -151,7 +151,7 @@ record = line.parse_ssv(header=["name", "age", "role"])
   line: "alice 30 engineer",
   record: {
     name: "alice",
-    age: 30,
+    age: "30",
     role: "engineer",
   },
 }
@@ -176,7 +176,7 @@ record = line.parse_xsv(
   line: "alice|30|engineer|SF",
   record: {
     name: "alice",
-    age: 30,
+    age: "30",
     role: "engineer",
     location: "SF",
   },
@@ -267,7 +267,7 @@ event = xml.parse_winlog()
     },
     EventData: {
       TargetUserName: "alice",
-      LogonType: 10,
+      LogonType: "10",
     },
   },
 }
@@ -318,8 +318,8 @@ event = log.parse_cef()
     name: "Connection Blocked",
     severity: "5",
     extension: {
-      src: 10.0.0.1,
-      dst: 192.168.1.1,
+      src: "10.0.0.1",
+      dst: "192.168.1.1",
     },
   },
 }
@@ -344,8 +344,8 @@ event = log.parse_leef()
     product_version: "1.0",
     event_class_id: "100",
     attributes: {
-      src: 10.0.0.1,
-      dst: 192.168.1.1,
+      src: "10.0.0.1",
+      dst: "192.168.1.1",
     },
   },
 }
@@ -423,7 +423,7 @@ parsed = log.parse_grok(
 {
   log: "2024-01-15 10:30:45 ERROR [UserService] Authentication failed",
   parsed: {
-    timestamp: 2024-01-15T10:30:45Z,
+    timestamp: "2024-01-15 10:30:45",
     level: "ERROR",
     service: "UserService",
     message: "Authentication failed",

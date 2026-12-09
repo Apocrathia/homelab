@@ -13,7 +13,7 @@ Parses a string as a CEF message
 
 ```tql
 parse_cef(input:string, [schema=string, selector=string, schema_only=bool,
-          raw=bool, unflatten_separator=string]) -> record
+          infer_types=bool, unflatten_separator=string]) -> record
 ```
 
 ## Description
@@ -24,9 +24,11 @@ The `parse_cef` function parses a string as a CEF message
 
 The string to parse.
 
-### `raw = bool (optional)`
+### `infer_types = bool (optional)`
 
-Use only the raw types that are native to the parsed format. Fields that have a type specified in the chosen `schema` will still be parsed according to the schema.
+Infer the types of values that the parsed format represents as strings. With `infer_types=true`, strings that spell numbers, booleans, IP addresses, subnets, times, or durations get those types. Fields that have a type in the chosen `schema` always get that type.
+
+Defaults to `false`.
 
 ### `schema = string (optional)`
 
@@ -158,4 +160,6 @@ y = x.parse_cef()
 * [`read_cef`](../operators/read_cef.md)
 * [`read_syslog`](../operators/read_syslog.md)
 * [Parse string fields](../../guides/parse/parse-string-fields.md)
-* [Syslog](https://tenzir.com/product/integrations/syslog)
+* [Syslog](https://tenzir.com/product/integrations/syslog.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

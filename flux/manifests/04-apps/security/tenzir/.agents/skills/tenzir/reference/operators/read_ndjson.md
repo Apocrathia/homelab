@@ -13,7 +13,7 @@ Parses an incoming NDJSON (newline-delimited JSON) stream into events.
 
 ```tql
 read_ndjson [schema=string, selector=string, schema_only=bool,
-             merge=bool, raw=bool, unflatten_separator=string]
+             merge=bool, infer_types=bool, unflatten_separator=string]
 ```
 
 ## Description
@@ -24,9 +24,11 @@ Parses an incoming NDJSON byte stream into events.
 
 This option has no effect and only exists for backward compatibility. Tenzir keeps events with different schemas in the same batch, so heterogeneous input needs no merging.
 
-### `raw = bool (optional)`
+### `infer_types = bool (optional)`
 
-Use only the raw types that are native to the parsed format. Fields that have a type specified in the chosen `schema` will still be parsed according to the schema.
+Infer the types of values that the parsed format represents as strings. With `infer_types=true`, strings that spell numbers, booleans, IP addresses, subnets, times, or durations get those types. Fields that have a type in the chosen `schema` always get that type.
+
+Defaults to `false`.
 
 ### `schema = string (optional)`
 
@@ -164,3 +166,5 @@ from_file "versions.json" {
 ## See Also
 
 * [`read_json`](read_json.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

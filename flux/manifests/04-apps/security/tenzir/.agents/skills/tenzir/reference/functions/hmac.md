@@ -96,3 +96,5 @@ digest = hmac(message, secret("hmac-hex-key").decode_hex())
 * [`hash_sha1`](hash_sha1.md)
 * [`hash_md5`](hash_md5.md)
 * [Mask sensitive data](../../guides/protect/mask-sensitive-data.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

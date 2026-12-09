@@ -81,3 +81,5 @@ where x.type_kind() == "string"
 
 * [`type_id`](type_id.md)
 * [`type_of`](type_of.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

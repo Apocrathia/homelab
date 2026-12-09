@@ -62,7 +62,7 @@ For input timestamps `12:00:00`, `12:02:00`, and `12:01:00`, the operator emits 
 Put `reorder` inside `group` so activity from one user doesn’t advance another user’s watermark:
 
 ```tql
-group user.name {
+group $user=user.name {
   reorder on=time, tolerance=2min
 }
 ```
@@ -85,3 +85,5 @@ Trailing event-time windows already reorder events according to their own `toler
 
 * [Repair out-of-order events](../../guides/shape/repair-out-of-order-events.md)
 * [Replay historical events](../../guides/replay/replay-historical-events.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

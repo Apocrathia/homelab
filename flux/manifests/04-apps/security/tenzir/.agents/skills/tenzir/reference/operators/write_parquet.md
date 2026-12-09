@@ -86,3 +86,5 @@ Generate such a file with `openssl rand -out /etc/tenzir/parquet.key 32`.
 * [`read_parquet`](read_parquet.md)
 * [`write_bitz`](write_bitz.md)
 * [`write_feather`](write_feather.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

@@ -74,7 +74,7 @@ An if statement that tests for circles splits eight events with different shapes
 
 Masking turns filtering and branching from a copy into a few bitwise operations. Rows that drop out of the mask stay in memory, but no operator reads them, and their slots may hold arbitrary leftovers. Downstream operators see only the active rows, so the difference is invisible in a pipeline’s results.
 
-Masked rows are removed when events leave the data model, for example when a node imports them into its storage or when [`write_parquet`](../reference/operators/write_parquet.md) converts them into Apache Arrow. Until then, a heavily filtered batch keeps its original size in memory - not different from how slicing in Apache Arrow would keep the memory alive as well.
+Masked rows are removed when events leave the data model, for example when [`write_parquet`](../reference/operators/write_parquet.md) converts them into Apache Arrow. Until then, a heavily filtered batch keeps its original size in memory - not different from how slicing in Apache Arrow would keep the memory alive as well.
 
 ## Logical types, physical representations
 
@@ -95,7 +95,7 @@ A column whose type is not known in advance, such as a record field or the eleme
 
 ## Interoperability with Apache Arrow
 
-The data model does not depend on [Apache Arrow](https://arrow.apache.org), but Tenzir converts to and from Arrow where events cross a boundary. Reading Parquet or Feather imports Arrow arrays and takes over their buffers where it can. Writing Parquet or Feather, importing events into a node’s storage, and the Python integration convert events back to Arrow record batches. The conversion drops masked rows and splits a batch into one Arrow record batch per schema, because Arrow requires a fixed schema per batch.
+The data model does not depend on [Apache Arrow](https://arrow.apache.org), but Tenzir converts to and from Arrow where events cross a boundary. Reading Parquet or Feather imports Arrow arrays and takes over their buffers where it can. Writing Parquet or Feather and the Python integration convert events back to Arrow record batches. The conversion drops masked rows and splits a batch into one Arrow record batch per schema, because Arrow requires a fixed schema per batch.
 
 ## See also
 

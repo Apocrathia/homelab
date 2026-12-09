@@ -57,3 +57,5 @@ select distance = model_distance(
 * [`model_divergence`](model_divergence.md)
 * [`tdigest`](tdigest.md)
 * [`tdigest_cdf`](tdigest_cdf.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

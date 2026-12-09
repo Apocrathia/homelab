@@ -216,7 +216,7 @@ After the predicate works, choose its output contract. A detection may pass thro
 
 A user-defined operator can own both the matching and output transformation. For example, package the credential-dump predicate and finding transformation together:
 
-operators/detections/print\_sensitive\_dump.tql
+operators/detect/print\_sensitive\_dump.tql
 
 ```tql
 // class_name: "Process Activity", activity_name: "Launch"
@@ -245,7 +245,7 @@ this = {
     title: "Sensitive File Dump Via Print.EXE",
     analytic: {
       name: "Sensitive File Dump Via Print.EXE",
-      uid: "windows_threats::print_sensitive_dump",
+      uid: "soc::print_sensitive_dump",
       type_id: 1,
     },
   },
@@ -260,9 +260,11 @@ type_uid = class_uid * 100 + activity_id
 Keep source and destination wiring outside the reusable operator:
 
 ```tql
-subscribe "ocsf.process-activity"
-windows_threats::detections::print_sensitive_dump
-publish "detections"
+from_kafka "ocsf-process-activity", options={"group.id": "print-sensitive-dump-detector"}
+this = message.parse_json(infer_types=true)
+soc::detect::print_sensitive_dump
+to_splunk "https://splunk.internal:8088",
+          hec_token=secret("SPLUNK_HEC_TOKEN")
 ```
 
 Split a detection into smaller operators when that improves reuse or testing, not because every operator must stop at the predicate. Windowing, correlation, and suppression can live in the detection or compose as separate stages. The guides on [detecting over time windows](detect-over-time-windows.md) and [creating multi-stage detectors](create-multi-stage-detectors.md) show those patterns. Our guide on [adding operators to a package](../manage-packages.md#add-operators) explains how to turn this pattern into a reusable, parameterized user-defined operator with tests.

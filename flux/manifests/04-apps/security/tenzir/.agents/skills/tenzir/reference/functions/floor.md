@@ -63,3 +63,5 @@ from {
 
 * [`ceil`](ceil.md)
 * [`round`](round.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

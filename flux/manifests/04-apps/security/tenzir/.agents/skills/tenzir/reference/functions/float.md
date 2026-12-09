@@ -50,3 +50,5 @@ from {x: float("4.2")}
 * [`time`](time.md)
 * [`uint`](uint.md)
 * [Transform values](../../guides/shape/transform-values.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

@@ -48,3 +48,5 @@ select ys = xs.periodogram().where(r => r.power > 0)
 
 * [`autocorrelation`](autocorrelation.md)
 * [`dominant_period`](dominant_period.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

@@ -2,7 +2,7 @@
 
 Two documentation skills vendored from
 [github.com/tenzir/skills](https://github.com/tenzir/skills) @
-`568c838d6d32bfc734e0dd09967768f7eb54be9f` (2026-11-20), Apache-2.0.
+`fd0b383870f5587954b0f895446f14a94b0572f0` (2026-12-08), Apache-2.0.
 Both are generated upstream (synced from tenzir.com docs): never
 hand-edit; re-copy on refresh.
 
@@ -21,16 +21,16 @@ those after the copy).
 
 ```sh
 git clone https://github.com/tenzir/skills /tmp/tenzir-skills
-git -C /tmp/tenzir-skills checkout 568c838d6d32bfc734e0dd09967768f7eb54be9f  # or newer
+git -C /tmp/tenzir-skills checkout fd0b383870f5587954b0f895446f14a94b0572f0  # or newer
 rsync -a --delete --exclude README.md /tmp/tenzir-skills/skills/tenzir/    tenzir/
 rsync -a --delete --exclude README.md /tmp/tenzir-skills/skills/tenzir-ocsf/ tenzir-ocsf/
 ```
 
 After the copy, re-apply the `tenzir-ocsf` prune: keep only the
-version-neutral `docs/` tree and the latest stable OCSF version tree
-(today `v1.9.0/`, YAML schema files); `git rm` every other `v*/` tree
-(upstream dropped the per-version `v*.md` summary pages). Bump the kept
-version when the tenzir engine's OCSF default moves. Rationale and
+version-neutral `docs/` tree and the OCSF version tree matching the
+deployed engine's OCSF default (today `v1.9.0/`, YAML schema files;
+upstream's latest stable is v1.10.0); `git rm` every other `v*/` tree.
+Bump the kept version when the tenzir engine's OCSF default moves. Rationale and
 provenance: [`tenzir-ocsf/README.md`](./tenzir-ocsf/README.md).
 
 Also re-apply the one local patch: the

@@ -24,3 +24,5 @@ The `type_name` for which `type_uid` should be returned.
 ## See Also
 
 * [`ocsf_type_name`](ocsf_type_name.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

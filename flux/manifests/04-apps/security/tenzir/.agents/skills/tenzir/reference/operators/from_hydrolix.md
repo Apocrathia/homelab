@@ -40,7 +40,7 @@ Production clusters almost always enforce such a time range, with the `hdx_query
 
 The URL of the Hydrolix cluster, for example `https://acme.hydrolix.live`. This is the same URL that you pass to [`to_hydrolix`](to_hydrolix.md).
 
-The operator connects to the host of the URL. The scheme decides whether the connection uses TLS: `https://` enables it and `http://` disables it, whatever the TLS defaults of the node say. Without a scheme, the `tls` argument and the node configuration decide. Other schemes are an error. The operator ignores the port, path, and query of the URL, because the native interface listens on a port of its own.
+The operator connects to the host of the URL. The scheme decides whether the connection uses TLS: `https://` enables it and `http://` disables it, whatever the TLS defaults of the deployment say. Without a scheme, the `tls` argument and the deployment configuration decide. Other schemes are an error. The operator ignores the port, path, and query of the URL, because the native interface listens on a port of its own.
 
 ### `token = string`
 
@@ -93,7 +93,7 @@ TLS configuration. Provide an empty record (`tls={}`) to enable TLS with default
 
 The `client_ca` and `require_client_cert` options are only valid for operators that accept incoming client connections.
 
-Any value not specified in the record will either be picked up from the configuration or if not configured will not be used by the operator.
+A field that the record leaves out takes its value from the deployment’s `TENZIR_TLS__*` environment variables, as our reference on [deployment settings](../deployment.md#tls-for-operators) describes. Without such a variable, the operator doesn’t use the field.
 
 ### `pushdown = bool (optional)`
 
@@ -194,4 +194,6 @@ from_hydrolix "https://acme.hydrolix.live",
 ## See Also
 
 * [`to_hydrolix`](to_hydrolix.md)
-* [Hydrolix](https://tenzir.com/product/integrations/hydrolix)
+* [Hydrolix](https://tenzir.com/product/integrations/hydrolix.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

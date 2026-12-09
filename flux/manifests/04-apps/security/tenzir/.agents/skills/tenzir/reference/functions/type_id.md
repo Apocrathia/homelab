@@ -35,3 +35,5 @@ from {x: type_id(1 + 3.2)}
 
 * [`type_kind`](type_kind.md)
 * [`type_of`](type_of.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

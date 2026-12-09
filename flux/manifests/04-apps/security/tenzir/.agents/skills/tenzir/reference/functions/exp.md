@@ -30,3 +30,5 @@ from {x: exp(1)}
 ```tql
 {x: 2.718281828459045}
 ```
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

@@ -48,14 +48,14 @@ Waits for the first peer connection before publishing messages on TCP transports
 ### Connect and publish JSON
 
 ```tql
-export
+from_duckdb "events.duckdb", table="events"
 to_zmq "tcp://collector.example.com:5555", encoding="json"
 ```
 
 ### Publish per-event prefixes
 
 ```tql
-export
+from_duckdb "events.duckdb", table="events"
 to_zmq "tcp://collector.example.com:5555", encoding="ndjson", prefix=f"{source}/"
 ```
 
@@ -65,4 +65,6 @@ to_zmq "tcp://collector.example.com:5555", encoding="ndjson", prefix=f"{source}/
 * [`from_zmq`](from_zmq.md)
 * [`accept_zmq`](accept_zmq.md)
 * [`to_zmq`](to_zmq.md)
-* [Zeromq](https://tenzir.com/product/integrations/zeromq)
+* [ZeroMQ](https://tenzir.com/product/integrations/zeromq.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

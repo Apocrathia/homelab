@@ -63,3 +63,5 @@ to_file "output.bin" {
 * [`read_chunks`](read_chunks.md)
 * [`write_all`](write_all.md)
 * [`write_lines`](write_lines.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

@@ -12,7 +12,7 @@ section: "Docs"
 Parses an incoming [LEEF](https://www.ibm.com/docs/en/dsm?topic=overview-leef-event-components) stream into events.
 
 ```tql
-read_leef [merge=bool, raw=bool, schema=string, selector=string, schema_only=bool, unflatten_separator=string]
+read_leef [merge=bool, infer_types=bool, schema=string, selector=string, schema_only=bool, unflatten_separator=string]
 ```
 
 ## Description
@@ -47,9 +47,9 @@ Tenzir translates the event attributes into a nested record, where the key-value
   product_version: "2016",
   event_class_id: "15345",
   attributes: {
-    src: 10.50.1.1,
-    dst: 2.10.20.20,
-    spt: 1200,
+    src: "10.50.1.1",
+    dst: "2.10.20.20",
+    spt: "1200",
   }
 }
 {
@@ -59,11 +59,11 @@ Tenzir translates the event attributes into a nested record, where the key-value
   product_version: "1.0",
   event_class_id: "41",
   attributes: {
-    src: 10.0.1.8,
-    dst: 10.0.0.5,
-    sev: 5,
-    srcPort: 81,
-    dstPort: 21
+    src: "10.0.1.8",
+    dst: "10.0.0.5",
+    sev: "5",
+    srcPort: "81",
+    dstPort: "21"
   }
 }
 ```
@@ -72,9 +72,11 @@ Tenzir translates the event attributes into a nested record, where the key-value
 
 This option has no effect and only exists for backward compatibility. Tenzir keeps events with different schemas in the same batch, so heterogeneous input needs no merging.
 
-### `raw = bool (optional)`
+### `infer_types = bool (optional)`
 
-Use only the raw types that are native to the parsed format. Fields that have a type specified in the chosen `schema` will still be parsed according to the schema.
+Infer the types of values that the parsed format represents as strings. With `infer_types=true`, strings that spell numbers, booleans, IP addresses, subnets, times, or durations get those types. Fields that have a type in the chosen `schema` always get that type.
+
+Defaults to `false`.
 
 ### `schema = string (optional)`
 
@@ -182,5 +184,7 @@ When you provide a `schema` or `selector`, the last value of a repeated key wins
 * [`write_syslog`](write_syslog.md)
 * [`parse_leef`](../functions/parse_leef.md)
 * [`print_leef`](../functions/print_leef.md)
-* [Qradar](https://tenzir.com/product/integrations/qradar)
-* [Syslog](https://tenzir.com/product/integrations/syslog)
+* [IBM QRadar](https://tenzir.com/product/integrations/qradar.md)
+* [Syslog](https://tenzir.com/product/integrations/syslog.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

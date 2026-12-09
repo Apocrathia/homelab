@@ -71,15 +71,15 @@ from {
 }
 r = attributes.print_leef(
     vendor="Tenzir",
-    product_name="Tenzir Node",
-    product_version="5.5.0",
+    product_name="Tenzir",
+    product_version="7.0.0",
     event_class_id=event_class_id)
 select r
 write_lines
 ```
 
 ```txt
-LEEF:1.0|Tenzir Node|5.5.0|critical|a=42  b=Hello
+LEEF:1.0|Tenzir|7.0.0|critical|a=42  b=Hello
 ```
 
 ### Reformat a nested LEEF message
@@ -105,5 +105,7 @@ write_syslog
 * [`read_syslog`](../operators/read_syslog.md)
 * [`write_syslog`](../operators/write_syslog.md)
 * [`parse_leef`](parse_leef.md)
-* [Qradar](https://tenzir.com/product/integrations/qradar)
-* [Syslog](https://tenzir.com/product/integrations/syslog)
+* [IBM QRadar](https://tenzir.com/product/integrations/qradar.md)
+* [Syslog](https://tenzir.com/product/integrations/syslog.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

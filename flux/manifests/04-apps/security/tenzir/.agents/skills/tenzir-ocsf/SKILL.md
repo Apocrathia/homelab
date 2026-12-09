@@ -1,6 +1,6 @@
 ---
 name: tenzir-ocsf
-description: Answer questions about OCSF (Open Cybersecurity Schema Framework). Use when the user asks about OCSF classes, objects, attributes, profiles, extensions, or event normalization.
+description: Answer questions about OCSF (Open Cybersecurity Schema Framework). Use when the user asks about OCSF classes, objects, attributes, profiles, extensions, or event normalization, writes or reviews an OCSF mapping, checks or compares a product's OCSF output, or migrates between OCSF versions.
 ---
 
 # OCSF
@@ -14,12 +14,23 @@ files do not cover a question.
 
 ## Versions
 
-Use v1.9.0, the latest stable version, unless the user asks for another one. Stay
+Pick the OCSF version in this order:
+
+1. The version the user names.
+2. The version the mapping or package targets.
+3. The `metadata.version` of the events at hand, which is also the version a
+   product emits.
+4. For a new mapping, the version its surrounding mappings and consumers use.
+5. Otherwise v1.10.0, the latest stable version,
+   which also answers general schema questions.
+
+To compare or migrate, name the version of each statement; otherwise stay
 within one version per answer.
 
-Available: v1.0.0 through v1.9.0 and v1.10.0-dev (unreleased).
+Available: v1.0.0 through v1.10.0 and v1.11.0-dev (unreleased).
+Each version directory is complete, including extensions and constraints.
 
-Paths below use `v1.9.0/`; swap in the version you need.
+Paths below use `v1.10.0/`; swap in the version you need.
 
 ## Data files
 
@@ -27,17 +38,17 @@ All paths are relative to this skill's directory. Run searches from there.
 
 | File | Contents |
 | --- | --- |
-| `v1.9.0/version.yaml` | Status, source commit, extensions, and changes since the previous version |
-| `v1.9.0/changelog.md` | Upstream release notes: added, improved, deprecated, and fixed items with PR links |
-| `v1.9.0/categories.yaml` | Categories with UID and classes |
-| `v1.9.0/classes.yaml` | Class index: UID, category, summary, `activities`, path |
-| `v1.9.0/classes/{name}.yaml` | One class, fully resolved |
-| `v1.9.0/objects.yaml` | Object index: group, summary, path |
-| `v1.9.0/objects/{name}.yaml` | One object, fully resolved |
-| `v1.9.0/profiles.yaml` | Profiles with their attributes and `applies_to` |
-| `v1.9.0/attributes.yaml` | Attribute dictionary with `used_by` |
-| `v1.9.0/types.yaml` | Data types with base type, constraints, and observable type ID |
-| `v1.9.0/extensions/{ext}/{classes,objects}/{name}.yaml` | Extension classes and objects, and patches of core items |
+| [`v1.10.0/version.yaml`](v1.10.0/version.yaml) | Status, source commit, extensions, and changes since the previous version |
+| [`v1.10.0/changelog.md`](v1.10.0/changelog.md) | Upstream release notes: added, improved, deprecated, and fixed items with PR links |
+| [`v1.10.0/categories.yaml`](v1.10.0/categories.yaml) | Categories with UID and classes |
+| [`v1.10.0/classes.yaml`](v1.10.0/classes.yaml) | Class index: UID, category, summary, `activities`, path |
+| `v1.10.0/classes/{name}.yaml` | One class, fully resolved |
+| [`v1.10.0/objects.yaml`](v1.10.0/objects.yaml) | Object index: group, summary, path |
+| `v1.10.0/objects/{name}.yaml` | One object, fully resolved |
+| [`v1.10.0/profiles.yaml`](v1.10.0/profiles.yaml) | Profiles with their attributes and `applies_to` |
+| [`v1.10.0/attributes.yaml`](v1.10.0/attributes.yaml) | Attribute dictionary with `used_by` |
+| [`v1.10.0/types.yaml`](v1.10.0/types.yaml) | Data types with base type, constraints, and observable type ID |
+| `v1.10.0/extensions/{ext}/{classes,objects}/{name}.yaml` | Extension classes and objects, and patches of core items |
 
 Names resolve within the same version: `object: actor` →
 `objects/actor.yaml`; `object: win/reg_key` →
@@ -48,10 +59,16 @@ file; `type`, `profile`, and `category` → the key in `types.yaml`,
 
 Searches that avoid opening many files:
 
-- Find a class: `grep -n -i "keyword" v1.9.0/classes.yaml`
-- Find an attribute and where it is used: `grep -n -A 12 "^src_endpoint:" v1.9.0/attributes.yaml`
-- Jump to an attribute in a class: `grep -n -A 20 "^  actor:" v1.9.0/classes/process_activity.yaml`
-- Find what holds an object: `referenced_by` in `v1.9.0/objects/{name}.yaml`
+- Find a class by keyword: `grep -n -i "keyword" v1.10.0/classes.yaml`
+- Show one class entry by name: `grep -n -A 8 "^- name: authentication$" v1.10.0/classes.yaml`
+- Show one class entry by UID: `grep -n -B 2 -A 8 "^  uid: 3002$" v1.10.0/classes.yaml`
+- `classes.yaml` and `objects.yaml` are lists of `- name:` entries. Extension
+  items carry their extension in the name, such as
+  `win/windows_service_activity`, and every entry has the `path` of its file.
+  Open classes and objects through that `path`.
+- Find an attribute and where it is used: `grep -n -A 12 "^src_endpoint:" v1.10.0/attributes.yaml`
+- Jump to an attribute in a class: `grep -n -A 20 "^  actor:" v1.10.0/classes/process_activity.yaml`
+- Find what holds an object: `referenced_by` in `v1.10.0/objects/{name}.yaml`
 
 ## Reading class and object files
 
@@ -97,7 +114,10 @@ Make the schema decisions in this order:
 
 1. Pick the class by its category and the `activities` in `classes.yaml`;
    read the candidate class files and compare them. `activities` omits `0`
-   (Unknown) and `99` (Other), which every class allows.
+   (Unknown) and `99` (Other), which every class allows. Pick a current
+   class: `classes.yaml` marks deprecated classes with `deprecated: true`,
+   and the class file names the replacement in `deprecated.message` and,
+   from v1.9.0, in `deprecated.superseded_by`.
 2. Set `class_uid`, `category_uid`, `activity_id`, `type_uid`
    (`class_uid * 100 + activity_id`), `severity_id`, `time`,
    `metadata.version`, and `metadata.product`.
@@ -106,6 +126,10 @@ Make the schema decisions in this order:
 4. Fill required attributes, then recommended ones. A nested object's own
    requirement levels apply once you set it. Satisfy `constraints`. When the
    source lacks a value for a required `_id` attribute, use `0` (Unknown).
+   For an attribute or enum value that carries `deprecated`, set the
+   replacement its message names. When that is another attribute, keep
+   required attributes valid, for example by choosing another `activity_id`
+   and deriving `type_uid` from it.
 5. For an `_id` attribute set to `99` (Other), set its `sibling` to the source
    value.
 6. Keep source fields without an OCSF target in `unmapped`.

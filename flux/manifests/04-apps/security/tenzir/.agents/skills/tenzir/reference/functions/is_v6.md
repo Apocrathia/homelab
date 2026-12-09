@@ -47,3 +47,5 @@ from {
 * [`is_private`](is_private.md)
 * [`is_v4`](is_v4.md)
 * [Onboard a data source](../../tutorials/onboard-a-data-source.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

@@ -172,3 +172,5 @@ wrong_tweak = decrypt_ff1(card, key=$key, tweak="card")
 * [`decrypt_hpke`](decrypt_hpke.md)
 * [Encrypt sensitive data](../../guides/protect/encrypt-sensitive-data.md)
 * [Encryption](../../explanations/encryption.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

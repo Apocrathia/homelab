@@ -24,3 +24,5 @@ The `class_uid` for which `class_name` should be returned.
 ## See Also
 
 * [`ocsf_class_uid`](ocsf_class_uid.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

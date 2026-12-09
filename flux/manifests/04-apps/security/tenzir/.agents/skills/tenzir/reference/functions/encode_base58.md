@@ -42,3 +42,5 @@ encoded = input.encode_base58()
 ## See Also
 
 * [`decode_base58`](decode_base58.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.

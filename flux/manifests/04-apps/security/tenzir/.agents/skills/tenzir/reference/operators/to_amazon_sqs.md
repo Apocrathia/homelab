@@ -123,6 +123,8 @@ to_amazon_sqs "my-queue", aws_iam={
 
 * [`from_amazon_sqs`](from_amazon_sqs.md)
 * [Send to destinations](../../guides/route/send-to-destinations.md)
-* [Sqs](https://tenzir.com/product/integrations/amazon/sqs)
+* [Amazon SQS](https://tenzir.com/product/integrations/amazon/sqs.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.
 
 Parallelizable: a parallel pipeline may run this operator on several cores at once.

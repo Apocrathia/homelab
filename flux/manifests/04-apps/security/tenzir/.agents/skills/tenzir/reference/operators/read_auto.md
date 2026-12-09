@@ -143,3 +143,5 @@ The detector runs separately for each connection. This makes the pattern useful 
 * [Get data from the network](../../guides/collect/get-data-from-the-network.md)
 * [Read and watch files](../../guides/collect/read-and-watch-files.md)
 * [Parse delimited text](../../guides/parse/parse-delimited-text.md)
+
+Stability: Evolving. Ready to use. Its interface may change or go away in any release, and the changelog announces each change.
