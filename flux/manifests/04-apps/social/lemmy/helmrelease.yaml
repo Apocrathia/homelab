@@ -20,7 +20,7 @@ spec:
     app:
       name: lemmy
       # renovate: datasource=docker depName=dessalines/lemmy-ui
-      image: dessalines/lemmy-ui:0.19.21@sha256:d78d073a888c780f83e10850867841eca03261c8c459b65465fa337b4071768d
+      image: dessalines/lemmy-ui:0.19.22@sha256:3ea6fa8a9d7ef552fb7e315a73f45fb65b7d4ba0ece0789c0b50b4116c753a6c
       container:
         name: lemmy-ui
         port: 1234
