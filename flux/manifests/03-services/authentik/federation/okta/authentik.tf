@@ -133,8 +133,9 @@ resource "authentik_certificate_key_pair" "okta" {
 }
 
 # acs_url is Okta's stable ORG-type endpoint (carries no per-IdP id, so
-# the two stacks share no generated values); audience is Okta's SP
-# audience. NameID is emailAddress for Okta's EMAIL subject matching and
+# the two stacks share no generated values). The audience is the one
+# Okta-generated value this side pins: each inbound IdP gets its own SP
+# audience at creation, so this is the live okta/idp deployment's value. NameID is emailAddress for Okta's EMAIL subject matching and
 # account linking. sign_assertion stays true (Okta requires a
 # signature).
 resource "authentik_provider_saml" "okta" {
@@ -144,7 +145,7 @@ resource "authentik_provider_saml" "okta" {
   invalidation_flow  = data.authentik_flow.invalidation.id
 
   acs_url  = "https://integrator-5477892.okta.com/sso/saml2"
-  audience = "https://www.okta.com/saml2/service-provider/spbuhdgzzctucqkqnleu"
+  audience = "https://www.okta.com/saml2/service-provider/spvibtuofvlqrrurahxw"
 
   issuer_override        = "https://auth.gateway.services.apocrathia.com/application/okta/"
   default_name_id_policy = "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress"
