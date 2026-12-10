@@ -20,7 +20,7 @@ spec:
       name: companion
       namespace: bitfocus
       # renovate: datasource=docker depName=ghcr.io/bitfocus/companion/companion
-      image: ghcr.io/bitfocus/companion/companion:v5.1.3@sha256:923f35eb015d89180dc50ca61dee5680735840ac55b9b6aec33b1ccdd964acc2
+      image: ghcr.io/bitfocus/companion/companion:v5.1.4@sha256:ce3de678a3ad21b4d42d64fd02b38555400b3cdc779a6b568393a77baa297557
       container:
         name: companion
         port: 8000
