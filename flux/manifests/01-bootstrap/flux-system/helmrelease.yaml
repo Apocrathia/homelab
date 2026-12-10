@@ -112,7 +112,7 @@ spec:
     image:
       repository: ghcr.io/controlplaneio-fluxcd/flux-operator
       # renovate: datasource=docker depName=ghcr.io/controlplaneio-fluxcd/flux-operator
-      tag: "v0.64.0"
+      tag: "v0.65.0"
       pullSecrets: []
       imagePullPolicy: IfNotPresent
 
