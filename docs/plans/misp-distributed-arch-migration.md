@@ -722,7 +722,7 @@ misp-modules` + component labels: do NOT reuse the old SEI selector
 
 ### Phase D: ship (operator actions marked)
 
-- [ ] 14. **Open the MR** (pre-authorized; agents never merge). Body must
+- [x] 14. **Open the MR** (pre-authorized; agents never merge). Body must
       address every part: chart swap, image pairing, data continuity (STS
       surgery + PVC rebinding + backup), FASTCGI status (already fixed upstream;
       no values override), OIDC/secret wiring, CronJob updates, Renovate policy,
