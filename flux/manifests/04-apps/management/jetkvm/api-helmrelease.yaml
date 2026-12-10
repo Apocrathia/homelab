@@ -54,7 +54,7 @@ spec:
 
       # Base image for Node.js runtime
       # renovate: datasource=docker registryUrl=https://public.ecr.aws depName=docker/library/node
-      image: public.ecr.aws/docker/library/node:24@sha256:9d266751ca3d7fdbe651c878ffd5ad0a42fed49a18c283509267c97f025b7496
+      image: public.ecr.aws/docker/library/node:24@sha256:2eff7bfe375e165896a9398f15ec98647a1882909c9fb31fca16dd3e1dfe3624
 
       container:
         name: api
@@ -101,7 +101,7 @@ spec:
       initContainers:
         - name: clone-and-build
           # renovate: datasource=docker registryUrl=https://public.ecr.aws depName=docker/library/node
-          image: public.ecr.aws/docker/library/node:24@sha256:9d266751ca3d7fdbe651c878ffd5ad0a42fed49a18c283509267c97f025b7496
+          image: public.ecr.aws/docker/library/node:24@sha256:2eff7bfe375e165896a9398f15ec98647a1882909c9fb31fca16dd3e1dfe3624
           command: ["/bin/bash", "-c"]
           args:
             - |
@@ -184,7 +184,7 @@ spec:
 
         - name: run-migrations
           # renovate: datasource=docker registryUrl=https://public.ecr.aws depName=docker/library/node
-          image: public.ecr.aws/docker/library/node:24@sha256:9d266751ca3d7fdbe651c878ffd5ad0a42fed49a18c283509267c97f025b7496
+          image: public.ecr.aws/docker/library/node:24@sha256:2eff7bfe375e165896a9398f15ec98647a1882909c9fb31fca16dd3e1dfe3624
           command: ["/bin/bash", "-c"]
           args:
             - |

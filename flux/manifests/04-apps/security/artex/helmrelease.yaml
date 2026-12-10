@@ -24,7 +24,7 @@ spec:
       # volume (/rt) assembled by the init containers below; this base
       # provides python 3.14 (bbot venv, sqlmap) on trixie — bbot 3.0.2 caps at <3.15.
       # renovate: datasource=docker registryUrl=https://public.ecr.aws depName=docker/library/python
-      image: public.ecr.aws/docker/library/python:3.14-slim-trixie@sha256:9aaa474097d094040649f2162a627c0049b408f52138d980916788d80f04802f
+      image: public.ecr.aws/docker/library/python:3.14-slim-trixie@sha256:38252129834048ebaf378a26f982717f92dc6328708291e8638eb3d9c5940e58
       container:
         name: artex
         port: 8787
@@ -72,7 +72,7 @@ spec:
       initContainers:
         - name: fetch-artex
           # renovate: datasource=docker registryUrl=https://public.ecr.aws depName=docker/library/python
-          image: public.ecr.aws/docker/library/python:3.14-slim-trixie@sha256:9aaa474097d094040649f2162a627c0049b408f52138d980916788d80f04802f
+          image: public.ecr.aws/docker/library/python:3.14-slim-trixie@sha256:38252129834048ebaf378a26f982717f92dc6328708291e8638eb3d9c5940e58
           command: ["/bin/bash", "-c"]
           args:
             - |
@@ -177,7 +177,7 @@ spec:
           # Node 22 line, same as the upstream image, on trixie to match the
           # main container libc; the binary is copied to /rt/bin
           # renovate: datasource=docker registryUrl=https://public.ecr.aws depName=docker/library/node
-          image: public.ecr.aws/docker/library/node:22-trixie-slim@sha256:68c76cfad89921b927eae28ba21407475e29d0ce450afcdbe70c1532db042b64
+          image: public.ecr.aws/docker/library/node:22-trixie-slim@sha256:8aab0e10f343ab58893adc2250a47ec2bd1d3bf0d255e2d971a3045abbaea4e1
           command: ["/bin/bash", "-c"]
           args:
             - |
@@ -222,7 +222,7 @@ spec:
               memory: 1Gi
         - name: system-tools
           # renovate: datasource=docker registryUrl=https://public.ecr.aws depName=docker/library/python
-          image: public.ecr.aws/docker/library/python:3.14-slim-trixie@sha256:9aaa474097d094040649f2162a627c0049b408f52138d980916788d80f04802f
+          image: public.ecr.aws/docker/library/python:3.14-slim-trixie@sha256:38252129834048ebaf378a26f982717f92dc6328708291e8638eb3d9c5940e58
           command: ["/bin/bash", "-c"]
           args:
             - |
