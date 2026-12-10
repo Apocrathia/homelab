@@ -63,10 +63,6 @@
 
 # Upgrades run ~06:00 (stock apt-daily-upgrade.timer). When one requires
 # a reboot, schedule it for the next 03:00 via Automatic-Reboot-Time.
-# "Raspberry Pi Foundation:stable" is for the kiosks (Raspberry Pi OS):
-# their kernel, raspi-firmware, and rpi-eeprom update from the Foundation
-# archive, whose suite is "stable" rather than the Debian codename.
-# Matches nothing on hosts without that repo (game, unifi-os).
 - name: Configure unattended-upgrades policy
   ansible.builtin.copy:
     dest: /etc/apt/apt.conf.d/50unattended-upgrades
