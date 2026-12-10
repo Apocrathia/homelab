@@ -59,13 +59,14 @@ spec:
                   value: misp
                 - name: MARIADB_DATABASE
                   value: misp
-                # Chart-managed Secret from the bitnami mariadb subchart
-                # (mariadb.auth.* in helmrelease.yaml valuesFrom); reading
-                # it here keeps DB creds out of any second store.
+                # Chart-rendered Secret (misp-mariadb), fed from the
+                # misp-secrets vault item via HelmRelease valuesFrom
+                # (mariadb.auth.* in helmrelease.yaml); reading it here
+                # keeps DB creds out of any second store.
                 - name: MARIADB_PASSWORD
                   valueFrom:
                     secretKeyRef:
-                      name: mariadb
+                      name: misp-mariadb
                       key: mariadb-password
               securityContext:
                 readOnlyRootFilesystem: true

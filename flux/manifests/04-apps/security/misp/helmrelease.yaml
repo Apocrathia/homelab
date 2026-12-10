@@ -16,11 +16,11 @@ spec:
       retries: 3
   chart:
     spec:
-      # Chart tree lives at the repo root of the `misp` GitRepository
-      # (cmu-sei/misp-helm has no published helm index). Flux ignores
+      # Chart tree at kubernetes/helm-chart inside the `misp` GitRepository
+      # (MISP/misp-docker; subcharts vendored in charts/). Flux ignores
       # chart.spec.version for GitRepository sources; the chart version pin
-      # is the git tag in the `misp` GitRepository.
-      chart: ./
+      # is the commit SHA.
+      chart: kubernetes/helm-chart
       reconcileStrategy: Revision
       sourceRef:
         kind: GitRepository
@@ -36,6 +36,10 @@ spec:
       targetPath: mariadb.auth.username
     - kind: Secret
       name: misp-secrets
+      valuesKey: MYSQL_USER
+      targetPath: misp.mariadb.user
+    - kind: Secret
+      name: misp-secrets
       valuesKey: MYSQL_PASSWORD
       targetPath: mariadb.auth.password
     - kind: Secret
@@ -44,306 +48,383 @@ spec:
       targetPath: mariadb.auth.rootPassword
     - kind: Secret
       name: misp-secrets
-      valuesKey: REDIS_PASSWORD
-      targetPath: valkey.auth.aclUsers.default.password
+      valuesKey: ADMIN_EMAIL
+      targetPath: misp.mispConfig.initialAdminUsername
     - kind: Secret
       name: misp-secrets
       valuesKey: ADMIN_EMAIL
-      targetPath: env.mispEmail
+      targetPath: misp.auth.adminEmail
+    - kind: Secret
+      name: misp-secrets
+      valuesKey: ADMIN_PASSWORD
+      targetPath: misp.auth.adminPassword
   postRenderers:
     - kustomize:
         patches:
-          # The misp core pod mounts the RWO misp-attachments PVC; a
-          # RollingUpdate needs old + new pods attached at once, which a
-          # single RWO volume can never serve (the rollout deadlocks in
-          # ContainerCreating until the stale pod is hand-deleted - bit us
-          # twice). Recreate kills the old pod before starting the new one;
-          # deploys take a brief downtime instead of hanging.
+          # Core REDIS_PASSWORD from the vault, not the chart's
+          # `<fullname>-valkey` secret: that one is randAlphaNum-regenerated
+          # on every helm upgrade, so any restarted core pod reads a
+          # password the running valkey pod no longer accepts (AUTH
+          # mismatch). The valkey subchart reads the same vault secret
+          # (valkey.auth.existingSecret below). env/18 is the rendered
+          # index of REDIS_PASSWORD on containers/1 (the `misp` container,
+          # after misp-logs); the `test` op fails the apply loudly if a
+          # chart bump shifts the env list.
           - target:
               group: apps
               version: v1
               kind: Deployment
               name: misp
             patch: |
-              - op: add
-                path: /spec/strategy
+              - op: test
+                path: /spec/template/spec/containers/1/env/18/name
+                value: REDIS_PASSWORD
+              - op: replace
+                path: /spec/template/spec/containers/1/env/18/valueFrom
                 value:
-                  type: Recreate
-          # The chart writes the Redis password into two ConfigMaps
-          # (misp-env REDIS_PASSWORD / misp-modules-env REDIS_PW). Strip
-          # those keys and feed both deployments from the Secret instead.
-          - target:
-              version: v1
-              kind: ConfigMap
-              name: misp-env
-            patch: |
-              - op: remove
-                path: /data/REDIS_PASSWORD
-          - target:
-              version: v1
-              kind: ConfigMap
-              name: misp-modules-env
-            patch: |
-              - op: remove
-                path: /data/REDIS_PW
-          # Feed the core pod from the Secret and bootstrap the admin user
-          # from the vault: misp-docker's entrypoint applies ADMIN_EMAIL /
-          # ADMIN_PASSWORD (email + password change for user id 1) on every
-          # container start, so the vault stays desired state.
+                  secretKeyRef:
+                    name: misp-secrets
+                    key: REDIS_PASSWORD
+          # ADMIN_KEY must not reach the container: the chart feeds it from
+          # its generated `misp-misp-secrets` (random-stable), and
+          # configure_misp.sh would then run `cake User change_authkey 1
+          # <random>` on boot, silently rotating the admin authkey the
+          # operator minted into the opencti-misp-connector 1Password item.
+          # Without the env the image takes its AUTOGEN_ADMIN_KEY path,
+          # which only regenerates when user 1 has no valid key. env/2 is
+          # the rendered index of ADMIN_KEY on containers/1.
           - target:
               group: apps
               version: v1
               kind: Deployment
               name: misp
             patch: |
-              - op: add
-                path: /spec/template/spec/containers/0/env/-
-                value:
-                  name: REDIS_PASSWORD
-                  valueFrom:
-                    secretKeyRef:
-                      name: misp-secrets
-                      key: REDIS_PASSWORD
-              - op: add
-                path: /spec/template/spec/containers/0/env/-
-                value:
-                  name: ADMIN_EMAIL
-                  valueFrom:
-                    secretKeyRef:
-                      name: misp-secrets
-                      key: ADMIN_EMAIL
-              - op: add
-                path: /spec/template/spec/containers/0/env/-
-                value:
-                  name: ADMIN_PASSWORD
-                  valueFrom:
-                    secretKeyRef:
-                      name: misp-secrets
-                      key: ADMIN_PASSWORD
-              # misp-docker logs the admin password at boot unless this is
-              # set (template.env recommends true for k8s log capture).
-              - op: add
-                path: /spec/template/spec/containers/0/env/-
-                value:
-                  name: DISABLE_PRINTING_PLAINTEXT_CREDENTIALS
-                  value: "true"
-              # OidcAuth envs the chart does not render (image
-              # configure_misp.sh interpolates them into the plugin
-              # config; entrypoint defaults are mixedAuth=false,
-              # allow_email_linking=false, require_email_verified=true).
-              # mixedAuth keeps the local login form as break-glass
-              # (issue acceptance: break-glass local admin preserved).
-              - op: add
-                path: /spec/template/spec/containers/0/env/-
-                value:
-                  name: OIDC_MIXEDAUTH
-                  value: "true"
-              # Link the SSO identity to the existing local user (id 1,
-              # ADMIN_EMAIL) instead of refusing the login: without this
-              # the operator's first authentik login fails with "Refusing
-              # to link OIDC identity to existing user with NULL sub"
-              # (plugin source). Safe here: only the authentik `admins`
-              # group can complete the MISP authorization flow (no users
-              # binding in the tofu workspace).
-              - op: add
-                path: /spec/template/spec/containers/0/env/-
-                value:
-                  name: OIDC_ALLOW_EMAIL_LINKING
-                  value: "true"
-              # Authentik's stock email scope emits email_verified: false
-              # (authentik does no email verification;
-              # blueprints/system/providers-oauth2.yaml),
-              # so the plugin's require_email_verified gate (image default
-              # true) would always refuse the link. Email ownership in this
-              # single-operator IdP is operator-asserted.
-              - op: add
-                path: /spec/template/spec/containers/0/env/-
-                value:
-                  name: OIDC_REQUIRE_EMAIL_VERIFIED
-                  value: "false"
+              - op: test
+                path: /spec/template/spec/containers/1/env/2/name
+                value: ADMIN_KEY
+              - op: remove
+                path: /spec/template/spec/containers/1/env/2
+          # Code-from-image on the misp-data PVC. The chart's INTENDED
+          # seeding command is rsync --ignore-existing (new files only), so
+          # a core image bump would never patch the PHP code or run the DB
+          # migrations that ship with it; the pod would keep serving the
+          # PVC's old code behind the new nginx. (The rendered command
+          # actually carries a second, accidental plain `rsync -a` (an
+          # upstream template-comment bug) which happens to overwrite
+          # changed files but leaves files removed upstream in place, and
+          # is one upstream fix away from reverting to ignore-existing
+          # only.) This patch replaces the whole init command instead:
+          # misp-data gets a full rsync WITH --delete (code follows the
+          # image; files removed upstream are cleaned up) while the
+          # mutable paths survive via excludes: app/files (attachments +
+          # feed cache; the image's own init_misp.sh version-syncs it from
+          # app/files.dist), app/tmp, app/Config (runtime-generated
+          # config/database/bootstrap; the image ships only *.default.php
+          # via app/Config.dist), .gnupg, the gpg.asc symlink, and
+          # lost+found on the volume root. Verified against the pinned
+          # image (see the README update runbook). The four ephemeral
+          # volumes keep the chart's own rsync. Both `test` ops pin the
+          # rendered command; on a chart bump that shifts it, re-render
+          # and update both strings (README update runbook).
           - target:
               group: apps
               version: v1
               kind: Deployment
-              name: misp-modules
+              name: misp
             patch: |
-              - op: add
-                path: /spec/template/spec/containers/0/env/-
-                value:
-                  name: REDIS_PW
-                  valueFrom:
-                    secretKeyRef:
-                      name: misp-secrets
-                      key: REDIS_PASSWORD
+              - op: test
+                path: /spec/template/spec/initContainers/1/name
+                value: init-copy-files
+              - op: test
+                path: /spec/template/spec/initContainers/1/command/2
+                value: >-
+                  rsync -a /var/www/MISP/* /mnt/misp-data || [ $? -eq 23 ] && rsync -rlptD
+                  --ignore-existing --no-perms --no-owner --no-group --exclude='/var/log/btmp'
+                  --exclude='/var/log/apt/term.log' --exclude='*.log' /var/www/MISP/*
+                  /mnt/misp-data 2>/dev/null || [ $? -eq 23 ] && rsync -a /etc/php/8.4/*
+                  /mnt/php || [ $? -eq 23 ] && rsync -rlptD --ignore-existing --no-perms
+                  --no-owner --no-group --exclude='/var/log/btmp'
+                  --exclude='/var/log/apt/term.log' --exclude='*.log' /etc/php/8.4/* /mnt/php
+                  2>/dev/null || [ $? -eq 23 ] && rsync -a /var/log/* /mnt/log || [ $? -eq 23 ]
+                  && rsync -rlptD --ignore-existing --no-perms --no-owner --no-group
+                  --exclude='/var/log/btmp' --exclude='/var/log/apt/term.log' --exclude='*.log'
+                  /var/log/* /mnt/log 2>/dev/null || [ $? -eq 23 ] && rsync -a /var/run/*
+                  /mnt/run || [ $? -eq 23 ] && rsync -rlptD --ignore-existing --no-perms
+                  --no-owner --no-group --exclude='/var/log/btmp'
+                  --exclude='/var/log/apt/term.log' --exclude='*.log' /var/run/* /mnt/run
+                  2>/dev/null || [ $? -eq 23 ] && rsync -a /etc/supervisor/* /mnt/supervisor ||
+                  [ $? -eq 23 ] && rsync -rlptD --ignore-existing --no-perms --no-owner
+                  --no-group --exclude='/var/log/btmp' --exclude='/var/log/apt/term.log'
+                  --exclude='*.log' /etc/supervisor/* /mnt/supervisor 2>/dev/null || [ $? -eq 23
+                  ]
+              - op: replace
+                path: /spec/template/spec/initContainers/1/command/2
+                value: >-
+                  rsync -rlptD --delete --omit-dir-times --no-perms --no-owner --no-group
+                  --exclude='/app/files/' --exclude='/app/tmp/' --exclude='/app/Config/'
+                  --exclude='/.gnupg/' --exclude='/app/webroot/gpg.asc' --exclude='/lost+found/'
+                  /var/www/MISP/ /mnt/misp-data/ || [ $? -eq 23 ] && rsync -rlptD
+                  --ignore-existing --no-perms --no-owner --no-group --exclude='/var/log/btmp'
+                  --exclude='/var/log/apt/term.log' --exclude='*.log' /etc/php/8.4/* /mnt/php
+                  2>/dev/null || [ $? -eq 23 ] && rsync -rlptD --ignore-existing --no-perms
+                  --no-owner --no-group --exclude='/var/log/btmp'
+                  --exclude='/var/log/apt/term.log' --exclude='*.log' /var/log/* /mnt/log
+                  2>/dev/null || [ $? -eq 23 ] && rsync -rlptD --ignore-existing --no-perms
+                  --no-owner --no-group --exclude='/var/log/btmp'
+                  --exclude='/var/log/apt/term.log' --exclude='*.log' /var/run/* /mnt/run
+                  2>/dev/null || [ $? -eq 23 ] && rsync -rlptD --ignore-existing --no-perms
+                  --no-owner --no-group --exclude='/var/log/btmp'
+                  --exclude='/var/log/apt/term.log' --exclude='*.log' /etc/supervisor/*
+                  /mnt/supervisor 2>/dev/null || [ $? -eq 23 ]
   values:
-    instanceEnv:
-      mispBaseurl: https://misp.gateway.services.apocrathia.com
-      # Only used by the (disabled) Ingress; kept in sync with the
-      # HTTPRoute hostname for one-source-of-truth.
-      ingressHostName: misp.gateway.services.apocrathia.com
-    env:
-      # Pairs with mariadb.fullnameOverride below (bitnami primary Service
-      # is the fullname for standalone architecture).
-      mysqlHost: mariadb
-      mysqlDatabase: misp
-      # Pairs with valkey.fullnameOverride below.
-      redisHost: valkey
-      redisPort: 6379
-      # SSO via authentik OIDC : MISP core plugin OidcAuth, fed
-      # by the misp-docker env surface (configure_misp.sh set_up_oidc ->
-      # modify_config.php; plugin docs + research doc section 1.6).
-      oidcEnable: true
-      # Discovery endpoint for the authentik.tf-pinned authentik provider
-      # (slug "misp"); the plugin appends .well-known/openid-configuration.
-      oidcProviderUrl: https://auth.gateway.services.apocrathia.com/application/o/misp/
-      # Chart default (client_secret_jwt) is wrong for authentik; the
-      # plugin/misp-docker default is client_secret_post.
-      oidcAuthenticationMethod: client_secret_post
-      # PKCE (research section 1.6); chart default, pinned explicitly.
-      oidcCodeChallengeMethod: S256
-      # Roles claim from the tofu workspace's "MISP Roles" scope mapping:
-      # authentik "admins" -> misp-admin -> MISP role 1 (site admin).
-      oidcRolesProperty: "roles"
-      oidcRolesMapping: '{"misp-admin": "1"}'
-      # Org assigned to SSO-created users (created if missing; plugin
-      # checkOrganization). Required non-empty by set_up_oidc.
-      oidcDefaultOrg: Apocrathia
-      # Plugin OidcAuth.scopes; must be a JSON array (set_up_oidc gates
-      # on `jq type == array`). "roles" is the workspace custom scope.
-      oidcScopes: '["profile", "email", "roles"]'
-      # End-session endpoint; configure_misp.sh maps this to
-      # Plugin.CustomAuth_custom_logout with post_logout_redirect_uri
-      # appended, so MISP logout lands back on the IdP-hosted login page.
-      oidcLogoutUrl: https://auth.gateway.services.apocrathia.com/application/o/misp/end-session/
-      # Blocked-IdP-user caveat: the plugin's real hardening
-      # (offline_access + check_user_validity 300s) is plugin config the
-      # misp-docker entrypoint never writes; these chart envs render into
-      # misp-env but the image does not consume them. They are pinned to the
-      # researched values so the intent is on record and future images can
-      # pick them up; the README documents the actual blocked-user behavior
-      # on this image.
-      oidcOfflineAccess: "yes"
-      oidcCheckUserValidity: "300"
+    fullnameOverride: ""
 
     misp:
-      replicas: 1
-      misp:
+      replicaCount: 1
+      updateStrategy:
+        # Chart default; the RWO misp-data PVC cannot serve a RollingUpdate
+        # (old + new pod attached at once), so deploys take a brief
+        # downtime instead of deadlocking in ContainerCreating.
+        type: Recreate
+      image:
+        # Pairing: core v2.5.54 + nginx v2.5.54 (nginx is tagged with
+        # CORE_TAG upstream, always the core version) + modules v3.1.7
+        # (misp-modules.yaml). Bump core+nginx in one MR (renovate group
+        # "misp core images"); modules rides its own line.
+        # renovate: datasource=docker depName=ghcr.io/misp/misp-docker/misp-core
+        repository: ghcr.io/misp/misp-docker/misp-core
+        tag: v2.5.54@sha256:9b03c586f77447a9df5ed05d27824d80480689d2e83a11cc4b06e023d0a7acfd
+        pullPolicy: IfNotPresent
+      initContainers:
+        # Chart default is bare `busybox` / `latest`; house style pins
+        # digests. Used by the wait-for-db-and-valkey init container
+        # (init-copy-files runs from the core image).
+        # renovate: datasource=docker depName=docker.io/library/busybox
+        image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+        pullPolicy: IfNotPresent
+        waitForDbAndValkey:
+          # Chart default hardcodes <release>-mariadb; our mariadb keeps
+          # fullnameOverride `mariadb` (see mariadb.fullnameOverride below,
+          # the name-continuity pin for the existing data-mariadb-0 PVC).
+          # Valkey uses chart-default naming.
+          command:
+            - /bin/sh
+            - -c
+            - |
+              echo "Waiting for MariaDB Database, Valkey Database to be ready..."
+              until nc -z -w 5 mariadb 3306; do
+                echo "waiting for MariaDB..."; sleep 10;
+              done;
+              echo "MariaDB is ready.";
+              until nc -z -w 5 {{ .Release.Name }}-valkey-master 6379; do
+                echo "waiting for Valkey..."; sleep 10;
+              done;
+              echo "Valkey is ready.";
+              echo "All services are ready"
+      podLabels:
+        # Chart default injects sidecar.istio.io/inject=true; no Istio here.
+        sidecar.istio.io/inject: null
+      podSecurityContext:
+        # The chart leaves this empty (OpenShift injects UIDs/groups there).
+        # On vanilla k8s both keys are boot prerequisites, verified locally
+        # against the pinned image:
+        # - runAsUser: the chart hardcodes runAsNonRoot on the two busybox
+        #   containers (wait-for-db-and-valkey, misp-logs), and busybox
+        #   declares no user (root); kubelet rejects those containers with
+        #   CreateContainerConfigError unless a UID is pinned. 33 = www-data,
+        #   the core image's own user; nginx-unprivileged also runs fine
+        #   under arbitrary UIDs with primary group 0.
+        # - fsGroup: the misp-data PVC is Longhorn ext4 (root:root mount
+        #   root; CSIDriver fsGroupPolicy ReadWriteOnceWithFSType), and the
+        #   pod runs non-root; without fsGroup the init-copy-files seeding
+        #   fails EACCES on every write, rsync exit 23 is tolerated by the
+        #   command's own guard, and the pod boots an empty webroot. Every
+        #   non-root Longhorn consumer in this cluster sets fsGroup.
+        runAsUser: 33
+        fsGroup: 33
+        fsGroupChangePolicy: OnRootMismatch
+      mispConfig:
         image:
-          # Pinned to the chart appVersion pairing (core v2.5.44 ships with
-          # modules v3.0.9 upstream); bump with the chart tag.
-          # renovate: datasource=docker depName=ghcr.io/misp/misp-docker/misp-core
-          tag: v2.5.44@sha256:0eaa4e423d5cd965b7b76aa5665e81d5c05a35bc46a4ffec2ca52e0cfe627e86
+          # misp-logs sidecar; same pin rationale as initContainers.
+          registry: docker.io
+          repository: library/busybox
+          # renovate: datasource=docker depName=docker.io/library/busybox
+          tag: 1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
           pullPolicy: IfNotPresent
-        # Sizing from the research doc (web tier 2 vcpu / 4-16Gi reference;
-        # single-instance homelab shape). Revisit only if live feed pulls
-        # OOMKill the 4Gi limit.
-        resources:
-          requests:
-            cpu: 500m
-            memory: 2Gi
-          limits:
-            cpu: "2"
-            memory: 4Gi
+        persistence:
+          # The misp-data PVC: /var/www/MISP incl. app/files (attachments +
+          # feed cache), rsync-seeded from the image at boot and persistent
+          # across pod restarts.
+          size: 10Gi
+          spec:
+            storageClassName: longhorn
+        extraVars:
+          # Chart defaults are "Demo"/devlab placeholders: they rename org 1
+          # on boot (configure_misp.sh ADMIN_ORG). Pin the real values.
+          ORGNAME: Apocrathia
+          ADMIN_ORG: Apocrathia
+          EMAIL: ian@apocrathia.com
+          CONTACT: ian@apocrathia.com
+        customScripts:
+          # Off: the chart's custom-scripts template emits ConfigMap
+          # misp-customize with duplicate label keys (common.labels.standard
+          # stacked on misp.labels), and helm-controller's in-process
+          # kustomize postRenderers refuse duplicate mapping keys at parse
+          # time, so the whole postRender pass (and with it this HelmRelease)
+          # would hard-fail at apply. The shipped script is an unused
+          # placeholder (the core entrypoint gates it on [[ -x ]]);
+          # customization here is env-driven. The double label include is
+          # a one-line upstream fix.
+          enabled: false
+      auth:
+        oidc:
+          # Chart bug workaround: the deployment template gates the OIDC env
+          # block on `enabled`, but the values schema ships `enable`.
+          # enable:null removes the schema key (avoids a duplicate
+          # OIDC_ENABLE env, which k8s rejects); enabled:true opens the gate
+          # and renders OIDC_ENABLE=true.
+          enable: null
+          enabled: true
+          # Injected from the vault via extraEnvVarsSecret below; null
+          # removes the chart default so OIDC_CLIENT_ID is not rendered
+          # twice (same duplicate-env rejection).
+          client_id: null
+          provider_url: https://auth.gateway.services.apocrathia.com/application/o/misp/
+          roles_property: roles
+          roles_mapping: '{"misp-admin": "1"}'
+          default_org: Apocrathia
+          code_challenge_method: S256
+          scopes: '["profile", "email", "roles"]'
+          auth_method: client_secret_post
+      extraEnvVars:
+        # OIDC surface the chart does not render (entrypoint defaults are
+        # mixedAuth=false, allow_email_linking=false,
+        # require_email_verified=true; same values the old deployment ran):
+        OIDC_MIXEDAUTH: "true"
+        OIDC_ALLOW_EMAIL_LINKING: "true"
+        OIDC_REQUIRE_EMAIL_VERIFIED: "false"
+        # Inert on this image (plugin config the entrypoint never writes);
+        # kept for intent, same as the old deployment.
+        OIDC_CHECK_USER_VALIDITY: "300"
+        # The image reads OIDC_LOGOUT_URL; the chart's custom_logout_url
+        # renders a CUSTOM_LOGOUT_URL env the image ignores.
+        OIDC_LOGOUT_URL: https://auth.gateway.services.apocrathia.com/application/o/misp/end-session/
+        # Chart default is port-less http://misp-modules; the service
+        # (misp-modules.yaml) listens on 6666.
+        MISP_MODULES_FQDN: http://misp-modules:6666
+        # Core-side: enables the fpm-status listener on :9003 that the
+        # nginx sidecar's FASTCGI_LISTEN_STATUS (chart default) proxies to.
+        FASTCGI_LISTEN_STATUS: 127.0.0.1:9003
+      extraEnvVarsSecret:
+        # OIDC client credentials from the misp-secrets OnePasswordItem
+        # (username = client_id "misp", password = authentik client
+        # secret). The chart renders this list on the misp, misp-logs and
+        # init-copy-files containers: the busybox sidecars get the env too;
+        # same pod, accepted.
+        - name: OIDC_CLIENT_ID
+          valueFrom:
+            secretKeyRef:
+              name: misp-secrets
+              key: username
+        - name: OIDC_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: misp-secrets
+              key: password
+      mariadb:
+        # Pairs with mariadb.fullnameOverride below (bitnami primary
+        # Service is the fullname). user via valuesFrom (MYSQL_USER).
+        host: mariadb
+        database: misp
+      valkey:
+        # Default -> <release>-valkey-master (chart-default naming).
+        host: ""
+      hostname: https://misp.gateway.services.apocrathia.com
       service:
         type: ClusterIP
-        port: 80
+        # Service `misp` 8080 -> nginx 8080. The rendered containerPort
+        # follows this value; setting 80 would declare a port nothing
+        # listens on (probes/targetPort are hardcoded 8080). In-repo
+        # consumers of the internal URL carry the port (prune-events and
+        # stix-push CronJobs).
+        port: 8080
       ingress:
-        # Gateway API only in this cluster.
+        # Gateway API only in this cluster (hand-written HTTPRoute,
+        # httproute.yaml).
         enabled: false
-      httproute:
-        enabled: true
-        parentRefs:
-          - name: main-gateway
-            namespace: envoy-system
-            sectionName: https
-        hostnames:
-          - misp.gateway.services.apocrathia.com
-        rules:
-          - matches:
-              - path:
-                  type: PathPrefix
-                  value: /
-
-    modules:
-      mispModules:
+      istio:
+        enabled: false
+      startup:
+        # Chart default 40x5s=200s; a migration boot runs DB migrations
+        # before serving (image allows 300s start_period). 120x5s=600s
+        # headroom; tighten after the first successful boot.
+        failure: 120
+      resources:
+        requests:
+          cpu: 500m
+          memory: 2Gi
+        limits:
+          cpu: "2"
+          memory: 4Gi
+      nginx:
+        # extraEnvVars defaults already carry the FASTCGI pair + timeouts
+        # (FASTCGI_LISTEN=127.0.0.1:9002, FASTCGI_LISTEN_STATUS=
+        # 127.0.0.1:9003): correct for the same-pod sidecar topology; the
+        # map merge below only overrides the one key we care about.
+        extraEnvVars:
+          # Chart default "0": nginx/files/03-conditional-headers.sh turns
+          # any non-empty NGINX_HSTS_MAX_AGE into a Strict-Transport-Security
+          # header, so the default emits max-age=0: an explicit HSTS
+          # opt-out. One year instead; TLS terminates at the gateway.
+          NGINX_HSTS_MAX_AGE: "31536000"
         image:
-          # renovate: datasource=docker depName=ghcr.io/misp/misp-docker/misp-modules
-          tag: v3.0.9@sha256:99572d207973f804e153861bfa9d7b0da0c69c8687babc8e5534a360e1156613
+          # renovate: datasource=docker depName=ghcr.io/misp/misp-docker/misp-nginx
+          repository: ghcr.io/misp/misp-docker/misp-nginx
+          tag: v2.5.54@sha256:95e53eafffc7ad4c87fc386413354fc57b32bf2382b86048fb302aef6f895588
           pullPolicy: IfNotPresent
-        resources:
-          requests:
-            cpu: 100m
-            memory: 256Mi
-          limits:
-            cpu: 500m
-            memory: 512Mi
-
-    # The deployment template reads MYSQL_USER / MYSQL_PASSWORD from this
-    # Secret (username/password keys) - produced by externalsecret.yaml
-    # from the misp-secrets vault item.
-    mysqlCredentialsSecretName: misp-mysql-credentials
-    # Same chart shape for OIDC_CLIENT_ID / OIDC_CLIENT_SECRET (username/
-    # password keys) - read DIRECTLY from the misp-secrets Secret
-    # (OnePasswordItem materialized). The item therefore carries two extra
-    # fields: username = pinned client_id "misp", password = the
-    # authentik-generated client secret (operator-copied post-merge).
-    oidcCredentialsSecretName: misp-secrets
-    # Admin auth key stays auto-generated by MISP; the operator mints it at
-    # runtime into the opencti-misp-connector 1Password item.
-    setAPIKey: false
-
-    pvc:
-      attachments:
-        storageClass: longhorn
-        storageRequest: 20Gi
 
     mariadb:
-      enabled: true
-      # Service name == fullname for standalone; matches env.mysqlHost.
+      # Name continuity for the live objects: the new StatefulSet, its
+      # `data` claim template, the data-mariadb-0 PVC and the Service all
+      # keep the `mariadb` name (the chart default `misp-mariadb` would
+      # orphan the existing volume).
       fullnameOverride: mariadb
-      architecture: standalone
       image:
-        # Chart default is `latest`; pinned to the mariadb 10.11 line that
-        # misp-docker's compose uses.
+        # Chart default is 11.4.7; the live datadir runs 11.8.2: never
+        # downgrade a datadir. Same digest as the dump/prune CronJobs use.
         # renovate: datasource=docker depName=docker.io/bitnamilegacy/mariadb
         tag: 11.8.2-debian-12-r3@sha256:2cd074dbfcdcfb3ad99955d1c35c7be51fdadc8c6bfa2d997b66251b271c1e7c
       auth:
+        # username/password/rootPassword via valuesFrom; existingSecret is
+        # the chart-rendered misp-mariadb secret (chart default). The
+        # CronJobs read mariadb-password from it.
         database: misp
-        # username + password + rootPassword all injected from misp-secrets
-        # via valuesFrom; no credential material rides plaintext (operator
-        # steer: usernames live in the vault too)
+        existingSecret: misp-mariadb
       primary:
+        podLabels:
+          sidecar.istio.io/inject: null
         persistence:
-          storageClass: longhorn
+          enabled: true
+          # Must match the existing claim exactly (immutable volumeClaimTemplate).
           size: 25Gi
-        resources:
-          requests:
-            cpu: 250m
-            memory: 512Mi
-          limits:
-            cpu: "1"
-            memory: 2Gi
+          storageClass: longhorn
+      podLabels:
+        sidecar.istio.io/inject: null
 
     valkey:
-      enabled: true
-      fullnameOverride: valkey
+      # Chart default `replication` would run a pointless replica STS.
+      architecture: standalone
       auth:
-        enabled: true
-        # default ACL user password injected from misp-secrets via
-        # valuesFrom; misp-core/modules send the same value
-      # Feed/job cache only (misp-docker disables valkey snapshotting by
-      # default too) - no PVC.
-      dataStorage:
-        enabled: false
-      resources:
-        requests:
-          cpu: 50m
-          memory: 128Mi
-        limits:
-          cpu: 250m
-          memory: 256Mi
-
-    smtp:
-      # SMTP relay target is an operator call (issue checklist); enable the
-      # ntppool smtp subchart with SMARTHOST_* config when decided.
-      enabled: false
+        # ACL password straight from the vault item; the chart-rendered
+        # `<fullname>-valkey` secret is unused (its randAlphaNum value
+        # regenerates on every upgrade).
+        existingSecret: misp-secrets
+        existingSecretPasswordKey: REDIS_PASSWORD
+      master:
+        podLabels:
+          sidecar.istio.io/inject: null
+        persistence:
+          # Feed/job cache only, same as today.
+          enabled: false
+      podLabels:
+        sidecar.istio.io/inject: null

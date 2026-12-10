@@ -1,9 +1,10 @@
 ---
-# Chart source for the MISP HelmRelease. cmu-sei/misp-helm publishes no helm
-# index (no gh-pages branch), so the chart tree is consumed via GitRepository
-# and the tag pin below. For GitRepository-sourced
-# charts Flux ignores the HelmRelease chart.spec.version field; the chart
-# version pin lives HERE as the git tag.
+# Chart source for the MISP HelmRelease. MISP/misp-docker publishes no helm
+# index and no git tags, so the chart tree is consumed via GitRepository
+# (chart tree at kubernetes/helm-chart, subcharts vendored in charts/ as
+# .tgz). For GitRepository-sourced charts Flux ignores the HelmRelease
+# chart.spec.version field; the chart version pin lives HERE as the
+# commit SHA.
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: GitRepository
 metadata:
@@ -11,8 +12,10 @@ metadata:
   namespace: flux-system
 spec:
   interval: 1h
-  url: https://github.com/cmu-sei/misp-helm
+  url: https://github.com/MISP/misp-docker
   ref:
-    # renovate: datasource=git-tags depName=https://github.com/cmu-sei/misp-helm
-    tag: v5.0.1
+    # Chart-version bump = move this SHA, manually, paired with the image
+    # bump MR (see the MISP README update runbook). No renovate annotation:
+    # no manager tracks spec.ref.commit.
+    commit: eb289ffa3b14d3a4d523ce5c79205b504cea7703
   timeout: 3m

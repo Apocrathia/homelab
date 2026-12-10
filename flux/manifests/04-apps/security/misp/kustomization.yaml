@@ -8,7 +8,6 @@ metadata:
 
 resources:
   - namespace.yaml
-  - externalsecret.yaml
   - secret.yaml
   - backup-cronjob.yaml
   - prune-cronjob.yaml
@@ -16,6 +15,8 @@ resources:
   - stix-push-cronjob.yaml
   - backup.yaml
   - helmrelease.yaml
+  - httproute.yaml
+  - misp-modules.yaml
   - crossplane.yaml
 
 generatorOptions:

@@ -79,14 +79,14 @@ spec:
                   value: misp
                 - name: MARIADB_DATABASE
                   value: misp
-                # Chart-managed Secret from the bitnami mariadb subchart
-                # (mariadb.auth.* in helmrelease.yaml valuesFrom); same
-                # store the backup job reads, so DB creds live in no
-                # second store.
+                # Chart-rendered Secret (misp-mariadb), fed from the
+                # misp-secrets vault item via HelmRelease valuesFrom
+                # (mariadb.auth.* in helmrelease.yaml); same store the
+                # backup job reads, so DB creds live in no second store.
                 - name: MARIADB_PASSWORD
                   valueFrom:
                     secretKeyRef:
-                      name: mariadb
+                      name: misp-mariadb
                       key: mariadb-password
                 # The Sunday OPTIMIZE gate below reads date +%u on the
                 # container clock; Denver-local so "Sunday" matches the

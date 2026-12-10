@@ -13,14 +13,16 @@ spec:
     kind: ClusterRepository
     name: nas-rustfs
   sources:
-    # Chart PVC (pvc.attachments in helmrelease.yaml): attachments +
-    # default-feed cache. Its consumer (the misp core pod) runs as root with
-    # no runAsUser pinned in the pod spec, so pvcConsumer inheritance falls
-    # back to the mover default UID; php uploads land 0644 (umask 022), so
-    # the expected case is readable. If a snapshot errors on unreadable
-    # files the mover UID is the knob (kopiur mover.podSecurityContext).
+    # Chart PVC (misp.mispConfig.persistence in helmrelease.yaml):
+    # /var/www/MISP incl. app/files (attachments + feed cache), seeded from
+    # the image at boot. Its consumer (the misp core pod) now runs non-root
+    # with no fixed UID in the pod spec (chart securityContext: the image
+    # supports arbitrary UIDs), so pvcConsumer inheritance may not resolve
+    # to a UID that can read the volume; verify the first nightly snapshot
+    # succeeds and adjust mover.podSecurityContext if it errors on
+    # unreadable files.
     - pvc:
-        name: misp-attachments
+        name: misp-data-misp
     # Bitnami StatefulSet claim (<claim>-<sts>-<ordinal>): volumeClaimTemplate
     # `data` on StatefulSet `mariadb`. Crash-consistent InnoDB volume copy -
     # the real restore path is the logical dump CronJob (backup-cronjob.yaml).

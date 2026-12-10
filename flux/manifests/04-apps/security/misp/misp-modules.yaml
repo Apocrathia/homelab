@@ -1,0 +1,119 @@
+---
+# misp-modules enrichment service. The MISP/misp-docker chart ships helper
+# templates for a modules deployment but no modules template itself, so this
+# object is hand-written (same shape the old cmu-sei chart rendered, house
+# hardening applied). Core reaches it via MISP_MODULES_FQDN
+# (misp.extraEnvVars in helmrelease.yaml); the port must stay 6666.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: misp-modules
+  namespace: misp
+  labels:
+    app.kubernetes.io/name: misp-modules
+    app.kubernetes.io/instance: misp
+    app.kubernetes.io/component: modules
+    app.kubernetes.io/part-of: misp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: misp-modules
+      app.kubernetes.io/component: modules
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: misp-modules
+        app.kubernetes.io/instance: misp
+        app.kubernetes.io/component: modules
+        app.kubernetes.io/part-of: misp
+    spec:
+      # The modules service only talks to valkey; no API access.
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        # 10001 = the UID the old deployment ran; group 0 pairs with the
+        # image's arbitrary-UID support (dirs group-owned by 0).
+        runAsUser: 10001
+        runAsGroup: 0
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: misp-modules
+          # renovate: datasource=docker depName=ghcr.io/misp/misp-docker/misp-modules
+          image: ghcr.io/misp/misp-docker/misp-modules:v3.1.7@sha256:75c5e27e167748157ddf73f4b3cd9e1582a757d9c19da65bcbcc53d8c71daef3
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: misp-modules
+              containerPort: 6666
+              protocol: TCP
+          env:
+            # Valkey service uses the new chart's default naming (the old
+            # chart's service was plain `valkey`).
+            - name: REDIS_BACKEND
+              value: misp-valkey-master
+            - name: REDIS_PORT
+              value: "6379"
+            # Secret-key injection: the old chart carried REDIS_PW in a
+            # ConfigMap; the value only ever lives in Secret objects.
+            - name: REDIS_PW
+              valueFrom:
+                secretKeyRef:
+                  name: misp-secrets
+                  key: REDIS_PASSWORD
+          livenessProbe:
+            tcpSocket:
+              port: 6666
+            periodSeconds: 20
+            failureThreshold: 5
+          readinessProbe:
+            tcpSocket:
+              port: 6666
+            periodSeconds: 10
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          volumeMounts:
+            # The image's runtime write surface on a read-only root:
+            # fontconfig/matplotlib caches under HOME, /tmp for module
+            # tempfiles (OCR and friends).
+            - name: home
+              mountPath: /home/misp
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: home
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: misp-modules
+  namespace: misp
+  labels:
+    app.kubernetes.io/name: misp-modules
+    app.kubernetes.io/instance: misp
+    app.kubernetes.io/component: modules
+    app.kubernetes.io/part-of: misp
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: misp-modules
+    app.kubernetes.io/component: modules
+  ports:
+    - name: misp-modules
+      port: 6666
+      targetPort: 6666

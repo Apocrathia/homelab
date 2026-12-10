@@ -57,7 +57,7 @@ spec:
                 # mariadb sibling cronjobs - no gateway hairpin, no TLS
                 # needed. The auth key header rides the pod network.
                 - name: MISP_URL
-                  value: http://misp.misp.svc.cluster.local:80
+                  value: http://misp.misp.svc.cluster.local:8080
                 # Delete-capable MISP auth key (dedicated user, org
                 # Apocrathia) - the opencti connector's misp-key is
                 # read-only. The operator mints the key and adds the

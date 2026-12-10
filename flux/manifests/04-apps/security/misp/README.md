@@ -2,8 +2,9 @@
 
 MISP (Malware Information Sharing Platform) is an open-source threat-intelligence
 sharing platform for collecting, storing, and distributing IOCs, feeds, and
-event data. Deployed from the official misp-docker images via the
-[cmu-sei/misp-helm](https://github.com/cmu-sei/misp-helm) chart.
+event data. Deployed from the official misp-docker images via MISP's own
+in-tree Helm chart ([MISP/misp-docker](https://github.com/MISP/misp-docker),
+`kubernetes/helm-chart`), running the distributed architecture.
 
 > **Navigation**: [← Back to Security README](../README.md)
 
@@ -11,18 +12,22 @@ event data. Deployed from the official misp-docker images via the
 
 This deployment includes:
 
-- MISP core (misp-core, official `ghcr.io/misp/misp-docker` image) with
-  workers running in-container under supervisord
-- misp-modules enrichment service (official image)
+- MISP pod in the distributed shape: three containers (`misp` = misp-core,
+  PHP-FPM on :9002, workers under supervisord; `misp-nginx` = HTTP sidecar
+  on :8080; `misp-logs` = busybox log tailer), plus init containers
+  `wait-for-db-and-valkey` and `init-copy-files`
+- misp-modules enrichment service (official image; hand-written manifest
+  `misp-modules.yaml`; the chart ships no modules template)
 - Bitnami MariaDB subchart (single standalone instance, Longhorn)
 - valkey subchart (cache and background-job queue, no persistence)
-- Gateway API HTTPRoute on `main-gateway` (chart-rendered, Gateway API only;
-  the chart's nginx Ingress is disabled)
+- Gateway API HTTPRoute on `main-gateway` (hand-written, `httproute.yaml`;
+  Gateway API only, the chart's Ingress is disabled). Service `misp`
+  listens on 8080; in-cluster consumers carry the port
 
 ## Access
 
 - **URL**: `https://misp.gateway.services.apocrathia.com`
-- **Internal Service**: `http://misp.misp.svc.cluster.local:80`
+- **Internal Service**: `http://misp.misp.svc.cluster.local:8080`
 - **Login**: Authentik SSO (see [SSO](#sso-authentik-oidc)); the `admins`
   group gets MISP site-admin. Local admin login stays enabled as
   break-glass, credentials from 1Password `misp-secrets`
@@ -32,53 +37,84 @@ This deployment includes:
 
 ### Chart source
 
-The chart has no published helm index, so it is consumed via the `misp`
-GitRepository (`flux/manifests/01-bootstrap/helm/repositories/misp.yaml`)
-pinned to git tag `v5.0.1`, the tracearr pattern. Flux ignores the
-HelmRelease `chart.spec.version` for GitRepository sources, so the **git tag
-is the chart version pin**; Renovate tracks it via the `git-tags` datasource
-annotation on that file.
-
-Subchart dependencies are resolved by the source controller from the Chart.yaml
-repositories when it packages the chart from the git tree (versions ride the
-pinned chart tree).
+MISP/misp-docker publishes no helm index and has no git tags, so the chart
+is consumed via the `misp` GitRepository
+(`flux/manifests/01-bootstrap/helm/repositories/misp.yaml`) pinned to a
+commit SHA. The chart tree lives at `kubernetes/helm-chart` inside that
+repo, with the subcharts (bitnami mariadb, valkey, common) vendored as
+`.tgz` under `charts/`, so subchart versions ride the pinned tree. Flux
+ignores the HelmRelease `chart.spec.version` for GitRepository sources, so
+the **commit SHA is the chart version pin**. No Renovate manager tracks
+`spec.ref.commit`: chart-commit bumps are manual, folded into image-bump
+MRs when upstream chart changes matter (update runbook below).
 
 ### Images and update strategy
 
-Chart defaults misp-core and misp-modules to `latest`. Image pins (tag + digest,
-Renovate annotations) live in `helmrelease.yaml`. Pairing facts:
+The chart's image values are placeholders (`path/to/misp/image`), so every
+image is pinned in the manifests (tag + digest, Renovate annotations).
+Pairing facts:
 
-- `ghcr.io/misp/misp-docker/misp-core`: matches the chart appVersion
-- `ghcr.io/misp/misp-docker/misp-modules`: the upstream `misp-docker` pairing
-  for the core version
-- `docker.io/bitnamilegacy/mariadb`: the chart default is `latest`; pinned to
-  the MariaDB 10.11 line that misp-docker's compose uses. volumePermissions
+- `ghcr.io/misp/misp-docker/misp-core` + `ghcr.io/misp/misp-docker/misp-nginx`
+  (both in `helmrelease.yaml`): nginx is tagged with the core version
+  upstream (CORE_TAG), so the two images must move in one MR; Renovate
+  groups them ("misp core images", `renovate.json`)
+- `ghcr.io/misp/misp-docker/misp-modules` (`misp-modules.yaml`): loose
+  pairing with core, reviewed per bump (upstream pairs v3.1.7 with core
+  v2.5.54)
+- `docker.io/bitnamilegacy/mariadb`: pinned to 11.8.2, the live datadir
+  version; never downgrade a datadir. volumePermissions
   `bitnamilegacy/os-shell` and valkey ride their subchart defaults
   (deterministic per subchart version)
 
-Updates are deliberate: chart tag + the core/modules image pair bump together
-(MISP follows the chart appVersion; appVersion lags MISP upstream by a few
-releases, accepted, research doc risk 1). Renovate drafts; Trivy/gitleaks
-gate.
+Renovate drafts; Trivy/gitleaks gate.
 
-### Image pin hold: no core/modules bumps until the chart supports the distributed architecture
+### Update runbook (distributed architecture)
 
-The core/modules pins are load-bearing. core `v2.5.44` + modules `v3.0.9`
-are the pairing the chart is built for: the old misp-docker monolith, one
-core container running nginx + PHP-FPM + workers under supervisord and
-serving HTTP on :80, the port the chart's startup probe and HTTPRoute
-expect.
+The 2026-10-19 outage was Renovate bumping misp-core past the
+monolith/distributed boundary on the old cmu-sei/misp-helm chart, which
+rendered no nginx container and probed `:80/users/heartbeat`; a
+distributed core boots cleanly there, binds nothing on :80, and the
+startup probe kill-loops it. The boundary is core **v2.5.46** (first
+distributed build, 2026-09-16; the nginx split merged upstream
+2026-09-10). That chart went upstream-dead (no release after v5.0.1,
+2026-08-26), so this deployment migrated to MISP's own in-tree chart,
+which deploys the distributed topology natively (core PHP-FPM :9002 +
+nginx sidecar :8080). The pin hold is lifted.
 
-misp-core `>= v2.5.50` is upstream's distributed architecture: nginx runs in
-its own container, leaving the core image PHP-FPM-only (FastCGI on :9002, no
-HTTP listener). The chart renders no nginx container and still probes `:80
-/users/heartbeat`, so a bumped pod boots cleanly: MISP logs it is live, binds
-nothing on :80, and the startup probe kill-loops it (~15 min per cycle).
+Updates from here:
 
-**Directive: do not bump `misp-core` or `misp-modules`, Renovate or manual
-until a chart release supporting the distributed architecture has been
-verified.** When one exists, move the chart git tag and the image pair
-together in one MR (pairing comment in `helmrelease.yaml`).
+1. Renovate opens **core + nginx as one grouped MR** ("misp core images",
+   `renovate.json`).
+2. **misp-modules** bumps in its own MR; check module/core API compat per
+   bump (upstream's `template.env` is the pairing reference).
+3. The **chart-commit pin** (GitRepository `spec.ref.commit`) moves
+   manually, folded into an image-bump MR when upstream chart changes
+   matter; no Renovate manager tracks commit SHAs.
+4. The pairing comment lives next to the image pins in `helmrelease.yaml`.
+5. **What a core bump does to the running code** (nothing to run
+   by hand): the misp-data PVC holds /var/www/MISP, so a new image alone
+   would keep serving the seeded code forever; the chart's own seeding is
+   rsync `--ignore-existing` (new files only). The HelmRelease replaces
+   the init-copy-files command (postRenderers, third patch) with a full
+   rsync `--delete` over /var/www/MISP that runs before the misp container
+   starts, so every boot re-syncs the code from the image and removes
+   files the new version dropped; DB migrations then run from the new code
+   (`cake Admin runUpdates` in the entrypoint). The mutable paths survive
+   the reseed via rsync excludes: `app/files` (attachments + feed cache;
+   the image's own init_misp.sh version-syncs it from `app/files.dist`),
+   `app/tmp`, `app/Config` (runtime-generated config/database/bootstrap;
+   the image ships only `*.default.php` via `app/Config.dist`), `.gnupg`,
+   the `app/webroot/gpg.asc` symlink, and `lost+found`. Verified against
+   the pinned image locally (changed file → updated, upstream-removed
+   file → deleted, all excluded paths survive, second run is a no-op).
+6. **When the chart-commit pin moves**, re-render
+   (`helm template misp <chart> -n misp -f <values>`) and check the
+   init-copy-files command and the two env indexes the postRenderer
+   patches pin (`ADMIN_KEY`, `REDIS_PASSWORD`): the patches carry `test`
+   ops that fail the HelmRelease loudly if the chart shifted them; update
+   the pinned strings in the same MR. The busybox `runAsUser`/`fsGroup`
+   pin (`misp.podSecurityContext`) is a boot prerequisite on vanilla k8s;
+   see chart quirks below.
 
 ### Secrets
 
@@ -87,42 +123,50 @@ consumers:
 
 | Field                   | Consumer                                                                                                                                                                                                     |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `MYSQL_ROOT_PASSWORD`   | valuesFrom → `mariadb.auth.rootPassword`                                                                                                                                                                     |
-| `MYSQL_PASSWORD`        | valuesFrom → `mariadb.auth.password`; ExternalSecret → `misp-mysql-credentials` (`password` key)                                                                                                             |
-| `REDIS_PASSWORD`        | valuesFrom → valkey ACL default user; postRenderers → misp/misp-modules pods                                                                                                                                 |
-| `ADMIN_EMAIL`           | valuesFrom → `env.mispEmail`; postRenderers → `ADMIN_EMAIL` env                                                                                                                                              |
-| `ADMIN_PASSWORD`        | postRenderers → `ADMIN_PASSWORD` env (entrypoint resets admin user 1 password on every container start, vault is desired state)                                                                              |
+| `MYSQL_ROOT_PASSWORD`   | valuesFrom → `mariadb.auth.rootPassword` (chart renders it into the `misp-mariadb` Secret)                                                                                                                   |
+| `MYSQL_PASSWORD`        | valuesFrom → `mariadb.auth.password` (chart renders it into the `misp-mariadb` Secret the CronJobs read)                                                                                                     |
+| `REDIS_PASSWORD`        | valkey subchart existingSecret + postRenderer → core pod `REDIS_PASSWORD`; misp-modules pod `REDIS_PW` (misp-modules.yaml)                                                                                   |
+| `ADMIN_EMAIL`           | valuesFrom → `misp.mispConfig.initialAdminUsername` + `misp.auth.adminEmail`                                                                                                                                 |
+| `ADMIN_PASSWORD`        | valuesFrom → `misp.auth.adminPassword` (entrypoint resets admin user 1 password on every container start, vault is desired state)                                                                            |
 | `username` / `password` | OIDC client credentials read directly from the `misp-secrets` Secret: `username` = pinned client_id `misp`, `password` = authentik-generated client secret, copied by the operator post-merge (step 1 below) |
 | `prune-key`             | event-prune CronJob → `MISP_KEY` env. Delete-capable auth key for the 90-day event prune (operator-created post-merge; see [Data retention](#data-retention))                                                |
 | `stix-push-key`         | stix-push CronJob → `MISP_KEY` env. Read-only auth key for the STIX push to OpenTAXII (operator-created post-merge; see [STIX push to OpenTAXII](#stix-push-to-opentaxii-misp-stix-push))                    |
 
-How the chart expects credentials:
+In-cluster Secret objects and what owns them:
 
-- `misp-mysql-credentials` (externalsecret.yaml): `username: misp` (static,
-  matches `mariadb.auth.username`) + `password` from the vault, the chart
-  template reads `MYSQL_USER`/`MYSQL_PASSWORD` from this shape.
-- `misp-secrets` (secret.yaml, OnePasswordItem): carries the app fields plus
-  `username` / `password` (OIDC client_id `misp` + the authentik-generated
-  secret, operator-copied post-merge).
-- The chart writes the Redis password into ConfigMaps by design; the
-  HelmRelease postRenderers strip those keys and inject `REDIS_PASSWORD` /
-  `REDIS_PW` from the Secret instead, so the value only lives in Secret
-  objects in-cluster.
+- `misp-secrets` (secret.yaml, OnePasswordItem): the vault item
+  materialized; feeds the HelmRelease valuesFrom, the OIDC client
+  credentials via `misp.extraEnvVarsSecret` (username = client_id `misp`,
+  password = the authentik-generated secret, operator-copied post-merge),
+  and the CronJob / misp-modules secretKeyRefs directly.
+- `misp-mariadb` (chart-rendered): the DB-credential Secret the mariadb
+  subchart and the core container read (`mariadb-password` /
+  `mariadb-root-password`), fed from the vault via valuesFrom. The prune
+  and backup CronJobs read `mariadb-password` from it, so DB creds live in
+  no second store.
+- `misp-supervisor` (chart-rendered): supervisor RPC credentials for the
+  in-container worker control; chart-internal, no operator action.
+- `misp-valkey` (chart-rendered): a randAlphaNum valkey password the chart
+  regenerates on every upgrade. **Unused**: the valkey subchart and the
+  core container both read the vault (`misp-secrets` / `REDIS_PASSWORD`)
+  instead, so an upgrade cannot rotate the password out from under a
+  running pod.
 
-### MISP auth key for OpenCTI (`setAPIKey` stays off)
+### MISP auth key for OpenCTI (the ADMIN_KEY env stays off)
 
 The MISP → OpenCTI connector authenticates with a regular MISP auth key
-(read permission). The chart's `setAPIKey` value does **not** mint one: it
-only works with `setk8sSecrets: true` and then renders a chart-managed
-Secret straight from the plaintext `apiKeyCredentials.key` **value**, a
-secret flowing through HelmRelease values, the exact pattern this deployment
-avoids (1Password is the SSOT; ExternalSecrets own credential
-materialization here). It also mounts a `customize_misp.sh` ConfigMap that
-runs `cake user change_authkey admin@admin.test "$MISP_API_KEY"` on every
-container start, resetting the hardcoded user's authkey (not our
-vault-managed `ADMIN_EMAIL`). Both `setk8sSecrets` and `setAPIKey`
-are therefore off (the HelmRelease `setAPIKey: false` is the deliberate
-record of this decision).
+(read permission). The chart injects an `ADMIN_KEY` env into the core
+container from its generated `misp-misp-secrets` Secret (random-stable
+value). On boot, `configure_misp.sh` runs `cake User change_authkey 1
+<value>` whenever that env does not match the stored hash, silently
+rotating the admin key the operator minted into the
+`opencti-misp-connector` 1Password item and breaking that connector. The
+HelmRelease postRenderer removes the env (JSON6902 `test` + `remove`, so a
+chart bump that shifts the env list fails loudly instead of re-injecting
+it): without the env the image takes its `AUTOGEN_ADMIN_KEY` path, which
+only regenerates a key when user 1 has none, i.e. never here. Feeding the
+real key from the vault was rejected: it would duplicate the key's source
+of truth.
 
 Instead the operator mints the key at runtime: MISP UI → dedicated read-only
 user (org `Apocrathia`, org-only distribution events are visible only to
@@ -163,17 +207,19 @@ Native MISP `OidcAuth` core plugin via the misp-docker env surface
 - **Roles claim**: the "MISP Roles" custom scope mapping in `authentik.tf`
   (a hand-written resource)
   emits `{"roles": ["misp-admin"]}` for the authentik `admins` group; the
-  HelmRelease `oidcRolesMapping` maps `misp-admin` → MISP role id 1
-  (site admin). `oidcScopes` requests the custom `roles` scope.
-- **Logout**: `oidcLogoutUrl` is the provider end-session endpoint;
+  HelmRelease `misp.auth.oidc.roles_mapping` maps `misp-admin` → MISP role
+  id 1 (site admin). `misp.auth.oidc.scopes` requests the custom `roles`
+  scope.
+- **Logout**: `OIDC_LOGOUT_URL` (`misp.extraEnvVars`) is the provider
+  end-session endpoint;
   misp-docker maps it to `Plugin.CustomAuth_custom_logout` with
   `post_logout_redirect_uri` appended, so MISP logout returns to the
   IdP-hosted login page.
-- **Break-glass**: `mixedAuth` (postRenderer env `OIDC_MIXEDAUTH=true`,
-  the chart does not render this env) keeps the local login form working
+- **Break-glass**: `OIDC_MIXEDAUTH=true` (`misp.extraEnvVars`) keeps the
+  local login form working
   alongside the "Login with OIDC" button. Local admin creds remain the
   recovery path if authentik is down.
-- **Email linking**: postRenderer envs `OIDC_ALLOW_EMAIL_LINKING=true` +
+- **Email linking**: `misp.extraEnvVars` `OIDC_ALLOW_EMAIL_LINKING=true` +
   `OIDC_REQUIRE_EMAIL_VERIFIED=false`. Without linking, the operator's
   first SSO login with the same email as local user id 1 is refused
   ("Refusing to link OIDC identity…", plugin source). Email-verified is
@@ -200,11 +246,11 @@ auth keys stop working.
 
 ### Storage
 
-| Volume           | Class    | Notes                                        |
-| ---------------- | -------- | -------------------------------------------- |
-| misp-attachments | longhorn | attachments + default feed cache (chart PVC) |
-| mariadb data     | longhorn | bitnami StatefulSet volumeClaimTemplate      |
-| valkey data      | -        | emptyDir (cache/queue only; no persistence)  |
+| Volume         | Class    | Notes                                                               |
+| -------------- | -------- | ------------------------------------------------------------------- |
+| misp-data-misp | longhorn | /var/www/MISP incl. app/files: attachments + feed cache (chart PVC) |
+| mariadb data   | longhorn | bitnami StatefulSet volumeClaimTemplate (claim `data-mariadb-0`)    |
+| valkey data    | -        | ephemeral (cache/queue only; no persistence)                        |
 
 rustfs bucket `misp-mariadb-backups` receives the nightly
 MariaDB dump CronJob, see [Backups](#backups). `misp-files` stays reserved
@@ -225,22 +271,23 @@ Two independent mechanisms:
    is date-prefix-based). Credentials: the rustfs keypair rides in the
    consolidated `misp-secrets` item (`AWS_ACCESS_KEY_ID`/
    `AWS_SECRET_ACCESS_KEY` fields, the single-item-per-app pattern, no
-   separate backup item); DB password read from the chart-managed Secret
-   `mariadb` (`mariadb-password` key) so DB creds live in no second store.
+   separate backup item); DB password read from the chart-rendered Secret
+   `misp-mariadb` (`mariadb-password` key, vault-fed via valuesFrom) so DB
+   creds live in no second store.
 2. **Volume snapshots**, `backup.yaml` + the namespace label: kopiur
-   `SnapshotPolicy/misp-backup` snapshots `misp-attachments` and
+   `SnapshotPolicy/misp-backup` snapshots `misp-data-misp` and
    `data-mariadb-0` nightly (`H 2 * * *`, 30m jitter) into the shared
    `ClusterRepository/nas-rustfs` on the NAS rustfs instance, 7 daily / 4
    weekly (GFS). The mariadb mover inherits `runAsUser 1001` from the
-   StatefulSet (`pvcConsumer`); the attachments consumer runs as root with no
-   UID pinned in the pod spec, so its mover falls back to the default mover
-   UID, php uploads land 0644 (umask 022), the expected-readable case; if a
-   snapshot ever errors on unreadable files the mover UID is the knob
-   (`mover.podSecurityContext`). The
+   StatefulSet (`pvcConsumer`); the misp-data consumer now runs non-root
+   with no fixed UID in the pod spec (chart securityContext, arbitrary-UID
+   image), so pvcConsumer inheritance may not resolve to a readable UID;
+   verify the first nightly snapshot succeeds and adjust
+   `mover.podSecurityContext` if it errors on unreadable files. The
    volume copy of MariaDB is crash-consistent only; the logical dump is the
    restore path that matters for the database.
 
-RPO: database up to ~24 h (last nightly dump), attachments up to ~24 h (last
+RPO: database up to ~24 h (last nightly dump), app/files up to ~24 h (last
 nightly kopia snapshot).
 
 ### Restore procedure (operator-led drill)
@@ -271,7 +318,7 @@ kubectl -n misp scale deploy/misp deploy/misp-modules --replicas=1
 The dump covers the `misp` database (MISP's only schema). The container
 entrypoint re-applies `ADMIN_EMAIL`/`ADMIN_PASSWORD` on every start, so the
 admin login keeps working off the vault either way. Restoring the
-`misp-attachments` volume is a kopia/Longhorn PVC restore (see the
+`misp-data-misp` volume is a kopia/Longhorn PVC restore (see the
 [backup service README](../../../03-services/backup/README.md)); the kopia
 web UI is read-only, restores go through kopiur `Restore` CRs.
 
@@ -417,28 +464,54 @@ python3 flux/manifests/04-apps/security/misp/tests/test_misp_stix_push.py
 
 ## Known chart quirks (chart + misp-docker)
 
-- The chart's configmap emits env names the current misp-docker image does
-  not read (`MISP_UUID` vs `UUID`, `SECURITY_SALT` vs `SALT`,
-  `MISP_MODULE_URL` vs `MISP_MODULES_FQDN`, `ZEROMQ_ENABLED`); the image
-  defaults are correct for this deployment, so those keys are inert.
-- Same class of dead env in the OIDC block: `OIDC_OFFLINE_ACCESS`,
-  `OIDC_CHECK_USER_VALIDITY`, `OIDC_CLIENT_CRYPTO_PASS`, and
-  `OIDC_PASSWORD_RESET` render from chart values but nothing in misp-docker
-  consumes them (the real OidcAuth offline/validity config is written by
-  nothing on this image; see the blocked-user caveat above).
-- The core container runs as root (image runs supervisord + drops to
-  www-data per service); the chart drops NET_RAW/SYS_CHROOT/MKNOD/SETFCAP
-  capabilities with RuntimeDefault seccomp. This is the upstream shape.
+- The `misp.auth.oidc` values block ships the key `enable` while the
+  deployment template gates on `enabled`. The HelmRelease sets both
+  (`enable: null` removes the schema key; k8s rejects duplicate env
+  keys). Cheap upstream PR candidate.
+- `misp.extraEnvVarsSecret` renders on the misp, misp-logs and
+  init-copy-files containers: the busybox sidecars receive the OIDC client
+  env too. Same pod, accepted.
+- The chart's `custom_logout_url` renders `CUSTOM_LOGOUT_URL`, an env the
+  image never reads; `OIDC_LOGOUT_URL` (`misp.extraEnvVars`) is the live
+  knob.
+- `OIDC_CHECK_USER_VALIDITY` (and the chart-rendered
+  `OIDC_OFFLINE_ACCESS`) stay inert on this image: the entrypoint never
+  writes the plugin config they describe (see the blocked-user caveat
+  above). Pinned for intent.
+- The chart renders the `misp-valkey` Secret (randAlphaNum, regenerated per
+  upgrade) that nothing consumes here; see Secrets.
 - GPG is auto-configured (`AUTOCONF_GPG`) with a key that lives in the
   container filesystem, it regenerates on pod restart. PGP/S/MIME features
-  are not deployment blockers (research §1.4); don't rely on them until
-  reworked.
+  are not deployment blockers; don't rely on them until reworked.
+- The chart's init-copy-files seeding is rsync `--ignore-existing`, so a
+  core image bump would only ADD files to the misp-data PVC (the rendered
+  command also carries an accidental second plain `rsync -a`, a
+  Go-template comment bug, that overwrites changed files but never
+  removes files dropped upstream). The HelmRelease's third postRenderer
+  patch replaces the whole command with a full `--delete` sync plus the
+  excludes listed in the update runbook; its `test` ops pin the rendered
+  command and fail the apply loudly on chart drift.
+- The chart assumes OpenShift: it hardcodes `runAsNonRoot` on its busybox
+  containers (which declare no user) and sets no fsGroup, so on vanilla
+  k8s with Longhorn the pod cannot start or seed the PVC. The HelmRelease
+  pins `misp.podSecurityContext` (`runAsUser: 33`, `fsGroup: 33`,
+  `OnRootMismatch`) to fix both.
+- `NGINX_HSTS_MAX_AGE` defaults to "0" in the chart, which the nginx
+  entrypoint turns into an explicit `max-age=0` HSTS opt-out header (any
+  non-empty value emits the header). The HelmRelease sets it to
+  `31536000` (one year) via `misp.nginx.extraEnvVars`.
+- The chart's custom-scripts template (`customScripts.enabled`, default
+  true) emits ConfigMap `misp-customize` with duplicate label keys
+  (`common.labels.standard` stacked on `misp.labels`). helm-controller's
+  in-process kustomize postRenderers refuse duplicate mapping keys at
+  parse time, so leaving it on hard-fails this HelmRelease at apply. The
+  HelmRelease sets `misp.mispConfig.customScripts.enabled: false`; the
+  shipped script is an unused placeholder (the core entrypoint gates it
+  on `[[ -x ]]`), and customization here is env-driven.
 - The instance UUID (`MISP.uuid`) is auto-generated by the image and stored
-  in DB/config; the chart's `MISP_UUID` value does not reach the container
-  image's expected env name.
-- MariaDB stays on bitnami subchart defaults for `innodb_buffer_pool_size`
-  (no `extraConfiguration` in 19.0.5); retune via `primary.configuration` if
-  event volume grows.
+  in DB/config.
+- MariaDB stays on bitnami subchart defaults for `innodb_buffer_pool_size`;
+  retune via `primary.configuration` if event volume grows.
 
 ## Post-deploy verification (live cluster: post-merge)
 
@@ -450,9 +523,9 @@ python3 flux/manifests/04-apps/security/misp/tests/test_misp_stix_push.py
    stays not-Ready and the misp pod waits on the missing Secret, that
    ordering is intended (client_id is pinned in `authentik.tf`, so the copy
    is secret-only).
-2. Pods healthy: `kubectl -n misp get pods` → misp, misp-modules, mariadb,
-   valkey all Ready (first misp boot runs schema init, the startup probe
-   allows 15 min).
+2. Pods healthy: `kubectl -n misp get pods` → misp (3/3: core, nginx,
+   logs), misp-modules, mariadb, misp-valkey-master all Ready (first misp
+   boot runs schema migrations, the startup probe allows 10 min).
 3. `https://misp.gateway.services.apocrathia.com` loads behind the gateway
    (external-dns creates the record from the HTTPRoute automatically).
 4. Local admin login works with `ADMIN_EMAIL` / `ADMIN_PASSWORD` from
@@ -472,8 +545,8 @@ python3 flux/manifests/04-apps/security/misp/tests/test_misp_stix_push.py
    smtp subchart with `SMARTHOST_*` config when decided.
 9. **MISP auth key for OpenCTI**: dedicated read-only user → Auth
    Keys → Add key; copy the key into the `opencti-misp-connector` 1Password
-   item (`MISP_KEY` field). See the secrets section above for the
-   `setAPIKey` decision and the OpenCTI README for the connector wiring.
+   item (`MISP_KEY` field). See the auth-key section above for the
+   `ADMIN_KEY` env removal and the OpenCTI README for the connector wiring.
 10. **Backups**: `kubectl -n misp get cronjob misp-mariadb-backup`
     shows the schedule; trigger a manual run
     (`kubectl -n misp create job --from=cronjob/misp-mariadb-backup
@@ -510,7 +583,7 @@ kubectl -n misp logs deploy/misp -f
 
 # MariaDB / valkey
 kubectl -n misp logs statefulset/mariadb -f
-kubectl -n misp logs deploy/valkey -f
+kubectl -n misp logs statefulset/misp-valkey-master -f
 
 # Route status
 kubectl -n misp get httproute misp
@@ -526,5 +599,5 @@ kubectl -n misp describe helmrelease misp
 - [Research doc](../../../../../docs/research/misp-opencti-deployment.md):
   chart verdicts, sizing, risks (design source of truth)
 - **[MISP](https://www.misp-project.org/)** - project and docs
-- **[MISP/misp-docker](https://github.com/MISP/misp-docker)** - official images
-- **[cmu-sei/misp-helm](https://github.com/cmu-sei/misp-helm)** - Helm chart
+- **[MISP/misp-docker](https://github.com/MISP/misp-docker)** - official
+  images + the in-tree Helm chart (`kubernetes/helm-chart`)
