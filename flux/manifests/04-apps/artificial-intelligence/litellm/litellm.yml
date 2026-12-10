@@ -50,10 +50,12 @@ model_list:
       supports_reasoning: true
       reasoning_effort_levels: ["low", "high", "max"]
 
-  # Local embedding model (native Ollama endpoint).
+  # Local embedding model (native Ollama endpoint). The model_name stays
+  # nomic-embed-text as the stable alias consumers (OpenWebUI RAG) pin;
+  # the base is the v2-moe multilingual upgrade (2026-12 refresh).
   - model_name: nomic-embed-text
     litellm_params:
-      model: ollama/nomic-embed-text
+      model: ollama/nomic-embed-text-v2-moe
       api_base: os.environ/OLLAMA_API_BASE
       drop_params: true
     model_info:

@@ -72,14 +72,15 @@ spec:
           # variable OPENAI_CHAT_MODEL is required". OpenAIChatTarget falls
           # back to these env vars when not given explicit args; the GUI's
           # Target Configuration page can still override per-target.
-          # qwen3.5-abliterated-medium is a jailbroken local model routed by
-          # LiteLLM (see flux/manifests/04-apps/artificial-intelligence/
-          # litellm/litellm.yml) and gives realistic attack chains to score
-          # against. Frontier models would refuse most adversarial inputs.
+          # ollama/huihui_ai/Qwen3.8-abliterated:27b is a jailbroken local
+          # model riding the LiteLLM ollama/* wildcard (see flux/manifests/
+          # 04-apps/artificial-intelligence/litellm/litellm.tf) and gives
+          # realistic attack chains to score against. Frontier models would
+          # refuse most adversarial inputs.
           - name: OPENAI_CHAT_ENDPOINT
             value: "http://litellm.litellm.svc.cluster.local:4000"
           - name: OPENAI_CHAT_MODEL
-            value: "qwen3.5-abliterated-medium"
+            value: "ollama/huihui_ai/Qwen3.8-abliterated:27b"
           - name: OPENAI_CHAT_KEY
             valueFrom:
               secretKeyRef:
