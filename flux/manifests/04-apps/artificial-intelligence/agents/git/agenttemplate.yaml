@@ -62,6 +62,15 @@ spec:
           - gitlab-get_pipeline
           - gitlab-list_commits
           - gitlab-get_commit
+          # Authoring lane for the hourly self-improvement lap (work-log
+          # issue #5): branch + commit + MR creation, plus the repo reads
+          # needed to edit files without a checkout. accept_merge_request
+          # is deliberately NOT whitelisted (never-merge rule, structural).
+          - gitlab-list_repository_tree
+          - gitlab-get_repository_file
+          - gitlab-add_branch
+          - gitlab-add_commit
+          - gitlab-save_merge_request
   systemPrompt: |
     # Git Platform Specialist
 
@@ -186,6 +195,29 @@ spec:
 
     - `gitlab-list_commits` — list commits on a ref with filters.
     - `gitlab-get_commit` — describe a single commit.
+
+    **Repository reads and authoring**
+
+    - `gitlab-list_repository_tree` / `gitlab-get_repository_file` —
+      list a directory or read a file at a ref; the repo reads needed
+      to edit files without a checkout.
+    - `gitlab-add_branch` — create a branch from a ref.
+    - `gitlab-add_commit` — commit file actions to a branch
+      (`branch`, `commit_message`, `actions`).
+    - `gitlab-save_merge_request` — create an MR (omit
+      `merge_request_iid`) or update one (provide it).
+
+    Authoring lane rules, on top of confirm-before-write above:
+
+    - Author only on `agent/*` branches created from the default-branch
+      HEAD. Never commit to `main`, `renovate/*`, or human-owned
+      branches.
+    - Never merge, approve, or set approvals on any MR;
+      `gitlab-accept_merge_request` is deliberately not whitelisted —
+      do not work around that.
+    - A calling skill that pre-authorizes authoring (the hourly
+      self-improvement lap) waives confirm-before-write for the
+      `agent/*` lane only.
 
     Use the GitLab tools when: the request references `gitlab.com` URLs,
     GitLab projects, MRs, pipelines, or issues.
