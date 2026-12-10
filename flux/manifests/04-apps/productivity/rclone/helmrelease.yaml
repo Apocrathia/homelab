@@ -20,7 +20,7 @@ spec:
       name: rclone
       namespace: rclone
       # renovate: datasource=docker depName=ghcr.io/zarestia-dev/rclone-manager
-      image: ghcr.io/zarestia-dev/rclone-manager@sha256:4056f24ba98e14aa12a9093477e54ea73475bf2c26fa52f85916bb6b267c8a1e
+      image: ghcr.io/zarestia-dev/rclone-manager@sha256:988b5eb7a4ace238df02ba64e9b320718d73f0a216e0ff65cd7ce2d301075fc2
       container:
         name: rclone
         port: 8080
