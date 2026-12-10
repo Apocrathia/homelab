@@ -35,7 +35,7 @@ spec:
       name: comfyui
       namespace: comfyui
       # renovate: datasource=docker registryUrl=https://public.ecr.aws depName=docker/library/python
-      image: public.ecr.aws/docker/library/python:3.14@sha256:a7097ae62ea4cf4fec036282cbf97f0d0b7b4f9cb286277951115fb30442527d
+      image: public.ecr.aws/docker/library/python:3.14@sha256:a55eef5200ac42d0d597cc6fa82602d9f748a467f4bad33fdc8b2b7d7d0b2e4f
       replicas: 1
 
       command: ["/data/app/venv/bin/python"]
@@ -55,7 +55,7 @@ spec:
       initContainers:
         - name: install
           # renovate: datasource=docker registryUrl=https://public.ecr.aws depName=docker/library/python
-          image: public.ecr.aws/docker/library/python:3.14@sha256:a7097ae62ea4cf4fec036282cbf97f0d0b7b4f9cb286277951115fb30442527d
+          image: public.ecr.aws/docker/library/python:3.14@sha256:a55eef5200ac42d0d597cc6fa82602d9f748a467f4bad33fdc8b2b7d7d0b2e4f
           command: ["/bin/bash", "-c"]
           env:
             - name: PIP_DISABLE_PIP_VERSION_CHECK

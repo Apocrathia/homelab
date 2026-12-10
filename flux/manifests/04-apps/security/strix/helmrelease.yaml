@@ -34,7 +34,7 @@ spec:
       # exec'ing into the pod; the wrapper below serves the built-in web
       # viewer of the latest run.
       # renovate: datasource=docker registryUrl=https://public.ecr.aws depName=docker/library/python
-      image: public.ecr.aws/docker/library/python:3.14-slim-trixie@sha256:9aaa474097d094040649f2162a627c0049b408f52138d980916788d80f04802f
+      image: public.ecr.aws/docker/library/python:3.14-slim-trixie@sha256:38252129834048ebaf378a26f982717f92dc6328708291e8638eb3d9c5940e58
       replicas: 1
       container:
         name: strix
@@ -131,7 +131,7 @@ spec:
       initContainers:
         - name: fetch-strix
           # renovate: datasource=docker registryUrl=https://public.ecr.aws depName=docker/library/python
-          image: public.ecr.aws/docker/library/python:3.14-slim-trixie@sha256:9aaa474097d094040649f2162a627c0049b408f52138d980916788d80f04802f
+          image: public.ecr.aws/docker/library/python:3.14-slim-trixie@sha256:38252129834048ebaf378a26f982717f92dc6328708291e8638eb3d9c5940e58
           command: ["/bin/sh", "-c"]
           args:
             - |

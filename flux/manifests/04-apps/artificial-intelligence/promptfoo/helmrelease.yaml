@@ -44,7 +44,7 @@ spec:
       # 3.15 breaks the init-container bootstrap. Guarded by renovate.json
       # (allowedVersions <=3.14 on docker/library/python for this file).
       # renovate: datasource=docker registryUrl=https://public.ecr.aws depName=docker/library/python
-      image: public.ecr.aws/docker/library/python:3.14@sha256:22caa054c0d309b1eee6f448326a8821a674a75b98653247fe706db90491fc87
+      image: public.ecr.aws/docker/library/python:3.14@sha256:a55eef5200ac42d0d597cc6fa82602d9f748a467f4bad33fdc8b2b7d7d0b2e4f
       replicas: 1
 
       # Run promptfoo's server entry directly (matches the upstream Dockerfile
@@ -61,7 +61,7 @@ spec:
       initContainers:
         - name: install
           # renovate: datasource=docker registryUrl=https://public.ecr.aws depName=docker/library/python
-          image: public.ecr.aws/docker/library/python:3.14@sha256:22caa054c0d309b1eee6f448326a8821a674a75b98653247fe706db90491fc87
+          image: public.ecr.aws/docker/library/python:3.14@sha256:a55eef5200ac42d0d597cc6fa82602d9f748a467f4bad33fdc8b2b7d7d0b2e4f
           command: ["/bin/bash", "-c"]
           env:
             - name: HOME
