@@ -7,7 +7,6 @@ metadata:
 resources:
   - namespace.yaml
   - secret.yaml
-  - modelconfig.yaml
   - agent.yaml
   - remotemcpserver.yaml
   - bridge

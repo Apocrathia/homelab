@@ -14,7 +14,7 @@ metadata:
 spec:
   description: Home automation agent — reasons about Home Assistant state, Grafana history of HA InfluxDB, and acts via HA service calls
   modelConfig:
-    name: home-agent-model
+    name: fleet-agent-model
   tools:
     - mcp:
         server:

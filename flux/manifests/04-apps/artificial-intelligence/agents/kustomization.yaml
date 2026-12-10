@@ -5,6 +5,7 @@ metadata:
   name: agents
 
 resources:
+  - modelconfig.yaml
   - home
   - homelab
   - search

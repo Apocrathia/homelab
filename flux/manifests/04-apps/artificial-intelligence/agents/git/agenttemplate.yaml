@@ -14,7 +14,7 @@ metadata:
 spec:
   description: Git platform agent for GitHub and GitLab repository management
   modelConfig:
-    name: git-agent-model
+    name: fleet-agent-model
   tools:
     - mcp:
         server:

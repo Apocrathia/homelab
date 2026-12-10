@@ -18,7 +18,7 @@ metadata:
 spec:
   description: Search the web for current information, documentation, news, and technical details. Can also fetch and read specific URLs.
   modelConfig:
-    name: search-agent-model
+    name: fleet-agent-model
   tools:
     - mcp:
         server:

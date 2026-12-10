@@ -15,7 +15,7 @@ metadata:
 spec:
   description: Infrastructure management agent for Proxmox, TrueNAS, and UniFi network
   modelConfig:
-    name: infrastructure-agent-model
+    name: fleet-agent-model
   tools:
     - mcp:
         server:

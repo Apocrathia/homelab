@@ -88,7 +88,7 @@ kubectl get pods,svc --namespace agent-homelab
 
 # homelab-agent CR + ModelConfig
 kubectl get agent homelab-agent --namespace kagent
-kubectl get modelconfig homelab-agent-model --namespace kagent
+kubectl get modelconfig fleet-agent-model --namespace kagent
 
 # Test A2A endpoint
 kubectl exec --namespace agent-homelab deploy/discord-bridge -- \

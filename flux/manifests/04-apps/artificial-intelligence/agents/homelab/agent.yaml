@@ -18,7 +18,7 @@ spec:
     inline:
       description: Homelab tech assistant — Talos Kubernetes, Flux GitOps, Cilium, Gateway API, and general self-hosting topics
       modelConfig:
-        name: homelab-agent-model
+        name: fleet-agent-model
       tools:
         - subAgent:
             name: investigator-agent

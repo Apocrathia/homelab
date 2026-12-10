@@ -15,7 +15,7 @@ metadata:
 spec:
   description: Media management agent for Sonarr/Radarr automation
   modelConfig:
-    name: media-agent-model
+    name: fleet-agent-model
   tools:
     - mcp:
         server:

@@ -15,7 +15,7 @@ metadata:
 spec:
   description: CI-invoked MR change-summary agent for the homelab repo (low-latency path)
   modelConfig:
-    name: mr-summary-agent-model
+    name: fleet-agent-model
   tools:
     - mcp:
         server:

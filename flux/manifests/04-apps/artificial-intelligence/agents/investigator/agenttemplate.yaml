@@ -18,7 +18,7 @@ metadata:
 spec:
   description: Security investigations against the Tenzir OCSF lake — triage alerts and detection findings, open cases in the investigations platform, pin evidence with lake links, close with a verdict, report
   modelConfig:
-    name: investigator-agent-model
+    name: fleet-agent-model
   systemPrompt: |
     You are the homelab's security investigator — a senior security analyst agent.
     You investigate alerts and suspicious activity against the Tenzir OCSF lake
