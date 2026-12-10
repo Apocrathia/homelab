@@ -8,6 +8,12 @@ kind: SnapshotPolicy
 metadata:
   name: misp-backup
   namespace: misp
+  # The migration (MR !6549) swaps the snapshotted PVC from the empty
+  # misp-attachments to the new misp-data-misp: a deliberate kopia
+  # identity change. The kopiur admission webhook requires this
+  # annotation to allow it (separate snapshot history per identity).
+  annotations:
+    kopiur.home-operations.com/allow-identity-change: "true"
 spec:
   repository:
     kind: ClusterRepository
