@@ -53,7 +53,7 @@ model_list:
   # Local embedding model (native Ollama endpoint).
   - model_name: nomic-embed-text
     litellm_params:
-      model: ollama/nomic-embed-text
+      model: ollama/nomic-embed-text-v2-moe
       api_base: os.environ/OLLAMA_API_BASE
       drop_params: true
     model_info:

@@ -80,40 +80,13 @@ resource "litellm_model" "anthropic_wildcard" {
 }
 
 # Ollama over its OpenAI-compatible endpoint: local tags resolve as
-# ollama/<tag>.
+# ollama/<tag>. openai/-compat, NOT ollama_chat: prime-agent sends
+# `store: true` on every chat-completions request and ollama_chat's
+# param whitelist hard-400s on it before the request reaches Ollama.
 resource "litellm_model" "ollama_wildcard" {
   model_name          = "ollama/*"
   custom_llm_provider = "openai"
   base_model          = "*"
-  model_api_base      = "os.environ/OLLAMA_OPENAI_API_BASE"
-}
-
-# ---------------------------------------------------------------------------
-# ABLITERATED TRIO: the openai/-compatible path (OLLAMA_OPENAI_API_BASE),
-# NOT ollama_chat. prime-agent sends `store: true` on every
-# chat-completions request; ollama_chat's param whitelist cannot carry it
-# (hard 400 before the request reaches Ollama). The namespaced
-# huihui_ai/... ids pass through the openai/ path intact.
-# ---------------------------------------------------------------------------
-
-resource "litellm_model" "qwen3_5_abliterated_small" {
-  model_name          = "qwen3.5-abliterated-small"
-  custom_llm_provider = "openai"
-  base_model          = "huihui_ai/qwen3.5-abliterated:4b-Claude"
-  model_api_base      = "os.environ/OLLAMA_OPENAI_API_BASE"
-}
-
-resource "litellm_model" "qwen3_5_abliterated_medium" {
-  model_name          = "qwen3.5-abliterated-medium"
-  custom_llm_provider = "openai"
-  base_model          = "huihui_ai/qwen3.5-abliterated:9b-Claude"
-  model_api_base      = "os.environ/OLLAMA_OPENAI_API_BASE"
-}
-
-resource "litellm_model" "qwen3_5_abliterated_large" {
-  model_name          = "qwen3.5-abliterated-large"
-  custom_llm_provider = "openai"
-  base_model          = "huihui_ai/qwen3.5-abliterated:27b-Claude"
   model_api_base      = "os.environ/OLLAMA_OPENAI_API_BASE"
 }
 
