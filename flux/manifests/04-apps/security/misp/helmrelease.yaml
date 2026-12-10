@@ -118,11 +118,13 @@ spec:
           # image; files removed upstream are cleaned up) while the
           # mutable paths survive via excludes: app/files (attachments +
           # feed cache; the image's own init_misp.sh version-syncs it from
-          # app/files.dist), app/tmp, app/Config (runtime-generated
-          # config/database/bootstrap; the image ships only *.default.php
-          # via app/Config.dist), .gnupg, the gpg.asc symlink, and
-          # lost+found on the volume root. Verified against the pinned
-          # image (see the README update runbook). The four ephemeral
+          # app/files.dist), app/tmp, app/Config contents (the entrypoint
+          # generates config/database/bootstrap in place from Config.dist
+          # and keeps existing files; the DIRECTORY must seed or the
+          # entrypoint crashes, so exclude /app/Config/** not the dir),
+          # .gnupg, the gpg.asc symlink, and lost+found on the volume
+          # root. Verified against the pinned image (see the README update
+          # runbook). The four ephemeral
           # volumes keep the chart's own rsync. Both `test` ops pin the
           # rendered command; on a chart bump that shifts it, re-render
           # and update both strings (README update runbook).
@@ -161,7 +163,7 @@ spec:
                 path: /spec/template/spec/initContainers/1/command/2
                 value: >-
                   rsync -rlptD --delete --omit-dir-times --no-perms --no-owner --no-group
-                  --exclude='/app/files/' --exclude='/app/tmp/' --exclude='/app/Config/'
+                  --exclude='/app/files/' --exclude='/app/tmp/' --exclude='/app/Config/**'
                   --exclude='/.gnupg/' --exclude='/app/webroot/gpg.asc' --exclude='/lost+found/'
                   /var/www/MISP/ /mnt/misp-data/ || [ $? -eq 23 ] && rsync -rlptD
                   --ignore-existing --no-perms --no-owner --no-group --exclude='/var/log/btmp'
