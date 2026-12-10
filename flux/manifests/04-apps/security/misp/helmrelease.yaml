@@ -238,8 +238,8 @@ spec:
           # time, so the whole postRender pass (and with it this HelmRelease)
           # would hard-fail at apply. The shipped script is an unused
           # placeholder (the core entrypoint gates it on [[ -x ]]);
-          # customization here is env-driven. Upstream one-liner PR
-          # candidate (see plan Notes).
+          # customization here is env-driven. The double label include is
+          # a one-line upstream fix.
           enabled: false
       auth:
         oidc:
