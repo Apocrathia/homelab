@@ -11,7 +11,9 @@
   when: common_unattended_upgrades | bool
 
 # Stock automatic.conf is download-only; mirror Debian unattended-upgrades
-# (security origins) by applying security updates automatically.
+# (security origins, automatic reboot) by applying security updates
+# automatically and rebooting when an upgrade requires it. `reboot` is a
+# dnf5 automatic.conf option; the desktop (only RedHat host) runs dnf 5.4.
 - name: Configure dnf-automatic to apply security updates
   community.general.ini_file:
     path: /etc/dnf/automatic.conf
@@ -26,6 +28,8 @@
       value: "yes"
     - option: apply_updates
       value: "yes"
+    - option: reboot
+      value: when-needed
   when: common_unattended_upgrades | bool
 
 - name: Ensure dnf-automatic timer is enabled
