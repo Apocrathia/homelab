@@ -12,5 +12,5 @@ spec:
   url: https://gitlab.com/gitlab-org/gl-openshift/gitlab-runner-operator
   ref:
     # renovate: datasource=git-tags depName=https://gitlab.com/gitlab-org/gl-openshift/gitlab-runner-operator
-    tag: v1.55.1
+    tag: v1.55.2
   timeout: 3m
