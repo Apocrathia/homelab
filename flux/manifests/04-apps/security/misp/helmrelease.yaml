@@ -202,7 +202,7 @@ spec:
         # digests. Used by the wait-for-db-and-valkey init container
         # (init-copy-files runs from the core image).
         # renovate: datasource=docker depName=docker.io/library/busybox
-        image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+        image: docker.io/library/busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
         pullPolicy: IfNotPresent
         waitForDbAndValkey:
           # Chart default hardcodes <release>-mariadb; our mariadb keeps
@@ -251,7 +251,7 @@ spec:
           registry: docker.io
           repository: library/busybox
           # renovate: datasource=docker depName=docker.io/library/busybox
-          tag: 1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          tag: 1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
           pullPolicy: IfNotPresent
         persistence:
           # The misp-data PVC: /var/www/MISP incl. app/files (attachments +
