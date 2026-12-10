@@ -20,7 +20,7 @@ spec:
     app:
       name: painter
       # renovate: datasource=docker depName=registry.gitlab.com/apocrathia/painter
-      image: registry.gitlab.com/apocrathia/painter:v0.0.2@sha256:0dc378e473d0e15c870cba85c44ec9c6d062a73a86ccae08fe5103c4d124add9
+      image: registry.gitlab.com/apocrathia/painter:v0.0.4@sha256:08732ef61393e2c31d037c85fc79912a61e021fb1aa3e361f773c5ed38fd0e6c
       container:
         name: painter
         port: 8000
