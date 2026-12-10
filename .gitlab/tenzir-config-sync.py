@@ -44,46 +44,68 @@ def changes_for(deployment: str) -> list[dict]:
     files += [
         (str(p.relative_to(root)), p)
         for p in sorted((root / "packages").rglob("*"))
-        if p.is_file()
+        # depth-1 files (e.g. packages/README.md) are repo docs, not package
+        # content; the platform rejects them ("not inside a package")
+        if p.is_file() and p.parent != root / "packages"
     ]
-    files += [
-        (str(p.relative_to(root / "deployments" / deployment)), p)
-        for p in sorted((root / "deployments" / deployment).rglob("*"))
-        if p.is_file()
-    ]
+    dep_dir = root / "deployments" / deployment
+    for p in sorted(dep_dir.rglob("*")):
+        if not p.is_file():
+            continue
+        rel = p.relative_to(dep_dir)
+        # only the shapes the platform builds: pipelines/**/*.tql and
+        # contexts/*.yaml; repo docs (README.md) must not ship to the branch
+        if (rel.parts[0] == "pipelines" and p.suffix == ".tql") or (
+            rel.parts[0] == "contexts" and p.suffix == ".yaml"
+        ):
+            files.append((str(rel), p))
     return [{"type": "put", "path": rel, "text": p.read_text()} for rel, p in files]
 
 
 def main() -> int:
     account = call("GET", "/account")
-    org = account["policy"][0][0]["orgId"]
     user = account["user"]["id"]
-    workspaces = call("GET", f"/organizations/{org}/workspaces")
-    ws = next(w["id"] for w in workspaces if w["slug"] == "homelab")
+    # The key reaches every org it was granted (e.g. the Demo organization),
+    # and policy entries are [target, grants] pairs, so orgId sits under
+    # entry[0]["target"]. Pick the org that actually holds the workspace.
+    org = ws = None
+    for entry in account["policy"]:
+        target = entry[0].get("target", {}) if entry else {}
+        if target.get("_tag") != "Organization":
+            continue
+        for w in call("GET", f"/organizations/{target['orgId']}/workspaces"):
+            if w["slug"] == "homelab":
+                org, ws = target["orgId"], w["id"]
+                break
+        if ws:
+            break
+    if not ws:
+        raise RuntimeError("no organization with a 'homelab' workspace")
 
     failed = 0
+    drafts = f"/organizations/{org}/workspaces/{ws}/users/{user}/drafts"
     for deployment in DEPLOYMENTS:
         try:
             changes = changes_for(deployment)
-            head = call(
-                "GET",
-                f"/organizations/{org}/workspaces/homelab/file-tree?branch={deployment}",
-            )["commit"]
+            # Get-or-create the personal draft at the branch's current head;
+            # the save carries the draft's headSha, not the branch tip, and
+            # the revision rides save["draft"]["revision"].
+            draft = call("POST", drafts, {"branch": deployment})
             save = call(
                 "POST",
-                f"/organizations/{org}/workspaces/{ws}/users/{user}/drafts/{deployment}/save",
+                f"{drafts}/{deployment}/save",
                 {
-                    "headSha": head,
+                    "headSha": draft["headSha"],
                     "message": f"sync {deployment} config from homelab repo @ {SHA}",
                     "changes": changes,
                 },
             )
-            revision = save.get("revision")
+            revision = save.get("draft", {}).get("revision")
             if revision is None:
                 raise RuntimeError("save returned no revision")
             call(
                 "POST",
-                f"/organizations/{org}/workspaces/{ws}/users/{user}/drafts/{deployment}/commit",
+                f"{drafts}/{deployment}/commit",
                 {"revision": revision},
             )
             print(f"synced {len(changes)} files to the {deployment} branch")

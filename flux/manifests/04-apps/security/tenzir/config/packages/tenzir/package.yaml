@@ -24,10 +24,8 @@ description: |
 categories:
   - contexts
   - mappings
-
-contexts:
-  process-name-baselines:
-    type: lookup-table
-    description: Per-host categorical baselines for process names.
-    args: {}
-    disabled: false
+# sync adaptation: the workspace-config package format rejects package-level
+# context declarations ("a package in a configuration may not contain
+# pipelines or contexts"). The library ships an unused process-name-baselines
+# lookup-table here; nothing in this config reads it. Strip the block again
+# when re-vendoring from github.com/tenzir/library.

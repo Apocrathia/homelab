@@ -71,7 +71,7 @@ spec:
         # The platform issues the deployment id at creation
         # (bootstrap runbook: deployments/README.md).
         - --id
-        - a9221dce-5ebe-446c-8a7f-25fb5cd494b5
+        - 01a25e05-d06e-7804-b9b3-51e30455b177
         - --key-file
         - /etc/tenzir/deployment.key
         - --store
