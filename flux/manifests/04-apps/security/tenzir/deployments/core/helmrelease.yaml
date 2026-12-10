@@ -115,6 +115,12 @@ spec:
           port: 8080
           targetPort: 8080
       volumes:
+        emptyDir:
+          # geo-open (geoip.cpp) writes its mmdb download to /tmp; the
+          # container runs readOnlyRootFilesystem, so without a writable
+          # /tmp every context reload fails.
+          - name: tmp
+            mountPath: /tmp
         secret:
           # subPath pins the exact file path the wrapper reads
           # (--key-file /etc/tenzir/deployment.key) from the shared
