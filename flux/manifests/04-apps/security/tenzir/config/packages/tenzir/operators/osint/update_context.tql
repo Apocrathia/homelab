@@ -16,11 +16,12 @@ where @name == "ocsf.osint_inventory_info"
 unroll osint
 // Lookup-table entries expire after a fixed time, so indicators that
 // expired or were removed upstream age out through that TTL.
-// sync adaptation: rc.8 has no context_erase; the erase branch folds into
-// the TTL until the engine bump (docs/issues/tenzir-v7-engine-bump-readiness.md).
+// sync adaptation: rc.8 has neither context_erase nor a create_timeout
+// argument on context_update; the erase branch folds into the lookup-table
+// TTL and max_age is accepted but inert until the engine bump
+// (docs/issues/tenzir-v7-engine-bump-readiness.md).
 if not ((status_id? == 99 and status? == "Removed") or osint.expiration_time? < now()) {
   context_update $context_name,
     key=osint.value,
-    value=osint,
-    create_timeout=$max_age
+    value=osint
 }

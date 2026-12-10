@@ -1,0 +1,11 @@
+// k8s audit ocsf map pin: records with objectRef (with and without
+// subresource) get the operation string; objectRef-less records
+// (non-resource URLs) map without the field error that killed the
+// pipeline on live data (2026-12-10).
+from_file env("TENZIR_INPUT") {
+  read_json
+}
+homelab::k8s::audit::ocsf::map
+this = ocsf_derive(this)
+this = ocsf_cast(this)
+drop_null_fields

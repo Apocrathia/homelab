@@ -14,9 +14,13 @@ metadata.version = "1.9.0"
 metadata.product.name = "audit"
 metadata.product.vendor_name = "kubernetes"
 metadata.product.version = apiVersion
-api.operation = f"{verb} {objectRef.resource}" if objectRef?.subresource == null else f"{verb} {objectRef.resource}/{objectRef.subresource}"
+// objectRef is absent on non-resource requests (e.g. /healthz); the
+// bare access below killed the pipeline on live data (2026-12-10).
+if objectRef? != null {
+  api.operation = f"{verb} {objectRef?.resource?}" if objectRef?.subresource? == null else f"{verb} {objectRef?.resource?}/{objectRef?.subresource?}"
+}
 api.service.name = "kubernetes"
-api.version = objectRef?.apiVersion
+api.version = objectRef?.apiVersion?
 http_request.user_agent = userAgent
 src_endpoint.ip = sourceIPs[0]
 actor.user.name = user?.username
@@ -24,9 +28,9 @@ actor.user.uid = user?.uid
 unmapped = {
   audit_id: auditID,
   request_uri: requestURI,
-  object_ref: objectRef,
+  object_ref: objectRef?,
   user_groups: user?.groups,
   response_code: responseStatus?.code,
-  request_object: requestObject,
+  request_object: requestObject?,
 }
 drop stageTimestamp, kind, apiVersion, level, auditID, stage, requestURI, verb, user, sourceIPs, userAgent, objectRef, responseStatus, requestObject, requestReceivedTimestamp
