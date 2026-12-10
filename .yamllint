@@ -22,10 +22,6 @@ rules:
       # Vendored OCSF schema files (`tenzir-ocsf` skill): upstream bytes;
       # their regex / description lines exceed the 256-char limit.
       flux/manifests/04-apps/security/tenzir/.agents/skills/tenzir-ocsf/**
-      # MISP HelmRelease: the update-pipeline postRenderer test op pins the
-      # byte-exact rendered rsync command (JSON string, ~1.3k chars);
-      # irreducible without weakening the drift guard.
-      flux/manifests/04-apps/security/misp/helmrelease.yaml
 
   braces:
     level: warning

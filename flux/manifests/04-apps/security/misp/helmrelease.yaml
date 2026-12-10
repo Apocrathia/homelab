@@ -137,10 +137,45 @@ spec:
                 value: init-copy-files
               - op: test
                 path: /spec/template/spec/initContainers/1/command/2
-                value: "rsync -a /var/www/MISP/* /mnt/misp-data || [ $? -eq 23 ] && rsync -rlptD --ignore-existing --no-perms --no-owner --no-group --exclude='/var/log/btmp' --exclude='/var/log/apt/term.log' --exclude='*.log' /var/www/MISP/* /mnt/misp-data 2>/dev/null || [ $? -eq 23 ] && rsync -a /etc/php/8.4/* /mnt/php || [ $? -eq 23 ] && rsync -rlptD --ignore-existing --no-perms --no-owner --no-group --exclude='/var/log/btmp' --exclude='/var/log/apt/term.log' --exclude='*.log' /etc/php/8.4/* /mnt/php 2>/dev/null || [ $? -eq 23 ] && rsync -a /var/log/* /mnt/log || [ $? -eq 23 ] && rsync -rlptD --ignore-existing --no-perms --no-owner --no-group --exclude='/var/log/btmp' --exclude='/var/log/apt/term.log' --exclude='*.log' /var/log/* /mnt/log 2>/dev/null || [ $? -eq 23 ] && rsync -a /var/run/* /mnt/run || [ $? -eq 23 ] && rsync -rlptD --ignore-existing --no-perms --no-owner --no-group --exclude='/var/log/btmp' --exclude='/var/log/apt/term.log' --exclude='*.log' /var/run/* /mnt/run 2>/dev/null || [ $? -eq 23 ] && rsync -a /etc/supervisor/* /mnt/supervisor || [ $? -eq 23 ] && rsync -rlptD --ignore-existing --no-perms --no-owner --no-group --exclude='/var/log/btmp' --exclude='/var/log/apt/term.log' --exclude='*.log' /etc/supervisor/* /mnt/supervisor 2>/dev/null || [ $? -eq 23 ]"
+                value: >-
+                  rsync -a /var/www/MISP/* /mnt/misp-data || [ $? -eq 23 ] && rsync -rlptD
+                  --ignore-existing --no-perms --no-owner --no-group --exclude='/var/log/btmp'
+                  --exclude='/var/log/apt/term.log' --exclude='*.log' /var/www/MISP/*
+                  /mnt/misp-data 2>/dev/null || [ $? -eq 23 ] && rsync -a /etc/php/8.4/*
+                  /mnt/php || [ $? -eq 23 ] && rsync -rlptD --ignore-existing --no-perms
+                  --no-owner --no-group --exclude='/var/log/btmp'
+                  --exclude='/var/log/apt/term.log' --exclude='*.log' /etc/php/8.4/* /mnt/php
+                  2>/dev/null || [ $? -eq 23 ] && rsync -a /var/log/* /mnt/log || [ $? -eq 23 ]
+                  && rsync -rlptD --ignore-existing --no-perms --no-owner --no-group
+                  --exclude='/var/log/btmp' --exclude='/var/log/apt/term.log' --exclude='*.log'
+                  /var/log/* /mnt/log 2>/dev/null || [ $? -eq 23 ] && rsync -a /var/run/*
+                  /mnt/run || [ $? -eq 23 ] && rsync -rlptD --ignore-existing --no-perms
+                  --no-owner --no-group --exclude='/var/log/btmp'
+                  --exclude='/var/log/apt/term.log' --exclude='*.log' /var/run/* /mnt/run
+                  2>/dev/null || [ $? -eq 23 ] && rsync -a /etc/supervisor/* /mnt/supervisor ||
+                  [ $? -eq 23 ] && rsync -rlptD --ignore-existing --no-perms --no-owner
+                  --no-group --exclude='/var/log/btmp' --exclude='/var/log/apt/term.log'
+                  --exclude='*.log' /etc/supervisor/* /mnt/supervisor 2>/dev/null || [ $? -eq 23
+                  ]
               - op: replace
                 path: /spec/template/spec/initContainers/1/command/2
-                value: "rsync -rlptD --delete --omit-dir-times --no-perms --no-owner --no-group --exclude='/app/files/' --exclude='/app/tmp/' --exclude='/app/Config/' --exclude='/.gnupg/' --exclude='/app/webroot/gpg.asc' --exclude='/lost+found/' /var/www/MISP/ /mnt/misp-data/ || [ $? -eq 23 ] && rsync -rlptD --ignore-existing --no-perms --no-owner --no-group --exclude='/var/log/btmp' --exclude='/var/log/apt/term.log' --exclude='*.log' /etc/php/8.4/* /mnt/php 2>/dev/null || [ $? -eq 23 ] && rsync -rlptD --ignore-existing --no-perms --no-owner --no-group --exclude='/var/log/btmp' --exclude='/var/log/apt/term.log' --exclude='*.log' /var/log/* /mnt/log 2>/dev/null || [ $? -eq 23 ] && rsync -rlptD --ignore-existing --no-perms --no-owner --no-group --exclude='/var/log/btmp' --exclude='/var/log/apt/term.log' --exclude='*.log' /var/run/* /mnt/run 2>/dev/null || [ $? -eq 23 ] && rsync -rlptD --ignore-existing --no-perms --no-owner --no-group --exclude='/var/log/btmp' --exclude='/var/log/apt/term.log' --exclude='*.log' /etc/supervisor/* /mnt/supervisor 2>/dev/null || [ $? -eq 23 ]"
+                value: >-
+                  rsync -rlptD --delete --omit-dir-times --no-perms --no-owner --no-group
+                  --exclude='/app/files/' --exclude='/app/tmp/' --exclude='/app/Config/'
+                  --exclude='/.gnupg/' --exclude='/app/webroot/gpg.asc' --exclude='/lost+found/'
+                  /var/www/MISP/ /mnt/misp-data/ || [ $? -eq 23 ] && rsync -rlptD
+                  --ignore-existing --no-perms --no-owner --no-group --exclude='/var/log/btmp'
+                  --exclude='/var/log/apt/term.log' --exclude='*.log' /etc/php/8.4/* /mnt/php
+                  2>/dev/null || [ $? -eq 23 ] && rsync -rlptD --ignore-existing --no-perms
+                  --no-owner --no-group --exclude='/var/log/btmp'
+                  --exclude='/var/log/apt/term.log' --exclude='*.log' /var/log/* /mnt/log
+                  2>/dev/null || [ $? -eq 23 ] && rsync -rlptD --ignore-existing --no-perms
+                  --no-owner --no-group --exclude='/var/log/btmp'
+                  --exclude='/var/log/apt/term.log' --exclude='*.log' /var/run/* /mnt/run
+                  2>/dev/null || [ $? -eq 23 ] && rsync -rlptD --ignore-existing --no-perms
+                  --no-owner --no-group --exclude='/var/log/btmp'
+                  --exclude='/var/log/apt/term.log' --exclude='*.log' /etc/supervisor/*
+                  /mnt/supervisor 2>/dev/null || [ $? -eq 23 ]
   values:
     fullnameOverride: ""
 
