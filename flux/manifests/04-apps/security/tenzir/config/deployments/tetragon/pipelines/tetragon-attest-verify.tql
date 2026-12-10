@@ -56,7 +56,7 @@
 every 1h {
   homelab::record_integrity::ocsf::read table="ocsf.events",
     scope=" AND class_uid IN (1007, 1001, 4001)",
-    host="clickhouse-tenzir.tenzir.svc.cluster.local",
+    host="chi-tenzir-ocsf-2-0-0.chi-tenzir-ocsf-2-0.tenzir.svc.cluster.local",
     port=9000,
     user="tenzir",
     password=secret("clickhouse-password"),
@@ -91,7 +91,7 @@ every 1h {
   this = ocsf_derive(this)
   this = ocsf_cast(this)
   to_clickhouse table="ocsf.events",
-    host="clickhouse-tenzir.tenzir.svc.cluster.local",
+    host="chi-tenzir-ocsf-2-0-0.chi-tenzir-ocsf-2-0.tenzir.svc.cluster.local",
     port=9000,
     user="tenzir",
     password=secret("clickhouse-password"),
