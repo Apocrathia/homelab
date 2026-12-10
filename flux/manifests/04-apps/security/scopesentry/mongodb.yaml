@@ -1,0 +1,132 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/fluxcd-community/flux2-schemas/main/helmrelease-helm-v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: scopesentry-mongodb
+  namespace: scopesentry
+spec:
+  interval: 15m
+  chart:
+    spec:
+      chart: generic-app
+      # renovate: datasource=docker depName=registry.gitlab.com/apocrathia/homelab/generic-app
+      version: "0.0.93"
+      sourceRef:
+        kind: HelmRepository
+        name: homelab
+        namespace: flux-system
+      interval: 5m
+
+  values:
+    app:
+      name: scopesentry-mongodb
+      namespace: scopesentry
+      # ScopeSentry's only datastore: findings, tasks, users, config. The
+      # server creates the ScopeSentry database on first boot; the root user
+      # below seeds it (upstream single-host-deployment.yml parity). Pin to
+      # docker.io, not the ECR mirror: renovate resolves digests against
+      # docker.io and the mirror serves its own manifest lists.
+      # renovate: datasource=docker depName=docker.io/library/mongo
+      image: docker.io/library/mongo:7.0.28@sha256:4510cf3d7050003e958745adb25d2deb3fb907430716162d9cc1a92eda2a6047
+      container:
+        name: mongodb
+        port: 27017
+        env:
+          # Same vault fields the server's MONGODB_USER/PASSWORD read; the
+          # entrypoint creates this root user on first boot.
+          - name: MONGO_INITDB_ROOT_USERNAME
+            valueFrom:
+              secretKeyRef:
+                name: scopesentry-secrets
+                key: mongodb-username
+          - name: MONGO_INITDB_ROOT_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: scopesentry-secrets
+                key: mongodb-password
+
+      service:
+        type: ClusterIP
+        port: 27017
+        targetPort: 27017
+        portName: mongodb
+
+      resources:
+        requests:
+          cpu: 250m
+          memory: 512Mi
+        limits:
+          cpu: "1"
+          memory: 1Gi
+
+      # Non-root at uid 1000 (chart default): the entrypoint skips its
+      # root-only chown/gosu path and runs mongod directly; the fsGroup
+      # mount-time chown makes /data/db group-writable. Writable rootfs:
+      # the entrypoint and mongod write transient files outside the
+      # dbpath (numactl probe, mktemp) that a read-only root would break.
+      securityContext:
+        readOnlyRootFilesystem: false
+
+      healthChecks:
+        # Upstream compose healthcheck verbatim; ping needs no auth.
+        livenessProbe:
+          enabled: true
+          exec:
+            command:
+              - mongosh
+              - --eval
+              - db.adminCommand('ping')
+          initialDelaySeconds: 30
+          periodSeconds: 30
+          timeoutSeconds: 10
+          failureThreshold: 3
+        readinessProbe:
+          enabled: true
+          exec:
+            command:
+              - mongosh
+              - --eval
+              - db.adminCommand('ping')
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        startupProbe:
+          enabled: true
+          exec:
+            command:
+              - mongosh
+              - --eval
+              - db.adminCommand('ping')
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 30
+
+      volumeMounts:
+        - name: data
+          mountPath: /data/db
+
+    storage:
+      longhorn:
+        enabled: true
+        volumes:
+          - name: data
+            capacity: 10Gi
+      smb:
+        enabled: false
+
+    postgres:
+      enabled: false
+
+    secrets:
+      enabled: false
+
+    authentik:
+      enabled: false
+
+    gatus:
+      enabled: false
+    httproute:
+      enabled: false

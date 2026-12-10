@@ -1,0 +1,66 @@
+# ScopeSentry
+
+Attack-surface management scanner: asset discovery, subdomain enumeration, port scanning, directory scanning, vulnerability scanning, subdomain takeover checks, crawling, and page monitoring, with multi-node scan workers and an asset-driven web UI.
+
+> **Navigation**: [← Back to Security README](../README.md)
+
+## Overview
+
+This deployment includes:
+
+- Server (API + SPA) with Authentik proxy SSO in front; no HTTPRoute (the outpost owns routing)
+- Scan node (`homelab-scan-1`) as a plain pod pulling tasks from the queue - upstream's host networking is deliberately not used
+- MongoDB (the datastore: findings, tasks, users, app config) and password-protected Redis (task queue), both Longhorn-backed
+- Upstream ships no Helm chart, so all four components run the upstream images under `generic-app`, mirroring the official single-host compose file
+
+## Access
+
+- **URL**: `https://scopesentry.gateway.services.apocrathia.com`
+
+## Configuration
+
+Environment-first (the names `internal/config/config.go` reads); the web UI holds everything else - modules, targets, nodes, notifications. Tunables live in the manifests: see `helmrelease.yaml` (server), `mongodb.yaml`, `redis.yaml`, and `scan.yaml`.
+
+First boot seeds the admin account: username `ScopeSentry`, password printed to the server pod log and written to `/opt/ScopeSentry/PASSWORD` in the server pod's ephemeral filesystem. The account lives in Mongo, so it survives pod recreation; the log line and file are first-boot only. Change the password after the first login.
+
+### Secrets
+
+**Before applying**, create the 1Password item `vaults/Secrets/items/scopesentry-secrets` with fields:
+
+- `mongodb-username`, `mongodb-password`: Mongo root credentials, shared by the server, the scan node, and the `MONGO_INITDB_ROOT_*` bootstrap
+- `redis-password`: the `--requirepass` value for Redis, read by the server, the scan node, and the probes
+
+## Authentication
+
+The app has local accounts only (no OIDC upstream), so Authentik runs a proxy provider: SSO gates the network path, and the app's own login sits behind it. Use the seeded admin account for the first login, then manage users in the app.
+
+## Initial Setup
+
+1. Wait for all four workloads to settle; the server crash-loops until Mongo and Redis pass their probes on a cold install, then boots
+2. Read the admin password: `kubectl logs -n scopesentry deploy/scopesentry | grep -A1 "User/Password"` (first boot only)
+3. Log in, change the admin password, then configure targets and modules in the UI
+4. The scan node appears in the UI node list as `homelab-scan-1` once it registers
+
+## Troubleshooting
+
+```bash
+# Pod status
+kubectl get pods -n scopesentry
+
+# Server logs (first-boot admin password prints here)
+kubectl logs -n scopesentry deploy/scopesentry -f
+
+# Scan node logs
+kubectl logs -n scopesentry deploy/scopesentry-scan -f
+
+# Check the authentik outpost
+kubectl get pods -n authentik | grep scopesentry
+```
+
+Pod restarts regenerate `PLUGINKEY` and `config.yaml` in the server's container filesystem (upstream writes them next to the binary); database state and the three Longhorn volumes persist. A new plugin key invalidates previously installed server-side plugins - reinstall them after a pod recreation if that matters.
+
+## References
+
+- [Autumn-27/ScopeSentry](https://github.com/Autumn-27/ScopeSentry) - server source, issues
+- [ScopeSentry-Scan](https://github.com/Autumn-27/ScopeSentry-Scan) - scan node source
+- [single-host-deployment.yml](https://github.com/Autumn-27/ScopeSentry/blob/main/single-host-deployment.yml) - the compose file this deployment mirrors

@@ -1,0 +1,190 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/fluxcd-community/flux2-schemas/main/helmrelease-helm-v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: scopesentry
+  namespace: scopesentry
+spec:
+  interval: 15m
+  chart:
+    spec:
+      chart: generic-app
+      # renovate: datasource=docker depName=registry.gitlab.com/apocrathia/homelab/generic-app
+      version: "0.0.93"
+      sourceRef:
+        kind: HelmRepository
+        name: homelab
+        namespace: flux-system
+      interval: 5m
+
+  values:
+    app:
+      name: scopesentry
+      namespace: scopesentry
+      # ScopeSentry server: Go binary serving the API + embedded SPA on 8082.
+      # Upstream ships no chart (image only); env names below are the ones
+      # internal/config/config.go reads. Initial admin credentials print to
+      # the pod log on first boot (see README).
+      # renovate: datasource=docker depName=docker.io/autumn27/scopesentry
+      image: docker.io/autumn27/scopesentry:1.9.4@sha256:7e32b3c491386dcb8f6d0f63443a6885085c627ed92b4d66e38cad7c39886436
+      # Single replica: the scheduler and the task dispatcher assume one
+      # server instance; upstream documents no multi-replica topology.
+      replicas: 1
+
+      container:
+        name: scopesentry
+        port: 8082
+        env:
+          - name: TIMEZONE
+            value: America/Denver
+          # Backing stores are the in-namespace releases below (mongodb.yaml,
+          # redis.yaml); the compose file's MONGODB_IP/REDIS_IP carry the
+          # same values as service DNS names.
+          - name: MONGODB_IP
+            value: "scopesentry-mongodb.scopesentry.svc.cluster.local"
+          - name: MONGODB_PORT
+            value: "27017"
+          - name: MONGODB_DATABASE
+            value: "ScopeSentry"
+          - name: MONGODB_USER
+            valueFrom:
+              secretKeyRef:
+                name: scopesentry-secrets
+                key: mongodb-username
+          - name: MONGODB_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: scopesentry-secrets
+                key: mongodb-password
+          - name: REDIS_IP
+            value: "scopesentry-redis.scopesentry.svc.cluster.local"
+          - name: REDIS_PORT
+            value: "6379"
+          - name: REDIS_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: scopesentry-secrets
+                key: redis-password
+
+      service:
+        type: ClusterIP
+        port: 80
+        targetPort: 8082
+        portName: http
+
+      resources:
+        requests:
+          cpu: 250m
+          memory: 512Mi
+        limits:
+          cpu: "1"
+          memory: 2Gi
+
+      # Image runs as root (no USER in the upstream Dockerfile) and writes
+      # config.yaml / PLUGINKEY / PASSWORD next to the binary in
+      # /opt/ScopeSentry, so the root filesystem stays writable. Data
+      # volumes below carry everything that must survive pod recreation.
+      securityContext:
+        runAsUser: 0
+        runAsGroup: 0
+        runAsNonRoot: false
+        readOnlyRootFilesystem: false
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL
+
+      healthChecks:
+        # Upstream compose healthcheck verbatim: curl is installed in the
+        # image and / serves the SPA. The process fatals at startup while
+        # Mongo/Redis are unreachable, so the pod restarts until they pass;
+        # the startup window covers the first-boot DB seed.
+        livenessProbe:
+          enabled: true
+          exec:
+            command:
+              - curl
+              - -f
+              - http://127.0.0.1:8082
+          initialDelaySeconds: 30
+          periodSeconds: 30
+          timeoutSeconds: 10
+          failureThreshold: 3
+        readinessProbe:
+          enabled: true
+          exec:
+            command:
+              - curl
+              - -f
+              - http://127.0.0.1:8082
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        startupProbe:
+          enabled: true
+          exec:
+            command:
+              - curl
+              - -f
+              - http://127.0.0.1:8082
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 60
+
+      # Upstream compose mounts these three /opt/ScopeSentry paths; names
+      # match the storage.longhorn volumes below.
+      volumeMounts:
+        - name: files
+          mountPath: /opt/ScopeSentry/files
+        - name: images
+          mountPath: /opt/ScopeSentry/images
+        - name: uploads
+          mountPath: /opt/ScopeSentry/uploads
+
+    storage:
+      longhorn:
+        enabled: true
+        volumes:
+          # Task exports / plugin files (files/export, written at boot).
+          - name: files
+            capacity: 2Gi
+          # Target screenshots and UI icons (images/screenshots).
+          - name: images
+            capacity: 5Gi
+          # Web UI uploads.
+          - name: uploads
+            capacity: 2Gi
+      smb:
+        enabled: false
+
+    # The OnePasswordItem CR is a kustomize resource (secret.yaml), shared
+    # by all four releases in this namespace, not a chart-rendered one.
+    secrets:
+      enabled: false
+
+    postgres:
+      enabled: false
+
+    authentik:
+      managedBy: terraform
+      enabled: true
+      # Local accounts only upstream (no OIDC); the proxy gates the UI and
+      # the SPA login stays the app's own.
+      mode: "proxy"
+      category: "Security"
+      displayName: "ScopeSentry"
+      externalHost: "https://scopesentry.gateway.services.apocrathia.com"
+      icon: "https://cdn.gateway.services.apocrathia.com/homelab/flux/manifests/04-apps/security/scopesentry/icon.png"
+
+    gatus:
+      enabled: true
+      group: security
+      # The SPA root answers 200 without app auth (the login is a client
+      # view); a deeper path would need the app's JWT.
+      path: /
+    httproute:
+      # Proxy mode: the authentik outpost owns the route.
+      enabled: false

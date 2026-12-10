@@ -89,6 +89,14 @@ reconnaissance across 26 modules with OPSEC scoring, entity graphs, and
 report exports. Single FastAPI container, no database; JSON-file persistence
 on Longhorn.
 
+### [ScopeSentry](./scopesentry/README.md)
+
+Attack-surface management scanner: asset discovery, subdomain and port
+scanning, vulnerability scanning, and page monitoring, with multi-node scan
+workers. Runs the upstream server, scan node, MongoDB, and Redis images under
+generic-app, mirroring the official single-host compose file; Authentik proxy
+in front of the local-account UI.
+
 ### [Strix](./strix/README.md)
 
 Self-hosted autonomous AI pentesting: LLM agents run a Kali-based toolbox in

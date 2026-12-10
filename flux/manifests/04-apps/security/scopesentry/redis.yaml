@@ -1,0 +1,117 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/fluxcd-community/flux2-schemas/main/helmrelease-helm-v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: scopesentry-redis
+  namespace: scopesentry
+spec:
+  interval: 15m
+  chart:
+    spec:
+      chart: generic-app
+      # renovate: datasource=docker depName=registry.gitlab.com/apocrathia/homelab/generic-app
+      version: "0.0.93"
+      sourceRef:
+        kind: HelmRepository
+        name: homelab
+        namespace: flux-system
+      interval: 5m
+
+  values:
+    app:
+      name: scopesentry-redis
+      namespace: scopesentry
+      # Task queue + result cache for the server and the scan node
+      # (upstream single-host-deployment.yml parity). Pin to docker.io,
+      # not the ECR mirror: renovate resolves digests against docker.io
+      # and the mirror serves its own manifest lists.
+      # renovate: datasource=docker depName=docker.io/library/redis
+      image: docker.io/library/redis:7.0.11@sha256:1008c73f08e9f913868e2fa2e843212b62ea5bf3c66435d87bc7a6207bc0f1b4
+      # The image entrypoint cannot expand env vars in args, so a shell
+      # composes the requirepass flag; exec hands PID 1 back to
+      # redis-server for signal handling.
+      command:
+        - /bin/sh
+        - -c
+      args:
+        - exec redis-server --requirepass "$REDIS_PASSWORD"
+      container:
+        name: redis
+        port: 6379
+        env:
+          # Consumed by the command above and the probes below; redis
+          # itself does not read this variable.
+          - name: REDIS_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: scopesentry-secrets
+                key: redis-password
+
+      service:
+        type: ClusterIP
+        port: 6379
+        targetPort: 6379
+        portName: redis
+
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          cpu: 200m
+          memory: 256Mi
+
+      healthChecks:
+        # redis-cli refuses ping without auth (NOAUTH); REDISCLI_AUTH is
+        # redis-cli's supported env hook for the password.
+        livenessProbe:
+          enabled: true
+          exec:
+            command:
+              - /bin/sh
+              - -c
+              - REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli ping
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          enabled: true
+          exec:
+            command:
+              - /bin/sh
+              - -c
+              - REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli ping
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 3
+
+      volumeMounts:
+        - name: data
+          mountPath: /data
+
+    storage:
+      longhorn:
+        enabled: true
+        volumes:
+          # Default save points snapshot to /data/dump.rdb.
+          - name: data
+            capacity: 2Gi
+      smb:
+        enabled: false
+
+    postgres:
+      enabled: false
+
+    secrets:
+      enabled: false
+
+    authentik:
+      enabled: false
+
+    gatus:
+      enabled: false
+    httproute:
+      enabled: false

@@ -1,0 +1,124 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/fluxcd-community/flux2-schemas/main/helmrelease-helm-v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: scopesentry-scan
+  namespace: scopesentry
+spec:
+  interval: 15m
+  chart:
+    spec:
+      chart: generic-app
+      # renovate: datasource=docker depName=registry.gitlab.com/apocrathia/homelab/generic-app
+      version: "0.0.93"
+      sourceRef:
+        kind: HelmRepository
+        name: homelab
+        namespace: flux-system
+      interval: 5m
+
+  values:
+    app:
+      name: scopesentry-scan
+      namespace: scopesentry
+      # Scan node: task worker pulling jobs from Redis and writing results
+      # to Mongo. Upstream runs it with host networking; operator decision:
+      # plain pod, no hostNetwork. Env names are the ones
+      # ScopeSentry-Scan's internal/config/config.go reads.
+      # renovate: datasource=docker depName=docker.io/autumn27/scopesentry-scan
+      image: docker.io/autumn27/scopesentry-scan:1.9.1@sha256:55f803d76641e8a5143ac386360fb6c9602710492170a8fc50b0326dfb29fc04
+      replicas: 1
+
+      # Nothing listens by default; 6060 is the pprof server the binary
+      # gates behind its debug flag. The chart requires a container port,
+      # and the service it renders has no consumer.
+      container:
+        name: scan
+        port: 6060
+        env:
+          # Unique node identity in the ScopeSentry node list.
+          - name: NodeName
+            value: homelab-scan-1
+          - name: TimeZoneName
+            value: America/Denver
+          # Same backing stores as the server (helmrelease.yaml).
+          - name: MONGODB_IP
+            value: "scopesentry-mongodb.scopesentry.svc.cluster.local"
+          - name: MONGODB_PORT
+            value: "27017"
+          - name: MONGODB_DATABASE
+            value: "ScopeSentry"
+          - name: MONGODB_USER
+            valueFrom:
+              secretKeyRef:
+                name: scopesentry-secrets
+                key: mongodb-username
+          - name: MONGODB_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: scopesentry-secrets
+                key: mongodb-password
+          - name: REDIS_IP
+            value: "scopesentry-redis.scopesentry.svc.cluster.local"
+          - name: REDIS_PORT
+            value: "6379"
+          - name: REDIS_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: scopesentry-secrets
+                key: redis-password
+
+      service:
+        type: ClusterIP
+        port: 6060
+        targetPort: 6060
+        portName: debug
+
+      resources:
+        # Scan tooling (nuclei, httpx, subfinder) is bursty under load.
+        requests:
+          cpu: 250m
+          memory: 512Mi
+        limits:
+          cpu: "2"
+          memory: 2Gi
+
+      # Image runs as root (no USER in the upstream Dockerfile) and writes
+      # tool downloads and scan results under its /apps workdir; upstream
+      # keeps it stateless (no volumes), so the root filesystem stays
+      # writable and ephemeral.
+      securityContext:
+        runAsUser: 0
+        runAsGroup: 0
+        runAsNonRoot: false
+        readOnlyRootFilesystem: false
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL
+            # No probes: the worker listens on nothing (the debug pprof
+            # port is off by default), so exec checks cannot distinguish
+            # idle from hung. A crashed process restarts via the pod; the
+            # server's task list shows the node offline when it stops
+            # pulling.
+
+    storage:
+      longhorn:
+        enabled: false
+      smb:
+        enabled: false
+
+    postgres:
+      enabled: false
+
+    secrets:
+      enabled: false
+
+    authentik:
+      enabled: false
+
+    gatus:
+      enabled: false
+    httproute:
+      enabled: false
