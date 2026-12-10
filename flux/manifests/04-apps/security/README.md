@@ -176,7 +176,7 @@ double-import verdict against the direct MISP connector
 ## References
 
 - **[MISP](https://www.misp-project.org/)** - Threat sharing platform
-- **[cmu-sei/misp-helm](https://github.com/cmu-sei/misp-helm)** - Helm chart consumed via GitRepository
+- **[MISP/misp-docker](https://github.com/MISP/misp-docker)** - In-tree Helm chart consumed via GitRepository (commit-pinned)
 - **[OpenCTI](https://opencti.io/)** - Threat-intelligence knowledge platform
 - **[devops-ia/helm-opencti](https://github.com/devops-ia/helm-opencti)** - Helm chart from its published repository
 - **[Generic-App Chart](../../../../helm/generic-app/README.md)** - Application deployment template

@@ -61,7 +61,7 @@ spec:
                 # sibling misp cronjobs - no gateway hairpin, no TLS
                 # needed. The auth key header rides the pod network.
                 - name: MISP_URL
-                  value: http://misp.misp.svc.cluster.local:80
+                  value: http://misp.misp.svc.cluster.local:8080
                 # Read-only MISP auth key (dedicated user, org Apocrathia;
                 # restSearch is a read, so the minimal role suffices). The
                 # operator mints the key and adds the `stix-push-key`

@@ -66,6 +66,15 @@
       "groupName": "gitlab runner images"
     },
     {
+      "description": "MISP core and nginx are tagged together upstream (nginx carries CORE_TAG): bump as one MR; modules tracks its own line",
+      "matchDatasources": ["docker"],
+      "matchDepNames": [
+        "ghcr.io/misp/misp-docker/misp-core",
+        "ghcr.io/misp/misp-docker/misp-nginx"
+      ],
+      "groupName": "misp core images"
+    },
+    {
       "description": "MySQL stays on the 8.4 LTS lineage — 26.x needs the 9.x LTS stepping stone (lineage rule) and aborts on an 8.4 datadir",
       "matchPackageNames": ["mysql"],
       "matchUpdateTypes": ["major"],
