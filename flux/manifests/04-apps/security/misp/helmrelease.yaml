@@ -19,7 +19,7 @@ spec:
       # Chart tree at kubernetes/helm-chart inside the `misp` GitRepository
       # (MISP/misp-docker; subcharts vendored in charts/). Flux ignores
       # chart.spec.version for GitRepository sources; the chart version pin
-      # is the commit SHA in the `misp` GitRepository.
+      # is the commit SHA.
       chart: kubernetes/helm-chart
       reconcileStrategy: Revision
       sourceRef:
@@ -65,12 +65,11 @@ spec:
           # `<fullname>-valkey` secret: that one is randAlphaNum-regenerated
           # on every helm upgrade, so any restarted core pod reads a
           # password the running valkey pod no longer accepts (AUTH
-          # mismatch). The valkey subchart itself reads the vault secret
-          # (valkey.auth.existingSecret below); this patch aligns the core
-          # consumer with it. env/18 is the rendered index of
-          # REDIS_PASSWORD on containers/1 (the `misp` container, after
-          # misp-logs); the `test` op fails the apply loudly if a chart
-          # bump shifts the env list.
+          # mismatch). The valkey subchart reads the same vault secret
+          # (valkey.auth.existingSecret below). env/18 is the rendered
+          # index of REDIS_PASSWORD on containers/1 (the `misp` container,
+          # after misp-logs); the `test` op fails the apply loudly if a
+          # chart bump shifts the env list.
           - target:
               group: apps
               version: v1
@@ -93,8 +92,7 @@ spec:
           # operator minted into the opencti-misp-connector 1Password item.
           # Without the env the image takes its AUTOGEN_ADMIN_KEY path,
           # which only regenerates when user 1 has no valid key. env/2 is
-          # the rendered index of ADMIN_KEY on containers/1; the `test` op
-          # fails the apply loudly if a chart bump shifts the env list.
+          # the rendered index of ADMIN_KEY on containers/1.
           - target:
               group: apps
               version: v1
@@ -109,26 +107,25 @@ spec:
           # Code-from-image on the misp-data PVC. The chart's INTENDED
           # seeding command is rsync --ignore-existing (new files only), so
           # a core image bump would never patch the PHP code or run the DB
-          # migrations that ship with it — the pod would keep serving the
+          # migrations that ship with it; the pod would keep serving the
           # PVC's old code behind the new nginx. (The rendered command
-          # actually carries a second, accidental plain `rsync -a` — an
-          # upstream template-comment bug — which happens to overwrite
+          # actually carries a second, accidental plain `rsync -a` (an
+          # upstream template-comment bug) which happens to overwrite
           # changed files but leaves files removed upstream in place, and
           # is one upstream fix away from reverting to ignore-existing
           # only.) This patch replaces the whole init command instead:
           # misp-data gets a full rsync WITH --delete (code follows the
           # image; files removed upstream are cleaned up) while the
-          # mutable paths survive via excludes — app/files (attachments +
+          # mutable paths survive via excludes: app/files (attachments +
           # feed cache; the image's own init_misp.sh version-syncs it from
           # app/files.dist), app/tmp, app/Config (runtime-generated
           # config/database/bootstrap; the image ships only *.default.php
           # via app/Config.dist), .gnupg, the gpg.asc symlink, and
           # lost+found on the volume root. Verified against the pinned
           # image (see the README update runbook). The four ephemeral
-          # volumes keep the chart's own rsync. Both `test` ops fail the
-          # apply loudly if a chart bump changes the rendered command; on
-          # such a bump, re-render and update both strings (README update
-          # runbook).
+          # volumes keep the chart's own rsync. Both `test` ops pin the
+          # rendered command; on a chart bump that shifts it, re-render
+          # and update both strings (README update runbook).
           - target:
               group: apps
               version: v1
@@ -198,13 +195,13 @@ spec:
         # against the pinned image:
         # - runAsUser: the chart hardcodes runAsNonRoot on the two busybox
         #   containers (wait-for-db-and-valkey, misp-logs), and busybox
-        #   declares no user (root) — kubelet rejects those containers with
+        #   declares no user (root); kubelet rejects those containers with
         #   CreateContainerConfigError unless a UID is pinned. 33 = www-data,
         #   the core image's own user; nginx-unprivileged also runs fine
         #   under arbitrary UIDs with primary group 0.
         # - fsGroup: the misp-data PVC is Longhorn ext4 (root:root mount
         #   root; CSIDriver fsGroupPolicy ReadWriteOnceWithFSType), and the
-        #   pod runs non-root — without fsGroup the init-copy-files seeding
+        #   pod runs non-root; without fsGroup the init-copy-files seeding
         #   fails EACCES on every write, rsync exit 23 is tolerated by the
         #   command's own guard, and the pod boots an empty webroot. Every
         #   non-root Longhorn consumer in this cluster sets fsGroup.
@@ -238,7 +235,7 @@ spec:
           # misp-customize with duplicate label keys (common.labels.standard
           # stacked on misp.labels), and helm-controller's in-process
           # kustomize postRenderers refuse duplicate mapping keys at parse
-          # time — the whole postRender pass (and with it this HelmRelease)
+          # time, so the whole postRender pass (and with it this HelmRelease)
           # would hard-fail at apply. The shipped script is an unused
           # placeholder (the core entrypoint gates it on [[ -x ]]);
           # customization here is env-driven. Upstream one-liner PR
@@ -325,7 +322,7 @@ spec:
       startup:
         # Chart default 40x5s=200s; a migration boot runs DB migrations
         # before serving (image allows 300s start_period). 120x5s=600s
-        # headroom; tighten after the first successful boot if desired.
+        # headroom; tighten after the first successful boot.
         failure: 120
       resources:
         requests:
@@ -342,7 +339,7 @@ spec:
         extraEnvVars:
           # Chart default "0": nginx/files/03-conditional-headers.sh turns
           # any non-empty NGINX_HSTS_MAX_AGE into a Strict-Transport-Security
-          # header, so the default emits max-age=0 — an explicit HSTS
+          # header, so the default emits max-age=0: an explicit HSTS
           # opt-out. One year instead; TLS terminates at the gateway.
           NGINX_HSTS_MAX_AGE: "31536000"
         image:
@@ -364,8 +361,8 @@ spec:
         tag: 11.8.2-debian-12-r3@sha256:2cd074dbfcdcfb3ad99955d1c35c7be51fdadc8c6bfa2d997b66251b271c1e7c
       auth:
         # username/password/rootPassword via valuesFrom; existingSecret is
-        # the chart-rendered misp-mariadb secret (chart default, stated
-        # explicitly). The CronJobs read mariadb-password from it.
+        # the chart-rendered misp-mariadb secret (chart default). The
+        # CronJobs read mariadb-password from it.
         database: misp
         existingSecret: misp-mariadb
       primary:

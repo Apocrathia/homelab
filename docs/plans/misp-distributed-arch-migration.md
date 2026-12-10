@@ -20,7 +20,7 @@ stix-push, kopia backups) keep working.
 
 Why: the SEI chart is upstream-dead (no release after v5.0.1, 2026-08-26;
 renders no nginx container and probes `:80`, so any core ≥ v2.5.46
-kill-loops: the 2026-10-19 outage). Pinned v2.5.44 carries 27 CVEs fixed in
+kill-loops; the 2026-10-19 outage). Pinned v2.5.44 carries 27 CVEs fixed in
 v2.5.47 (incl. authenticated-user RCE) plus v2.5.48 security fixes. The
 misp-docker chart is the blessed, maintained path.
 
@@ -102,7 +102,7 @@ getSetting`), which the old chart never persisted: it lived in the
   container overlay (276M of rebuildable feed/warninglist/galaxy cache; no
   attachment payload directories exist). The new chart's `misp-data` PVC
   (persistent, rsync-seeded from the image at boot) makes `app/files`
-  persistent for the first time: a durability improvement. Consequence:
+  persistent for the first time. Consequence:
   helm deletes the old helm-tracked PVC during upgrade (empty; kopia
   SnapshotPolicy has nightly snapshots of it as a safety net). The
   SnapshotPolicy source list moves to `misp-data-misp`. If the operator
@@ -219,7 +219,7 @@ Worktree: `.worktrees/feat/misp-distributed-arch-migration` (branch
      v2.5.44 → v2.5.54 migrates on first boot. The logical-dump CronJob exists
      (`backup-cronjob.yaml`: `mariadb-dump --single-transaction` → rustfs bucket
      `misp-mariadb-backups`, 14-day retention; kopia/kopiur `SnapshotPolicy
-misp-backup` additionally snapshots the PVCs nightly: see `backup.yaml`).
+misp-backup` also snapshots the PVCs nightly: see `backup.yaml`).
      Trigger an on-demand dump and verify it landed:
 
   ```bash
@@ -467,7 +467,7 @@ Revision`, same sourceRef. `valuesFrom` (Flux-level secret merge: no
   The `postRenderers` section replaces the old five-patch block. Two JSON6902 patches
   on Deployment `misp` (container index 1 = `misp`; env indexes verified in
   the step-12 render; `test` ops make drift fail loudly). **Order matters**:
-  patch `REDIS_PASSWORD` (env/18 — the D7 `enabled: true` OIDC gate inserts
+  patch `REDIS_PASSWORD` (env/18: the D7 `enabled: true` OIDC gate inserts
   12 OIDC envs before it; the original env/6 target was the pre-OIDC index)
   first, then remove `ADMIN_KEY` (env/2); the removal happens after the
   replace, so the higher index stays valid.
@@ -517,7 +517,7 @@ Revision`, same sourceRef. `valuesFrom` (Flux-level secret merge: no
   chart default, and the new chart has no misp-env/misp-modules-env
   ConfigMaps.)
 
-  **Fix-round additions (2026-12-10 review, fix round):** three values/patch
+  **Fix-round additions (2026-12-10 review):** three values/patch
   additions, all empirically verified against the pinned image (see Notes):
 
   - `misp.podSecurityContext`: `runAsUser: 33`, `fsGroup: 33`,
@@ -526,11 +526,11 @@ Revision`, same sourceRef. `valuesFrom` (Flux-level secret merge: no
     (which declare no user → CreateContainerConfigError without a pinned
     UID), and the Longhorn misp-data PVC mounts root:root (CSIDriver
     fsGroupPolicy ReadWriteOnceWithFSType) so a non-root pod without
-    fsGroup cannot seed it — the seeding fails silently (rsync exit 23 is
+    fsGroup cannot seed it; the seeding fails silently (rsync exit 23 is
     tolerated by the command's own guard, PVC stays empty).
   - Third postRenderer patch (Deployment `misp`, initContainers/1):
     replaces the whole init-copy-files command. The chart's intended
-    seeding is `rsync --ignore-existing` (new files only — a core bump
+    seeding is `rsync --ignore-existing` (new files only; a core bump
     would never patch the PVC-held PHP code or run the shipped DB
     migrations); the rendered command also carries an accidental plain
     `rsync -a` (upstream Go-template comment bug) that overwrites changed
@@ -651,7 +651,7 @@ misp-modules` + component labels: do NOT reuse the old SEI selector
     port 8080; internal URL change for CronJobs.
   - Backups: PVC list change (`misp-data-misp`, `data-mariadb-0`).
   - Fix-round additions: update runbook items 5–6 (what a core bump
-    actually does — init-copy-files full `--delete` reseed with the
+    does: init-copy-files full `--delete` reseed with the
     excludes list, migrations via `cake Admin runUpdates`; chart-pin bump
     procedure now includes re-checking the postRenderer `test` strings);
     chart-quirks entries for the seeding patch, the OpenShift-assumption
@@ -686,7 +686,7 @@ misp-modules` + component labels: do NOT reuse the old SEI selector
         `FASTCGI_LISTEN=127.0.0.1:9002` + `FASTCGI_LISTEN_STATUS=127.0.0.1:9003`.
   - [x] postRenderer env indexes still match (`env/2 = ADMIN_KEY`,
         `env/18 = REDIS_PASSWORD` on containers/1; the plan's `env/6` was the
-        OIDC-gate-closed index — D7's `enabled: true` opens the gate and
+        OIDC-gate-closed index; D7's `enabled: true` opens the gate and
         inserts 12 OIDC envs before REDIS_HOST, so the patch uses env/18,
         verified in the render and via a local kustomize patch pass): the
         `test` ops fail the apply loudly if they drift, but catch it in the
@@ -833,15 +833,15 @@ helmreleases`, `kubectl -n misp get pods/pvc/httproute`, pod logs for the
   113): only new files ever appear, so a core+nginx Renovate bump would
   restart the pod on the new image while the PHP code (and the DB
   migrations `cake Admin runUpdates` runs from it) stayed at the seeded
-  version. The security review's empirical test observed exactly this —
+  version. The security review's empirical test observed exactly this,
   but it tested the visible `--ignore-existing` command in isolation.
   Re-testing the FULL rendered command against the pinned image showed a
   wrinkle: the rendered command also runs a plain `rsync -a` FIRST,
   because upstream's attempt to comment out that append
   (`#{{- $rsyncCommands = append ... }}` in the template) is a botched
-  Go-template comment — the `#` is emitted as literal text and the
+  Go-template comment; the `#` is emitted as literal text and the
   append still executes. So changed files DO get overwritten today, by
-  accident. Chosen fix: own the semantics instead of relying on the bug —
+  accident. Chosen fix: own the semantics instead of relying on the bug:
   the third postRenderer patch replaces the whole command with a full
   `--delete` sync + mutable-path excludes (evaluated against chart source;
   the hand-written one-shot reseed Job alternative was rejected: RWO
@@ -858,7 +858,7 @@ helmreleases`, `kubectl -n misp get pods/pvc/httproute`, pod logs for the
   template stacks `common.labels.standard` on `misp.labels`, emitting
   name/instance/chart/version/managed-by twice; helm-controller v1.7.2
   runs kustomize postRenderers in-process (krusty, kustomize api v0.21.1)
-  and kustomize refuses duplicate mapping keys at parse time — before
+  and kustomize refuses duplicate mapping keys at parse time, before
   patches apply, so the postRenderers this HelmRelease depends on would
   hard-fail at apply (reconcile failure, MISP never deploys). Fixed in
   values: `misp.mispConfig.customScripts.enabled: false` (shipped script
@@ -868,7 +868,7 @@ helmreleases`, `kubectl -n misp get pods/pvc/httproute`, pod logs for the
 - **SEC-002 (MEDIUM), HSTS opt-out.** Chart default
   `NGINX_HSTS_MAX_AGE: "0"`: nginx/files/03-conditional-headers.sh emits
   `Strict-Transport-Security: max-age=0; includeSubdomains` for any
-  non-empty value — an explicit opt-out. Fixed via values ("31536000").
+  non-empty value: an explicit opt-out. Fixed via values ("31536000").
 - **Boot blockers found while verifying the fix (both fixed in the same
   values/patch round, both would have failed the cutover):**
   1. The chart hardcodes `runAsNonRoot: true` on the

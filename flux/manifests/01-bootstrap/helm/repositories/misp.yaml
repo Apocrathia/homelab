@@ -1,10 +1,10 @@
 ---
 # Chart source for the MISP HelmRelease. MISP/misp-docker publishes no helm
-# index and no git tags, so the chart tree is consumed via GitRepository and
-# the commit SHA below is the chart pin (chart tree at kubernetes/helm-chart,
-# subcharts vendored in charts/ as .tgz). For GitRepository-sourced charts
-# Flux ignores the HelmRelease chart.spec.version field; the chart version
-# pin lives HERE as the commit SHA.
+# index and no git tags, so the chart tree is consumed via GitRepository
+# (chart tree at kubernetes/helm-chart, subcharts vendored in charts/ as
+# .tgz). For GitRepository-sourced charts Flux ignores the HelmRelease
+# chart.spec.version field; the chart version pin lives HERE as the
+# commit SHA.
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: GitRepository
 metadata:

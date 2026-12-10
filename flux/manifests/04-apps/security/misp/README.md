@@ -12,12 +12,12 @@ in-tree Helm chart ([MISP/misp-docker](https://github.com/MISP/misp-docker),
 
 This deployment includes:
 
-- MISP pod in the distributed shape: three containers — `misp` (misp-core,
-  PHP-FPM on :9002, workers under supervisord), `misp-nginx` (HTTP sidecar
-  on :8080), `misp-logs` (busybox log tailer) — plus init containers
+- MISP pod in the distributed shape: three containers (`misp` = misp-core,
+  PHP-FPM on :9002, workers under supervisord; `misp-nginx` = HTTP sidecar
+  on :8080; `misp-logs` = busybox log tailer), plus init containers
   `wait-for-db-and-valkey` and `init-copy-files`
 - misp-modules enrichment service (official image; hand-written manifest
-  `misp-modules.yaml` — the chart ships no modules template)
+  `misp-modules.yaml`; the chart ships no modules template)
 - Bitnami MariaDB subchart (single standalone instance, Longhorn)
 - valkey subchart (cache and background-job queue, no persistence)
 - Gateway API HTTPRoute on `main-gateway` (hand-written, `httproute.yaml`;
@@ -56,7 +56,7 @@ Pairing facts:
 
 - `ghcr.io/misp/misp-docker/misp-core` + `ghcr.io/misp/misp-docker/misp-nginx`
   (both in `helmrelease.yaml`): nginx is tagged with the core version
-  upstream (CORE_TAG), so the two images must move in one MR — Renovate
+  upstream (CORE_TAG), so the two images must move in one MR; Renovate
   groups them ("misp core images", `renovate.json`)
 - `ghcr.io/misp/misp-docker/misp-modules` (`misp-modules.yaml`): loose
   pairing with core, reviewed per bump (upstream pairs v3.1.7 with core
@@ -70,14 +70,13 @@ Renovate drafts; Trivy/gitleaks gate.
 
 ### Update runbook (distributed architecture)
 
-History, so the boundary stays exact: the 2026-10-19 outage was Renovate
-bumping misp-core past the monolith/distributed boundary on the old
-cmu-sei/misp-helm chart, which rendered no nginx container and probed
-`:80/users/heartbeat` — a distributed core boots cleanly there, binds
-nothing on :80, and the startup probe kill-loops it. The boundary is core
-**v2.5.46** (first distributed build, 2026-09-16; the nginx split merged
-upstream 2026-09-10; the old text in this README said v2.5.50, which was
-wrong). That chart went upstream-dead (no release after v5.0.1,
+The 2026-10-19 outage was Renovate bumping misp-core past the
+monolith/distributed boundary on the old cmu-sei/misp-helm chart, which
+rendered no nginx container and probed `:80/users/heartbeat`; a
+distributed core boots cleanly there, binds nothing on :80, and the
+startup probe kill-loops it. The boundary is core **v2.5.46** (first
+distributed build, 2026-09-16; the nginx split merged upstream
+2026-09-10). That chart went upstream-dead (no release after v5.0.1,
 2026-08-26), so this deployment migrated to MISP's own in-tree chart,
 which deploys the distributed topology natively (core PHP-FPM :9002 +
 nginx sidecar :8080). The pin hold is lifted.
@@ -85,16 +84,16 @@ nginx sidecar :8080). The pin hold is lifted.
 Updates from here:
 
 1. Renovate opens **core + nginx as one grouped MR** ("misp core images",
-   `renovate.json`) — the images are tagged together upstream.
+   `renovate.json`).
 2. **misp-modules** bumps in its own MR; check module/core API compat per
    bump (upstream's `template.env` is the pairing reference).
 3. The **chart-commit pin** (GitRepository `spec.ref.commit`) moves
    manually, folded into an image-bump MR when upstream chart changes
    matter; no Renovate manager tracks commit SHAs.
 4. The pairing comment lives next to the image pins in `helmrelease.yaml`.
-5. **What a core bump actually does to the running code** (nothing to run
+5. **What a core bump does to the running code** (nothing to run
    by hand): the misp-data PVC holds /var/www/MISP, so a new image alone
-   would keep serving the seeded code forever — the chart's own seeding is
+   would keep serving the seeded code forever; the chart's own seeding is
    rsync `--ignore-existing` (new files only). The HelmRelease replaces
    the init-copy-files command (postRenderers, third patch) with a full
    rsync `--delete` over /var/www/MISP that runs before the misp container
@@ -114,7 +113,7 @@ Updates from here:
    patches pin (`ADMIN_KEY`, `REDIS_PASSWORD`): the patches carry `test`
    ops that fail the HelmRelease loudly if the chart shifted them; update
    the pinned strings in the same MR. The busybox `runAsUser`/`fsGroup`
-   pin (`misp.podSecurityContext`) is a boot prerequisite on vanilla k8s —
+   pin (`misp.podSecurityContext`) is a boot prerequisite on vanilla k8s;
    see chart quirks below.
 
 ### Secrets
@@ -148,7 +147,7 @@ In-cluster Secret objects and what owns them:
 - `misp-supervisor` (chart-rendered): supervisor RPC credentials for the
   in-container worker control; chart-internal, no operator action.
 - `misp-valkey` (chart-rendered): a randAlphaNum valkey password the chart
-  regenerates on every upgrade — **unused**: the valkey subchart and the
+  regenerates on every upgrade. **Unused**: the valkey subchart and the
   core container both read the vault (`misp-secrets` / `REDIS_PASSWORD`)
   instead, so an upgrade cannot rotate the password out from under a
   running pod.
@@ -159,7 +158,7 @@ The MISP → OpenCTI connector authenticates with a regular MISP auth key
 (read permission). The chart injects an `ADMIN_KEY` env into the core
 container from its generated `misp-misp-secrets` Secret (random-stable
 value). On boot, `configure_misp.sh` runs `cake User change_authkey 1
-<value>` whenever that env does not match the stored hash — silently
+<value>` whenever that env does not match the stored hash, silently
 rotating the admin key the operator minted into the
 `opencti-misp-connector` 1Password item and breaking that connector. The
 HelmRelease postRenderer removes the env (JSON6902 `test` + `remove`, so a
@@ -282,7 +281,7 @@ Two independent mechanisms:
    weekly (GFS). The mariadb mover inherits `runAsUser 1001` from the
    StatefulSet (`pvcConsumer`); the misp-data consumer now runs non-root
    with no fixed UID in the pod spec (chart securityContext, arbitrary-UID
-   image), so pvcConsumer inheritance may not resolve to a readable UID —
+   image), so pvcConsumer inheritance may not resolve to a readable UID;
    verify the first nightly snapshot succeeds and adjust
    `mover.podSecurityContext` if it errors on unreadable files. The
    volume copy of MariaDB is crash-consistent only; the logical dump is the
@@ -467,8 +466,8 @@ python3 flux/manifests/04-apps/security/misp/tests/test_misp_stix_push.py
 
 - The `misp.auth.oidc` values block ships the key `enable` while the
   deployment template gates on `enabled`. The HelmRelease sets both
-  (`enable: null` removes the schema key so no duplicate `OIDC_ENABLE` env
-  renders — k8s rejects duplicate env keys). Cheap upstream PR candidate.
+  (`enable: null` removes the schema key; k8s rejects duplicate env
+  keys). Cheap upstream PR candidate.
 - `misp.extraEnvVarsSecret` renders on the misp, misp-logs and
   init-copy-files containers: the busybox sidecars receive the OIDC client
   env too. Same pod, accepted.
@@ -484,15 +483,14 @@ python3 flux/manifests/04-apps/security/misp/tests/test_misp_stix_push.py
 - GPG is auto-configured (`AUTOCONF_GPG`) with a key that lives in the
   container filesystem, it regenerates on pod restart. PGP/S/MIME features
   are not deployment blockers; don't rely on them until reworked.
-- The chart's init-copy-files seeding is rsync `--ignore-existing`: a
-  core image bump would only ADD files to the misp-data PVC and the pod
-  would keep running the old PHP code behind the new nginx. (Upstream
-  also ships an accidental second plain `rsync -a` in the rendered
-  command — a Go-template comment bug — that happens to overwrite changed
-  files but never removes files dropped upstream.) The HelmRelease's third
-  postRenderer patch replaces the whole command with a full `--delete`
-  sync plus the excludes listed in the update runbook; its `test` ops pin
-  the rendered command and fail the apply loudly on chart drift.
+- The chart's init-copy-files seeding is rsync `--ignore-existing`, so a
+  core image bump would only ADD files to the misp-data PVC (the rendered
+  command also carries an accidental second plain `rsync -a`, a
+  Go-template comment bug, that overwrites changed files but never
+  removes files dropped upstream). The HelmRelease's third postRenderer
+  patch replaces the whole command with a full `--delete` sync plus the
+  excludes listed in the update runbook; its `test` ops pin the rendered
+  command and fail the apply loudly on chart drift.
 - The chart assumes OpenShift: it hardcodes `runAsNonRoot` on its busybox
   containers (which declare no user) and sets no fsGroup, so on vanilla
   k8s with Longhorn the pod cannot start or seed the PVC. The HelmRelease
