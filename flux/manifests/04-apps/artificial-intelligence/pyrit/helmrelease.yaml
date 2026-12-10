@@ -77,6 +77,14 @@ spec:
           # 04-apps/artificial-intelligence/litellm/litellm.tf) and gives
           # realistic attack chains to score against. Frontier models would
           # refuse most adversarial inputs.
+          # pyrit 1.2.0 added a mandatory backend auth policy: startup fails
+          # without PYRIT_AUTH_MODE. Authentik proxy SSO owns the auth
+          # boundary (same pattern as prism), so the backend runs local mode
+          # with anonymous admin; 1.1.x predates the gate entirely.
+          - name: PYRIT_AUTH_MODE
+            value: "local"
+          - name: PYRIT_ALLOW_UNAUTHENTICATED_ADMIN
+            value: "true"
           - name: OPENAI_CHAT_ENDPOINT
             value: "http://litellm.litellm.svc.cluster.local:4000"
           - name: OPENAI_CHAT_MODEL
