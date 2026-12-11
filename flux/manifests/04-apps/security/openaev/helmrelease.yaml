@@ -27,7 +27,7 @@ spec:
       # port, plus headless Chromium for report rendering (world-readable
       # /ms-playwright so arbitrary UIDs work). Upstream ships no chart; image only.
       # renovate: datasource=docker depName=docker.io/openaev/platform
-      image: docker.io/openaev/platform:3.261207.1@sha256:fb0779448477af19144e60ca953184b8e94e2951b70fec169724cdf7c7dba549
+      image: docker.io/openaev/platform:3.261210.0@sha256:20e054f4e4bda57daa1cf65fba8a6ef101a5e9a17b40a48774466a9cb71ed82e
       # Single replica: Quartz jobs + queue consumers assume a single writer;
       # upstream documents no multi-replica topology.
       replicas: 1
