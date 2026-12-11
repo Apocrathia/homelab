@@ -118,12 +118,15 @@ spec:
           # image; files removed upstream are cleaned up) while the
           # mutable paths survive via excludes: app/files (attachments +
           # feed cache; the image's own init_misp.sh version-syncs it from
-          # app/files.dist), app/tmp, app/Config contents (the entrypoint
+          # app/files.dist) and app/Config contents (the entrypoint
           # generates config/database/bootstrap in place from Config.dist
           # and keeps existing files; the DIRECTORY must seed or the
           # entrypoint crashes, so exclude /app/Config/** not the dir),
           # .gnupg, the gpg.asc symlink, and lost+found on the volume
-          # root. Verified against the pinned image (see the README update
+          # root. app/tmp is NOT excluded: a fresh volume needs the
+          # baked cache/sessions/logs tree or Cake's FileEngine dies
+          # ("cache/persistent is not writable"); runtime state in tmp is
+          # disposable (same as the old chart's container overlay). Verified against the pinned image (see the README update
           # runbook). The four ephemeral
           # volumes keep the chart's own rsync. Both `test` ops pin the
           # rendered command; on a chart bump that shifts it, re-render
@@ -163,7 +166,7 @@ spec:
                 path: /spec/template/spec/initContainers/1/command/2
                 value: >-
                   rsync -rlptD --delete --omit-dir-times --no-perms --no-owner --no-group
-                  --exclude='/app/files/' --exclude='/app/tmp/' --exclude='/app/Config/**'
+                  --exclude='/app/files/' --exclude='/app/Config/**'
                   --exclude='/.gnupg/' --exclude='/app/webroot/gpg.asc' --exclude='/lost+found/'
                   /var/www/MISP/ /mnt/misp-data/ || [ $? -eq 23 ] && rsync -rlptD
                   --ignore-existing --no-perms --no-owner --no-group --exclude='/var/log/btmp'
@@ -378,7 +381,15 @@ spec:
           # any non-empty NGINX_HSTS_MAX_AGE into a Strict-Transport-Security
           # header, so the default emits max-age=0: an explicit HSTS
           # opt-out. One year instead; TLS terminates at the gateway.
+          # NGINX_TRUST_PROXY_TLS: the nginx entrypoint (01-listen.sh)
+          # refuses to boot when BASE_URL is https:// and no cert is
+          # mounted. Our TLS terminates at the main-gateway, which
+          # forwards plain HTTP to :8080, so this is exactly the
+          # documented upstream-proxy case; without it the sidecar
+          # crashloops and the core container's :8080 startup probe
+          # kill-loops (10-minute Completed cycles).
           NGINX_HSTS_MAX_AGE: "31536000"
+          NGINX_TRUST_PROXY_TLS: "true"
         image:
           # renovate: datasource=docker depName=ghcr.io/misp/misp-docker/misp-nginx
           repository: ghcr.io/misp/misp-docker/misp-nginx
