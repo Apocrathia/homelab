@@ -13,7 +13,7 @@ cron "0 0 1,13,19 * * *" {
 where type == "indicator"
 homelab::intel::ocsf::normalize
 to_clickhouse table="ocsf.events",
-  host="chi-tenzir-ocsf-1-0-0.chi-tenzir-ocsf-1-0.tenzir.svc.cluster.local",
+  host="chi-tenzir-ocsf-0-0-0.chi-tenzir-ocsf-0-0.tenzir.svc.cluster.local",
   port=9000,
   user="tenzir",
   password=secret("clickhouse-password"),

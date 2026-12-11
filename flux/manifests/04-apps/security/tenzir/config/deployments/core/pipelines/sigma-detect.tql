@@ -39,7 +39,7 @@ window size=60s, on=time, tolerance=30s, idle_timeout=120s {
   }
 }
 to_clickhouse table="ocsf.events",
-              host="chi-tenzir-ocsf-1-0-0.chi-tenzir-ocsf-1-0.tenzir.svc.cluster.local",
+              host="chi-tenzir-ocsf-0-0-0.chi-tenzir-ocsf-0-0.tenzir.svc.cluster.local",
               port=9000,
               user="tenzir",
               password=secret("clickhouse-password"),

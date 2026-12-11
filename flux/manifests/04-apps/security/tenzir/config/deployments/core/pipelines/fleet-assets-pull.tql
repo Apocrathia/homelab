@@ -58,7 +58,7 @@ every 1h {
   this = ocsf_derive(this)
   this = ocsf_cast(this)
   to_clickhouse table="ocsf.events",
-                host="chi-tenzir-ocsf-1-0-0.chi-tenzir-ocsf-1-0.tenzir.svc.cluster.local",
+                host="chi-tenzir-ocsf-0-0-0.chi-tenzir-ocsf-0-0.tenzir.svc.cluster.local",
                 port=9000,
                 user="tenzir",
                 password=secret("clickhouse-password"),
