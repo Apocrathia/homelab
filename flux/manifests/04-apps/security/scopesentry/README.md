@@ -59,6 +59,25 @@ kubectl get pods -n authentik | grep scopesentry
 
 Pod restarts regenerate `PLUGINKEY` and `config.yaml` in the server's container filesystem (upstream writes them next to the binary); database state and the three Longhorn volumes persist. A new plugin key invalidates previously installed server-side plugins - reinstall them after a pod recreation if that matters.
 
+## Artex integration
+
+[Artex](../artex/) (v0.7.1+) pulls ScopeSentry assets through its Asset Sync
+page, which talks to ScopeSentry's built-in MCP endpoint (http transport,
+`X-API-Key` header). No manifest changes needed:
+
+1. Create an API key in the ScopeSentry web UI (API Key page); the `ssk_...`
+   value is shown once
+2. Artex → Asset Sync: ScopeSentry address
+   `http://scopesentry.scopesentry.svc.cluster.local/mcp`, paste the key
+3. Pick targets and asset types by project or task; rows merge into Artex's
+   company asset graph
+
+The `/mcp` endpoint is served by the app itself (v1.9.4
+`internal/mcp/register.go`) and authenticates with `X-API-Key` or
+`Authorization: Bearer`, so the cluster-internal service URL works directly -
+Authentik only fronts the browser UI. Nothing separates the two namespaces
+(no NetworkPolicy in `scopesentry`, unrestricted egress in `artex`).
+
 ## References
 
 - [Autumn-27/ScopeSentry](https://github.com/Autumn-27/ScopeSentry) - server source, issues
