@@ -321,7 +321,7 @@ spec:
         # on restart only, TTL 1 day upstream default.
         - name: rabbitmq
           # renovate: datasource=docker depName=rabbitmq
-          image: rabbitmq:4.4.0@sha256:1166559c9e77b0208b9d96bfaf265ddbdd491ce3cebb8cf990aabe9274f16d2c
+          image: rabbitmq:4.4.1@sha256:101603b0ffd8ab0ccd537394aeb96521c5f35bc1ac794114658c430cbcde3fc1
           volumes:
             configMap:
               - name: tak-rabbitmq-plugins
