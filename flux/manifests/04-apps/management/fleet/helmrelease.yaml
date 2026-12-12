@@ -118,7 +118,7 @@ spec:
     replicas: 1
 
     # renovate: datasource=docker depName=fleetdm/fleet
-    imageTag: v4.95.0
+    imageTag: v5.0.0
 
     ingress:
       enabled: false
