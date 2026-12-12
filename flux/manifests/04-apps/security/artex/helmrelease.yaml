@@ -185,7 +185,7 @@ spec:
               # renovate: datasource=npm depName=@playwright/mcp
               PLAYWRIGHT_MCP_VERSION=0.0.86
               # renovate: datasource=npm depName=@playwright/cli
-              PLAYWRIGHT_CLI_VERSION=0.1.25
+              PLAYWRIGHT_CLI_VERSION=0.1.26
               # renovate: datasource=npm depName=playwright
               PLAYWRIGHT_VERSION=1.65.2
               export PLAYWRIGHT_BROWSERS_PATH=/rt/browsers
