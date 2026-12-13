@@ -61,6 +61,11 @@ every 1h {
     user="tenzir",
     password=secret("clickhouse-password"),
     tls=false
+  // Scope to THIS deployment's chain: the 4001 class scope pulls the
+  // netflow deployment's 4001 rows too (the shared table); without this
+  // filter the walk flags netflow's chain and doubles its findings
+  // (found 2026-12-13: ~19.4k false findings/walk from here).
+  where attestation_list[0].chain_uid == "tetragon"
   homelab::record_integrity::verify product="homelab-detection",
     title="Detection record chain break",
     uid_prefix="detection",
