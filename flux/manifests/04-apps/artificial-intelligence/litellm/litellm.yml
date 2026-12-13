@@ -250,6 +250,19 @@ mcp_servers:
     url: "http://qdrant.mcp-qdrant.svc.cluster.local:8080/mcp"
     transport: "http"
     auth_type: "none"
+  scopesentry:
+    alias: "scopesentry"
+    url: "http://scopesentry.scopesentry.svc.cluster.local/mcp"
+    transport: "http"
+    # In-process MCP endpoint of the ScopeSentry server (04-apps/security/
+    # scopesentry). Its apikey middleware accepts Authorization: Bearer,
+    # so bearer_token works without custom headers; the gateway holds the
+    # ssk_ key (litellm-secrets scopesentry-api-key, created in the
+    # ScopeSentry web UI). Clients reach it at route /mcp/scopesentry with
+    # the LiteLLM fleet key. Artex Asset Sync stays on the direct service
+    # URL: it hardcodes X-API-Key, which this gateway route rejects.
+    auth_type: "bearer_token"
+    auth_value: "os.environ/SCOPESENTRY_API_KEY"
   searxng:
     alias: "searxng"
     url: "http://searxng.mcp-searxng.svc.cluster.local:8080/mcp"

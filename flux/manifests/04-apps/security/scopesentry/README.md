@@ -78,6 +78,30 @@ The `/mcp` endpoint is served by the app itself (v1.9.4
 Authentik only fronts the browser UI. Nothing separates the two namespaces
 (no NetworkPolicy in `scopesentry`, unrestricted egress in `artex`).
 
+### LiteLLM MCP gateway route
+
+The same endpoint is also hosted by the LiteLLM MCP gateway (gitlab-mcp
+pattern): `litellm.yml` `mcp_servers.scopesentry` with a gateway-held
+`ssk_` key (`litellm-secrets` field `scopesentry-api-key` ->
+`envVars.SCOPESENTRY_API_KEY`).
+
+- Clients authenticate to the route
+  `http://litellm-mcp.litellm.svc.cluster.local:4000/mcp/scopesentry` with
+  the LiteLLM fleet key (`Authorization: Bearer ...`; use the
+  `litellm-mcp` session-affinity Service, not plain litellm - LiteLLM holds
+  MCP session state per worker)
+- Artex agent-side MCP rows (System → MCP) work through this route; the
+  **Asset Sync page must stay on the direct service URL** above - it
+  hardcodes `X-API-Key`, which the LiteLLM route rejects (Bearer only)
+- kagent agents: add a `RemoteMCPServer`
+  (`api.kagent.dev/v1alpha3`, `protocol: STREAMABLE_HTTP`) pointing at the
+  route with `headersFrom` `kagent-secrets/litellm-mcp-authorization`,
+  same shape as `agents/git/remotemcpserver.yaml` `gitlab-mcp`
+
+Operator setup: create the API key in the ScopeSentry web UI (API Key page,
+`ssk_...` shown once) and add it as `scopesentry-api-key` on the
+`litellm-secrets` vault item.
+
 ## References
 
 - [Autumn-27/ScopeSentry](https://github.com/Autumn-27/ScopeSentry) - server source, issues
