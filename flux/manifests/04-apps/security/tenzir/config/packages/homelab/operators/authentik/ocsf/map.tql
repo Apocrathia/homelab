@@ -7,7 +7,9 @@
 // it captures the pristine source document before any projection.
 raw_data = print_ndjson(this)
 severity_id = 1
-time = created
+// v7.0.0 GA: read_json no longer infers types, so created/client_ip
+// arrive as strings; the casts are no-ops on rc.8's inferred input.
+time = time(created)
 metadata.version = "1.9.0"
 metadata.product = {
   name: "authentik",
@@ -20,7 +22,7 @@ match action? {
     class_uid = ocsf_class_uid("Authentication")
     activity_id = 1 // Logon
     status_id = 1 // Success
-    src_endpoint.ip = client_ip
+    src_endpoint.ip = ip(client_ip)
     actor.user.name = user?.username?
     actor.user.uid = f"{user.pk}" if user?.pk? != null else null
   }
@@ -30,7 +32,7 @@ match action? {
     activity_id = 1 // Logon — OCSF has no "failed logon" activity; the failure rides in status
     status_id = 2 // Failure
     severity_id = 2 // Low
-    src_endpoint.ip = client_ip
+    src_endpoint.ip = ip(client_ip)
     actor.user.name = user?.username?
     actor.user.uid = f"{user.pk}" if user?.pk? != null else null
   }
@@ -38,7 +40,7 @@ match action? {
     category_uid = ocsf_category_uid("Identity & Access Management")
     class_uid = ocsf_class_uid("Authentication")
     activity_id = 2 // Logoff
-    src_endpoint.ip = client_ip
+    src_endpoint.ip = ip(client_ip)
     actor.user.name = user?.username?
     actor.user.uid = f"{user.pk}" if user?.pk? != null else null
   }
@@ -46,7 +48,7 @@ match action? {
     category_uid = ocsf_category_uid("Identity & Access Management")
     class_uid = ocsf_class_uid("Account Change")
     activity_id = 0 // Unknown — created vs updated is not distinguishable in the event body
-    src_endpoint.ip = client_ip
+    src_endpoint.ip = ip(client_ip)
     actor.user.name = user?.username?
     actor.user.uid = f"{user.pk}" if user?.pk? != null else null
   }
@@ -54,7 +56,7 @@ match action? {
     category_uid = ocsf_category_uid("Identity & Access Management")
     class_uid = ocsf_class_uid("Account Change")
     activity_id = 4 // Password Reset
-    src_endpoint.ip = client_ip
+    src_endpoint.ip = ip(client_ip)
     actor.user.name = user?.username?
     actor.user.uid = f"{user.pk}" if user?.pk? != null else null
   }
@@ -62,7 +64,7 @@ match action? {
     category_uid = ocsf_category_uid("Identity & Access Management")
     class_uid = ocsf_class_uid("Account Change")
     activity_id = 6 // Delete
-    src_endpoint.ip = client_ip
+    src_endpoint.ip = ip(client_ip)
     actor.user.name = user?.username?
     actor.user.uid = f"{user.pk}" if user?.pk? != null else null
   }
@@ -83,6 +85,6 @@ unmapped = {
   app: app,
   brand: brand,
   context: context,
-  expires: expires,
+  expires: time(expires?),
 }
 drop pk, action, user, app, context, client_ip, created, expires, brand

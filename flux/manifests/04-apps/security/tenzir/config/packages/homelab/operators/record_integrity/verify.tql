@@ -320,15 +320,16 @@ group attestation_list[0].chain_uid {
         uid: f"{$uid_prefix}-attest-{attestation_list[0].chain_uid}",
         title: $title,
         // The broken record's time, not now(): the finding is anchored to
-        // the evidence it describes.
-        created_time: time,
+        // the evidence it describes. time() keeps the typed-column value
+        // on fixture reads where v7.0.0 GA hands back the JSON string.
+        created_time: time(time),
         desc: f"{_break} on record {metadata.uid} of {$scope_word} {attestation_list[0].chain_uid}",
       },
       unmapped: {
         break: _break,
         chain_uid: attestation_list[0].chain_uid,
         record_uid: metadata.uid,
-        record_time: time,
+        record_time: time(time),
         stored_fingerprint: attestation_list[0]?.fingerprint?.value?,
         computed_fingerprint: _recomputed,
         prev_event_fingerprint: _link_att?.prev_event?.fingerprint?.value?,

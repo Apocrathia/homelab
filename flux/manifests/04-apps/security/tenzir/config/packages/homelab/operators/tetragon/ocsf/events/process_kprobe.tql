@@ -44,11 +44,11 @@ match $event.policy_name? {
     $ocsf.class_uid = ocsf_class_uid("Network Activity")
     $ocsf.activity_id = 1 // Open — outbound connect attempt
     $ocsf.src_endpoint = {
-      ip: $event.args?[0]?.sock_arg?.saddr?,
+      ip: ip($event.args?[0]?.sock_arg?.saddr?),
       port: $event.args?[0]?.sock_arg?.sport?,
     }
     $ocsf.dst_endpoint = {
-      ip: $event.args?[0]?.sock_arg?.daddr?,
+      ip: ip($event.args?[0]?.sock_arg?.daddr?),
       port: $event.args?[0]?.sock_arg?.dport?,
     }
     $ocsf.metadata.profiles = ["host"] if $event.process?.pod? == null else ["host", "container"]

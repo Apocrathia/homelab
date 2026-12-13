@@ -3,7 +3,7 @@
 > **Navigation**: [← Security](../README.md) | [v7 config](./config/README.md) | [v7 deployments](./deployments/README.md) | [ClickHouse datalake](./clickhouse/README.md) | [Grafana dashboards](./grafana/README.md) | [.agents](./.agents/README.md) | [Upstream docs](https://tenzir.com/docs/)
 
 Four Tenzir v7 deployments in namespace `tenzir` (engine pin
-`v7.0.0-rc.8`), one pod each, registered into the hosted `homelab`
+`v7.0.0`), one pod each, registered into the hosted `homelab`
 workspace on platform.tenzir.com. The deployment is the isolation unit
 in v7: no per-pipeline subprocess walls or restart-on-error exist
 inside one deployment, so the flood and blast-radius splits stay as
@@ -142,7 +142,7 @@ Edit a rule there and the next branch sync ships it.
 From `flux/manifests/04-apps/security/tenzir/`:
 
 ```sh
-TENZIR_BINARY="uvx tenzir@7.0.0rc8 run" \
+TENZIR_BINARY="uvx tenzir@7.0.0 run" \
   uvx 'tenzir-test<3' config/packages/homelab
 ```
 

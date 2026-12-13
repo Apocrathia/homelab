@@ -21,9 +21,10 @@ every 1h {
   // Rebuild the stored-shape record: the catch-all plus the typed
   // device.hostname column merged back at its path (the same
   // reconstruction discipline homelab::record_integrity::ocsf::read
-  // applies; parse_json re-infers device.ip as an ip so the context
+  // applies; infer_types=true — the v7.0.0 GA spelling of rc.8's
+  // default inference — re-types device.ip as an ip so the context
   // key joins the enrichment's ip-typed keys).
-  _ev = parse_json(event)
+  _ev = parse_json(event, infer_types=true)
   _hostname = hostname
   _time_col = time
   this = {

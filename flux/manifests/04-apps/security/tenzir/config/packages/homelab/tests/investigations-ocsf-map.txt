@@ -195,8 +195,8 @@ warning: `query_info` needs at least one of `name`, `uid`, but has none
     query_string: "SELECT time, src_endpoint.ip, status_id FROM ocsf.events WHERE class_uid = 3002 AND actor.user.name = 'svc-backup' AND time > now() - INTERVAL 2 DAY ORDER BY time LIMIT 100",
     data: [
       {
-        time: 2026-10-17T08:51:23Z,
-        "src_endpoint.ip": 203.0.113.9,
+        time: "2026-10-17 08:51:23",
+        "src_endpoint.ip": "203.0.113.9",
         status_id: 2,
       },
     ],

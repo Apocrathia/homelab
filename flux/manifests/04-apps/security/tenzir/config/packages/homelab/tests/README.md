@@ -7,14 +7,13 @@ tenzir-test baselines for every operator in
 `flux/manifests/04-apps/security/tenzir/`:
 
 ```sh
-TENZIR_BINARY="uvx tenzir@7.0.0rc8 run" \
+TENZIR_BINARY="uvx tenzir@7.0.0 run" \
   uvx 'tenzir-test<3' config/packages/homelab
 ```
 
 Pin the runner to the deployed engine version (the v7 deployment
-images live in [../../../../deployments/](../../../../deployments/)); the
-PyPI version string drops the docker tag's dashes
-(`7.0.0-rc.8` → `7.0.0rc8`). The `run` suffix is load-bearing on the
+images live in [../../../../deployments/](../../../../deployments/)). The
+`run` suffix is load-bearing on the
 v7 PyPI wrapper: it ships without the platform CLI, so every
 `tenzir <pipeline>` invocation the harness performs must go through
 `tenzir run`; without it the version probe fails with
