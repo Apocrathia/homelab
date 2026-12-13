@@ -15,8 +15,7 @@ mr-change-summary:
     # Bail after N consecutive transport errors / failed states (not soft stub retries).
     MAX_CONSECUTIVE_FAILURES: "3"
     HTTP_TIMEOUT_S: "600"
-    # Overall wall-clock budget for the agent invocation (seconds).
-    AGENT_BUDGET_S: "1500"
+    AGENT_BUDGET_S: "300"
     # Cap on the FILTERED diff (version-pin hunks only) fed to the agent;
     # applies after hunk filtering, not to the raw diff.
     DIFF_MAX_BYTES: "120000"
