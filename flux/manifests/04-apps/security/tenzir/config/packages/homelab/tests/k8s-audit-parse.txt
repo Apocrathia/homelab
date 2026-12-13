@@ -15,7 +15,7 @@
     ],
   },
   sourceIPs: [
-    10.42.0.5,
+    "10.42.0.5",
   ],
   userAgent: "kubectl/v1.31.0 (darwin/arm64) kubernetes/31f0f1a",
   objectRef: {
@@ -37,6 +37,6 @@
       "/bin/sh",
     ],
   },
-  requestReceivedTimestamp: 2026-10-14T12:00:00.123456Z,
-  stageTimestamp: 2026-10-14T12:00:00.456789Z,
+  requestReceivedTimestamp: "2026-10-14T12:00:00.123456Z",
+  stageTimestamp: "2026-10-14T12:00:00.456789Z",
 }

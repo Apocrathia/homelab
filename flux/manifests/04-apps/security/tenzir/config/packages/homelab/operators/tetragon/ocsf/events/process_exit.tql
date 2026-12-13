@@ -23,8 +23,8 @@ $ocsf.process = {
   file: {path: $event.process?.binary?},
   cmd_line: f"{$event.process?.binary?} {$event.process?.arguments?}" if $event.process?.arguments? != null else $event.process?.binary?,
   working_directory: $event.process?.cwd?,
-  created_time: $event.process?.start_time?,
-  terminated_time: $event.time?,
+  created_time: time($event.process?.start_time?),
+  terminated_time: time($event.time?),
   parent_process: {
     pid: $event.parent?.pid?,
     path: $event.parent?.binary?,

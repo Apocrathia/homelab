@@ -1,31 +1,31 @@
 ---
 id: tenzir
-name: Tenzir Utilities
+name: Tenzir
+version: "0.2.2"
 author: Tenzir
 author_icon: https://raw.githubusercontent.com/tenzir/library/main/.tenzir.svg
 package_icon: https://raw.githubusercontent.com/tenzir/library/main/tenzir/package.svg
 
 description: |
-  Utility operators maintained by Tenzir for common event-processing tasks.
+  Utility operators maintained by Tenzir for common event-processing tasks:
+  OSINT enrichment, OCSF trimming and data quality tagging, network, HTTP, and
+  authentication detections on OCSF streams, behavioral baselines, and
+  detections for AI agent activity normalized by the `anthropic` and `openai`
+  packages.
 
-  This package provides helpers for enriching OCSF-shaped events with OSINT
-  objects, trimming OCSF events for downstream storage or transport, detecting
-  scan fan-out, beacon cadence, long connections, and outbound volume bursts in
-  OCSF Network Activity streams, and learning per-entity behavioral baselines
-  with mergeable statistical models to flag unfamiliar feature values.
+  The OSINT operators and the baseline examples use lookup tables that you
+  declare in your configuration, `contexts/ocsf-osint.yaml` and
+  `contexts/process-name-baselines.yaml`:
 
-  It also detects security-relevant AI agent activity normalized by the
-  `anthropic` and `openai` packages: credential material exposed to an agent,
-  sessions assigned a disallowed full-autonomy permission mode, hidden Unicode
-  formatting characters used to smuggle instructions past human review, and
-  hooks registered through a settings override rather than a committed
-  project file.
+  ```yaml
+  type: lookup-table
+  persist-interval: 5min
+  ```
+
+  Add `write-timeout: 30d` to the OSINT table so that indicators that feeds
+  stop reporting age out.
 
 categories:
+  - detections
   - contexts
-  - mappings
-# sync adaptation: the workspace-config package format rejects package-level
-# context declarations ("a package in a configuration may not contain
-# pipelines or contexts"). The library ships an unused process-name-baselines
-# lookup-table here; nothing in this config reads it. Strip the block again
-# when re-vendoring from github.com/tenzir/library.
+  - quality

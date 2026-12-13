@@ -69,7 +69,7 @@ warning: required field `device.type_id` is missing
     query: "listening-ports",
     action: "added",
     columns: {
-      address: 0.0.0.0,
+      address: "0.0.0.0",
       port: "2055",
       protocol: "17",
     },

@@ -13,17 +13,11 @@
 every 1h {
   from_http "https://fleet.gateway.services.apocrathia.com/api/v1/fleet/hosts",
     headers={Authorization: f"Bearer {secret("fleetdm-token")}"} {
-    // raw=true is load-bearing: the reader's per-batch inference upcasts
-    // all-parseable seen_time strings to `time` (and primary_ip strings
-    // to `ip`), which would make the guard below time-vs-string (`gt`
-    // unimplemented warns and drops every host) and turn the primary_ip
-    // check into `ip in list<string>`, warning and nulling the
-    // enrichment key. raw keeps every field a plain JSON string so both
-    // compares stay type-correct (warnings are blockers on this node).
-    // v7.0.0-final removes raw= (strings are that version's default);
-    // drop the arg at the engine bump
-    // (docs/issues/tenzir-v7-engine-bump-readiness.md).
-    read_json raw=true
+    // v7.0.0 GA: read_json returns every field as a plain JSON string
+    // (rc.8's per-batch inference upcast them and had to be suppressed
+    // with a reader arg the GA engine removed). The guards below stay
+    // string-compares and the projection casts what it stores.
+    read_json
   }
   unroll hosts
   this = hosts

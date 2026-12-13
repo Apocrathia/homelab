@@ -1,8 +1,14 @@
 ---
 pre-compare: sort
 ---
+// infer_types=true: the fixture emulates the stored-shape read-back,
+// where time and src_endpoint.ip come back from typed ClickHouse
+// columns (homelab::record_integrity::ocsf::read); v7.0.0 GA's
+// read_json keeps JSON strings as strings, so the typed columns are
+// restored explicitly. rc.8 rejects the argument (the documented
+// coordinated-flip break).
 from_file env("TENZIR_INPUT") {
-  read_json
+  read_json infer_types=true
 }
 // Rows stamped under the previous fingerprint scheme
 // ("tenzir-sorted-json") can never verify from the stored row; the walk

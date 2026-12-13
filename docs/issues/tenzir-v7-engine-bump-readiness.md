@@ -1,7 +1,7 @@
 ---
 title: "Tenzir v7.0.0 engine bump readiness (type inference + raw=)"
 kind: bug
-status: open
+status: closed
 severity: high
 source: ci
 found_at: 2026-12-09
@@ -11,6 +11,17 @@ slice: afk
 ---
 
 # Tenzir v7.0.0 engine bump readiness (type inference + raw=)
+
+> **Closed by !6622** (the v7.0.0 GA engine bump, branch
+> `fix/tenzir-ga-engine-bump`):
+> suite 41/41 green on tenzir@7.0.0, both `raw=` sites resolved, all four
+> HelmReleases pinned to `v7.0.0-slim`, and the vendored stix/tenzir/netflow
+> packages refreshed from tenzir/library @ `fa198af0` (the netflow refresh
+> was required: the old map does not compile on GA). Verified against the GA
+> engine: no `context_erase`, no `context_update create_timeout` — upstream
+> retracts by expiry, and this MR ships that shape. The rc.8 breaks are the
+> documented coordinated flip (MR body lists all 14 suite breaks + the live
+> breaks resolved by the image pins landing in the same change).
 
 ## Problem / desired state
 

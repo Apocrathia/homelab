@@ -6,7 +6,7 @@
       uid: 0,
       binary: "/usr/bin/sleep",
       arguments: "300",
-      start_time: 2026-10-10T05:05:32.825311267Z,
+      start_time: "2026-10-10T05:05:32.825311267Z",
     },
     parent: {
       exec_id: "dGFsb3MtMDE6MTkwMDAwMDAwOjE=",
@@ -15,7 +15,7 @@
     },
   },
   node_name: "talos-03",
-  time: 2026-10-10T05:05:32.825311158Z,
+  time: "2026-10-10T05:05:32.825311158Z",
   node_labels: {
     "kubernetes.io/os": "linux",
   },

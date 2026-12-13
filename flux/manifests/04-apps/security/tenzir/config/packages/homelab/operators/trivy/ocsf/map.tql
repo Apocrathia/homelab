@@ -13,7 +13,10 @@
 raw_data = print_ndjson(this)
 trivy_meta = move metadata
 
-time = report?.updateTimestamp?
+// v7.0.0 GA: read_json no longer infers types, so updateTimestamp
+// arrives as a string; time() is the no-op cast on rc.8's inferred
+// input (the same contract the vulnerability dates below rely on).
+time = time(report?.updateTimestamp?)
 severity_id = 5 if report?.summary?.criticalCount? > 0 else 4 if report?.summary?.highCount? > 0 else 3 if report?.summary?.mediumCount? > 0 else 2 if report?.summary?.lowCount? > 0 else 1
 
 match report_kind? {

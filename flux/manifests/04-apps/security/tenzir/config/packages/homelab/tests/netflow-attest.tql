@@ -1,17 +1,22 @@
 ---
 quiet: true
 ---
+// infer_types=true: the fixture is the real vendored-map output (a
+// typed stream read_netflow produces live); v7.0.0 GA's read_json keeps
+// JSON strings as strings, so the typed shape is restored explicitly —
+// the GA spelling of rc.8's default inference. rc.8 rejects the
+// argument (the documented coordinated-flip break).
 from_file env("TENZIR_INPUT") {
-  read_json
+  read_json infer_types=true
 }
 // Pin the uids the attest leg mints with uuid() when absent: pinned
 // fixtures keep the baseline deterministic. The fixture is the real
-// vendored-map output for six v5
-// flows (unusual_traffic.nfv5 through netflow::ocsf::normalize +
-// ocsf_derive + ocsf_cast — the map itself is pinned by the vendored
-// package's own baselines, packages/netflow/tests/ocsf/), so this test
-// exercises the attest leg over the exact stored shape the netflow
-// node archives. The 06:59:38.841Z pair arrives in REVERSE uid order
+// vendored-map output for six v5 flows (unusual_traffic.nfv5 through
+// netflow::ocsf::normalize + ocsf_derive + ocsf_cast on the GA
+// engine — regenerated at the v7.0.0 bump with the library refresh;
+// the map itself is pinned by the vendored package's own baselines,
+// packages/netflow/tests/ocsf/), so this test exercises the attest
+// leg over the exact stored shape the netflow node archives. The 06:59:38.841Z pair arrives in REVERSE uid order
 // above (36.0.61.171 before 114.0.61.171) — the sort below reorders
 // them, proving the (time, metadata.uid) tie-break the chain links
 // follow: v5 exporters emit whole datagrams of same-timestamp flows,

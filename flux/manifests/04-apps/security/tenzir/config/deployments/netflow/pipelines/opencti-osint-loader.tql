@@ -6,9 +6,12 @@
 // walk, so the loader applies updates in event-time order (the
 // indicator's STIX modified time, ORDER BY server-side): per key, the
 // newest version lands last, and a revoked row (status Removed; STIX
-// versioning bumps modified on revoke) erases the key after every older
-// active copy re-applied it. Expired indicators (osint.expiration_time
-// in the past) erase the key regardless of order.
+// versioning bumps modified on revoke) replaces the key's entry with
+// one that expires immediately — contexts cannot erase entries, so
+// tenzir::osint::update_context retracts by expiry and
+// tenzir::osint::enrich ignores expired entries. Indicators whose own
+// expiration_time has passed ride the table the same way; enrich
+// filters them at read time.
 //
 // SHAPE CONTRACT (see the intel factory pipelines and the DDL
 // comment in ../../../clickhouse/config/10-startup-scripts.xml): the
@@ -27,11 +30,12 @@ every 24h {
     password=secret("clickhouse-password"),
     tls=false
   // The projection hands back the array elements as JSON text; re-type
-  // them to the map's original record shape. parse_json's inference
-  // reproduces the map's time-typed fields; its one over-inference (IP-
-  // and subnet-shaped indicator values) is coerced back to the string
+  // them to the map's original record shape. infer_types=true (the
+  // v7.0.0 GA spelling of rc.8's default inference) reproduces the
+  // map's time-typed fields; its one over-inference (IP- and
+  // subnet-shaped indicator values) is coerced back to the string
   // keys the vendored operators pin.
-  osint = osint.map(x => parse_json(x)).map(x => merge(x, {value: string(x.value?)}))
+  osint = osint.map(x => parse_json(x, infer_types=true)).map(x => merge(x, {value: string(x.value?)}))
   // Compound or non-comparison patterns yield no indicator value: such
   // entries can never join events, so drop them instead of storing
   // null-key context entries.
@@ -39,5 +43,5 @@ every 24h {
   // The round trip rebuilds the event fields but not the schema name;
   // update_context gates on it, so stamp it back.
   @name = "ocsf.osint_inventory_info"
-  tenzir::osint::update_context max_age=30d
+  tenzir::osint::update_context
 }

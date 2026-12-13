@@ -51,7 +51,7 @@ if $input.process_exec? != null {
 // Event schema carries `time` as required and `device` as recommended, so
 // the fallback arm is schema-proper too. The event type derives from what
 // the arm set.
-$ocsf.time = move $input.time?
+$ocsf.time = time(move $input.time?)
 $ocsf.device.hostname = move $input.node_name?
 $ocsf.type_uid = $ocsf.class_uid * 100 + $ocsf.activity_id
 

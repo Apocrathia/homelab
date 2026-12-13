@@ -79,10 +79,14 @@ match kind? {
         // When the envelope omits finding_info_list, the minimal spine
         // (uid is required on finding_info) keeps the record class-valid;
         // server-side carry of the unchanged required attrs is the
-        // upgrade path.
-        if finding_info_list? == null {
-          finding_info_list = [{uid: case_uid}]
-        }
+        // upgrade path. An envelope-carried list keeps its created_time
+        // as a string on v7.0.0 GA (read_json no longer infers), so
+        // time() re-types it — a no-op on typed values. The conditional
+        // assignment (not a pipeline if) keeps the stream unsplitt.
+        finding_info_list = finding_info_list?.map(f => ({
+          ...f,
+          created_time: time(f?.created_time?) if f?.created_time? != null else null,
+        })) if finding_info_list? != null else [{uid: case_uid}]
       }
       "close" => {
         assert verdict_id? != null, message="case close envelope must name verdict_id"
@@ -92,9 +96,10 @@ match kind? {
         // it. Free-text disposition rides desc (the envelope's verdict
         // field moves there when desc is absent).
         desc = desc? if desc? != null else verdict?
-        if finding_info_list? == null {
-          finding_info_list = [{uid: case_uid}]
-        }
+        finding_info_list = finding_info_list?.map(f => ({
+          ...f,
+          created_time: time(f?.created_time?) if f?.created_time? != null else null,
+        })) if finding_info_list? != null else [{uid: case_uid}]
       }
       _ => {} // unreachable: the action assert above drops other values
     }

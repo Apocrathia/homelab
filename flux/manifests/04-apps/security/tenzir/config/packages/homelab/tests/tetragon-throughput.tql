@@ -12,7 +12,7 @@ let $t0 = now()
 // heavier than production. The baseline pins the COUNTS; the assert
 // is a floor of 1k records/s (~14x headroom over the measured rate,
 // so CI load cannot flake it). Re-measure with:
-//   TENZIR_INPUT=... uvx tenzir@7.0.0rc8 -f <this file> # time it
+//   TENZIR_INPUT=... uvx tenzir@7.0.0 -f <this file> # time it
 from_file env("TENZIR_INPUT") {
   read_json
 }

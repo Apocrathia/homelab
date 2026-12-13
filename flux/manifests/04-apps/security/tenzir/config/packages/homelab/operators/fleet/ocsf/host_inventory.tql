@@ -16,7 +16,10 @@ description: |
 ---
 
 severity_id = 1
-time = last_seen?
+// v7.0.0 GA: the fused row's last_seen/primary_ip arrive as strings
+// when read from JSON (the pull pipeline's own casts type them live);
+// the casts are no-ops on already-typed input.
+time = time(last_seen?)
 activity_id = 2
 category_uid = 5
 class_uid = 5001
@@ -32,7 +35,7 @@ device.uid = uuid
 device.type_id = 0
 device.hostname = hostname?
 device.name = computer_name?
-device.ip = primary_ip?
+device.ip = ip(primary_ip?)
 device.mac = primary_mac?
 // os.name is required when the object is present; hosts without an
 // os_version skip the whole object rather than claim a phantom OS.

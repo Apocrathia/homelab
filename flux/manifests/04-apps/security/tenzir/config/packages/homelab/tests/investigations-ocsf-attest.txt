@@ -323,7 +323,7 @@
           encoding_id: 1,
           serialization_id: 99,
           serialization: "tenzir-sorted-json-snn",
-          value: "b0bc2a9cfde537b6e477da199a5f8d389d75c72e39807839c31b1241e4eaa172",
+          value: "571f3f96a2b18ae1ea31b3718e8e340ed36debbd9073a51ab4e52851b93588a5",
         },
       },
       fingerprint: {
@@ -331,7 +331,7 @@
         encoding_id: 1,
         serialization_id: 99,
         serialization: "tenzir-sorted-json-snn",
-        value: "3c48d2b41680e743863e980e582f0af736b1ca5baec07fa598818d0c1fa1f6b1",
+        value: "011c78bcfd8d26e5e86a07f4b20a432b27a9adf0318ff00dae82043823799814",
       },
     },
   ],
@@ -439,8 +439,8 @@
     query_string: "SELECT time, src_endpoint.ip, status_id FROM ocsf.events WHERE class_uid = 3002 AND actor.user.name = 'svc-backup' AND time > now() - INTERVAL 2 DAY ORDER BY time LIMIT 100",
     data: [
       {
-        time: 2026-10-17T08:51:23Z,
-        "src_endpoint.ip": 203.0.113.9,
+        time: "2026-10-17 08:51:23",
+        "src_endpoint.ip": "203.0.113.9",
         status_id: 2,
       },
     ],
@@ -498,7 +498,7 @@
         encoding_id: 1,
         serialization_id: 99,
         serialization: "tenzir-sorted-json-snn",
-        value: "b0bc2a9cfde537b6e477da199a5f8d389d75c72e39807839c31b1241e4eaa172",
+        value: "571f3f96a2b18ae1ea31b3718e8e340ed36debbd9073a51ab4e52851b93588a5",
       },
     },
   ],

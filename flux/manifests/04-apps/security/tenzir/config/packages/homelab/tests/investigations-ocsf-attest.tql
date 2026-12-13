@@ -63,7 +63,11 @@ if metadata.correlation_uid == "case-attest-1" and time == 2026-10-17T10:00:00Z 
       encoding_id: 1,
       serialization_id: 99,
       serialization: "tenzir-sorted-json-snn",
-      value: "b0bc2a9cfde537b6e477da199a5f8d389d75c72e39807839c31b1241e4eaa172",
+      // Regenerated for the v7.0.0 GA engine: the evidence record's
+      // fingerprint covers its data snapshot, which GA keeps as the
+      // agent-POSTed JSON strings (rc.8's read-time inference typed
+      // them); the tail carries the GA-stamped value.
+      value: "571f3f96a2b18ae1ea31b3718e8e340ed36debbd9073a51ab4e52851b93588a5",
     },
   }
 }

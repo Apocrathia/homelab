@@ -1,4 +1,14 @@
+// infer_types=true: the fixture emulates the freshly-mapped findings
+// stream (typed time from the maps); v7.0.0 GA's read_json keeps JSON
+// strings as strings. rc.8 rejects the argument (the documented
+// coordinated-flip break).
 from_file env("TENZIR_INPUT") {
-  read_json
+  read_json infer_types=true
 }
 homelab::findings::stamp
+// The stamp operator's pipeline-level `if` splits the stream, and v7's
+// branch rejoin order is racy when the branches diverge in schema (the
+// 2004 arm grows the flat columns; observed on both rc.8 and 7.0.0 GA).
+// sort pins the output order so the baseline is deterministic; the
+// order is not the operator's contract.
+sort time
