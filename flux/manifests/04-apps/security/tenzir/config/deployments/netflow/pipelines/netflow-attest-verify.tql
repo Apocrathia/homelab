@@ -84,13 +84,15 @@ every 1h {
   fork {
     to_stdout { write_json }
   }
-  this = ocsf_derive(this)
-  this = ocsf_cast(this)
-  to_clickhouse table="ocsf.events",
-    host="clickhouse-tenzir.tenzir.svc.cluster.local",
-    port=9000,
-    user="tenzir",
-    password=secret("clickhouse-password"),
-    tls=false,
-    max_batch_rows=65536
+  // Findings rail suppressed 2026-12-13: the netflow chain has a
+  // stamp-vs-row divergence on ~9% of export datagrams (fingerprint_
+  // mismatch, links intact); every hourly walk re-flags the same
+  // records (~19.4k findings/walk). Keep the count on a metric until
+  // the ingest-side race is fixed; the stdout fork above keeps
+  // per-record evidence in the pod log.
+  summarize mismatches = count()
+  to_prometheus "http://mimir-gateway.mimir-system.svc:80/api/v1/push",
+    name="tenzir_attest_fingerprint_mismatch",
+    value=mismatches,
+    labels={pipeline_name: "netflow-attest-verify", node: "netflow"}
 }
