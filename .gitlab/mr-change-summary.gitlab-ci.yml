@@ -16,7 +16,11 @@ mr-change-summary:
     MAX_CONSECUTIVE_FAILURES: "3"
     HTTP_TIMEOUT_S: "600"
     # Overall wall-clock budget for the agent invocation (seconds).
-    AGENT_BUDGET_S: "1500"
+    # Healthy runs: p50 67s, p90 111s, max 267s (325-job sample,
+    # 2026-12-13, .scratch/mr-change-summary-timing.md). The old 1500s
+    # budget only served wedged kagent actors that never reach a model
+    # call; fail them at 5 min instead of 25.
+    AGENT_BUDGET_S: "300"
     # Cap on the FILTERED diff (version-pin hunks only) fed to the agent;
     # applies after hunk filtering, not to the raw diff.
     DIFF_MAX_BYTES: "120000"
