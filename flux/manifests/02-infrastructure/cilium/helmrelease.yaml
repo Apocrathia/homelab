@@ -54,6 +54,14 @@ spec:
       confPath: /etc/cni/net.d
       binPath: /opt/cni/bin
 
+    # Pin the conntrack garbage collection to a fixed 10m cadence. Unset,
+    # the 1.20 adaptive sweeper cycled every 3.5-4.8m under endpoint churn
+    # (trivy scan jobs, gitlab-runner); the GC pass is the prime suspect in
+    # the intermittent invalidation of live service-translated flows that
+    # killed every sustained ClickHouse writer 2026-12-10..13 (investigation:
+    # .scratch/tenzir-ch-killer/report.md, CONFIG-FIX P2).
+    conntrackGCInterval: "10m"
+
     # BPF configuration
     bpf:
       masquerade: true
