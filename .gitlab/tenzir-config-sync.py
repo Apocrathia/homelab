@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Sync the tenzir platform config to the platform, one branch per
-deployment. Stdlib only: the runner's job pods run as a nonroot UID
+deployment. A branch already holding the repo's content is success: the
+sync skips the publish instead of failing on the platform's empty-commit
+refusal (the hourly schedule runs this even with nothing to sync).
+Stdlib only: the runner's job pods run as a nonroot UID
 (pod_security_context in the runner config.toml), so the job image
 installs nothing and this script replaces the old curl+jq+apk shell."""
 
@@ -103,6 +106,21 @@ def main() -> int:
             revision = save.get("draft", {}).get("revision")
             if revision is None:
                 raise RuntimeError("save returned no revision")
+            # The platform refuses to publish a draft whose tree matches the
+            # branch tip (400 Validation, "The draft has no changes to
+            # commit."), and the hourly schedule runs this job even when the
+            # config has not changed. The saved draft's head is a commit on
+            # the branch tip, so its changeset is exactly what a commit would
+            # publish: empty means the branch already holds this repo's
+            # content. In sync is success; never attempt the publish.
+            staged = call(
+                "GET",
+                f"/organizations/{org}/workspaces/{ws}/commits"
+                f"/{save['draft']['headSha']}",
+            )
+            if not staged["files"]:
+                print(f"{deployment}: in sync ({len(changes)} files), nothing to publish")
+                continue
             call(
                 "POST",
                 f"{drafts}/{deployment}/commit",
