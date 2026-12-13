@@ -55,6 +55,10 @@ The `tenzir-config-sync` CI job (`.gitlab/tenzir-config-sync.gitlab-ci.yml`)
 assembles the shared root plus each deployment dir and pushes one
 branch per deployment on merge to main, via the platform REST API
 (draft save + commit). Each deployment auto-deploys from its branch.
+A branch whose staged draft has an empty changeset already holds this
+repo's content: the job reports in sync and skips the publish (the
+platform refuses empty commits, and the hourly schedule runs the job
+even when nothing changed).
 
 Branch bootstrap (operator, once; ran with the v7 flip): the four
 branches — `core`, `tetragon`, `netflow`, `investigations` — were
