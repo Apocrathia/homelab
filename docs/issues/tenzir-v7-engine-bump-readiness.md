@@ -12,7 +12,8 @@ slice: afk
 
 # Tenzir v7.0.0 engine bump readiness (type inference + raw=)
 
-> **Closed by the v7.0.0 GA engine bump MR** (`fix/tenzir-ga-engine-bump`):
+> **Closed by !6622** (the v7.0.0 GA engine bump, branch
+> `fix/tenzir-ga-engine-bump`):
 > suite 41/41 green on tenzir@7.0.0, both `raw=` sites resolved, all four
 > HelmReleases pinned to `v7.0.0-slim`, and the vendored stix/tenzir/netflow
 > packages refreshed from tenzir/library @ `fa198af0` (the netflow refresh
