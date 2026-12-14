@@ -54,6 +54,9 @@ spec:
       confPath: /etc/cni/net.d
       binPath: /opt/cni/bin
 
+    # Pin the conntrack garbage collection to a fixed 10m cadence
+    conntrackGCInterval: "10m"
+
     # BPF configuration
     bpf:
       masquerade: true
