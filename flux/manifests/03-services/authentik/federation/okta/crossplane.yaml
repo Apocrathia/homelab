@@ -76,11 +76,11 @@ spec:
   forProvider:
     # Inline module, stitched at kustomize build time: kustomization.yaml's
     # configMapGenerator packages authentik.tf and the replacements rule
-    # copies its bytes into this module field: crossplane.yaml +
+    # copies its bytes into this module field. crossplane.yaml +
     # authentik.tf are the canonical file pair, and the HCL file is the
-    # single source of truth (never render this directory outside
-    # kustomize). No varmap in git: ever: the ADOPTION varmap exists only
-    # as a gate-time patch on the applied Workspace; the live source is
-    # adopted once at the merge gate and rides in tofu state after.
+    # single source of truth; never render this directory outside
+    # kustomize. No varmap in git: the okta source's one-time adoption
+    # varmap is retired along with the import machinery in authentik.tf
+    # (git history holds both); the source rides in state.
     source: Inline
     module: ""
