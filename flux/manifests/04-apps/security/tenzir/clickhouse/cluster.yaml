@@ -125,11 +125,14 @@ spec:
       serviceTemplate: chi-service
 
   templates:
-    # The CR-level service (clickhouse-tenzir) is the load-balanced
-    # front door: a real ClusterIP with the operator's ready-gated
-    # selector, so kube-proxy spreads connections across the shards
-    # instead of headless-DNS per-resolution latching onto one node. A
-    # dead shard drops out of the endpoint list on its own.
+    # The CR-level service (clickhouse-tenzir) is the front door:
+    # headless, so the name resolves straight to the ready shard pod
+    # IPs (CoreDNS rotates the answers; a dead shard drops out on its
+    # own; a client latches one shard until reconnect, fine at this
+    # writer count). Direct pod connections keep the writers off the
+    # Cilium service-translation layer, which intermittently dropped
+    # live flows (.scratch/tenzir-ch-killer/report.md). Any shard
+    # serves: the Distributed table fans writes out server-side.
     # generateName keeps the rendered name the pipelines dial.
     # serviceTemplates[].spec is NOT merged with operator defaults -
     # the ports must be stated.
@@ -137,6 +140,7 @@ spec:
       - name: chi-service
         generateName: "clickhouse-{chi}"
         spec:
+          clusterIP: None
           ports:
             - name: http
               port: 8123
