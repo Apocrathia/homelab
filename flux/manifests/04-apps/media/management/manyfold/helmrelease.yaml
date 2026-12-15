@@ -1,0 +1,200 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: manyfold
+  namespace: manyfold
+spec:
+  interval: 15m
+  chart:
+    spec:
+      chart: generic-app
+      # renovate: datasource=docker depName=registry.gitlab.com/apocrathia/homelab/generic-app
+      version: "0.0.93"
+      sourceRef:
+        kind: HelmRepository
+        name: homelab
+        namespace: flux-system
+      interval: 5m
+  values:
+    app:
+      name: manyfold
+      # renovate: datasource=docker depName=manyfold3d/manyfold
+      image: manyfold3d/manyfold:0.154.4@sha256:f5fd40e90e21cbc91d5b0fe18f1e0d856edcbf06e14b328327806ebb854da0c2
+      container:
+        name: manyfold
+        port: 3214
+        env:
+          - name: TZ
+            value: "America/Denver"
+          - name: PUID
+            value: "1000"
+          - name: PGID
+            value: "1000"
+          - name: MULTIUSER
+            value: "true"
+          - name: DATABASE_ADAPTER
+            value: "postgresql"
+          - name: DATABASE_HOST
+            value: "manyfold-postgres-rw.manyfold.svc.cluster.local"
+          - name: DATABASE_PORT
+            value: "5432"
+          - name: DATABASE_NAME
+            value: "manyfold"
+          - name: DATABASE_USER
+            valueFrom:
+              secretKeyRef:
+                name: manyfold-secrets
+                key: username
+          - name: DATABASE_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: manyfold-secrets
+                key: password
+          - name: REDIS_URL
+            value: "redis://manyfold-valkey.manyfold.svc.cluster.local:6379/1"
+          - name: SECRET_KEY_BASE
+            valueFrom:
+              secretKeyRef:
+                name: manyfold-secrets
+                key: secret-key-base
+          - name: PUBLIC_HOSTNAME
+            value: "manyfold.gateway.services.apocrathia.com"
+          - name: PUBLIC_PORT
+            value: "443"
+          - name: HTTPS_ONLY
+            value: "true"
+          - name: OIDC_CLIENT_ID
+            valueFrom:
+              secretKeyRef:
+                name: manyfold-secrets
+                key: oidc-client-id
+          - name: OIDC_CLIENT_SECRET
+            valueFrom:
+              secretKeyRef:
+                name: manyfold-secrets
+                key: oidc-client-secret
+          - name: OIDC_ISSUER
+            value: "https://auth.gateway.services.apocrathia.com/application/o/manyfold/"
+          - name: OIDC_NAME
+            value: "Authentik"
+      replicas: 1
+      resources:
+        requests:
+          cpu: 250m
+          memory: 512Mi
+        limits:
+          cpu: "1"
+          memory: 2Gi
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        runAsNonRoot: true
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: false
+      service:
+        type: ClusterIP
+        port: 80
+        targetPort: 3214
+        portName: http
+      healthChecks:
+        livenessProbe:
+          enabled: true
+          httpGet:
+            path: /up
+            port: 3214
+            scheme: HTTP
+          initialDelaySeconds: 60
+          periodSeconds: 30
+          timeoutSeconds: 10
+          failureThreshold: 3
+        readinessProbe:
+          enabled: true
+          httpGet:
+            path: /up
+            port: 3214
+            scheme: HTTP
+          initialDelaySeconds: 15
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        startupProbe:
+          enabled: true
+          httpGet:
+            path: /up
+            port: 3214
+            scheme: HTTP
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          failureThreshold: 30
+      volumeMounts:
+        - name: library
+          mountPath: /libraries
+        - name: intake
+          mountPath: /intake
+
+    storage:
+      smb:
+        enabled: true
+        volumes:
+          - name: library
+            source: "//storage.services.apocrathia.com/Library"
+            subDir: "3D Models"
+            capacity: "1Gi"
+            credentialsPath: "vaults/Secrets/items/smb-credentials"
+            readOnly: false
+          - name: intake
+            source: "//storage.services.apocrathia.com/Library"
+            subDir: "3D Models/.import"
+            capacity: "1Gi"
+            credentialsPath: "vaults/Secrets/items/smb-credentials"
+            readOnly: false
+
+    secrets:
+      enabled: true
+      itemPath: "vaults/Secrets/items/manyfold-secrets"
+
+    postgres:
+      enabled: true
+      backup:
+        enabled: true
+        schedule: "0 55 5 * * *"
+      # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/postgresql
+      imageName: ghcr.io/cloudnative-pg/postgresql:17@sha256:70664ebcfa1100361b5bdc28bbf06fdbe08db2dc4ad7bd14de33c5e05fe8ea8e
+      instances: 1
+      database: manyfold
+      owner: manyfold
+      storage:
+        storageClass: longhorn
+        size: 10Gi
+      monitoring:
+        enabled: true
+
+    authentik:
+      managedBy: terraform
+      enabled: true
+      mode: "oidc"
+      category: "Media"
+      displayName: "Manyfold"
+      externalHost: "https://manyfold.gateway.services.apocrathia.com"
+      icon: "https://cdn.gateway.services.apocrathia.com/homelab/flux/manifests/04-apps/media/management/manyfold/icon.svg"
+      metaDescription: "Self-hosted digital asset manager for 3D print files"
+      metaPublisher: "Manyfold"
+      oidc:
+        grantTypes:
+          - "authorization_code"
+          - "refresh_token"
+        clientIdFromSecret:
+          enabled: true
+        redirectUris:
+          - url: "https://manyfold.gateway.services.apocrathia.com/users/auth/openid_connect/callback"
+            matchingMode: "strict"
+
+    gatus:
+      enabled: true
+      path: /up
+
+    httproute:
+      enabled: true
+      hostname: "manyfold.gateway.services.apocrathia.com"

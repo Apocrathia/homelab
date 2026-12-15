@@ -24,6 +24,7 @@ resources:
   - management/icloudpd
   - management/immich
   - management/lidarr
+  - management/manyfold
   - management/radarr
   - management/recyclarr
   - management/seerr
