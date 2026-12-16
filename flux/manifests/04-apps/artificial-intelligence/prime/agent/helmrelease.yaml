@@ -194,7 +194,7 @@ spec:
           # collector and A2A webhook also fail to load on a fresh+failed
           # PVC (their payload is missing); a later successful restart
           # re-syncs everything.
-          src="$repo/flux/manifests/04-apps/artificial-intelligence/prime-agent/agent"
+          src="$repo/flux/manifests/04-apps/artificial-intelligence/prime/agent/agent"
           if [[ ! -f "$src/settings.json" ]]; then
             echo "WARN: payload source missing at $src — booting the last good copy from the PVC (extensions may be stale; next successful restart re-syncs)"
           else
@@ -555,7 +555,7 @@ spec:
       category: "Artificial Intelligence"
       externalHost: "https://prime.gateway.services.apocrathia.com"
       openInNewTab: true
-      icon: "https://cdn.gateway.services.apocrathia.com/homelab/flux/manifests/04-apps/artificial-intelligence/prime-agent/icon.svg"
+      icon: "https://cdn.gateway.services.apocrathia.com/homelab/flux/manifests/04-apps/artificial-intelligence/prime/agent/icon.svg"
       metaDescription: "The prime-agent conversations dashboard"
     # The Authentik proxy outpost creates the hostname's HTTPRoute itself
     httproute:

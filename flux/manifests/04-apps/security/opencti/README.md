@@ -215,7 +215,7 @@ Wiring (chart connector template + connector source):
 - **Network path**: no NetworkPolicy change is needed. The connector reaches
   MISP through the shared `main-gateway` HTTPRoute (same hairpin as any
   external client). The repo tree ships a handful of policies (the kopia UI
-  ingress NetworkPolicy, CiliumNetworkPolicies under tak/, prime-agent/,
+  ingress NetworkPolicy, CiliumNetworkPolicies under tak/, prime/agent/,
   jupyterhub/, whose egress-gateway policy is the in-tree precedent for
   this reserved-ingress gateway hairpin, and copyparty/, plus the mcp-servers
   CiliumClusterwideNetworkPolicy), but none of them select the opencti or

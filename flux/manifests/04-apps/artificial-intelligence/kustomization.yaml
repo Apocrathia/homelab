@@ -23,7 +23,7 @@ resources:
   - openhands
   - openwebui
   # - odysseus
-  - prime-agent
+  - prime/agent
   - promptfoo
   - pyrit
   - qdrant

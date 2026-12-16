@@ -626,7 +626,7 @@ migration source only; a fresh install never creates it),
 ## Where the payload lives
 
 This directory is the LOCAL mirror of the GitOps payload at
-`flux/manifests/04-apps/artificial-intelligence/prime-agent/agent/extensions/`
+`flux/manifests/04-apps/artificial-intelligence/prime/agent/agent/extensions/`
 in the homelab repo. The repo is the source of truth: change it there
 (via MR), then mirror here; keep both sides semantically identical
 ([`../README.md`](../README.md)).
