@@ -182,7 +182,6 @@ spec:
       enabled: true
       mode: "oidc"
       shared: true
-      ssoLaunchUrl: "https://manyfold.gateway.services.apocrathia.com/users/auth/openid_connect"
       category: "Media"
       displayName: "Manyfold"
       externalHost: "https://manyfold.gateway.services.apocrathia.com"
