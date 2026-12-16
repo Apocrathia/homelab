@@ -181,6 +181,7 @@ spec:
       managedBy: terraform
       enabled: true
       mode: "oidc"
+      shared: true
       category: "Media"
       displayName: "Manyfold"
       externalHost: "https://manyfold.gateway.services.apocrathia.com"
@@ -204,3 +205,6 @@ spec:
     httproute:
       enabled: true
       hostname: "manyfold.gateway.services.apocrathia.com"
+
+    tailnet:
+      enabled: true
