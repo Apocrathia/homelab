@@ -32,7 +32,7 @@ spec:
           - name: PGID
             value: "1000"
           - name: MULTIUSER
-            value: "true"
+            value: "enabled"
           - name: REGISTRATION
             value: "enabled"
           - name: DATABASE_ADAPTER
@@ -65,7 +65,7 @@ spec:
           - name: PUBLIC_PORT
             value: "443"
           - name: HTTPS_ONLY
-            value: "true"
+            value: "enabled"
           - name: OIDC_CLIENT_ID
             valueFrom:
               secretKeyRef:
