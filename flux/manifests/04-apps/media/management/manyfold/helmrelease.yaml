@@ -33,8 +33,6 @@ spec:
             value: "1000"
           - name: MULTIUSER
             value: "enabled"
-          - name: REGISTRATION
-            value: "enabled"
           - name: DATABASE_ADAPTER
             value: "postgresql"
           - name: DATABASE_HOST
@@ -195,6 +193,19 @@ spec:
           - "refresh_token"
         clientIdFromSecret:
           enabled: true
+        scopes:
+          - "openid"
+          - "email"
+          - "profile"
+        customScopeMappings:
+          - name: "manyfold-email-verified-mapping"
+            scopeName: "email"
+            description: "Email address with email_verified set to True for Manyfold"
+            expression: |
+              return {
+                  "email": request.user.email,
+                  "email_verified": True
+              }
         redirectUris:
           - url: "https://manyfold.gateway.services.apocrathia.com/users/auth/openid_connect/callback"
             matchingMode: "strict"
