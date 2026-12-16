@@ -1,9 +1,9 @@
 ---
 # pre-commit: one CI job per hook, generated from .pre-commit-config.yaml
-# via a dynamic child pipeline. pre-commit-generate parses the config and
+# via a dynamic child pipeline. generate parses the config and
 # emits pre-commit-jobs.yml (image + version pin are copied from
-# pre-commit-generate below, so Renovate manages a single pin);
-# pre-commit-hooks triggers it as a child pipeline with strategy: depend,
+# generate below, so Renovate manages a single pin);
+# hooks triggers it as a child pipeline with strategy: depend,
 # so the MR blocks on every hook. Adding a hook to the config file
 # automatically adds a CI job. Hooks scoped to other stages
 # (no-force-push, pre-push) stay local-only, matching
@@ -11,8 +11,8 @@
 #
 # Bookworm everywhere (glibc + git via buildpack-deps): Alpine breaks the
 # nodeenv Prettier ships (musl cannot relocate the glibc Node binary).
-pre-commit-generate:
-  stage: test
+generate:
+  stage: pre-commit
   # Same fail-fast bound the old monolithic job carried (default is 1h):
   # generate is a seconds-long parse, but it does run pip over the network.
   timeout: 15m
@@ -39,15 +39,15 @@ pre-commit-generate:
 # cold-cache headroom while still failing fast on a stuck hook) and its
 # own hook-env cache slice (prefix pre-commit-bookworm-<hook-id>), so cold
 # pipelines pay the slowest single env build, not the sum.
-pre-commit-hooks:
-  stage: test
-  needs: ["pre-commit-generate"]
+hooks:
+  stage: pre-commit
+  needs: ["generate"]
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
   trigger:
     include:
       - artifact: pre-commit-jobs.yml
-        job: pre-commit-generate
+        job: generate
     strategy: depend
 # The generator emits a workflow:rules block in the child config to work
 # around gitlab-org/gitlab#594093: without it, MR-parent child pipelines

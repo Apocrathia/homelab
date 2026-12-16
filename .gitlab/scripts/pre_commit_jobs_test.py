@@ -138,7 +138,7 @@ def main() -> int:
         # pin copied from the CI template, not hardcoded in the generator
         gen_pin = yaml.safe_load(
             (MODULE_PATH.parents[1] / "pre-commit.gitlab-ci.yml").read_text()
-        )["pre-commit-generate"]["variables"]["PRE_COMMIT_VERSION"]
+        )["generate"]["variables"]["PRE_COMMIT_VERSION"]
         for name, job in child.items():
             if name not in ("stages", "workflow"):
                 assert job["variables"]["PRE_COMMIT_VERSION"] == gen_pin, name

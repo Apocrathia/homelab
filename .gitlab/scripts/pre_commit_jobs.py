@@ -6,7 +6,7 @@ hook that runs at the pre-commit stage becomes its own job running
 ``pre-commit run <hook-id> --all-files``. Hooks scoped to other stages
 (e.g. pre-push) are skipped, matching what ``pre-commit run --all-files``
 does locally. The image and PRE_COMMIT_VERSION pin are copied from the
-pre-commit-generate job in .gitlab/pre-commit.gitlab-ci.yml, so Renovate
+generate job in .gitlab/pre-commit.gitlab-ci.yml, so Renovate
 keeps managing a single pin.
 
 Paths resolve from this file, so any cwd works:
@@ -23,7 +23,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CONFIG_PATH = REPO_ROOT / ".pre-commit-config.yaml"
 CI_TEMPLATE_PATH = REPO_ROOT / ".gitlab" / "pre-commit.gitlab-ci.yml"
-GENERATE_JOB = "pre-commit-generate"
+GENERATE_JOB = "generate"
 HOOK_JOB_STAGE = "pre-commit"
 JOB_TIMEOUT = "15m"
 
