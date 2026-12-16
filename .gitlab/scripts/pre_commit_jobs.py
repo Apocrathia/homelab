@@ -54,6 +54,17 @@ def ci_hooks(config: dict) -> list[str]:
     return ids
 
 
+# Workaround for gitlab-org/gitlab#594093: on MR (detached) parent
+# pipelines, a child whose jobs carry no rules gets the implicit
+# only: [branches, tags] default; the child inherits the parent's MR
+# association, branch? is false, and every job is filtered out
+# (bridge fails with downstream_pipeline_creation_failed). A matching
+# workflow:rules block drops that implicit default and includes the jobs.
+WORKFLOW = {
+    "rules": [{"if": '$CI_PIPELINE_SOURCE == "parent_pipeline"'}]
+}
+
+
 def build_pipeline(
     hook_ids: list[str], image: dict, variables: dict
 ) -> dict:
@@ -89,7 +100,7 @@ def build_pipeline(
             ],
             "allow_failure": False,
         }
-    return {"stages": [HOOK_JOB_STAGE], **jobs}
+    return {"workflow": WORKFLOW, "stages": [HOOK_JOB_STAGE], **jobs}
 
 
 def main(argv: list[str]) -> int:

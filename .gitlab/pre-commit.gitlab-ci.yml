@@ -49,3 +49,8 @@ pre-commit-hooks:
       - artifact: pre-commit-jobs.yml
         job: pre-commit-generate
     strategy: depend
+# The generator emits a workflow:rules block in the child config to work
+# around gitlab-org/gitlab#594093: without it, MR-parent child pipelines
+# whose jobs carry no rules get every job filtered out by the implicit
+# only: [branches, tags] default, and this bridge fails with
+# downstream_pipeline_creation_failed.

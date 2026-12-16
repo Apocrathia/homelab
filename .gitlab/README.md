@@ -164,7 +164,7 @@ Deploy SSH + become material lives in 1Password fields `ansible_gitops_ed25519`,
 
 ### Pre-commit Hooks
 
-Runs the repo's pre-commit hooks in CI as one job per hook. `pre-commit-generate` (`.gitlab/scripts/pre_commit_jobs.py`) parses `.pre-commit-config.yaml` and emits a child pipeline with a job per pre-commit-stage hook; `pre-commit-hooks` triggers it with `strategy: depend`, so the MR blocks on every hook; each hook job fails, retries, and can be re-run on its own. Adding a hook to the config automatically adds a CI job. Hooks scoped to other stages (`no-force-push`, pre-push) stay local-only, matching `pre-commit run --all-files`. Each job caches its own hook environment (cache key `pre-commit-bookworm-<hook-id>` on the config file), so a cold pipeline pays the slowest single env build, not the sum.
+Runs the repo's pre-commit hooks in CI as one job per hook. `pre-commit-generate` (`.gitlab/scripts/pre_commit_jobs.py`) parses `.pre-commit-config.yaml` and emits a child pipeline with a job per pre-commit-stage hook; `pre-commit-hooks` triggers it with `strategy: depend`, so the MR blocks on every hook; each hook job fails, retries, and can be re-run on its own. Adding a hook to the config automatically adds a CI job. Hooks scoped to other stages (`no-force-push`, pre-push) stay local-only, matching `pre-commit run --all-files`. Each job caches its own hook environment (cache key `pre-commit-bookworm-<hook-id>` on the config file), so a cold pipeline pays the slowest single env build, not the sum. The child config carries a `workflow:rules` workaround for [gitlab-org/gitlab#594093](https://gitlab.com/gitlab-org/gitlab/-/issues/594093), where MR-parent child pipelines drop all rule-less jobs.
 
 ### Security Scanning
 

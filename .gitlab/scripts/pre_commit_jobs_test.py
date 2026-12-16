@@ -79,7 +79,15 @@ def main() -> int:
     image = {"name": "python:3.15-bookworm@sha256:deadbeef", "entrypoint": [""]}
     pipeline = m.build_pipeline(["check-yaml"], image, {"PRE_COMMIT_VERSION": "4.7.0"})
     assert pipeline["stages"] == ["pre-commit"]
-    assert set(pipeline) == {"stages", "pre-commit-check-yaml"}
+    # workflow:rules workaround for gitlab-org/gitlab#594093 (see module)
+    assert pipeline["workflow"] == {
+        "rules": [{"if": '$CI_PIPELINE_SOURCE == "parent_pipeline"'}]
+    }
+    assert set(pipeline) == {
+        "workflow",
+        "stages",
+        "pre-commit-check-yaml",
+    }
     job = pipeline["pre-commit-check-yaml"]
     assert job["stage"] == "pre-commit"
     assert job["image"] == image
@@ -105,9 +113,12 @@ def main() -> int:
         assert proc.returncode == 0, proc.stderr
         child = yaml.safe_load(proc.stdout)
         assert child["stages"] == ["pre-commit"]
+        assert child["workflow"]["rules"][0]["if"] == (
+            '$CI_PIPELINE_SOURCE == "parent_pipeline"'
+        )
         # every emitted job runs one hook and is stage-consistent
         for name, job in child.items():
-            if name == "stages":
+            if name in ("stages", "workflow"):
                 continue
             assert name.startswith("pre-commit-"), name
             assert job["stage"] == "pre-commit", name
@@ -129,7 +140,7 @@ def main() -> int:
             (MODULE_PATH.parents[1] / "pre-commit.gitlab-ci.yml").read_text()
         )["pre-commit-generate"]["variables"]["PRE_COMMIT_VERSION"]
         for name, job in child.items():
-            if name != "stages":
+            if name not in ("stages", "workflow"):
                 assert job["variables"]["PRE_COMMIT_VERSION"] == gen_pin, name
 
     print("pre_commit_jobs_test: all assertions passed")
