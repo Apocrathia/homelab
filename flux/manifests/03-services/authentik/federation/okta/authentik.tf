@@ -151,7 +151,7 @@ resource "authentik_certificate_key_pair" "okta" {
 # account linking. sign_assertion stays true because Okta requires a
 # signature.
 resource "authentik_provider_saml" "okta" {
-  name = "Okta"
+  name = "okta-saml-provider"
 
   authorization_flow = data.authentik_flow.provider-authorization.id
   invalidation_flow  = data.authentik_flow.invalidation.id
