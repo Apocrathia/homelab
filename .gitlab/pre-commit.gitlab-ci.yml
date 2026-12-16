@@ -1,41 +1,51 @@
 ---
-# pre-commit: same hooks as local (.pre-commit-config.yaml)
-# Catches agents/devs who skipped or misconfigured pre-commit.
-# Use bookworm (glibc + git via buildpack-deps). Alpine breaks the
+# pre-commit: one CI job per hook, generated from .pre-commit-config.yaml
+# via a dynamic child pipeline. pre-commit-generate parses the config and
+# emits pre-commit-jobs.yml (image + version pin are copied from
+# pre-commit-generate below, so Renovate manages a single pin);
+# pre-commit-hooks triggers it as a child pipeline with strategy: depend,
+# so the MR blocks on every hook. Adding a hook to the config file
+# automatically adds a CI job. Hooks scoped to other stages
+# (no-force-push, pre-push) stay local-only, matching
+# `pre-commit run --all-files`.
+#
+# Bookworm everywhere (glibc + git via buildpack-deps): Alpine breaks the
 # nodeenv Prettier ships (musl cannot relocate the glibc Node binary).
-pre-commit:
+pre-commit-generate:
   stage: test
-  # Bound runaway hooks (default 1h). Normal runtime ~4m; 15m leaves cold-cache
-  # headroom while still failing fast on a stuck hook instead of blocking the
-  # whole test stage.
+  # Same fail-fast bound the old monolithic job carried (default is 1h):
+  # generate is a seconds-long parse, but it does run pip over the network.
   timeout: 15m
-  retry:
-    max: 1
-    when:
-      - stuck_or_timeout_failure
-      - job_execution_timeout
   image:
     # renovate: datasource=docker depName=python
     name: python:3.15-bookworm@sha256:589def1896e0bb0f4d73278a020391b4f91c16cccc3736631f6ab53a3d6c5acc
     entrypoint: [""]
   variables:
-    PRE_COMMIT_HOME: $CI_PROJECT_DIR/.cache/pre-commit
     # renovate: datasource=pypi depName=pre-commit
     PRE_COMMIT_VERSION: "4.7.0"
-  cache:
-    # Suffix invalidates Alpine-built nodeenv caches (glibc Node cannot run on musl).
-    key:
-      files:
-        - .pre-commit-config.yaml
-      prefix: pre-commit-bookworm
-    paths:
-      - .cache/pre-commit/
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
   script:
     # Rootless runners cannot apt-get; bookworm image already has git.
-    # Non-root pip lands scripts in ~/.local/bin: put that on PATH.
-    - pip install --quiet --break-system-packages "pre-commit==${PRE_COMMIT_VERSION}"
-    - export PATH="${HOME}/.local/bin:${PATH}"
-    - pre-commit run --all-files --show-diff-on-failure
-  allow_failure: false
+    - pip install --quiet --break-system-packages pyyaml
+    - python .gitlab/scripts/pre_commit_jobs.py > pre-commit-jobs.yml
+  artifacts:
+    paths:
+      - pre-commit-jobs.yml
+
+# Bridge to the generated child pipeline: one job per hook, each running
+# `pre-commit run <hook-id> --all-files` with its own 15m timeout (normal
+# runtime ~4m total when the shared job ran serially; per-hook leaves
+# cold-cache headroom while still failing fast on a stuck hook) and its
+# own hook-env cache slice (prefix pre-commit-bookworm-<hook-id>), so cold
+# pipelines pay the slowest single env build, not the sum.
+pre-commit-hooks:
+  stage: test
+  needs: ["pre-commit-generate"]
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  trigger:
+    include:
+      - artifact: pre-commit-jobs.yml
+        job: pre-commit-generate
+    strategy: depend
