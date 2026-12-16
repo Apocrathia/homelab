@@ -10,29 +10,30 @@ This directory contains the GitLab CI/CD configuration files for the homelab pro
 
 ### Pipeline Components
 
-| File                              | Stage         | Trigger                          | Purpose                                                 |
-| --------------------------------- | ------------- | -------------------------------- | ------------------------------------------------------- |
-| `chart-tag.gitlab-ci.yml`         | deploy        | `Chart.yaml` changes             | Creates Git tags for Helm chart releases                |
-| `chart-oci-publish.gitlab-ci.yml` | deploy        | main (idempotent)                | Publishes generic-app chart to the GitLab OCI registry  |
-| `kustomize-diff.gitlab-ci.yml`    | verify        | MR (manifest changes)            | Posts rendered manifest diffs to MR comments            |
-| `mr-change-summary.gitlab-ci.yml` | verify        | MR (any)                         | Invokes mr-summary-agent (A2A) to post a change summary |
-| `scorecard.gitlab-ci.yml`         | verify        | MR (manifest changes)            | Runs OpenSSF Scorecard on changed dependencies          |
-| `tofu.gitlab-ci.yml`              | verify/deploy | MR/main (terraform changes)      | OpenTofu plan/apply for Proxmox VMs                     |
-| `pages.gitlab-ci.yml`             | deploy        | main/schedule (docs changes)     | Builds and publishes GitLab Pages (MkDocs)              |
-| `fleet/.gitlab-ci.yml`            | deploy        | MR/main/schedule (fleet config)  | Fleet GitOps (`fleetctl gitops`)                        |
-| `ansible/.gitlab-ci.yml`          | test/deploy   | MR/main (`ansible/**` changes)   | Ansible validate/check/apply + nightly drift            |
-| `gitleaks.gitlab-ci.yml`          | test          | MR (all files)                   | Secret scanning on MR commits                           |
-| `kube-linter.gitlab-ci.yml`       | test          | MR (manifest changes)            | Kubernetes manifest security linting                    |
-| `trivy.gitlab-ci.yml`             | test          | MR (IaC changes)                 | IaC security scanning for Terraform and K8s             |
-| `shellcheck.gitlab-ci.yml`        | test          | MR (shell script changes)        | Shell script static analysis                            |
-| `semgrep.gitlab-ci.yml`           | test          | MR (code changes)                | SAST for Python, Go, JS, TS                             |
-| `pre-commit.gitlab-ci.yml`        | test          | MR (any)                         | Runs repo pre-commit hooks on all files                 |
-| `context-links.gitlab-ci.yml`     | test          | MR (AGENTS.md/`.agents` changes) | Checks agent-context markdown links and anchors         |
+| File                              | Stage         | Trigger                          | Purpose                                                                                   |
+| --------------------------------- | ------------- | -------------------------------- | ----------------------------------------------------------------------------------------- |
+| `chart-tag.gitlab-ci.yml`         | deploy        | `Chart.yaml` changes             | Creates Git tags for Helm chart releases                                                  |
+| `chart-oci-publish.gitlab-ci.yml` | deploy        | main (idempotent)                | Publishes generic-app chart to the GitLab OCI registry                                    |
+| `kustomize-diff.gitlab-ci.yml`    | verify        | MR (manifest changes)            | Posts rendered manifest diffs to MR comments                                              |
+| `mr-change-summary.gitlab-ci.yml` | verify        | MR (any)                         | Invokes mr-summary-agent (A2A) to post a change summary                                   |
+| `scorecard.gitlab-ci.yml`         | verify        | MR (manifest changes)            | Runs OpenSSF Scorecard on changed dependencies                                            |
+| `tofu.gitlab-ci.yml`              | verify/deploy | MR/main (terraform changes)      | OpenTofu plan/apply for Proxmox VMs                                                       |
+| `pages.gitlab-ci.yml`             | deploy        | main/schedule (docs changes)     | Builds and publishes GitLab Pages (MkDocs)                                                |
+| `fleet/.gitlab-ci.yml`            | deploy        | MR/main/schedule (fleet config)  | Fleet GitOps (`fleetctl gitops`)                                                          |
+| `ansible/.gitlab-ci.yml`          | test/deploy   | MR/main (`ansible/**` changes)   | Ansible validate/check/apply + nightly drift                                              |
+| `gitleaks.gitlab-ci.yml`          | test          | MR (all files)                   | Secret scanning on MR commits                                                             |
+| `kube-linter.gitlab-ci.yml`       | test          | MR (manifest changes)            | Kubernetes manifest security linting                                                      |
+| `trivy.gitlab-ci.yml`             | test          | MR (IaC changes)                 | IaC security scanning for Terraform and K8s                                               |
+| `shellcheck.gitlab-ci.yml`        | test          | MR (shell script changes)        | Shell script static analysis                                                              |
+| `semgrep.gitlab-ci.yml`           | test          | MR (code changes)                | SAST for Python, Go, JS, TS                                                               |
+| `pre-commit.gitlab-ci.yml`        | pre-commit    | MR (any)                         | One CI job per pre-commit hook, generated from `.pre-commit-config.yaml` (child pipeline) |
+| `context-links.gitlab-ci.yml`     | test          | MR (AGENTS.md/`.agents` changes) | Checks agent-context markdown links and anchors                                           |
 
 ## Stages
 
 ```yaml
 stages:
+  - pre-commit # Per-hook pre-commit checks (generated child pipeline)
   - test # Validation, security scanning
   - verify # Kustomize diff, Scorecard, Tofu plan
   - deploy # Chart tagging, OCI chart publish, Tofu apply (manual)
@@ -161,6 +162,10 @@ Applies Ansible playbooks for non-Kubernetes Linux hosts. Job definition lives a
 - `OP_CONNECT_HOST`: optional; CI defaults to the in-cluster Connect Service
 
 Deploy SSH + become material lives in 1Password fields `ansible_gitops_ed25519`, `ansible_gitops_known_hosts`, and `sudo-password` (not GitLab CI variables). See `ansible/README.md`.
+
+### Pre-commit Hooks
+
+Runs the repo's pre-commit hooks in CI as one job per hook. `generate` (`.gitlab/scripts/pre_commit_jobs.py`) parses `.pre-commit-config.yaml` and emits a child pipeline with a job per pre-commit-stage hook; `hooks` triggers it with `strategy: depend`, so the MR blocks on every hook; each hook job fails, retries, and can be re-run on its own. Adding a hook to the config automatically adds a CI job. Hooks scoped to other stages (`no-force-push`, pre-push) stay local-only, matching `pre-commit run --all-files`. Each job caches its own hook environment (cache key `pre-commit-bookworm-<hook-id>` on the config file), so a cold pipeline pays the slowest single env build, not the sum. The child config carries a `workflow:rules` workaround for [gitlab-org/gitlab#594093](https://gitlab.com/gitlab-org/gitlab/-/issues/594093), where MR-parent child pipelines drop all rule-less jobs.
 
 ### Security Scanning
 
