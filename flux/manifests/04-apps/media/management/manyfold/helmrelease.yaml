@@ -108,7 +108,7 @@ spec:
         livenessProbe:
           enabled: true
           httpGet:
-            path: /up
+            path: /health
             port: 3214
             scheme: HTTP
           initialDelaySeconds: 60
@@ -118,7 +118,7 @@ spec:
         readinessProbe:
           enabled: true
           httpGet:
-            path: /up
+            path: /health
             port: 3214
             scheme: HTTP
           initialDelaySeconds: 15
@@ -128,7 +128,7 @@ spec:
         startupProbe:
           enabled: true
           httpGet:
-            path: /up
+            path: /health
             port: 3214
             scheme: HTTP
           initialDelaySeconds: 10
@@ -199,7 +199,7 @@ spec:
 
     gatus:
       enabled: true
-      path: /up
+      path: /health
 
     httproute:
       enabled: true
