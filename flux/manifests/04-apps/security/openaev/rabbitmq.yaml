@@ -30,7 +30,7 @@ spec:
       # ImagePullBackOff'd). The images/dockerhub namespace label makes the
       # Kyverno-cloned pull secret cover docker.io pulls.
       # renovate: datasource=docker depName=docker.io/library/rabbitmq
-      image: docker.io/library/rabbitmq:4.4.0-management-alpine@sha256:4841f6384ef8313c3594cd3f2e9f40c10805f8a61c45f08a9a5d9ddea8199267
+      image: docker.io/library/rabbitmq:4.4.2-management-alpine@sha256:edcee80e7b2a6c010fcd8b243e3b70b92fa1f2785abcaac73d54cee3f2028d3b
       container:
         name: rabbitmq
         port: 5672
