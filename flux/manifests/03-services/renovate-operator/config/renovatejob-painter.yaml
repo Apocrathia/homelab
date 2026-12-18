@@ -9,7 +9,7 @@ spec:
   discoveryFilters:
     - "Apocrathia/painter"
   # renovate: datasource=docker depName=ghcr.io/renovatebot/renovate
-  image: ghcr.io/renovatebot/renovate:44.264.1@sha256:35777dd4aa87beee05ba64c7728a2c5e3c70687fdb654909710bac93c697efd1
+  image: ghcr.io/renovatebot/renovate:45.43.1@sha256:0598523dba77627fb9318faa6727dee960968904c443a4f31bfcb7716ba7489c
   # Painter gets its own project access token: the homelab job's token is a
   # homelab project token and cannot see any other repo.
   secretRef: renovate-painter-secret
