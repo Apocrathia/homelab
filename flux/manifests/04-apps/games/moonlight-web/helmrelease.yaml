@@ -20,7 +20,7 @@ spec:
     app:
       name: moonlight-web
       # renovate: datasource=docker depName=mrcreativ3001/moonlight-web-stream
-      image: docker.io/mrcreativ3001/moonlight-web-stream:v3.0.2@sha256:773cc954a2eb0129dbb98dece5dfc62e39cc064db5419e3e967f612a74fe4756
+      image: docker.io/mrcreativ3001/moonlight-web-stream:v3.1.0@sha256:b68f8c2810ce90c0c05015b87e8ff3e1643acebf5d23a527a525ed1c83becdb7
       container:
         name: moonlight-web
         port: 8080
