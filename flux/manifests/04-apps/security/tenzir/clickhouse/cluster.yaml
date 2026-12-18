@@ -173,7 +173,7 @@ spec:
               # Pin the image: the operator's own default is the same
               # repo at :latest.
               # renovate: datasource=docker depName=clickhouse/clickhouse-server
-              image: clickhouse/clickhouse-server:26.11.16.15@sha256:c022323edbf6b5ca624226ba3f8b0aa7065ad8ce7ff907f9c66e61c0e7982e5d
+              image: clickhouse/clickhouse-server:26.11.23.9@sha256:2a9c32a8ec9f899200b2a7def69829d895274f26bf2651e6c1a6e8970fcda3e7
               ports:
                 - name: http
                   containerPort: 8123
