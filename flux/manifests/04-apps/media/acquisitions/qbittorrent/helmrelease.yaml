@@ -88,6 +88,10 @@ spec:
               ]
 
       # qBittorrent likes to use up all of it's memory, so we need to check if it's alive.
+      # Startup budget: torrent restore (100+ fast-resume checks against the
+      # SMB Downloads share) delays WebUI bind past the liveness window;
+      # the startupProbe absorbs that boot phase so liveness only guards
+      # the running process (restart storm Dec 19: 114 bounces, zero OOMs).
       healthChecks:
         livenessProbe:
           enabled: true
@@ -99,6 +103,17 @@ spec:
           periodSeconds: 30
           timeoutSeconds: 5
           failureThreshold: 3
+          successThreshold: 1
+        startupProbe:
+          enabled: true
+          httpGet:
+            path: /
+            port: 8080
+            scheme: HTTP
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 60
           successThreshold: 1
 
       resources:
