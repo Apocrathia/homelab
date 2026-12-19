@@ -89,7 +89,7 @@ spec:
               # renovate: datasource=npm depName=promptfoo
               PROMPTFOO_VERSION="0.128.0"
               # renovate: datasource=pypi depName=modelaudit
-              MODELAUDIT_VERSION="0.3.0"
+              MODELAUDIT_VERSION="0.3.2"
 
               OPT=/opt/promptfoo
               mkdir -p "$OPT"
