@@ -25,7 +25,7 @@ spec:
       args:
         - valkey-server
         - --maxmemory
-        - 512mb
+        - 2gb
         - --maxmemory-policy
         - noeviction
       container:
@@ -38,11 +38,11 @@ spec:
         portName: valkey
       resources:
         requests:
-          cpu: 50m
-          memory: 128Mi
+          cpu: 100m
+          memory: 256Mi
         limits:
-          cpu: 500m
-          memory: 512Mi
+          cpu: "1"
+          memory: 2500Mi
       healthChecks:
         livenessProbe:
           enabled: true
@@ -72,7 +72,7 @@ spec:
         numberOfReplicas: 1
         volumes:
           - name: data
-            capacity: 1Gi
+            capacity: 8Gi
       smb:
         enabled: false
 
