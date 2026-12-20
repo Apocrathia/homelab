@@ -9,7 +9,12 @@ spec:
   # Secret name in this namespace (secret.yaml OnePasswordItem); the
   # operator reads key runner-token for the glrt- authentication token.
   token: gitlab-runner-token
-  concurrent: 40
+  # 8, not higher: the runner ACCEPTS jobs up to this count, then tries to
+  # schedule a pod per job. Nodes run at 95-99% CPU requests, so only a
+  # handful of pods fit; accepted-but-unschedulable jobs burn the pod poll
+  # timeout and hard-fail (runner_system_failure) instead of staying
+  # queued. Anything past ~8 belongs in GitLab's queue, not the runner's.
+  concurrent: 8
   interval: 60
   # ConfigMap name; generated from config.toml by the kustomize configMapGenerator.
   # Its [[runners.kubernetes]] template is merged into the generated
