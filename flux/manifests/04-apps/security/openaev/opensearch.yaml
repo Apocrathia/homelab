@@ -29,7 +29,7 @@ spec:
       # pod may reach this service. vm.max_map_count is patched node-level
       # via talos/patches/unified-patch.yaml.
       # renovate: datasource=docker depName=docker.io/opensearchproject/opensearch
-      image: docker.io/opensearchproject/opensearch:3.10.1@sha256:02358b2be62b268a404a54581184d027ac0dfa8f875be15fe4c4fa3f8884f464
+      image: docker.io/opensearchproject/opensearch:3.10.1@sha256:e4376b22e50c281676aba06a35eefcb28c6481d956ac751c71f2a4551eb4a108
       container:
         name: opensearch
         port: 9200
