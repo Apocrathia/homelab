@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Generate one GitLab CI job per pre-commit hook (dynamic child pipeline).
+"""Generate one GitLab CI job per pre-commit repo (dynamic child pipeline).
 
-Parses .pre-commit-config.yaml and emits a child-pipeline YAML where each
-hook that runs at the pre-commit stage becomes its own job running
-``pre-commit run <hook-id> --all-files``. Hooks scoped to other stages
+Parses .pre-commit-config.yaml and emits a child-pipeline YAML with one
+job per repo, running that repo's hooks via one
+``pre-commit run <hook-id> --all-files`` script line each (GitLab fails
+the job on the first non-zero line). Hooks scoped to other stages
 (e.g. pre-push) are skipped, matching what ``pre-commit run --all-files``
 does locally. The image and PRE_COMMIT_VERSION pin are copied from the
 generate job in .gitlab/pre-commit.gitlab-ci.yml, so Renovate
@@ -27,31 +28,52 @@ GENERATE_JOB = "generate"
 HOOK_JOB_STAGE = "pre-commit"
 JOB_TIMEOUT = "15m"
 
-# Hook ids double as job-name suffixes and cache-key fragments.
-_HOOK_ID_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_.-]*$")
+# Repo slugs double as job names and cache-key fragments; hook ids appear
+# in generated script lines.
+_SLUG_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_.-]*$")
+# Top-level child-config keys a repo slug must not shadow.
+_RESERVED = {"workflow", "stages", "include", "default", "variables"}
 
 
-def ci_hooks(config: dict) -> list[str]:
-    """Return hook ids that run at the pre-commit stage, in config order.
+def _repo_slug(repo: str) -> str:
+    """Last URL path segment (or ``local``) as the job name."""
+    slug = repo.rstrip("/").removesuffix(".git").rsplit("/", 1)[-1]
+    if not _SLUG_RE.match(slug) or slug in _RESERVED:
+        raise ValueError(f"repo slug is not job-name-safe: {slug!r}")
+    return slug
+
+
+def ci_hook_groups(config: dict) -> list[tuple[str, list[str]]]:
+    """Return (repo_slug, hook_ids) per repo with pre-commit-stage hooks.
 
     A hook without explicit ``stages`` inherits the config's
     ``default_stages``; when that is unset too it runs at every stage
-    (pre-commit's default), so it is included.
+    (pre-commit's default), so it is included. Repos whose hooks are all
+    stage-excluded are skipped. Hook ids must stay unique because the
+    generated script lines address hooks by id.
     """
     default_stages = config.get("default_stages")
-    ids: list[str] = []
+    groups: list[tuple[str, list[str]]] = []
+    seen_ids: set[str] = set()
     for repo in config.get("repos", []):
+        ids: list[str] = []
         for hook in repo.get("hooks", []):
             stages = hook.get("stages", default_stages)
             if stages is not None and "pre-commit" not in stages:
                 continue
             hook_id = hook["id"]
-            if not _HOOK_ID_RE.match(hook_id):
-                raise ValueError(f"hook id is not job-name-safe: {hook_id!r}")
-            if hook_id in ids:
+            if not _SLUG_RE.match(hook_id):
+                raise ValueError(f"hook id is not script-safe: {hook_id!r}")
+            if hook_id in seen_ids:
                 raise ValueError(f"duplicate hook id: {hook_id!r}")
+            seen_ids.add(hook_id)
             ids.append(hook_id)
-    return ids
+        if ids:
+            groups.append((_repo_slug(repo.get("repo", "local")), ids))
+    slugs = [slug for slug, _ in groups]
+    if len(slugs) != len(set(slugs)):
+        raise ValueError(f"duplicate repo slug: {slugs!r}")
+    return groups
 
 
 # Workaround for gitlab-org/gitlab#594093: on MR (detached) parent
@@ -66,21 +88,21 @@ WORKFLOW = {
 
 
 def build_pipeline(
-    hook_ids: list[str], image: dict, variables: dict
+    groups: list[tuple[str, list[str]]], image: dict, variables: dict
 ) -> dict:
-    """Build the child pipeline: one job per hook id."""
+    """Build the child pipeline: one job per repo, running its hooks."""
     jobs: dict = {}
-    for hook_id in hook_ids:
+    for slug, hook_ids in groups:
         job_vars = dict(variables)
         job_vars["PRE_COMMIT_HOME"] = "$CI_PROJECT_DIR/.cache/pre-commit"
-        jobs[f"pre-commit-{hook_id}"] = {
+        jobs[slug] = {
             "stage": HOOK_JOB_STAGE,
             "image": image,
             "variables": job_vars,
             "cache": {
                 "key": {
                     "files": [".pre-commit-config.yaml"],
-                    "prefix": f"pre-commit-bookworm-{hook_id}",
+                    "prefix": f"pre-commit-bookworm-{slug}",
                 },
                 "paths": [".cache/pre-commit/"],
             },
@@ -96,7 +118,11 @@ def build_pipeline(
                 "pip install --quiet --break-system-packages "
                 "\"pre-commit==${PRE_COMMIT_VERSION}\"",
                 "export PATH=\"${HOME}/.local/bin:${PATH}\"",
-                f"pre-commit run {hook_id} --all-files --show-diff-on-failure",
+                *[
+                    f"pre-commit run {hook_id} --all-files"
+                    " --show-diff-on-failure"
+                    for hook_id in hook_ids
+                ],
             ],
             "allow_failure": False,
         }
@@ -128,7 +154,7 @@ def main(argv: list[str]) -> int:
         )
 
     pipeline = build_pipeline(
-        ci_hooks(config), template["image"], variables
+        ci_hook_groups(config), template["image"], variables
     )
     yaml.dump(
         pipeline,

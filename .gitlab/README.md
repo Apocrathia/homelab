@@ -26,7 +26,7 @@ This directory contains the GitLab CI/CD configuration files for the homelab pro
 | `trivy.gitlab-ci.yml`             | test          | MR (IaC changes)                 | IaC security scanning for Terraform and K8s                                               |
 | `shellcheck.gitlab-ci.yml`        | test          | MR (shell script changes)        | Shell script static analysis                                                              |
 | `semgrep.gitlab-ci.yml`           | test          | MR (code changes)                | SAST for Python, Go, JS, TS                                                               |
-| `pre-commit.gitlab-ci.yml`        | pre-commit    | MR (any)                         | One CI job per pre-commit hook, generated from `.pre-commit-config.yaml` (child pipeline) |
+| `pre-commit.gitlab-ci.yml`        | pre-commit    | MR (any)                         | One CI job per pre-commit repo, generated from `.pre-commit-config.yaml` (child pipeline) |
 | `context-links.gitlab-ci.yml`     | test          | MR (AGENTS.md/`.agents` changes) | Checks agent-context markdown links and anchors                                           |
 
 ## Stages
@@ -165,7 +165,7 @@ Deploy SSH + become material lives in 1Password fields `ansible_gitops_ed25519`,
 
 ### Pre-commit Hooks
 
-Runs the repo's pre-commit hooks in CI as one job per hook. `generate` (`.gitlab/scripts/pre_commit_jobs.py`) parses `.pre-commit-config.yaml` and emits a child pipeline with a job per pre-commit-stage hook; `hooks` triggers it with `strategy: depend`, so the MR blocks on every hook; each hook job fails, retries, and can be re-run on its own. Adding a hook to the config automatically adds a CI job. Hooks scoped to other stages (`no-force-push`, pre-push) stay local-only, matching `pre-commit run --all-files`. Each job caches its own hook environment (cache key `pre-commit-bookworm-<hook-id>` on the config file), so a cold pipeline pays the slowest single env build, not the sum. The child config carries a `workflow:rules` workaround for [gitlab-org/gitlab#594093](https://gitlab.com/gitlab-org/gitlab/-/issues/594093), where MR-parent child pipelines drop all rule-less jobs.
+Runs the repo's pre-commit hooks in CI as one job per pre-commit repo (all of that repo's hooks). `generate` (`.gitlab/scripts/pre_commit_jobs.py`) parses `.pre-commit-config.yaml` and emits a child pipeline with a job per repo that has pre-commit-stage hooks; `hooks` triggers it with `strategy: depend`, so the MR blocks on every hook; each repo job fails, retries, and can be re-run on its own. Adding a hook to the config automatically adds a CI job. Hooks scoped to other stages (`no-force-push`, pre-push) stay local-only, matching `pre-commit run --all-files`. Each job caches its repo's hook environment (cache key `pre-commit-bookworm-<repo-slug>` on the config file), so a cold pipeline pays the slowest single env build, not the sum. The child config carries a `workflow:rules` workaround for [gitlab-org/gitlab#594093](https://gitlab.com/gitlab-org/gitlab/-/issues/594093), where MR-parent child pipelines drop all rule-less jobs.
 
 ### Security Scanning
 

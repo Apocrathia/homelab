@@ -1,6 +1,7 @@
 ---
 # pre-commit: one CI job per hook, generated from .pre-commit-config.yaml
-# via a dynamic child pipeline. generate parses the config and
+# via a dynamic child pipeline, one job per repo (each running that
+# repo's hooks). generate parses the config and
 # emits pre-commit-jobs.yml (image + version pin are copied from
 # generate below, so Renovate manages a single pin);
 # hooks triggers it as a child pipeline with strategy: depend,
@@ -33,11 +34,11 @@ generate:
     paths:
       - pre-commit-jobs.yml
 
-# Bridge to the generated child pipeline: one job per hook, each running
-# `pre-commit run <hook-id> --all-files` with its own 15m timeout (normal
+# Bridge to the generated child pipeline: one job per repo, running its
+# hooks (`pre-commit run <hook-id> --all-files` per hook) with its own 15m timeout (normal
 # runtime ~4m total when the shared job ran serially; per-hook leaves
 # cold-cache headroom while still failing fast on a stuck hook) and its
-# own hook-env cache slice (prefix pre-commit-bookworm-<hook-id>), so cold
+# own hook-env cache slice (prefix pre-commit-bookworm-<repo-slug>), so cold
 # pipelines pay the slowest single env build, not the sum.
 hooks:
   stage: pre-commit

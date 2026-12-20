@@ -47,59 +47,70 @@ def _load_module():
 def main() -> int:
     m = _load_module()
 
-    # ci_hooks: stage filter mirrors `pre-commit run --all-files`.
-    assert m.ci_hooks(SAMPLE_CONFIG) == [
-        "check-yaml",
-        "detect-private-key",
-        "context-links",
+    # ci_hook_groups: stage filter mirrors `pre-commit run --all-files`;
+    # repos whose hooks are all stage-excluded disappear.
+    assert m.ci_hook_groups(SAMPLE_CONFIG) == [
+        ("pre-commit-hooks", ["check-yaml", "detect-private-key"]),
+        ("local", ["context-links"]),
     ]
 
     # default_stages applies to hooks without explicit stages.
     gated = {
         "default_stages": ["pre-push"],
-        "repos": [{"hooks": [{"id": "a"}, {"id": "b", "stages": ["pre-commit"]}]}],
+        "repos": [
+            {
+                "repo": "https://github.com/x/aaa",
+                "hooks": [{"id": "a"}, {"id": "b", "stages": ["pre-commit"]}],
+            }
+        ],
     }
-    assert m.ci_hooks(gated) == ["b"]
+    assert m.ci_hook_groups(gated) == [("aaa", ["b"])]
 
-    # duplicate and job-name-unsafe ids fail loudly.
+    # duplicate hook ids and unsafe/reserved repo slugs fail loudly.
     try:
-        m.ci_hooks({"repos": [{"hooks": [{"id": "x"}, {"id": "x"}]}]})
+        m.ci_hook_groups({"repos": [{"repo": "x/a", "hooks": [{"id": "x"}, {"id": "x"}]}]})
     except ValueError:
         pass
     else:
         raise AssertionError("duplicate hook id was accepted")
-    try:
-        m.ci_hooks({"repos": [{"hooks": [{"id": "evil job"}]}]})
-    except ValueError:
-        pass
-    else:
-        raise AssertionError("unsafe hook id was accepted")
+    for bad_repo in ("evil repo", "https://github.com/x/stages"):
+        try:
+            m.ci_hook_groups({"repos": [{"repo": bad_repo, "hooks": [{"id": "x"}]}]})
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"unsafe repo was accepted: {bad_repo!r}")
 
-    # build_pipeline: one job per hook, pin copied, per-hook cache key.
+    # build_pipeline: one job per repo, pin copied, per-repo cache key,
+    # one run line per hook after the shared prelude.
     image = {"name": "python:3.15-bookworm@sha256:deadbeef", "entrypoint": [""]}
-    pipeline = m.build_pipeline(["check-yaml"], image, {"PRE_COMMIT_VERSION": "4.7.0"})
+    pipeline = m.build_pipeline(
+        [("gitleaks", ["gitleaks"])], image, {"PRE_COMMIT_VERSION": "4.7.0"}
+    )
     assert pipeline["stages"] == ["pre-commit"]
     # workflow:rules workaround for gitlab-org/gitlab#594093 (see module)
     assert pipeline["workflow"] == {
         "rules": [{"if": '$CI_PIPELINE_SOURCE == "parent_pipeline"'}]
     }
-    assert set(pipeline) == {
-        "workflow",
-        "stages",
-        "pre-commit-check-yaml",
-    }
-    job = pipeline["pre-commit-check-yaml"]
+    assert set(pipeline) == {"workflow", "stages", "gitleaks"}
+    job = pipeline["gitleaks"]
     assert job["stage"] == "pre-commit"
     assert job["image"] == image
     assert job["variables"]["PRE_COMMIT_VERSION"] == "4.7.0"
     assert job["variables"]["PRE_COMMIT_HOME"] == "$CI_PROJECT_DIR/.cache/pre-commit"
-    assert job["cache"]["key"]["prefix"] == "pre-commit-bookworm-check-yaml"
+    assert job["cache"]["key"]["prefix"] == "pre-commit-bookworm-gitleaks"
     assert job["cache"]["key"]["files"] == [".pre-commit-config.yaml"]
-    assert (
-        job["script"][-1]
-        == "pre-commit run check-yaml --all-files --show-diff-on-failure"
-    )
     assert job["script"][0].startswith("pip install --quiet --break-system-packages")
+    assert job["script"][1] == 'export PATH="${HOME}/.local/bin:${PATH}"'
+    assert job["script"][2] == "pre-commit run gitleaks --all-files --show-diff-on-failure"
+
+    multi = m.build_pipeline(
+        [("ruff-pre-commit", ["ruff", "ruff-format"])], image, {}
+    )["ruff-pre-commit"]["script"]
+    assert multi[2:] == [
+        "pre-commit run ruff --all-files --show-diff-on-failure",
+        "pre-commit run ruff-format --all-files --show-diff-on-failure",
+    ]
 
     # End-to-end: real config -> real child-pipeline YAML.
     try:
@@ -116,32 +127,38 @@ def main() -> int:
         assert child["workflow"]["rules"][0]["if"] == (
             '$CI_PIPELINE_SOURCE == "parent_pipeline"'
         )
-        # every emitted job runs one hook and is stage-consistent
-        for name, job in child.items():
-            if name in ("stages", "workflow"):
-                continue
-            assert name.startswith("pre-commit-"), name
+        jobs = {k: v for k, v in child.items() if k not in ("stages", "workflow")}
+        # one job per repo from the real config, named by repo slug
+        assert set(jobs) == {
+            "pre-commit-hooks",
+            "gitleaks",
+            "mirrors-prettier",
+            "yamllint",
+            "kube-linter",
+            "shellcheck-py",
+            "ruff-pre-commit",
+            "local",
+        }, set(jobs)
+        for name, job in jobs.items():
             assert job["stage"] == "pre-commit", name
-            assert job["script"][-1] == (
-                f"pre-commit run {name.removeprefix('pre-commit-')}"
-                " --all-files --show-diff-on-failure"
-            ), name
-        # pre-push-only hooks stay out; known pre-commit-stage hooks are in
-        assert "pre-commit-no-force-push" not in child
-        for expected in (
-            "pre-commit-check-yaml",
-            "pre-commit-prettier",
-            "pre-commit-ruff",
-            "pre-commit-context-links",
-        ):
-            assert expected in child, expected
+            run_lines = [l for l in job["script"] if l.startswith("pre-commit run ")]
+            assert run_lines, name
+            for line in run_lines:
+                assert line.endswith(" --all-files --show-diff-on-failure"), name
+        # pre-push-only hooks stay out
+        assert all(
+            "no-force-push" not in l for j in jobs.values() for l in j["script"]
+        )
+        # the local repo's only pre-commit-stage hook is context-links
+        assert jobs["local"]["script"][-1] == (
+            "pre-commit run context-links --all-files --show-diff-on-failure"
+        )
         # pin copied from the CI template, not hardcoded in the generator
         gen_pin = yaml.safe_load(
             (MODULE_PATH.parents[1] / "pre-commit.gitlab-ci.yml").read_text()
         )["generate"]["variables"]["PRE_COMMIT_VERSION"]
-        for name, job in child.items():
-            if name not in ("stages", "workflow"):
-                assert job["variables"]["PRE_COMMIT_VERSION"] == gen_pin, name
+        for name, job in jobs.items():
+            assert job["variables"]["PRE_COMMIT_VERSION"] == gen_pin, name
 
     print("pre_commit_jobs_test: all assertions passed")
     return 0
