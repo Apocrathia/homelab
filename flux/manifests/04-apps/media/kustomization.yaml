@@ -14,6 +14,7 @@ resources:
   - acquisitions/sabnzbd
   - acquisitions/slskd
   - acquisitions/soularr
+  - management/audiomuse-ai
   - management/aurral
   - management/bazarr
   - management/calibre-web-automated

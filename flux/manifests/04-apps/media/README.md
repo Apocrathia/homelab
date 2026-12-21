@@ -44,6 +44,7 @@ browser tools:
 
 ### Media Tools
 
+- **[AudioMuse-AI](./management/audiomuse-ai/README.md)** - Music library sonic analysis, clustering, and AI playlist generation for Jellyfin
 - **[Aurral](./management/aurral/README.md)** - Music discovery companion for Lidarr (Seerr-like, for music)
 - **[Calibre-Web Automated](./management/calibre-web-automated/README.md)** - Automated Calibre ebook library organization and ingest pipeline
 - **[Cantinarr](./management/cantinarr/README.md)** - Media discovery, requests, and \*arr management with AI and MCP tools

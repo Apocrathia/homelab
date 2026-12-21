@@ -1,0 +1,122 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: audiomuse-ai
+  namespace: audiomuse
+spec:
+  interval: 1h
+  chart:
+    spec:
+      chart: audiomuse-ai
+      # renovate: datasource=helm registryUrl=https://NeptuneHub.github.io/AudioMuse-AI-helm depName=audiomuse-ai
+      version: "1.1.6"
+      sourceRef:
+        kind: HelmRepository
+        name: audiomuse-ai
+        namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+
+  # The chart's Service template has no annotations support, so the gatus
+  # uptime probe rides a post-render patch (authentik HelmRelease precedent).
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Service
+              name: audiomuse-ai-flask-service
+            patch: |
+              - op: add
+                path: /metadata/annotations
+                value:
+                  gatus.home-operations.com/enabled: "true"
+                  gatus.home-operations.com/endpoint: |
+                    group: audiomuse
+                    url: http://audiomuse-ai-flask-service.audiomuse.svc.cluster.local:8000/api/health
+                    conditions:
+                      - "[STATUS] == 200"
+
+  values:
+    # Release name contains the chart name, so resources render as
+    # audiomuse-ai-flask, audiomuse-ai-worker, audiomuse-ai-redis, with the
+    # web service at audiomuse-ai-flask-service:8000.
+    timezone: "America/Denver"
+
+    image:
+      pullPolicy: IfNotPresent
+      # renovate: datasource=docker depName=ghcr.io/neptunehub/audiomuse-ai
+      tag: "3.8.3"
+
+    flask:
+      service:
+        # Chart default is LoadBalancer; the Authentik proxy outpost owns
+        # external routing, so the service stays cluster-internal.
+        type: ClusterIP
+        port: 8000
+      # /api/health is the documented health endpoint, exempt from the
+      # setup wizard and auth barriers.
+      livenessProbe:
+        httpGet:
+          path: /api/health
+          port: http
+        initialDelaySeconds: 30
+        periodSeconds: 20
+      readinessProbe:
+        httpGet:
+          path: /api/health
+          port: http
+        initialDelaySeconds: 10
+        periodSeconds: 10
+      resources:
+        requests:
+          cpu: 250m
+          memory: 512Mi
+        limits:
+          cpu: "1"
+          memory: 1Gi
+
+    worker:
+      # Sonic analysis is the heavy half (upstream minimum for the whole
+      # stack: 4 cores / 8 GB).
+      resources:
+        requests:
+          cpu: "1"
+          memory: 2Gi
+        limits:
+          cpu: "4"
+          memory: 6Gi
+
+    redis:
+      # Chart default kept: the task queue is Postgres-backed (LISTEN/NOTIFY)
+      # and no app code reads REDIS_URL as of v3.8.3, but upstream ships
+      # Redis in its supported topology, so it stays.
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          cpu: 250m
+          memory: 256Mi
+
+    postgres:
+      # CNPG cluster from postgres.yaml; the chart never runs its own
+      # postgres.
+      enabled: false
+      external:
+        host: audiomuse-postgres-rw.audiomuse.svc.cluster.local
+        port: 5432
+      existingSecret: audiomuse-secrets
+      existingSecretKeys:
+        user: username
+        password: password
+        db: db
+
+    ingress:
+      # Gateway API only in this repo, and the outpost provisions the
+      # HTTPRoute itself.
+      enabled: false
