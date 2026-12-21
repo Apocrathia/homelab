@@ -1,0 +1,42 @@
+---
+# PostgreSQL 15: AudioMuse-AI is built and tested against PG15 (the bundled
+# docker-compose and helm chart both ship postgres 15; upstream docs warn
+# newer majors "could cause errors"). PG15 stays in security support until
+# 2027-11; revisit the pin then.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: audiomuse-postgres
+  namespace: audiomuse
+spec:
+  # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/postgresql
+  imageName: ghcr.io/cloudnative-pg/postgresql:15@sha256:11274300143f02d369ea2ff6082b028b6b662915f06bf59f26b808b53823475a
+
+  instances: 1
+
+  # Barman backups: rustfs S3 (bucket `cnpg`, policy scoped to bucket+objects).
+  # Rendered by the shared cnpg-backup component
+  # (flux/manifests/components/cnpg-backup); app-specific names and
+  # destinationPath are patched in kustomization.yaml.
+
+  storage:
+    storageClass: longhorn
+    size: 10Gi
+
+  resources:
+    requests:
+      memory: "512Mi"
+      cpu: "250m"
+    limits:
+      memory: "1Gi"
+      cpu: "1000m"
+
+  bootstrap:
+    initdb:
+      database: audiomuse
+      owner: audiomuse
+      secret:
+        name: audiomuse-secrets
+
+  monitoring:
+    enablePodMonitor: true
