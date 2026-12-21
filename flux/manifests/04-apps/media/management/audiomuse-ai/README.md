@@ -1,6 +1,6 @@
 # AudioMuse-AI
 
-Sonic analysis for the music library: clusters sonically similar tracks, builds groove-aware and AI playlists, and maps the collection in 2D, all from local audio (no metadata scraping, no external APIs required). Pairs with Jellyfin, Navidrome, and other subsonic-capable servers.
+Sonic analysis for the music library: clusters sonically similar tracks, builds groove-aware and AI playlists, and maps the collection in 2D, all from local audio (no metadata scraping, no external APIs required). Analyzes the Jellyfin library and feeds similar-tracks, discover rows, and free-text search to Music Assistant.
 
 > **Navigation**: [← Back to Media README](../../README.md)
 
@@ -43,6 +43,16 @@ The same item feeds the CNPG bootstrap and the app's `POSTGRES_*` env.
 AudioMuse-AI has local JWT auth only (OIDC is an open upstream PR). External access goes through an Authentik **proxy** outpost owned by the `crossplane.yaml` + `authentik.tf` file pair in this directory, bound to the `admins` group. You still create the app's admin account in the setup wizard.
 
 **Local username note**: until upstream PR #1080 (Authentik OIDC) ships, the local admin account must NOT share a username with any Authentik account, or the future OIDC cutover will collide.
+
+**OIDC cutover plan**: when PR #1080 ships in a release, the proxy provider swaps to OIDC (`authentik_provider_oauth2`), the outpost-provisioned HTTPRoute is replaced by a hand-written one (immich shape), and the machine-lane bypass below is deleted.
+
+## Music Assistant
+
+The [AudioMuse-AI plugin](https://www.music-assistant.io/plugins/audiomuse-ai/) (Music Assistant 2.11+, experimental) turns the analysis into similar-tracks lists, an "Inspired by recently played" row, and free-text search in Music Assistant. Music Assistant runs on the HA host, outside the cluster, and enters through the external URL as a machine client:
+
+1. In AudioMuse-AI: Administration, note the API token from the setup page.
+2. In Music Assistant: Settings, Plugins, enable AudioMuse-AI, then set server URL `https://audiomuse.gateway.services.apocrathia.com`, the API token, and map it to the Jellyfin music source.
+3. The Authentik proxy bypasses exactly the plugin's five endpoints (`skip_path_regex` in `authentik.tf`); all except `/api/health` still require the Bearer token. If a Music Assistant update adds an endpoint, widen the regex.
 
 ## Initial Setup
 

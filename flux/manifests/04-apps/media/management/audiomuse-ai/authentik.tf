@@ -95,6 +95,21 @@ resource "authentik_provider_proxy" "app" {
   # minutes=10 would PATCH the row on the first apply, so it is always
   # sent explicitly.
   access_token_validity = "hours=1"
+
+  # Machine lane for the Music Assistant provider plugin (runs on the HA
+  # host, outside the cluster, so it enters through the external URL and
+  # cannot complete an SSO login). Nitter skipPathRegex precedent. The
+  # five paths are the plugin's entire HTTP surface (client.py:
+  # /api/health, /api/clap/stats, /api/similar_tracks, /api/clap/search,
+  # /api/lyrics/search/text); every one except /api/health still requires
+  # the app's Bearer API token, so only the health check is truly open.
+  # The plugin is experimental upstream: if a Music Assistant update
+  # calls a new endpoint, widen this regex.
+  #
+  # TRANSITIONAL: this bypass dies at the OIDC cutover (upstream PR
+  # #1080): the plan is authentik_provider_oauth2 plus a hand-written
+  # HTTPRoute (immich shape) replacing the outpost-provisioned route.
+  skip_path_regex = "^/api/(health|similar_tracks|clap/(stats|search)|lyrics/search/text)$"
 }
 
 # AudioMuse-AI tile on the Authentik dashboard.
