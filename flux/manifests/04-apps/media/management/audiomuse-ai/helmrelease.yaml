@@ -22,11 +22,21 @@ spec:
     remediation:
       retries: 3
 
-  # The chart's Service template has no annotations support, so the gatus
-  # uptime probe rides a post-render patch (authentik HelmRelease precedent).
+  # Two chart gaps ride post-render patches (authentik HelmRelease
+  # precedent): the gatus uptime probe (Service template has no annotations
+  # support) and automountServiceAccountToken (no knob in values; the pods
+  # never touch the Kubernetes API, so the kyverno audit policy wants it
+  # off).
   postRenderers:
     - kustomize:
         patches:
+          - target:
+              kind: Deployment
+              labelSelector: app.kubernetes.io/instance=audiomuse-ai
+            patch: |
+              - op: add
+                path: /spec/template/spec/automountServiceAccountToken
+                value: false
           - target:
               kind: Service
               name: audiomuse-ai-flask-service
@@ -82,10 +92,14 @@ spec:
 
     worker:
       # Sonic analysis is the heavy half (upstream minimum for the whole
-      # stack: 4 cores / 8 GB).
+      # stack: 4 cores / 8 GB). Request stays low because the cluster runs
+      # ~99% CPU-request-packed while real usage sits at 40-60%: the 250m
+      # request just needs to schedule, the 4-CPU limit lets analysis burst
+      # into the idle headroom. Right-size the cluster's over-requested
+      # deployments before raising this.
       resources:
         requests:
-          cpu: "1"
+          cpu: 250m
           memory: 2Gi
         limits:
           cpu: "4"
