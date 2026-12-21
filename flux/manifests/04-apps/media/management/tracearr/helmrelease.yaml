@@ -47,9 +47,17 @@ spec:
       imageCache:
         storageClass: longhorn
 
+      resources:
+        requests:
+          cpu: 100m
+
     timescale:
       persistence:
         storageClass: longhorn
+
+      resources:
+        requests:
+          cpu: 100m
 
     redis:
       persistence:

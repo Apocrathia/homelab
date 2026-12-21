@@ -168,7 +168,7 @@ spec:
 
     resources:
       requests:
-        cpu: "500m"
+        cpu: "100m"
         memory: "2Gi"
       limits:
         cpu: "2"
@@ -190,7 +190,7 @@ spec:
           key: APP__ADMIN__TOKEN
       resources:
         requests:
-          cpu: "250m"
+          cpu: "100m"
           memory: "512Mi"
         limits:
           cpu: "1"
@@ -442,6 +442,18 @@ spec:
         enabled: true
         storageClass: longhorn
         size: 8Gi
+      # CPU request trimmed below the bitnami `micro` preset default (250m).
+      # A values-level resources block replaces the preset wholesale, so the
+      # preset's other fields are replicated to keep them unchanged.
+      resources:
+        requests:
+          cpu: "100m"
+          memory: "256Mi"
+          ephemeral-storage: "50Mi"
+        limits:
+          cpu: "375m"
+          memory: "384Mi"
+          ephemeral-storage: "2Gi"
 
     # Dragonfly (redis-compatible). Password from the vault. cache_mode dropped
     # (chart default --cache_mode=true): LRU eviction would silently drop
