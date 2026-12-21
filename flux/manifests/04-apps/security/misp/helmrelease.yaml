@@ -207,6 +207,15 @@ spec:
         # renovate: datasource=docker depName=docker.io/library/busybox
         image: docker.io/library/busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
         pullPolicy: IfNotPresent
+        resources:
+          requests:
+            # Chart default 100m. This key feeds every busybox box the
+            # chart renders: both init containers and the misp-logs
+            # tailer. Observed usage is single-digit m pod-wide; 50m
+            # keeps a minimal scheduling guarantee without zero-request
+            # containers (no 0m precedent in this tree; limits stay
+            # chart-default).
+            cpu: 50m
         waitForDbAndValkey:
           # Chart default hardcodes <release>-mariadb; our mariadb keeps
           # fullnameOverride `mariadb` (see mariadb.fullnameOverride below,
@@ -366,7 +375,10 @@ spec:
         failure: 120
       resources:
         requests:
-          cpu: 500m
+          # Right-sized from 500m: observed 2m pod-wide, so the request
+          # only covers steady state; burst headroom rides the unchanged
+          # 2-CPU limit.
+          cpu: 100m
           memory: 2Gi
         limits:
           cpu: "2"
@@ -395,6 +407,13 @@ spec:
           repository: ghcr.io/misp/misp-docker/misp-nginx
           tag: v2.5.54@sha256:95e53eafffc7ad4c87fc386413354fc57b32bf2382b86048fb302aef6f895588
           pullPolicy: IfNotPresent
+        resources:
+          requests:
+            # Chart default 400m for a sidecar proxying single-digit m;
+            # 50m keeps a serving sidecar off zero-request (no 0m
+            # precedent in this tree; burst rides the unchanged
+            # chart-default 1-CPU limit).
+            cpu: 50m
 
     mariadb:
       # Name continuity for the live objects: the new StatefulSet, its
@@ -414,6 +433,11 @@ spec:
         database: misp
         existingSecret: misp-mariadb
       primary:
+        resources:
+          requests:
+            # Chart default 800m; observed 10m. Partial override: memory
+            # request and both limits stay on the chart defaults.
+            cpu: 100m
         podLabels:
           sidecar.istio.io/inject: null
         persistence:
@@ -434,6 +458,11 @@ spec:
         existingSecret: misp-secrets
         existingSecretPasswordKey: REDIS_PASSWORD
       master:
+        resources:
+          requests:
+            # Chart default 400m; observed 23m. Partial override: memory
+            # request and both limits stay on the chart defaults.
+            cpu: 100m
         podLabels:
           sidecar.istio.io/inject: null
         persistence:
