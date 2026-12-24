@@ -80,3 +80,23 @@ misconfigurations:
       chart's own namespaced Role shape, reduced to the resources the
       outpost controller manages. The chart's equivalent Role never hits
       this check only because it is rendered at deploy time, not committed.
+  - id: AVD-KSV-0053
+    paths:
+      - "scan-cronjob.yaml"
+    statement: >-
+      Manyfold 0.154.x has no scan scheduler and no scan API endpoint
+      (verified against its source and routes), so the manyfold-scan CronJob
+      triggers the app's own Sidekiq jobs by kubectl-exec'ing a read-only
+      rails runner one-liner (three perform_later calls: prune orphaned
+      problems, detect filesystem changes on all libraries, then
+      CheckAllJob) into the manyfold Deployment. The Role is scoped to the
+      manyfold namespace, grants exactly get/list on pods plus create on
+      pods/exec, and binds only to the manyfold-scan-trigger ServiceAccount,
+      which only this CronJob's pod uses. The exec target is the
+      unprivileged manyfold app container (all caps dropped, no host
+      mounts); the trigger container itself is non-root with a read-only
+      rootfs, caps dropped, and a digest-pinned kubectl image. Compensating
+      controls: concurrencyPolicy Forbid and a 300s activeDeadlineSeconds on
+      the trigger. Replacement path: an upstream Manyfold scan API or native
+      scheduler; when one lands, the exec Role and this waiver are deleted
+      together.
