@@ -103,6 +103,15 @@ resource "authentik_provider_oauth2" "app" {
   access_code_validity   = "minutes=1"
   access_token_validity  = "minutes=5"
   refresh_token_validity = "days=30"
+
+  # Authentik 2026.11 enforces grant-type membership at the authorize
+  # endpoint. This row was created with an empty list (pre-enforcement),
+  # which 400'd every login with invalid_request. MAS runs the code flow;
+  # authentik issues refresh tokens on it by default.
+  grant_types = [
+    "authorization_code",
+    "refresh_token",
+  ]
 }
 
 # Sable tile on the Authentik dashboard.
