@@ -20,7 +20,7 @@ spec:
     app:
       name: via
       # renovate: datasource=docker depName=public.ecr.aws/nginx/nginx
-      image: public.ecr.aws/nginx/nginx:alpine@sha256:de2281d0074656735b2ba1bea6ab729ef1ecc6e05e4a86db9d1062994d83c86
+      image: public.ecr.aws/nginx/nginx:alpine@sha256:de2281d0074656735b2ba1bea6ab7a29ef1ecc6e05e4a86db9d1062994d83c86
       container:
         name: nginx
         port: 80
