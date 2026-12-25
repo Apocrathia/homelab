@@ -10,5 +10,12 @@ metadata:
 
 resources:
   - namespace.yaml
-  - configmap.yaml
   - helmrelease.yaml
+
+configMapGenerator:
+  - name: via-nginx-conf
+    namespace: via
+    files:
+      - nginx.conf
+    options:
+      disableNameSuffixHash: true

@@ -42,8 +42,9 @@ delays the bump until the head commit is a day old).
   (github-digest pin; the per-comment `branch=` token feeds the branch
   name); merging the MR rebuilds on the next rollout
 
-The nginx server block (`configmap.yaml`) only adds SPA `try_files` so
-client-side routes deep-link correctly.
+The nginx server block (`nginx.conf`, packaged by the
+`configMapGenerator` in `kustomization.yaml`) only adds SPA `try_files`
+so client-side routes deep-link correctly.
 
 ## Authentication
 
