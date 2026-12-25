@@ -20,7 +20,7 @@ spec:
     app:
       name: manyfold
       # renovate: datasource=docker depName=manyfold3d/manyfold
-      image: manyfold3d/manyfold:0.154.4@sha256:f5fd40e90e21cbc91d5b0fe18f1e0d856edcbf06e14b328327806ebb854da0c2
+      image: manyfold3d/manyfold:0.155.0@sha256:3974903fac34a3fd942a1c751e5f179e1a3d6ce60d8e3b3cc4a517357e6b7376
       container:
         name: manyfold
         port: 3214
