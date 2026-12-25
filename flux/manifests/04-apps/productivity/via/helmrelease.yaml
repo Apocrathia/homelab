@@ -56,10 +56,8 @@ spec:
               cp -R dist/. "$SITE"/
               echo "$VIA_REF" > "$SITE/.build-ref"
           env:
+            # renovate: datasource=github-digest depName=the-via/app branch=main
             - name: VIA_REF
-              # Pin: commit of github.com/the-via/app (no upstream tags or
-              # releases; renovate has no datasource for raw commit SHAs).
-              # Bump manually: git ls-remote https://github.com/the-via/app refs/heads/main
               value: "f97a673828a4b0fbd24b716b9b8724bbd4cb38bc"
             - name: npm_config_cache
               value: /tmp/npm-cache

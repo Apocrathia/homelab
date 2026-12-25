@@ -158,6 +158,19 @@
     },
     {
       "customType": "regex",
+      "description": "GitHub branch-head commit pin (github-digest) — renovate comment with branch= plus an env/version field holding the bare 40-hex commit SHA; github-digest (not git-refs) because it reports commit timestamps, which the repo-wide minimumReleaseAge=1d requires (timestamp-less digest updates stay pending forever under timestamp-required); the non-standard branch= token keeps the generic version-field manager from also matching the comment, and renovate refreshes the SHA when the branch head moves",
+      "managerFilePatterns": [
+        "/^flux\\/manifests\\/.*\\.ya?ml$/",
+        "/^\\.gitlab\\/.*\\.ya?ml$/"
+      ],
+      "depTypeTemplate": "git-ref-pin",
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+)(?: registryUrl=(?<registryUrl>\\S+))?(?: depName=(?<depName>\\S+))?(?: packageName=(?<packageName>\\S+))?(?: versioning=(?<versioning>\\S+))? branch=(?<currentValue>\\S+)\\s*\\n\\s*(?:- name:\\s+\\S+\\s*\\n\\s+value:\\s*|(?:version|tag):\\s*|[A-Z][A-Z0-9_]*[:=]\\s*)[\"']?(?<currentDigest>[0-9a-f]{40})[\"']?"
+      ],
+      "autoReplaceStringTemplate": "{{{replace currentDigest newDigest replaceString}}}"
+    },
+    {
+      "customType": "regex",
       "description": "Talos Linux dependencies",
       "managerFilePatterns": ["/^talos/.*\\.yaml$/"],
       "datasourceTemplate": "github-releases",

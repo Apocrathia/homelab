@@ -29,18 +29,18 @@ the gateway URL.
 ## Configuration
 
 The build is pinned by the `VIA_REF` env var in `helmrelease.yaml` (a
-commit SHA of `the-via/app`; upstream publishes no tags or releases, so
-renovate cannot track it).
+commit SHA of `the-via/app`, which publishes no tags or releases).
+Renovate tracks it as a github-digest pin against the `main` branch
+head and opens an MR when it moves (the `minimumReleaseAge: 1d` policy
+delays the bump until the head commit is a day old).
 
 - First deploy / fresh volume: init container builds the site (a few
   minutes for `npm ci` + vite)
 - Later restarts: the `.build-ref` guard skips the build when the volume
   already holds the pinned commit's build
-- Updates: bump `VIA_REF` to a newer commit; the guard detects the change
-  and rebuilds
-
-To pick up newly published keyboard definitions (the `via-keyboards`
-package pins them at build time), bump `VIA_REF` to any newer commit.
+- Updates: renovate refreshes the `VIA_REF` commit pin when `main` moves
+  (github-digest pin; the per-comment `branch=` token feeds the branch
+  name); merging the MR rebuilds on the next rollout
 
 The nginx server block (`configmap.yaml`) only adds SPA `try_files` so
 client-side routes deep-link correctly.
