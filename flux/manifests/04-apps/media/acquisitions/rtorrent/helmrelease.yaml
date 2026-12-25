@@ -147,7 +147,13 @@ spec:
               mountPath: /downloads
           volumes:
             configMap:
-              - name: rtorrent-config
+              # Volume name must differ from the Longhorn PVC volume
+              # (rtorrent-config = app.name + "config"); a collision made
+              # 0.0.91 drop the configMap volume and 0.0.93 render
+              # duplicates the API server rejects. The ConfigMap object
+              # itself stays rtorrent-config.
+              - name: rtorrent-rc
+                configMapName: rtorrent-config
                 mountPath: /rtorrent-config
                 readOnly: true
           # No liveness probe by design: rtorrent runs as PID 1 (scratch
