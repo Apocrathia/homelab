@@ -38,6 +38,11 @@ Virtual whiteboard for sketching diagrams and hand-drawn visuals.
 Spreadsheet in the browser: an open-source ArtCraft creative tool in pure
 Rust, deployed as a static client-side WASM app.
 
+### [Keychron Launcher](./keychron-launcher/README.md)
+
+Self-hosted mirror of Keychron's Launcher: key remapping, macros, and firmware
+flashing for Keychron keyboards, proxied and patched to run on our hostname.
+
 ### [Kiwix](./kiwix/README.md)
 
 Offline Wikipedia and content library server with automated ZIM updates.

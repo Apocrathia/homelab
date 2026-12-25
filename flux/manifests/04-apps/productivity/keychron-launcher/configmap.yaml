@@ -1,0 +1,63 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: keychron-launcher-nginx-conf
+  namespace: keychron-launcher
+  labels:
+    app.kubernetes.io/name: keychron-launcher
+data:
+  default.conf: |
+    # Reverse proxy for the Keychron Launcher web app (launcher.keychron.com).
+    #
+    # The SPA is closed-source and normally locked to Keychron's own hostnames:
+    #   1. validateProductBrand() rejects a keyboard whose definition brand does
+    #      not equal window.location.hostname (error: brand-domain-mismatch).
+    #   2. An unknown hostname falls back to the China API/branding config
+    #      (the "other" entry of the endpoint map and the default env config).
+    # Two sub_filter rewrites on the main bundle fix both. The upstream bundle
+    # is fetched live, so asset-hash rotation needs no action here; if Keychron
+    # changes these needle strings, the app silently reverts to unpatched
+    # behavior (brand-mismatch modal, CN endpoints) and the needles below need
+    # updating. Verify with:
+    #   curl -s https://launcher.gateway.services.apocrathia.com/main.*.js | grep -o 'dev_host:[^]]*]'
+    server {
+      listen 8080;
+
+      # Cluster DNS (pinned kube-dns ClusterIP). Runtime resolution so CDN IP
+      # rotation does not require a pod restart; a static proxy_pass hostname
+      # would be resolved once, forever.
+      resolver 10.69.0.10 valid=300s ipv6=off;
+
+      # Local-only probe target: pod health must not depend on Keychron's uptime.
+      location = /healthz {
+        access_log off;
+        return 200 "ok\n";
+      }
+
+      location / {
+        set $launcher_origin https://launcher.keychron.com;
+        proxy_pass $launcher_origin;
+        proxy_ssl_server_name on;
+        proxy_ssl_name launcher.keychron.com;
+        proxy_set_header Host launcher.keychron.com;
+        # Identity encoding upstream so sub_filter can rewrite response bodies.
+        proxy_set_header Accept-Encoding "";
+
+        sub_filter_once off;
+        sub_filter_types application/javascript text/javascript;
+
+        # Brand-check exemption: the check skips dev hosts, matched by plain
+        # substring of window.location.hostname against this array.
+        sub_filter 'dev_host:["localhost","127.0.","192.168."]' 'dev_host:["localhost","127.0.","192.168.","launcher.gateway.services.apocrathia.com"]';
+
+        # Endpoint + env selection: the bundle keys both config maps by hostname
+        # (exact or dot-suffix match). Renaming the launcher.keychron.com key to
+        # our host makes our hostname select the US endpoints and branding
+        # instead of the China fallback.
+        sub_filter '"launcher.keychron.com":{' '"launcher.gateway.services.apocrathia.com":{';
+
+        # Privacy: drop the Google Analytics loader from index.html.
+        sub_filter 'https://www.googletagmanager.com/gtag/js?id=G-0J1P4J9MBN' 'data:,';
+      }
+    }

@@ -1,0 +1,109 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: keychron-launcher
+  namespace: keychron-launcher
+spec:
+  interval: 15m
+  chart:
+    spec:
+      chart: generic-app
+      # renovate: datasource=docker depName=registry.gitlab.com/apocrathia/homelab/generic-app
+      version: "0.0.91"
+      sourceRef:
+        kind: HelmRepository
+        name: homelab
+        namespace: flux-system
+  values:
+    app:
+      name: keychron-launcher
+      # Reverse proxy for the closed-source Keychron Launcher SPA; the
+      # nginx conf (configmap.yaml) patches the bundle so it runs on our
+      # hostname. See README.md before touching anything here.
+      # renovate: datasource=docker depName=nginxinc/nginx-unprivileged
+      image: nginxinc/nginx-unprivileged:1.31-alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e
+      container:
+        name: keychron-launcher
+        port: 8080
+      replicas: 1
+      podAntiAffinity:
+        enabled: false # Single replica, no need for anti-affinity
+      # nginx-unprivileged: nginx master + workers run as uid/gid 101; pid
+      # file and temp dirs live under /tmp, so the root fs stays read-only
+      securityContext:
+        runAsUser: 101
+        runAsGroup: 101
+        runAsNonRoot: true
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          cpu: 250m
+          memory: 256Mi
+      service:
+        type: ClusterIP
+        port: 8080
+        targetPort: 8080
+        portName: http
+      healthChecks:
+        livenessProbe:
+          enabled: true
+          httpGet:
+            path: /healthz
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 30
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          enabled: true
+          httpGet:
+            path: /healthz
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+      volumes:
+        # nginx writes its pid and temp dirs under /tmp; writable scratch
+        # on a read-only rootfs
+        emptyDir:
+          - name: tmp
+            mountPath: /tmp
+        # Reverse-proxy server block, mounted over the image's default
+        # conf.d (the configMap volume replaces the directory)
+        configMap:
+          - name: nginx-conf
+            mountPath: /etc/nginx/conf.d
+            configMapName: keychron-launcher-nginx-conf
+
+    storage:
+      longhorn:
+        enabled: false
+      smb:
+        enabled: false
+
+    secrets:
+      enabled: false
+
+    authentik:
+      managedBy: terraform
+      enabled: true
+      mode: "proxy"
+      category: "Productivity"
+      displayName: "Keychron Launcher"
+      externalHost: "https://launcher.gateway.services.apocrathia.com"
+      icon: "https://cdn.gateway.services.apocrathia.com/homelab/flux/manifests/04-apps/productivity/keychron-launcher/icon.svg"
+      interceptHeaderAuth: false
+
+    httproute:
+      enabled: false
+
+    gatus:
+      enabled: true
+      group: productivity
+      path: /
