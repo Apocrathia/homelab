@@ -85,7 +85,7 @@ spec:
           memory: 1Gi
         limits:
           cpu: "2"
-          memory: 4Gi
+          memory: 8Gi
       securityContext:
         runAsUser: 0
         runAsGroup: 0
