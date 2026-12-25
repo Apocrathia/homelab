@@ -63,8 +63,7 @@ spec:
               command: ["/bin/sh", "-c"]
               args:
                 - |
-                  kubectl exec -n manyfold deployment/manyfold -c manyfold --
-                  sh -c 'cd /usr/src/app && bundle exec rails runner "
+                  kubectl exec -n manyfold deployment/manyfold -c manyfold -- sh -c 'cd /usr/src/app && bundle exec rails runner "
                     Upgrade::PruneOrphanedProblems.perform_later;
                     Library.find_each(&:detect_filesystem_changes_later);
                     Scan::CheckAllJob.perform_later(
