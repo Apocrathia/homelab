@@ -36,7 +36,8 @@ The authentik side needs the shared `crossplane-terraform-secrets` item (field
 ## Authentication
 
 OpenHands has no local user accounts. Authentik's proxy provider gates the whole
-app (admins and users groups). Tofu owns the authentik objects, running in the
+app (admins group only; the outpost still serves the tailnet door, where Authentik
+policy denies non-admins). Tofu owns the authentik objects, running in the
 Crossplane workspace here, state in the `tfstate-default-openhands` Secret,
 logs in the opentofu provider pod (crossplane-system). Past the proxy, the app
 asks for the session API key on first browser use, paste it once. The key is
