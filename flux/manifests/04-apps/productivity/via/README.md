@@ -1,6 +1,6 @@
 # VIA
 
-Self-hosted [VIA](https://github.com/the-via/app) — the open-source keyboard
+Self-hosted [VIA](https://github.com/the-via/app), the open-source keyboard
 configurator for QMK/VIA keyboards: key remapping, macros, lighting, and
 layout options, all over WebHID in the browser.
 
@@ -14,7 +14,7 @@ layout options, all over WebHID in the browser.
   to the Longhorn volume
 - nginx serves the result; keyboard definitions are bundled into the build
   (no runtime dependency on usevia.app or any VIA-hosted service)
-- Remapping talks to the keyboard directly over WebHID — nothing leaves
+- Remapping talks to the keyboard directly over WebHID. Nothing leaves
   the browser except the optional GitHub Gist sync feature
 - Authentik proxy authentication (Productivity category)
 
@@ -23,7 +23,7 @@ layout options, all over WebHID in the browser.
 - **External URL**: `https://via.gateway.services.apocrathia.com`
 - **Internal Service**: `http://via.via.svc.cluster.local:80`
 
-Requires a Chromium-based browser (WebHID) and HTTPS — both satisfied by
+Requires a Chromium-based browser (WebHID) and HTTPS, both satisfied by
 the gateway URL.
 
 ## Configuration
@@ -81,7 +81,7 @@ volume (or delete the PVC) and restart the pod.
   without a bundled definition can be loaded manually via the Design tab
   (show it in Settings), or by flashing VIA-enabled firmware
 - Keychron's Max/HE wireless boards speak their own protocol and only work
-  in Keychron's closed Launcher — this deployment does not cover them
+  in Keychron's closed Launcher. This deployment does not cover them
 - The app's optional Gist save/load calls `api.github.com`; fonts load
   from Google Fonts. Everything else is local
 

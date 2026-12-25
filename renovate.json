@@ -158,7 +158,7 @@
     },
     {
       "customType": "regex",
-      "description": "GitHub branch-head commit pin (github-digest) — renovate comment with branch= plus an env/version field holding the bare 40-hex commit SHA; github-digest (not git-refs) because it reports commit timestamps, which the repo-wide minimumReleaseAge=1d requires (timestamp-less digest updates stay pending forever under timestamp-required); the non-standard branch= token keeps the generic version-field manager from also matching the comment, and renovate refreshes the SHA when the branch head moves",
+      "description": "GitHub branch-head commit pin (github-digest): renovate comment with branch= plus an env/version field holding the bare 40-hex commit SHA; github-digest (not git-refs) because it reports commit timestamps, which the repo-wide minimumReleaseAge=1d requires (timestamp-less digest updates stay pending forever under timestamp-required); the non-standard branch= token keeps the generic version-field manager from also matching the comment, and renovate refreshes the SHA when the branch head moves",
       "managerFilePatterns": [
         "/^flux\\/manifests\\/.*\\.ya?ml$/",
         "/^\\.gitlab\\/.*\\.ya?ml$/"
