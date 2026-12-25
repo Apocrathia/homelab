@@ -8,11 +8,13 @@ metadata:
 resources:
   - acquisitions/archiveteam-warrior
   - acquisitions/copyparty
+  - acquisitions/flood
   - acquisitions/prowlarr
   - acquisitions/qbittorrent
   - acquisitions/sabnzbd
   - acquisitions/slskd
   - acquisitions/soularr
+  - acquisitions/transmission
   - management/audiomuse-ai
   - management/aurral
   - management/bazarr

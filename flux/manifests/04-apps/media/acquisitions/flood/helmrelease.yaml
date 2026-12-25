@@ -1,0 +1,302 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: flood
+  namespace: flood
+spec:
+  interval: 15m
+  chart:
+    spec:
+      chart: generic-app
+      # renovate: datasource=docker depName=registry.gitlab.com/apocrathia/homelab/generic-app
+      version: "0.0.91"
+      sourceRef:
+        kind: HelmRepository
+        name: homelab
+        namespace: flux-system
+      interval: 5m
+  # Kustomize SMP moves patch-listed init containers to the front; list both in
+  # the required order or gluetun's firewall blocks the serverlist update while
+  # the tunnel is down.
+  # Restart the gluetun sidecar when the tunnel is down so it re-picks a server
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Deployment
+              name: flood
+            patch: |
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: flood
+              spec:
+                template:
+                  spec:
+                    initContainers:
+                      - name: gluetun-serverlist-update
+                      - name: gluetun
+                        livenessProbe:
+                          exec:
+                            command:
+                              - wget
+                              - -q
+                              - -T
+                              - "5"
+                              - -O
+                              - /dev/null
+                              - http://127.0.0.1:9999/healthcheck
+                          initialDelaySeconds: 60
+                          periodSeconds: 30
+                          timeoutSeconds: 10
+                          failureThreshold: 3
+  values:
+    app:
+      name: flood
+      # renovate: datasource=docker depName=jesec/flood
+      image: jesec/flood:4.20.1@sha256:d4791651cc5e3b91a10ba80e2bb9374c4109cc12e3c3c62156cd27ed232cb6ee
+      container:
+        name: flood
+        port: 3000
+        # FLOOD_OPTION_* env vars map 1:1 to flood's CLI flags. auth=none
+        # disables the local login: Authentik is the auth layer, and
+        # /api/auth/verify auto-issues flood's session cookie so the
+        # proxied flow needs no local login.
+        env:
+          - name: FLOOD_OPTION_auth
+            value: "none"
+          - name: FLOOD_OPTION_rthost
+            value: "127.0.0.1"
+          - name: FLOOD_OPTION_rtport
+            value: "5000"
+          - name: FLOOD_OPTION_rundir
+            value: "/config/flood"
+          - name: FLOOD_OPTION_allowedpath
+            value: "/downloads"
+
+      replicas: 1
+      podAntiAffinity:
+        enabled: false # Single replica configuration
+
+      healthChecks:
+        livenessProbe:
+          enabled: true
+          httpGet:
+            path: /
+            port: 3000
+            scheme: HTTP
+          initialDelaySeconds: 30
+          periodSeconds: 30
+          timeoutSeconds: 5
+          failureThreshold: 3
+          successThreshold: 1
+        startupProbe:
+          enabled: true
+          httpGet:
+            path: /
+            port: 3000
+            scheme: HTTP
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 30
+          successThreshold: 1
+
+      resources:
+        requests:
+          cpu: 100m
+          memory: 128Mi
+        limits:
+          cpu: 500m
+          memory: 512Mi
+
+      # Pod-level runAsUser 1000 overrides the images' USER 1001 so every
+      # container aligns with the SMB mount's uid 1000.
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        runAsNonRoot: "false" # Allow gluetun init container to run as root
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+            - ALL
+
+      # rtorrent backend sidecar; flood talks to it over pod-local SCGI loopback
+      sidecars:
+        - name: rtorrent
+          # Exact digest flood's own Dockerfile builds and tests against;
+          # upstream has been quiet since 2022.
+          # renovate: datasource=docker depName=jesec/rtorrent
+          image: jesec/rtorrent:master@sha256:a6fa5c92bb43b22370906ea2a66e8d98db8c1e7dc85cb8c64a55ef8c9022baf3
+          # Mirrors flood's own managed-rtorrent invocation: daemon mode
+          # stays in the foreground, -n skips default configs, and import
+          # loads ours from the rtorrent-config ConfigMap.
+          args:
+            - "-n"
+            - "-o"
+            - system.daemon.set=true,import=/rtorrent-config/rtorrent.rc
+          # Flood needs the same filesystem view as rtorrent for file
+          # operations (move, rename, delete), so mount the shared volumes.
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: downloads
+              mountPath: /downloads
+          volumes:
+            configMap:
+              - name: rtorrent-config
+                mountPath: /rtorrent-config
+                readOnly: true
+          # No liveness probe by design: rtorrent runs as PID 1 (scratch
+          # image, no init), so a process exit ends the container and the
+          # kubelet restarts it. A probe would either fail against the
+          # loopback-bound SCGI (kubelet dials the pod IP, not 127.0.0.1)
+          # or force SCGI onto 0.0.0.0, an unauthenticated control channel
+          # exposed cluster-wide. A hung rtorrent is a known gap: flood
+          # shows it as disconnected.
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi
+
+      # Gluetun VPN init container (with `restartPolicy: Always` to act as sidecar)
+      initContainers:
+        # Refresh the PIA server list into the shared gluetun-data volume
+        # before gluetun starts
+        - name: gluetun-serverlist-update
+          # renovate: datasource=docker depName=qmcgaw/gluetun
+          image: qmcgaw/gluetun:v3.41.3@sha256:fa19cc76b2af13d57a8d3dc3066f2ada061b1c761b8aecf989b3877c0486e027
+          args: ["update", "-enduser", "-providers", "private internet access"]
+          volumes:
+            emptyDir:
+              - name: gluetun-data
+                mountPath: /gluetun
+        - name: gluetun
+          # renovate: datasource=docker depName=qmcgaw/gluetun
+          image: qmcgaw/gluetun:v3.41.3@sha256:fa19cc76b2af13d57a8d3dc3066f2ada061b1c761b8aecf989b3877c0486e027
+          restartPolicy: Always
+          env:
+            # VPN Credentials from 1Password
+            - name: OPENVPN_USER
+              valueFrom:
+                secretKeyRef:
+                  name: flood-secrets
+                  key: vpn-username
+            - name: OPENVPN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: flood-secrets
+                  key: vpn-password
+            # VPN Provider Configuration
+            - name: VPN_SERVICE_PROVIDER
+              valueFrom:
+                secretKeyRef:
+                  name: flood-secrets
+                  key: vpn-provider
+            - name: VPN_TYPE
+              valueFrom:
+                secretKeyRef:
+                  name: flood-secrets
+                  key: vpn-type
+            # Server Selection
+            - name: SERVER_REGIONS
+              valueFrom:
+                secretKeyRef:
+                  name: flood-secrets
+                  key: vpn-region
+            - name: OPENVPN_PROTOCOL
+              value: "udp"
+            - name: UPDATER_PERIOD
+              value: "720h"
+            # Firewall Configuration
+            - name: FIREWALL_INPUT_PORTS
+              value: "3000" # Allow Flood web UI
+            - name: FIREWALL_OUTBOUND_SUBNETS
+              value: "10.69.0.0/16" # Allow service subnet
+            # DNS Configuration - Use plain DNS to avoid DoT timeout issues with K8s search domains
+            - name: DOT
+              value: "off" # Disable DNS over TLS to avoid timeout issues with Kubernetes search domains
+            - name: DNS_SERVER_ADDRESS
+              value: "127.0.0.1" # DNS server binding address
+            - name: DNS_ADDRESS
+              value: "127.0.0.1" # Use gluetun's internal DNS server
+            - name: DNS_KEEP_NAMESERVER
+              value: "off" # Don't keep existing nameservers
+          # https://github.com/qdm12/gluetun/issues/2521#issuecomment-2453592258 - Clean up IP rules after Gluetun starts
+          lifecycle:
+            postStart:
+              exec:
+                command:
+                  [
+                    "/bin/sh",
+                    "-c",
+                    "(ip rule del table 51820; ip -6 rule del table 51820) || true",
+                  ]
+          securityContext:
+            privileged: true
+            allowPrivilegeEscalation: true
+            capabilities:
+              add:
+                - NET_ADMIN
+            readOnlyRootFilesystem: false
+            runAsNonRoot: false
+            runAsUser: "0"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 200m
+              memory: 256Mi
+          volumes:
+            emptyDir:
+              - name: gluetun-data
+                mountPath: /gluetun
+
+      service:
+        type: ClusterIP
+        port: 80
+        targetPort: 3000
+        portName: http
+
+      volumeMounts:
+        - name: config
+          mountPath: /config
+        - name: downloads
+          mountPath: /downloads
+
+    storage:
+      longhorn:
+        enabled: true
+        numberOfReplicas: 1
+        volumes:
+          - name: config
+            capacity: 5Gi
+      smb:
+        enabled: true
+        volumes:
+          - name: downloads
+            source: "//storage.services.apocrathia.com/Downloads"
+            subDir: ""
+            credentialsPath: "vaults/Secrets/items/smb-credentials"
+            readOnly: false
+
+    secrets:
+      enabled: true
+      # Reuses the shared PIA VPN credentials item (same shared account);
+      # the chart renders a per-namespace flood-secrets OnePasswordItem.
+      itemPath: "vaults/Secrets/items/qbittorrent-secrets"
+
+    authentik:
+      managedBy: terraform
+      enabled: true
+      category: "Media"
+      displayName: "Flood"
+      externalHost: "https://flood.gateway.services.apocrathia.com"
+      icon: "https://cdn.gateway.services.apocrathia.com/homelab/flux/manifests/04-apps/media/acquisitions/flood/icon.svg"

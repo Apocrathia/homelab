@@ -1,0 +1,46 @@
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: flood-ingress-trusted
+  namespace: flood
+  labels:
+    app.kubernetes.io/name: flood
+    app.kubernetes.io/component: network-policy
+    app.kubernetes.io/part-of: media
+    app.kubernetes.io/managed-by: flux
+  annotations:
+    description: "Ingress: Authentik outpost, gatus probes, node health checks only"
+spec:
+  description: |
+    flood runs with auth=none (Authentik is the auth layer), so ingress
+    is restricted to the authentik namespace (the proxy outpost), the
+    gatus namespace (synthetic probes), and the node (kubelet probes,
+    port-forward). Everything else is denied.
+  endpointSelector:
+    matchLabels:
+      app: flood
+  ingress:
+    # Authentik proxy outpost: the only path to the unauthenticated web UI
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: authentik
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+    # gatus synthetic probes (unauthenticated view; chart defaults gatus on)
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: gatus
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+    # kubelet health probes and kubectl port-forward
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
