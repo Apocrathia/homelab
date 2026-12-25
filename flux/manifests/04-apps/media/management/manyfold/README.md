@@ -50,6 +50,10 @@ Native OIDC against Authentik (`mode: oidc`). The chart creates the provider; th
 - **Redirect URI**: `https://manyfold.gateway.services.apocrathia.com/users/auth/openid_connect/callback`
 - `FORCE_OIDC` is intentionally **not** set: upstream bug [#7819](https://github.com/manyfold3d/manyfold/issues/7819) blocks first sign-in on a fresh instance when it is enabled. Keep the local admin account until that is fixed, then set `FORCE_OIDC=true` to disable local logins.
 
+## Nightly scan
+
+`scan-cronjob.yaml` runs a 2am (America/Denver) CronJob that triggers both Manyfold scan types through the app: "scan for new files" (all libraries) followed by "rescan all models" (integrity, problems, datapackage re-parse), plus the orphaned-problem prune the UI path runs. Manyfold has no native scan scheduler or API endpoint, so the job execs a rails runner via a narrowly-scoped ServiceAccount (pods/exec create in this namespace only). Duplicate triggers are safe: the scan uniqueness lock rejects them.
+
 ## Troubleshooting
 
 ```bash

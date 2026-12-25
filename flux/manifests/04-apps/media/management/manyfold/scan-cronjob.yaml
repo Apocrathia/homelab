@@ -1,0 +1,87 @@
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: manyfold-scan-trigger
+  namespace: manyfold
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: manyfold-scan-trigger
+  namespace: manyfold
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+  - apiGroups: [""]
+    resources: ["pods/exec"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: manyfold-scan-trigger
+  namespace: manyfold
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: manyfold-scan-trigger
+subjects:
+  - kind: ServiceAccount
+    name: manyfold-scan-trigger
+    namespace: manyfold
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: manyfold-scan
+  namespace: manyfold
+spec:
+  schedule: "0 2 * * *" # 2am local
+  timeZone: "America/Denver"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 300
+      template:
+        spec:
+          serviceAccountName: manyfold-scan-trigger
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: trigger
+              # renovate: datasource=docker depName=alpine/kubectl
+              image: docker.io/alpine/kubectl:1.37.0@sha256:954b65dea0eb140219b440413ede17c2eca205866df350d3c1fbc84d28af14ae
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  kubectl exec -n manyfold deployment/manyfold -c manyfold --
+                  sh -c 'cd /usr/src/app && bundle exec rails runner "
+                    Upgrade::PruneOrphanedProblems.perform_later;
+                    Library.find_each(&:detect_filesystem_changes_later);
+                    Scan::CheckAllJob.perform_later(
+                      {},
+                      User.with_role(:administrator).first
+                    )
+                  "'
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  cpu: 100m
+                  memory: 128Mi
