@@ -1,0 +1,260 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: transmission
+  namespace: transmission
+spec:
+  interval: 15m
+  chart:
+    spec:
+      chart: generic-app
+      # renovate: datasource=docker depName=registry.gitlab.com/apocrathia/homelab/generic-app
+      version: "0.0.91"
+      sourceRef:
+        kind: HelmRepository
+        name: homelab
+        namespace: flux-system
+      interval: 5m
+  # Kustomize SMP moves patch-listed init containers to the front; list both in
+  # the required order or gluetun's firewall blocks the serverlist update while
+  # the tunnel is down.
+  # Restart the gluetun sidecar when the tunnel is down so it re-picks a server
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Deployment
+              name: transmission
+            patch: |
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: transmission
+              spec:
+                template:
+                  spec:
+                    initContainers:
+                      - name: gluetun-serverlist-update
+                      - name: gluetun
+                        livenessProbe:
+                          exec:
+                            command:
+                              - wget
+                              - -q
+                              - -T
+                              - "5"
+                              - -O
+                              - /dev/null
+                              - http://127.0.0.1:9999/healthcheck
+                          initialDelaySeconds: 60
+                          periodSeconds: 30
+                          timeoutSeconds: 10
+                          failureThreshold: 3
+  values:
+    app:
+      name: transmission
+      # renovate: datasource=docker depName=lscr.io/linuxserver/transmission versioning=semver-coerced
+      image: lscr.io/linuxserver/transmission:4.1.5@sha256:4b6f09cc5c6664182f957b8fa2096e80e56f53cc9fde2da6ea2ea10a848fd582
+      container:
+        name: transmission
+        port: 9091
+        env:
+          # LinuxServer.io image conventions
+          - name: PUID
+            value: "1000"
+          - name: PGID
+            value: "1000"
+          - name: TZ
+            value: "America/Denver"
+
+      replicas: 1
+      podAntiAffinity:
+        enabled: false # Single replica configuration
+
+      # First run generates settings.json in the config volume; the startup
+      # probe absorbs that boot phase so liveness only guards the running
+      # daemon.
+      healthChecks:
+        livenessProbe:
+          enabled: true
+          httpGet:
+            path: /
+            port: 9091
+            scheme: HTTP
+          initialDelaySeconds: 30
+          periodSeconds: 30
+          timeoutSeconds: 5
+          failureThreshold: 3
+          successThreshold: 1
+        startupProbe:
+          enabled: true
+          httpGet:
+            path: /
+            port: 9091
+            scheme: HTTP
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 30
+          successThreshold: 1
+
+      resources:
+        requests:
+          cpu: 100m
+          memory: 128Mi
+        limits:
+          cpu: 1000m
+          memory: 2Gi
+
+      # LSIO s6 starts as root and drops to PUID 1000; changedetection-io precedent.
+      securityContext:
+        runAsUser: "0"
+        runAsGroup: "0"
+        fsGroup: 1000
+        runAsNonRoot: "false"
+        allowPrivilegeEscalation: "true"
+        readOnlyRootFilesystem: "false"
+        capabilities:
+          add:
+            - SETUID
+            - SETGID
+            - CHOWN
+            - DAC_OVERRIDE
+            - KILL
+            - FOWNER
+
+      # Gluetun VPN init container (with `restartPolicy: Always` to act as sidecar)
+      initContainers:
+        # Refresh the PIA server list into the shared gluetun-data volume
+        # before gluetun starts
+        - name: gluetun-serverlist-update
+          # renovate: datasource=docker depName=qmcgaw/gluetun
+          image: qmcgaw/gluetun:v3.41.3@sha256:fa19cc76b2af13d57a8d3dc3066f2ada061b1c761b8aecf989b3877c0486e027
+          args: ["update", "-enduser", "-providers", "private internet access"]
+          volumes:
+            emptyDir:
+              - name: gluetun-data
+                mountPath: /gluetun
+        - name: gluetun
+          # renovate: datasource=docker depName=qmcgaw/gluetun
+          image: qmcgaw/gluetun:v3.41.3@sha256:fa19cc76b2af13d57a8d3dc3066f2ada061b1c761b8aecf989b3877c0486e027
+          restartPolicy: Always
+          env:
+            # VPN Credentials from 1Password
+            - name: OPENVPN_USER
+              valueFrom:
+                secretKeyRef:
+                  name: transmission-secrets
+                  key: vpn-username
+            - name: OPENVPN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: transmission-secrets
+                  key: vpn-password
+            # VPN Provider Configuration
+            - name: VPN_SERVICE_PROVIDER
+              valueFrom:
+                secretKeyRef:
+                  name: transmission-secrets
+                  key: vpn-provider
+            - name: VPN_TYPE
+              valueFrom:
+                secretKeyRef:
+                  name: transmission-secrets
+                  key: vpn-type
+            # Server Selection
+            - name: SERVER_REGIONS
+              valueFrom:
+                secretKeyRef:
+                  name: transmission-secrets
+                  key: vpn-region
+            - name: OPENVPN_PROTOCOL
+              value: "udp"
+            - name: UPDATER_PERIOD
+              value: "720h"
+            # Firewall Configuration
+            - name: FIREWALL_INPUT_PORTS
+              value: "9091" # Allow Transmission web UI
+            - name: FIREWALL_OUTBOUND_SUBNETS
+              value: "10.69.0.0/16" # Allow service subnet
+            # DNS Configuration - Use plain DNS to avoid DoT timeout issues with K8s search domains
+            - name: DOT
+              value: "off" # Disable DNS over TLS to avoid timeout issues with Kubernetes search domains
+            - name: DNS_SERVER_ADDRESS
+              value: "127.0.0.1" # DNS server binding address
+            - name: DNS_ADDRESS
+              value: "127.0.0.1" # Use gluetun's internal DNS server
+            - name: DNS_KEEP_NAMESERVER
+              value: "off" # Don't keep existing nameservers
+          # https://github.com/qdm12/gluetun/issues/2521#issuecomment-2453592258 - Clean up IP rules after Gluetun starts
+          lifecycle:
+            postStart:
+              exec:
+                command:
+                  [
+                    "/bin/sh",
+                    "-c",
+                    "(ip rule del table 51820; ip -6 rule del table 51820) || true",
+                  ]
+          securityContext:
+            privileged: true
+            allowPrivilegeEscalation: true
+            capabilities:
+              add:
+                - NET_ADMIN
+            readOnlyRootFilesystem: false
+            runAsNonRoot: false
+            runAsUser: "0"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 200m
+              memory: 256Mi
+          volumes:
+            emptyDir:
+              - name: gluetun-data
+                mountPath: /gluetun
+
+      service:
+        type: ClusterIP
+        port: 80
+        targetPort: 9091
+        portName: http
+
+      volumeMounts:
+        - name: config
+          mountPath: /config
+        - name: downloads
+          mountPath: /downloads
+
+    storage:
+      longhorn:
+        enabled: true
+        numberOfReplicas: 1
+        volumes:
+          - name: config
+            capacity: 5Gi
+      smb:
+        enabled: true
+        volumes:
+          - name: downloads
+            source: "//storage.services.apocrathia.com/Downloads"
+            subDir: ""
+            credentialsPath: "vaults/Secrets/items/smb-credentials"
+            readOnly: false
+
+    secrets:
+      enabled: true
+      # The app's own PIA VPN credentials item (VPN credentials copied from qbittorrent-secrets via op); the chart creates a per-namespace transmission-secrets from it
+      itemPath: "vaults/Secrets/items/transmission-secrets"
+
+    authentik:
+      managedBy: terraform
+      enabled: true
+      category: "Media"
+      displayName: "Transmission"
+      externalHost: "https://transmission.gateway.services.apocrathia.com"
+      icon: "https://cdn.gateway.services.apocrathia.com/homelab/flux/manifests/04-apps/media/acquisitions/transmission/icon.svg"

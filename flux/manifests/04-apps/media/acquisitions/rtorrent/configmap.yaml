@@ -1,0 +1,24 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rtorrent-config
+  namespace: rtorrent
+  labels:
+    app.kubernetes.io/name: rtorrent
+data:
+  rtorrent.rc: |
+    # SCGI interface for Flood (pod-local loopback only)
+    scgi_port = 127.0.0.1:5000
+
+    # Download and session paths (SMB downloads share + Longhorn config volume)
+    directory = /downloads
+    session = /config/rtorrent
+
+    # Fixed peer port (outbound via gluetun VPN; no inbound port forwarding)
+    network.port_range.set = 49161-49161
+    network.port_random.set = no
+
+    # DHT + peer exchange
+    dht.mode.set = auto
+    protocol.pex.set = yes

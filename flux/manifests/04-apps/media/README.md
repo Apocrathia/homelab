@@ -71,9 +71,11 @@ browser tools:
 
 - **[qBittorrent](./acquisitions/qbittorrent/README.md)** - BitTorrent client with Gluetun VPN and kill switch
 - **[Lidarr YouTube Downloader](./acquisitions/lidarr-youtube-downloader/README.md)** - Fetches missing Lidarr albums from YouTube as tagged MP3s
+- **[rTorrent](./acquisitions/rtorrent/README.md)** - rTorrent daemon with the Flood web UI behind Authentik SSO
 - **[SABnzbd](./acquisitions/sabnzbd/README.md)** - Usenet client with Gluetun VPN and kill switch
 - **[slskd](./acquisitions/slskd/README.md)** - Soulseek daemon with web UI for P2P music acquisition
 - **[Soularr](./acquisitions/soularr/README.md)** - Lidarr ↔ Slskd bridge for automated Soulseek grabs
+- **[Transmission](./acquisitions/transmission/README.md)** - BitTorrent client with Gluetun VPN and kill switch
 
 ### Community
 
