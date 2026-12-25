@@ -49,14 +49,6 @@ data "authentik_group" "admins" {
   include_users = false
 }
 
-# Users-group binding source: openhands is shared tier (order 20 in the
-# retired blueprint; friends reach the app over the tailnet door).
-# Same include_users=false state-hygiene rationale as admins.
-data "authentik_group" "users" {
-  name          = "users"
-  include_users = false
-}
-
 # Proxy provider: 1:1 parity with the retired blueprint. mode=proxy: the
 # outpost owns the HTTPRoute, no forward-auth middleware anywhere, and this
 # module references no k8s objects.
@@ -102,16 +94,6 @@ resource "authentik_policy_binding" "openhands-admins" {
   order  = 10
 }
 
-# Order-20 parity: the users binding IS the shared tag: friends reach the
-# app through the tailnet door, which is why the outpost config below
-# carries BOTH gateway parentRefs. A users binding without the tailnet
-# parentRef would be a silent 403-by-geography.
-resource "authentik_policy_binding" "openhands-users" {
-  target = authentik_application.openhands.uuid
-  group  = data.authentik_group.users.id
-  order  = 20
-}
-
 # The service connection the outpost runs through: the one authentik
 # creates on install (replaces the blueprint's !Find on the same name).
 # Read by name through the outposts/service_connections/kubernetes API,
@@ -127,8 +109,9 @@ data "authentik_service_connection_kubernetes" "local" {
 #
 # config: every key the blueprint set, value parity on values (jsonencode
 # formatting is diff-suppressed server-side). BOTH parentRefs,
-# main-gateway is the LAN door, tailnet-gateway is the friends door; the
-# outpost-generated HTTPRoute dual-parents them and is the ONLY route
+# main-gateway is the LAN door, tailnet-gateway is the admins' remote
+# door (no users-group binding: Authentik policy denies friends there);
+# the outpost-generated HTTPRoute dual-parents them and is the ONLY route
 # serving the hostname (openhands has no route of its own).
 resource "authentik_outpost" "openhands-outpost" {
   name               = "openhands-outpost"
