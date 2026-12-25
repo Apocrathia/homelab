@@ -164,12 +164,15 @@ spec:
           # exposed cluster-wide. A hung rtorrent is a known gap: flood
           # shows it as disconnected.
           resources:
+            # 256Mi OOMKilled on load with the 60-torrent Random set
+            # (piece-heavy multi-GB packs); 2Gi matches qbittorrent's
+            # limit for the same workload.
             requests:
               cpu: 50m
-              memory: 64Mi
-            limits:
-              cpu: 250m
               memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 2Gi
 
       # Gluetun VPN init container (with `restartPolicy: Always` to act as sidecar)
       initContainers:
