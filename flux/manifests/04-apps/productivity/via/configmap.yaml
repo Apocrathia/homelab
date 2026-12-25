@@ -1,0 +1,23 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: via-nginx-conf
+  namespace: via
+  labels:
+    app.kubernetes.io/name: via
+data:
+  default.conf: |
+    # Static-site server for the VIA configurator built by the init container.
+    # try_files keeps wouter's client-side routes (e.g. /settings) working on
+    # deep links; everything else is stock nginx behavior.
+    server {
+      listen 80;
+
+      root /usr/share/nginx/html;
+      index index.html;
+
+      location / {
+        try_files $uri $uri/ /index.html;
+      }
+    }

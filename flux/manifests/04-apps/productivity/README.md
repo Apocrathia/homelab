@@ -38,6 +38,11 @@ Virtual whiteboard for sketching diagrams and hand-drawn visuals.
 Spreadsheet in the browser: an open-source ArtCraft creative tool in pure
 Rust, deployed as a static client-side WASM app.
 
+### [VIA](./via/README.md)
+
+Self-hosted build of the VIA keyboard configurator: key remapping, macros, and
+lighting for QMK/VIA keyboards, built from source and served from the cluster.
+
 ### [Kiwix](./kiwix/README.md)
 
 Offline Wikipedia and content library server with automated ZIM updates.

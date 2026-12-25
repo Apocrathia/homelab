@@ -1,0 +1,159 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: via
+  namespace: via
+spec:
+  interval: 15m
+  chart:
+    spec:
+      chart: generic-app
+      # renovate: datasource=docker depName=registry.gitlab.com/apocrathia/homelab/generic-app
+      version: "0.0.91"
+      sourceRef:
+        kind: HelmRepository
+        name: homelab
+        namespace: flux-system
+      interval: 5m
+  values:
+    app:
+      name: via
+      # renovate: datasource=docker depName=public.ecr.aws/nginx/nginx
+      image: public.ecr.aws/nginx/nginx:alpine@sha256:de2281d0074656735b2ba1bea6ab729ef1ecc6e05e4a86db9d1062994d83c86
+      container:
+        name: nginx
+        port: 80
+      replicas: 1
+      podAntiAffinity:
+        enabled: false # Single replica, no need for anti-affinity
+      # The VIA app is built from source by the init container (pinned
+      # commit of github.com/the-via/app) onto the Longhorn volume; this
+      # container only serves the result. See README.md.
+      initContainers:
+        - name: build-via
+          # renovate: datasource=docker registryUrl=https://public.ecr.aws depName=docker/library/node
+          image: public.ecr.aws/docker/library/node:22-alpine@sha256:f07ae5cb45e7dbdbeca2aaf75785dc05ca94df420a3ad73d62801574e673e962
+          command: ["sh", "-c"]
+          args:
+            - |
+              set -eu
+              SITE=/usr/share/nginx/html
+              if [ -f "$SITE/.build-ref" ] && [ "$(cat "$SITE/.build-ref")" = "$VIA_REF" ]; then
+                echo "via already built at $VIA_REF"
+                exit 0
+              fi
+              cd /tmp
+              git init -q src
+              git -C src fetch --depth 1 https://github.com/the-via/app "$VIA_REF"
+              git -C src checkout -q FETCH_HEAD
+              cd src
+              npm ci --no-audit --no-fund
+              npm run build:kbs
+              npx tsc
+              npx vite build
+              rm -rf "$SITE"/*
+              cp -R dist/. "$SITE"/
+              echo "$VIA_REF" > "$SITE/.build-ref"
+          env:
+            - name: VIA_REF
+              # Pin: commit of github.com/the-via/app (no upstream tags or
+              # releases; renovate has no datasource for raw commit SHAs).
+              # Bump manually: git ls-remote https://github.com/the-via/app refs/heads/main
+              value: "f97a673828a4b0fbd24b716b9b8724bbd4cb38bc"
+            - name: npm_config_cache
+              value: /tmp/npm-cache
+          volumeMounts:
+            - name: data
+              mountPath: /usr/share/nginx/html
+          volumes:
+            emptyDir:
+              - name: tmp
+                mountPath: /tmp
+          securityContext:
+            runAsUser: 0
+            runAsGroup: 0
+            runAsNonRoot: false
+            readOnlyRootFilesystem: false
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 2Gi
+      healthChecks:
+        livenessProbe:
+          enabled: true
+          httpGet:
+            path: /
+            port: 80
+            scheme: HTTP
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+          successThreshold: 1
+        readinessProbe:
+          enabled: true
+          httpGet:
+            path: /
+            port: 80
+            scheme: HTTP
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+          successThreshold: 1
+      volumeMounts:
+        - name: data
+          mountPath: /usr/share/nginx/html
+      volumes:
+        emptyDir:
+          - name: nginx-cache
+            mountPath: /var/cache/nginx
+          - name: nginx-run
+            mountPath: /run
+        configMap:
+          - name: nginx-conf
+            mountPath: /etc/nginx/conf.d
+            configMapName: via-nginx-conf
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          cpu: 200m
+          memory: 256Mi
+
+    storage:
+      longhorn:
+        enabled: true
+        numberOfReplicas: 1
+        volumes:
+          - name: data
+            capacity: "2Gi"
+
+    secrets:
+      enabled: false
+
+    authentik:
+      managedBy: terraform
+      enabled: true
+      category: "Productivity"
+      displayName: "VIA"
+      externalHost: "https://via.gateway.services.apocrathia.com"
+      icon: "https://cdn.gateway.services.apocrathia.com/homelab/flux/manifests/04-apps/productivity/via/icon.svg"
+      interceptHeaderAuth: false
+
+    httproute:
+      enabled: false
+
+    gatus:
+      enabled: true
+      group: productivity
+      path: /
