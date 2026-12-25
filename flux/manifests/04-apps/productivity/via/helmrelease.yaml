@@ -145,7 +145,7 @@ spec:
       category: "Productivity"
       displayName: "VIA"
       externalHost: "https://via.gateway.services.apocrathia.com"
-      icon: "https://cdn.gateway.services.apocrathia.com/homelab/flux/manifests/04-apps/productivity/via/icon.svg"
+      icon: "https://cdn.gateway.services.apocrathia.com/homelab/flux/manifests/04-apps/productivity/via/icon.png"
       interceptHeaderAuth: false
 
     httproute:
