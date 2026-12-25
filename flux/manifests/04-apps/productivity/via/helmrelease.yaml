@@ -38,6 +38,7 @@ spec:
           args:
             - |
               set -eu
+              apk add --no-cache git
               SITE=/usr/share/nginx/html
               if [ -f "$SITE/.build-ref" ] && [ "$(cat "$SITE/.build-ref")" = "$VIA_REF" ]; then
                 echo "via already built at $VIA_REF"
