@@ -3,9 +3,9 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: rtorrent-config
-  namespace: flood
+  namespace: rtorrent
   labels:
-    app.kubernetes.io/name: flood
+    app.kubernetes.io/name: rtorrent
 data:
   rtorrent.rc: |
     # SCGI interface for Flood (pod-local loopback only)

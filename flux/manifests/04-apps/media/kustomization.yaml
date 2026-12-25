@@ -8,9 +8,9 @@ metadata:
 resources:
   - acquisitions/archiveteam-warrior
   - acquisitions/copyparty
-  - acquisitions/flood
   - acquisitions/prowlarr
   - acquisitions/qbittorrent
+  - acquisitions/rtorrent
   - acquisitions/sabnzbd
   - acquisitions/slskd
   - acquisitions/soularr

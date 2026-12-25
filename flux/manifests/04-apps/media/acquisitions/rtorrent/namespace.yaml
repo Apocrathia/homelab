@@ -2,10 +2,10 @@
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: flood
+  name: rtorrent
   labels:
-    name: flood
-    app.kubernetes.io/name: flood
+    name: rtorrent
+    app.kubernetes.io/name: rtorrent
     images/dockerhub: "true"
     # Privileged security context - allows NET_ADMIN capability for VPN
     pod-security.kubernetes.io/enforce: privileged

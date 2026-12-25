@@ -248,8 +248,8 @@ spec:
 
     secrets:
       enabled: true
-      # Reuses qBittorrent's PIA VPN credentials item (same account, PIA allows concurrent connections); the chart creates a per-namespace transmission-secrets from it
-      itemPath: "vaults/Secrets/items/qbittorrent-secrets"
+      # The app's own PIA VPN credentials item (VPN credentials copied from qbittorrent-secrets via op); the chart creates a per-namespace transmission-secrets from it
+      itemPath: "vaults/Secrets/items/transmission-secrets"
 
     authentik:
       managedBy: terraform

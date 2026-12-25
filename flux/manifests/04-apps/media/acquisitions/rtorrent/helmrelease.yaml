@@ -2,8 +2,8 @@
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
-  name: flood
-  namespace: flood
+  name: rtorrent
+  namespace: rtorrent
 spec:
   interval: 15m
   chart:
@@ -25,12 +25,12 @@ spec:
         patches:
           - target:
               kind: Deployment
-              name: flood
+              name: rtorrent
             patch: |
               apiVersion: apps/v1
               kind: Deployment
               metadata:
-                name: flood
+                name: rtorrent
               spec:
                 template:
                   spec:
@@ -53,7 +53,7 @@ spec:
                           failureThreshold: 3
   values:
     app:
-      name: flood
+      name: rtorrent
       # renovate: datasource=docker depName=jesec/flood
       image: jesec/flood:4.20.1@sha256:d4791651cc5e3b91a10ba80e2bb9374c4109cc12e3c3c62156cd27ed232cb6ee
       container:
@@ -186,29 +186,29 @@ spec:
             - name: OPENVPN_USER
               valueFrom:
                 secretKeyRef:
-                  name: flood-secrets
+                  name: rtorrent-secrets
                   key: vpn-username
             - name: OPENVPN_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: flood-secrets
+                  name: rtorrent-secrets
                   key: vpn-password
             # VPN Provider Configuration
             - name: VPN_SERVICE_PROVIDER
               valueFrom:
                 secretKeyRef:
-                  name: flood-secrets
+                  name: rtorrent-secrets
                   key: vpn-provider
             - name: VPN_TYPE
               valueFrom:
                 secretKeyRef:
-                  name: flood-secrets
+                  name: rtorrent-secrets
                   key: vpn-type
             # Server Selection
             - name: SERVER_REGIONS
               valueFrom:
                 secretKeyRef:
-                  name: flood-secrets
+                  name: rtorrent-secrets
                   key: vpn-region
             - name: OPENVPN_PROTOCOL
               value: "udp"
@@ -289,14 +289,15 @@ spec:
 
     secrets:
       enabled: true
-      # Reuses the shared PIA VPN credentials item (same shared account);
-      # the chart renders a per-namespace flood-secrets OnePasswordItem.
-      itemPath: "vaults/Secrets/items/qbittorrent-secrets"
+      # The app's own PIA VPN credentials item (VPN credentials copied
+      # from qbittorrent-secrets via op); the chart renders a per-namespace
+      # rtorrent-secrets OnePasswordItem.
+      itemPath: "vaults/Secrets/items/rtorrent-secrets"
 
     authentik:
       managedBy: terraform
       enabled: true
       category: "Media"
-      displayName: "Flood"
-      externalHost: "https://flood.gateway.services.apocrathia.com"
-      icon: "https://cdn.gateway.services.apocrathia.com/homelab/flux/manifests/04-apps/media/acquisitions/flood/icon.svg"
+      displayName: "rTorrent"
+      externalHost: "https://rtorrent.gateway.services.apocrathia.com"
+      icon: "https://cdn.gateway.services.apocrathia.com/homelab/flux/manifests/04-apps/media/acquisitions/rtorrent/icon.svg"

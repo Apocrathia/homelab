@@ -2,10 +2,10 @@
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: flood-ingress-trusted
-  namespace: flood
+  name: rtorrent-ingress-trusted
+  namespace: rtorrent
   labels:
-    app.kubernetes.io/name: flood
+    app.kubernetes.io/name: rtorrent
     app.kubernetes.io/component: network-policy
     app.kubernetes.io/part-of: media
     app.kubernetes.io/managed-by: flux
@@ -13,13 +13,13 @@ metadata:
     description: "Ingress: Authentik outpost, gatus probes, node health checks only"
 spec:
   description: |
-    flood runs with auth=none (Authentik is the auth layer), so ingress
-    is restricted to the authentik namespace (the proxy outpost), the
-    gatus namespace (synthetic probes), and the node (kubelet probes,
-    port-forward). Everything else is denied.
+    The Flood web UI runs with auth=none (Authentik is the auth layer),
+    so ingress is restricted to the authentik namespace (the proxy
+    outpost), the gatus namespace (synthetic probes), and the node
+    (kubelet probes, port-forward). Everything else is denied.
   endpointSelector:
     matchLabels:
-      app: flood
+      app: rtorrent
   ingress:
     # Authentik proxy outpost: the only path to the unauthenticated web UI
     - fromEndpoints:
