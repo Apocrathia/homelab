@@ -34,6 +34,10 @@ spec:
               spec:
                 template:
                   spec:
+                    # Stable hostname so rTorrent's session lock survives pod
+                    # rollouts: it refuses to steal a lock left by a different
+                    # hostname (stale-lock deadlock observed on the 2Gi rollout).
+                    hostname: rtorrent
                     initContainers:
                       - name: gluetun-serverlist-update
                       - name: gluetun
