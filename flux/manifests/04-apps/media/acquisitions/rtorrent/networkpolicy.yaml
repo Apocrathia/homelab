@@ -10,13 +10,15 @@ metadata:
     app.kubernetes.io/part-of: media
     app.kubernetes.io/managed-by: flux
   annotations:
-    description: "Ingress: Authentik outpost, gatus probes, node health checks only"
+    description: "Ingress: Authentik outpost, gatus probes, prowlarr RPC, node health checks only"
 spec:
   description: |
     The Flood web UI runs with auth=none (Authentik is the auth layer),
     so ingress is restricted to the authentik namespace (the proxy
     outpost), the gatus namespace (synthetic probes), and the node
-    (kubelet probes, port-forward). Everything else is denied.
+    (kubelet probes, port-forward). The prowlarr namespace may reach the
+    XMLRPC bridge on port 5010 only (unauthenticated by protocol
+    design, so scoped to that one namespace). Everything else is denied.
   endpointSelector:
     matchLabels:
       app: rtorrent
@@ -37,10 +39,21 @@ spec:
         - ports:
             - port: "3000"
               protocol: TCP
+    # prowlarr: the *arr rTorrent client (unauthenticated XMLRPC on the
+    # rpc-bridge sidecar; port 5010 only)
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: prowlarr
+      toPorts:
+        - ports:
+            - port: "5010"
+              protocol: TCP
     # kubelet health probes and kubectl port-forward
     - fromEntities:
         - host
       toPorts:
         - ports:
             - port: "3000"
+              protocol: TCP
+            - port: "5010"
               protocol: TCP

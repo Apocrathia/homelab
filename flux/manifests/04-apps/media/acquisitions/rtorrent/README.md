@@ -11,6 +11,7 @@ This deployment includes:
 
 - rTorrent daemon with the Flood web UI (jesec/flood + jesec/rtorrent)
 - Flood talks to rtorrent over pod-local SCGI loopback (127.0.0.1:5000)
+- XMLRPC-to-SCGI bridge sidecar (nginx, port 5010) for prowlarr
 - Gluetun VPN init container for traffic routing
 - VPN-only traffic with kill switch protection
 - Authentik SSO integration for web access
@@ -44,6 +45,22 @@ per-namespace `rtorrent-secrets` OnePasswordItem from it:
 - **External URL**: `https://rtorrent.gateway.services.apocrathia.com`
 - **Internal Service**: `http://rtorrent.rtorrent.svc.cluster.local:80`
 
+## RPC Bridge (prowlarr)
+
+Prowlarr's rTorrent client speaks XML-RPC over HTTP; rtorrent's RPC is raw
+SCGI on pod-local loopback (127.0.0.1:5000). The `rpc-bridge` nginx sidecar
+bridges the two: HTTP on port 5010 proxied to the SCGI socket. Only `/RPC2`
+is served; every other path returns 403.
+
+- **Endpoint**: `rtorrent-rpc.rtorrent.svc.cluster.local:5010`, path `/RPC2`
+- **Prowlarr setup**: Settings -> Download Clients -> Add Client -> rTorrent,
+  Host `rtorrent-rpc.rtorrent.svc.cluster.local`, Port `5010`, URL Path
+  `/RPC2`, Use SSL off
+
+The XMLRPC surface is unauthenticated by protocol design; that is how the
+\*arr rTorrent client works. The CiliumNetworkPolicy gates it to the
+prowlarr namespace only.
+
 ## Authentication
 
 Flood runs with `auth=none`; Authentik SSO via a proxy provider is the only
@@ -57,8 +74,8 @@ are created automatically.
   the service outside the Authentik proxy path
 - **SCGI Loopback Only**: rTorrent's SCGI interface binds 127.0.0.1:5000
   inside the pod; Gluetun's firewall does not filter loopback
-- **Firewall Input Ports**: Gluetun's firewall admits only port 3000
-  (Flood web UI)
+- **Firewall Input Ports**: Gluetun's firewall admits ports 3000 (Flood
+  web UI) and 5010 (RPC bridge for prowlarr)
 - **No rTorrent Liveness Probe**: Crash recovery is native (rtorrent is
   PID 1; an exit ends the container, which the kubelet restarts). A hung
   rtorrent shows in flood as disconnected; SCGI never leaves loopback
@@ -67,8 +84,9 @@ are created automatically.
 - **Kill Switch**: Gluetun blocks non-VPN traffic with its built-in firewall
 - **SSO Integration**: Authentication through the Authentik proxy
 - **Network Policy**: A CiliumNetworkPolicy restricts ingress to the
-  Authentik outpost, gatus probes, and the node (kubelet probes,
-  port-forward); everything else is denied
+  Authentik outpost, gatus probes, the node (kubelet probes,
+  port-forward), and the prowlarr namespace on port 5010 (RPC bridge);
+  everything else is denied
 
 ## Troubleshooting
 

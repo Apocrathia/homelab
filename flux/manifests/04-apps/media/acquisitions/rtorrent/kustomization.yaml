@@ -7,5 +7,7 @@ metadata:
 resources:
   - namespace.yaml
   - configmap.yaml
+  - configmap-rpc.yaml
   - helmrelease.yaml
+  - service-rpc.yaml
   - networkpolicy.yaml

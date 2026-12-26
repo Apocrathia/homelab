@@ -1,0 +1,25 @@
+---
+# Mounted at /etc/nginx/conf.d by the rpc-bridge sidecar (helmrelease.yaml):
+# HTTP 5010 -> rtorrent's loopback SCGI (127.0.0.1:5000). scgi_params is
+# shipped inside the nginx image, not this mount.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rpc-bridge-config
+  namespace: rtorrent
+  labels:
+    app.kubernetes.io/name: rtorrent
+data:
+  rpc.conf: |
+    server {
+        listen 5010;
+        location /RPC2 {
+            include scgi_params;
+            scgi_pass 127.0.0.1:5000;
+            scgi_param SCRIPT_FILENAME /RPC2;
+        }
+        # everything else: refuse (only the RPC endpoint is exposed)
+        location / {
+            return 403;
+        }
+    }

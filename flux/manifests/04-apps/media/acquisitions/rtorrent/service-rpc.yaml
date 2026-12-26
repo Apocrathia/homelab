@@ -1,0 +1,22 @@
+---
+# prowlarr XMLRPC endpoint: the rpc-bridge nginx sidecar on port 5010
+# (HTTP /RPC2 proxied to rtorrent's loopback SCGI).
+apiVersion: v1
+kind: Service
+metadata:
+  name: rtorrent-rpc
+  namespace: rtorrent
+  labels:
+    app.kubernetes.io/name: rtorrent
+    app.kubernetes.io/component: rpc
+    app.kubernetes.io/part-of: media
+    app.kubernetes.io/managed-by: flux
+spec:
+  type: ClusterIP
+  selector:
+    app: rtorrent
+  ports:
+    - name: rpc
+      port: 5010
+      targetPort: 5010
+      protocol: TCP

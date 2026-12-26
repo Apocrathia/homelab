@@ -174,6 +174,40 @@ spec:
               cpu: 1000m
               memory: 2Gi
 
+        # XMLRPC-to-SCGI bridge for prowlarr; HTTP 5010 -> SCGI loopback 5000
+        - name: rpc-bridge
+          # renovate: datasource=docker depName=nginxinc/nginx-unprivileged
+          image: nginxinc/nginx-unprivileged:1.29-alpine@sha256:0c79d56aee561a1d81c63f00eee5fb5fe29279560cdc55e91425133104c7fbe6
+          volumes:
+            configMap:
+              # Shadows /etc/nginx/conf.d: rpc.conf (rpc-bridge-config
+              # ConfigMap) is the only server block
+              - name: rpc-bridge-config
+                configMapName: rpc-bridge-config
+                mountPath: /etc/nginx/conf.d
+                readOnly: true
+            emptyDir:
+              # Unprivileged nginx writes its pid + temp dirs here; the
+              # pod rootfs is read-only
+              - name: rpc-bridge-tmp
+                mountPath: /tmp
+          healthChecks:
+            livenessProbe:
+              enabled: true
+              tcpSocket:
+                port: 5010
+              initialDelaySeconds: 10
+              periodSeconds: 30
+              timeoutSeconds: 5
+              failureThreshold: 3
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+
       # Gluetun VPN init container (with `restartPolicy: Always` to act as sidecar)
       initContainers:
         # The rtorrent image is FROM scratch with no shell: it cannot create
@@ -236,7 +270,7 @@ spec:
               value: "720h"
             # Firewall Configuration
             - name: FIREWALL_INPUT_PORTS
-              value: "3000" # Allow Flood web UI
+              value: "3000,5010" # 3000 = Flood web UI, 5010 = RPC bridge for prowlarr
             - name: FIREWALL_OUTBOUND_SUBNETS
               value: "10.69.0.0/16" # Allow service subnet
             # DNS Configuration - Use plain DNS to avoid DoT timeout issues with K8s search domains
