@@ -27,6 +27,8 @@ spec:
         env:
           - name: TZ
             value: "America/Denver"
+          - name: DEFAULT_WORKER_CONCURRENCY
+            value: "2"
           - name: PUID
             value: "1000"
           - name: PGID
