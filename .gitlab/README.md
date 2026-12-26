@@ -14,6 +14,7 @@ This directory contains the GitLab CI/CD configuration files for the homelab pro
 | --------------------------------- | ------------- | -------------------------------- | ----------------------------------------------------------------------------------------- |
 | `chart-tag.gitlab-ci.yml`         | deploy        | `Chart.yaml` changes             | Creates Git tags for Helm chart releases                                                  |
 | `chart-oci-publish.gitlab-ci.yml` | deploy        | main (idempotent)                | Publishes generic-app chart to the GitLab OCI registry                                    |
+| `rtorrent-image.gitlab-ci.yml`    | test/deploy   | main (idempotent)                | Builds and publishes the vanilla rtorrent image to the container registry                 |
 | `kustomize-diff.gitlab-ci.yml`    | verify        | MR (manifest changes)            | Posts rendered manifest diffs to MR comments                                              |
 | `mr-change-summary.gitlab-ci.yml` | verify        | MR (any)                         | Invokes mr-summary-agent (A2A) to post a change summary                                   |
 | `scorecard.gitlab-ci.yml`         | verify        | MR (manifest changes)            | Runs OpenSSF Scorecard on changed dependencies                                            |
@@ -36,7 +37,7 @@ stages:
   - pre-commit # Per-hook pre-commit checks (generated child pipeline)
   - test # Validation, security scanning
   - verify # Kustomize diff, Scorecard, Tofu plan
-  - deploy # Chart tagging, OCI chart publish, Tofu apply (manual)
+  - deploy # Chart tagging, OCI chart publish, rtorrent image publish, Tofu apply (manual)
 ```
 
 ## Pipeline Details
@@ -125,6 +126,12 @@ Creates Git tags when `helm/generic-app/Chart.yaml` version changes. Tag format:
 ### Chart OCI Publish
 
 Publishes `helm/generic-app` to the project container registry (`oci://registry.gitlab.com/apocrathia/homelab/generic-app`) on every default-branch pipeline; schedule pipelines skip it. Release flow: a `Chart.yaml` version bump merges to main, CI packages and pushes the chart as an OCI tag (tag = version, immutable; chart edits without a bump never reach the cluster), then Renovate opens one grouped MR bumping the version pins on every `generic-app` HelmRelease. The job is idempotent (exits 0 when the tag already exists) and orders after `tofu-apply` (optional), which enables the registry on first landing.
+
+Registry login uses the pipeline's built-in `CI_REGISTRY_USER`/`CI_REGISTRY_PASSWORD`; no extra CI variables.
+
+### rtorrent Image Publish
+
+Builds and publishes the vanilla (rakshasa) rtorrent image (Alpine's community-repo package; see `images/rtorrent/Dockerfile`) to the project container registry (`registry.gitlab.com/apocrathia/homelab/rtorrent`) on every default-branch pipeline; schedule pipelines skip it. `rtorrent-image-version` (test) installs the rtorrent package on the Dockerfile's pinned alpine base to resolve the version and checks whether its registry tag already exists (the registry challenges with Bearer auth, so the job exchanges the pipeline credentials for a pull-scoped token before probing the manifest), exporting `RTORRENT_PKG`/`RTORRENT_TAG_EXISTS` to `publish-rtorrent-image` (deploy) as a dotenv artifact. The publish job builds with kaniko and pushes the version tag plus `latest`, exiting 0 when the tag already exists; image content is immutable per rtorrent version, so a base-image digest bump alone does not republish. Orders after `tofu-apply` (optional), which enables the registry on first landing.
 
 Registry login uses the pipeline's built-in `CI_REGISTRY_USER`/`CI_REGISTRY_PASSWORD`; no extra CI variables.
 

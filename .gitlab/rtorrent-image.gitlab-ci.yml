@@ -1,0 +1,134 @@
+---
+# Build and publish the vanilla (rakshasa) rtorrent image to the project
+# container registry (registry.gitlab.com/apocrathia/homelab/rtorrent),
+# replacing the unmaintained jesec/rtorrent fork. The image is Alpine's
+# community-repo rtorrent package on a pinned alpine:3.22 base (see
+# images/rtorrent/Dockerfile).
+#
+# Two jobs, not one: the kaniko debug image has no apk, and its busybox wget
+# does TLS without certificate validation. So rtorrent-image-version
+# (alpine + curl, same pinned base as the Dockerfile) resolves the package
+# version the build will install and checks whether its registry tag already
+# exists, handing both to the publish job as a dotenv artifact.
+#
+# Image content is immutable per rtorrent version: a base-image digest bump
+# alone does NOT republish (the tag already exists: SKIP), the same contract
+# as the generic-app chart tags. Runs on every default-branch pipeline and
+# exits 0 when the version tag already exists: idempotent, self-heals missed
+# pushes.
+rtorrent-image-version:
+  stage: test
+  # Same pinned base as the Dockerfile, so the probed version is the version
+  # the kaniko build installs.
+  # renovate: datasource=docker depName=public.ecr.aws/docker/library/alpine
+  image: public.ecr.aws/docker/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+  script:
+    - |
+      set -eu
+      apk add --no-cache rtorrent curl
+
+      # apk list --installed prints "<name>-<version> <arch> {...} (...) [installed]";
+      # keep only the version.
+      RTORRENT_PKG=$(apk list --installed rtorrent | head -1 | awk '{print $1}' | sed 's/^rtorrent-//')
+      if ! echo "${RTORRENT_PKG}" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+-r[0-9]+$'; then
+        echo "ERROR: unexpected rtorrent version: ${RTORRENT_PKG}"
+        exit 1
+      fi
+
+      # Registry existence check. GitLab's registry challenges with Bearer
+      # auth (a plain basic-auth GET reads as 401, i.e. "missing"), so
+      # exchange the pipeline credentials for a pull-scoped token first,
+      # then probe the manifest endpoint.
+      REPO="${CI_REGISTRY_IMAGE#*/}/rtorrent"
+      TOKEN=$(curl -sf -u "${CI_REGISTRY_USER}:${CI_REGISTRY_PASSWORD}" \
+        "${CI_SERVER_URL}/jwt/auth?service=container_registry&scope=repository:${REPO}:pull" \
+        | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
+      if [ -z "${TOKEN}" ]; then
+        echo "ERROR: registry token exchange returned no token"
+        exit 1
+      fi
+      ACCEPT="application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json"
+      # Follow redirects and match the final status: the registry can answer
+      # a missing-manifest probe with a 307, which curl -f would read as
+      # success (only >= 400 fails).
+      HTTP_CODE=$(curl -sL -o /dev/null -w "%{http_code}" \
+        -H "Authorization: Bearer ${TOKEN}" -H "Accept: ${ACCEPT}" \
+        "${CI_REGISTRY}/v2/${REPO}/manifests/${RTORRENT_PKG}")
+      if [ "${HTTP_CODE}" = "200" ]; then
+        RTORRENT_TAG_EXISTS=true
+      else
+        RTORRENT_TAG_EXISTS=false
+      fi
+
+      echo "rtorrent package ${RTORRENT_PKG}; tag published: ${RTORRENT_TAG_EXISTS}"
+      {
+        echo "RTORRENT_PKG=${RTORRENT_PKG}"
+        echo "RTORRENT_TAG_EXISTS=${RTORRENT_TAG_EXISTS}"
+      } > rtorrent.env
+  artifacts:
+    reports:
+      dotenv: rtorrent.env
+    expire_in: 1 week
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+      when: never
+    - if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH"
+
+publish-rtorrent-image:
+  stage: deploy
+  image:
+    # The debug variant ships a busybox shell; the entrypoint override hands
+    # the job to it (the image's own entrypoint is the executor binary).
+    # renovate: datasource=docker depName=gcr.io/kaniko-project/executor
+    name: gcr.io/kaniko-project/executor:v1.23.2-debug@sha256:c3109d5926a997b100c4343944e06c6b30a6804b2f9abe0994d3de6ef92b028e
+    entrypoint: [""]
+  # tofu-apply enables the registry (container_registry_access_level) on this
+  # stack's first landing; optional so later image-only pipelines skip it.
+  needs:
+    - job: tofu-apply
+      optional: true
+    - job: rtorrent-image-version
+  before_script:
+    # DOCKER_CONFIG is preset to /kaniko/.docker in the image; write the
+    # pipeline's built-in registry credentials where the executor reads them.
+    - echo "{\"auths\":{\"${CI_REGISTRY}\":{\"username\":\"${CI_REGISTRY_USER}\",\"password\":\"${CI_REGISTRY_PASSWORD}\"}}}" > /kaniko/.docker/config.json
+  script:
+    - |
+      set -eu
+      if [ -z "${RTORRENT_PKG}" ]; then
+        echo "ERROR: RTORRENT_PKG not set (rtorrent-image-version artifact missing)"
+        exit 1
+      fi
+
+      IMAGE="${CI_REGISTRY_IMAGE}/rtorrent"
+      if [ "${RTORRENT_TAG_EXISTS}" = "true" ]; then
+        echo "SKIP: ${IMAGE}:${RTORRENT_PKG} already published"
+        exit 0
+      fi
+
+      echo "Publishing ${IMAGE}:${RTORRENT_PKG}"
+      # Registry-readiness retries: needs orders this job after tofu-apply on
+      # the landing pipeline, but GitLab-side enablement can lag the apply, and
+      # a failed apply leaves the registry off while this job keeps running on
+      # every default-branch pipeline. Bounded retry, then fail loudly with the
+      # likely cause instead of a bare push error.
+      for attempt in 1 2 3 4 5; do
+        if /kaniko/executor \
+          --context "${CI_PROJECT_DIR}/images/rtorrent" \
+          --dockerfile "${CI_PROJECT_DIR}/images/rtorrent/Dockerfile" \
+          --destination "${IMAGE}:${RTORRENT_PKG}" \
+          --destination "${IMAGE}:latest"; then
+          exit 0
+        fi
+        echo "push failed (attempt ${attempt}/5): registry may still be enabling; retrying in 30s"
+        [ "${attempt}" -lt 5 ] && sleep 30
+      done
+      echo "ERROR: could not push ${IMAGE}:${RTORRENT_PKG}."
+      echo "Is the container registry enabled? Check tofu-apply for the"
+      echo "gitlab/homelab stack (container_registry_access_level = private)"
+      echo "- a failed apply leaves the registry off until it succeeds."
+      exit 1
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+      when: never
+    - if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH"
