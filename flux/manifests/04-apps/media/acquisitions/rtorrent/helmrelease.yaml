@@ -128,17 +128,23 @@ spec:
       # rtorrent backend sidecar; flood talks to it over pod-local SCGI loopback
       sidecars:
         - name: rtorrent
-          # Exact digest flood's own Dockerfile builds and tests against;
-          # upstream has been quiet since 2022.
-          # renovate: datasource=docker depName=jesec/rtorrent
-          image: jesec/rtorrent:master@sha256:a6fa5c92bb43b22370906ea2a66e8d98db8c1e7dc85cb8c64a55ef8c9022baf3
-          # Mirrors flood's own managed-rtorrent invocation: daemon mode
-          # stays in the foreground, -n skips default configs, and import
-          # loads ours from the rtorrent-config ConfigMap.
+          # Vanilla (rakshasa) rTorrent comes from Alpine's community repo,
+          # installed into the shared emptyDir by the rtorrent-install init
+          # container. This container only provides the pinned alpine base
+          # (musl loader) and runs the volume binary as the pod's uid 1000.
+          # renovate: datasource=docker depName=public.ecr.aws/docker/library/alpine
+          image: public.ecr.aws/docker/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+          command: ["/rt/usr/bin/rtorrent"]
+          # Daemon mode stays in the foreground, -n skips default configs,
+          # and import loads ours from the rtorrent-config ConfigMap.
           args:
             - "-n"
             - "-o"
             - system.daemon.set=true,import=/rtorrent-config/rtorrent.rc
+          env:
+            # Volume-installed binary links against the volume's libs
+            - name: LD_LIBRARY_PATH
+              value: "/rt/usr/lib:/rt/lib"
           # Flood needs the same filesystem view as rtorrent for file
           # operations (move, rename, delete), so mount the shared volumes.
           volumeMounts:
@@ -157,13 +163,16 @@ spec:
                 configMapName: rtorrent-config
                 mountPath: /rtorrent-config
                 readOnly: true
-          # No liveness probe by design: rtorrent runs as PID 1 (scratch
-          # image, no init), so a process exit ends the container and the
-          # kubelet restarts it. A probe would either fail against the
-          # loopback-bound SCGI (kubelet dials the pod IP, not 127.0.0.1)
-          # or force SCGI onto 0.0.0.0, an unauthenticated control channel
-          # exposed cluster-wide. A hung rtorrent is a known gap: flood
-          # shows it as disconnected.
+            emptyDir:
+              - name: rtorrent-install
+                mountPath: /rt
+          # No liveness probe by design: rtorrent runs as PID 1 (the
+          # command execs the daemon directly), so a process exit ends the
+          # container and the kubelet restarts it. A probe would either
+          # fail against the loopback-bound SCGI (kubelet dials the pod
+          # IP, not 127.0.0.1) or force SCGI onto 0.0.0.0, an
+          # unauthenticated control channel exposed cluster-wide. A hung
+          # rtorrent is a known gap: flood shows it as disconnected.
           resources:
             # 256Mi OOMKilled on load with the 60-torrent Random set
             # (piece-heavy multi-GB packs); 2Gi matches qbittorrent's
@@ -177,17 +186,39 @@ spec:
 
       # Gluetun VPN init container (with `restartPolicy: Always` to act as sidecar)
       initContainers:
-        # The rtorrent image is FROM scratch with no shell: it cannot create
-        # its own session directory on the Longhorn volume. Seed it once
-        # before the app containers start (runs after the gluetun inits;
-        # the postRenderers patch pins those two to the front).
-        - name: rtorrent-session-dir
-          # renovate: datasource=docker registryUrl=https://public.ecr.aws depName=docker/library/busybox
-          image: public.ecr.aws/docker/library/busybox:1.38.0-glibc@sha256:99813cb178ace2cd9c6c53ee3bddef5d2f5708aa438335111d7a9e3c5e1aaebe
-          command: ["mkdir", "-p", "/config/rtorrent"]
+        # Vanilla rtorrent lives in Alpine's community repo, not in any
+        # published image; this init installs the version-pinned package
+        # (apk signature-verifies the fetch) into the shared emptyDir and
+        # seeds the session directory on the Longhorn volume. Root only
+        # for the install; the rtorrent container drops to the pod's
+        # uid 1000. Tradeoffs: pod starts depend on the Alpine CDN, and
+        # rtorrent version bumps are manual manifest edits (renovate has
+        # no apk manager).
+        - name: rtorrent-install
+          # renovate: datasource=docker depName=public.ecr.aws/docker/library/alpine
+          image: public.ecr.aws/docker/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              apk add --root /rt --initdb --no-cache \
+                --keys-dir /etc/apk/keys \
+                --repositories-file /etc/apk/repositories \
+                alpine-keys
+              apk add --root /rt --no-cache \
+                --keys-dir /etc/apk/keys \
+                --repositories-file /etc/apk/repositories \
+                "rtorrent=0.15.2-r0"
+              mkdir -p /config/rtorrent
+          securityContext:
+            runAsUser: 0
           volumeMounts:
             - name: config
               mountPath: /config
+          volumes:
+            emptyDir:
+              - name: rtorrent-install
+                mountPath: /rt
         # Refresh the PIA server list into the shared gluetun-data volume
         # before gluetun starts
         - name: gluetun-serverlist-update

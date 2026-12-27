@@ -9,7 +9,8 @@ container.
 
 This deployment includes:
 
-- rTorrent daemon with the Flood web UI (jesec/flood + jesec/rtorrent)
+- rTorrent daemon with the Flood web UI (jesec/flood + vanilla rakshasa
+  rTorrent from Alpine's package repo)
 - Flood talks to rtorrent over pod-local SCGI loopback (127.0.0.1:5000)
 - Gluetun VPN init container for traffic routing
 - VPN-only traffic with kill switch protection
@@ -30,6 +31,16 @@ per-namespace `rtorrent-secrets` OnePasswordItem from it:
 - `vpn-username`: VPN service username
 - `vpn-password`: VPN service password
 - `vpn-region`: VPN server region
+
+### rTorrent
+
+Vanilla (rakshasa) rTorrent `0.15.2-r0`, installed by the
+`rtorrent-install` init container from Alpine's community repo into a
+shared emptyDir (no official image exists; the previous
+`jesec/rtorrent` fork proved unstable). The package version is pinned
+in the manifest; apk signature-verifies the fetch. Tradeoffs: pod
+starts fetch from the Alpine CDN, and rtorrent version bumps are manual
+manifest edits.
 
 ### Storage
 
