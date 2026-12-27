@@ -20,7 +20,7 @@ spec:
     targetPort: 8080
   deployment:
     # renovate: datasource=docker registryUrl=https://ghcr.io depName=sirkirby/unifi-network-mcp
-    image: ghcr.io/sirkirby/unifi-network-mcp:0.44.0@sha256:de690e741b5713f45c811defd443964bdb6f02ba3c44e6777dbc5fe093e28a92
+    image: ghcr.io/sirkirby/unifi-network-mcp:0.59.0@sha256:a6ef4e86cf7e5a9b9fe3a88e8b53f0c59d1d15bcbe3599faa14f3b5bd5496d19
     port: 8080
     cmd: /bin/sh
     args:
