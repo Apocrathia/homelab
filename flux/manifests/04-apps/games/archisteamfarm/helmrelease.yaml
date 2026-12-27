@@ -26,7 +26,7 @@ spec:
       # auto-updates are force-disabled by the copy-config init so a
       # mismatched plugin can never restart-loop the pod.
       # renovate: datasource=docker depName=ghcr.io/justarchinet/archisteamfarm
-      image: ghcr.io/justarchinet/archisteamfarm:7.0.1.1@sha256:24053d481b54898ddbfb80702d48bd39bcbc6add31bbe328cb527565309d4b0a
+      image: ghcr.io/justarchinet/archisteamfarm:7.0.1.4@sha256:1468614ce9e0c7e8cbb5d7253ca80ef5e1087f66e7e00e97bc68d4ff9a30e8cc
       container:
         name: archisteamfarm
         port: 1242
