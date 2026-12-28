@@ -33,8 +33,15 @@ spec:
       kagent.dev/worker-pool-namespace: kagent
     resources:
       requests:
-        cpu: "1"
+        # 250m matches observed usage (0.02-0.17 cores steady-state per
+        # worker, Dec 2026). The old 1-core request overcommitted all four
+        # nodes (66.2c requested vs 63.8c allocatable) and blocked the
+        # Longhorn v1.13.1 instance-manager replacement on talos-02 —
+        # the direct cause of the 26h craft-app outage Dec 27.
+        cpu: 250m
         memory: 2Gi
       limits:
+        # Capacity is advertised from limits via the Downward API, so actor
+        # booking (1 CPU / 1 GiB per actor) is unaffected by the request cut.
         cpu: "6"
         memory: 12Gi
