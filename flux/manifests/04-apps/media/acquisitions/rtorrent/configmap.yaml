@@ -23,3 +23,4 @@ data:
     # DHT + peer exchange
     dht.mode.set = auto
     protocol.pex.set = yes
+    network.block.ipv6.set = yes
