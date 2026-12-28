@@ -14,14 +14,6 @@ data:
     # Download and session paths (SMB downloads share + Longhorn config volume)
     directory = /downloads
     session = /config/rtorrent
-
-    # Session lock off: rtorrent records it as "hostname:+pid", and with the
-    # daemon as the container's PID 1 an unclean exit (segfault, OOM, node
-    # reboot) leaves "rtorrent:+1" that stale detection (kill(pid, 0)) can
-    # never steal - PID 1 is always alive in a fresh PID namespace - so every
-    # restart dies on "Could not lock session directory". Single replica,
-    # Recreate strategy, and the RWO volume already prevent a second
-    # concurrent rtorrent on this session.
     session.use_lock.set = no
 
     # Fixed peer port (outbound via gluetun VPN; no inbound port forwarding)
