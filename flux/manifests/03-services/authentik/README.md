@@ -11,7 +11,8 @@ This deployment includes:
 - **Single Sign-On**: SAML, OAuth2, OIDC, LDAP integration
 - **User Management**: Multi-tenant user directory with policy-based access control
 - **Application Integration**: Outpost-based application SSO
-- **Blueprints**: the error-and-secret config lane (`blueprints/`, ConfigMap-based)
+- **Blueprints**: the one-shot `state: absent` cleanup companion
+  (`blueprints/`, ConfigMap-based)
 - **Tiles**: Tofu-managed dashboard tiles (`tiles/`), one workspace per
   tile, adopting the blueprint-created application rows
 - **System units**: Tofu-managed authentik-internal state (`system/`:
@@ -32,7 +33,8 @@ Two lanes:
   bindings, internal state) live in per-app `authentik.tf` +
   `crossplane.yaml` pairs: `tiles/`, `system/`, `federation/`, and the
   per-app pairs across the tree
-- **Blueprints**: `blueprints/` keeps the error-and-secret lane only;
+- **Blueprints**: `blueprints/` keeps the one-shot openclaw-cleanup
+  companion only (the okta source moved to `federation/okta/`);
   ConfigMaps labeled `authentik_blueprint: "true"` are loaded by the
   `kiwigrid/k8s-sidecar` sidecar and changes auto-apply
 

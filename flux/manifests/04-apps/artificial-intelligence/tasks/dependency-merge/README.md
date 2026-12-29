@@ -38,12 +38,19 @@ cluster health check via its tools, package-sanity pass, skip-on-doubt. The
 runner executes the merges it approves (`should_remove_source_branch`).
 With `A2A_URL` unreachable, nothing merges, no unjudged merges, ever.
 
-## Phase B: daily triage digest → Discord (07:50 America/Denver)
+## Phase B: daily triage digest → Discord
 
 Everything NOT merged gets handed to the homelab-agent once a day. It posts
 one digest to Discord `#notifications` (its own discord-mcp tools, guild
 `996790779257290772`, same channel as the other scheduled reports):
-ready-to-merge / decide / waiting / stuck. The runner only accepts the
+ready-to-merge / decide / waiting / stuck.
+
+The gate is `DIGEST_HOUR_UTC = 13` in `src/invoke.py`: the digest fires on
+the sweep run that lands in UTC hour 13. With the every-6h Denver schedule
+(`47 */6 * * *`, `timeZone: America/Denver`) that is the 06:47
+America/Denver run while Denver is on MST (13:47 UTC); under MDT no run
+lands in UTC hour 13 and the digest goes quiet until the clocks change
+(code-side gap, carried from the pre-slowdown hourly schedule). The runner only accepts the
 merge as delivered when the agent's `send_message` actually succeeded and
 the confirmation JSON says so.
 

@@ -16,7 +16,7 @@ the shared rootless buildkitd service in the `buildkit` namespace
   manager deployment, executor RBAC, and config.
 - **Runner CR** (`runner.yaml`): one runner `homelab` (concurrency set
   there), glrt- token from 1Password, pinned alpine runner/helper images
-  (19.6.1). The operator provisions the executor ServiceAccount and Role;
+  (19.7.0). The operator provisions the executor ServiceAccount and Role;
   job pods use the namespace default SA and need no API rights.
 - **Executor config** (`config.toml`, packaged as the generated
   `gitlab-runner-config` ConfigMap): the template

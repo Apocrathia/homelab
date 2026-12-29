@@ -12,7 +12,8 @@ slice: hitl
 # ocsf cutover residue: flood-residue prune (operator-gated) + per-replica spot-check
 
 > **Closed as superseded (2026-11-26).** Successor:
-> [`docs/plans/tenzir-v7-ocsf-store-rebuild.md`](../plans/tenzir-v7-ocsf-store-rebuild.md).
+> `docs/plans/tenzir-v7-ocsf-store-rebuild.md` (delete-on-ship'd; git
+> history is the archive).
 > The plan's fresh-slate cutover (drop the `ocsf` and `investigations`
 > databases, wipe the old rustfs prefixes, re-create everything from the
 > new DDL on the 3x1 sharded store) makes every open residue item moot:

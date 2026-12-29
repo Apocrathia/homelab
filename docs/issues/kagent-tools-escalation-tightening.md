@@ -39,8 +39,6 @@ Closed 2026-11-20 by the kagent-tools read-role change (branch
 and sign verbs and all nonResourceURLs are no longer granted; the
 impersonation bypass and the CSR-minting and /debug/pprof residuals went
 with them.
-privileged pods, privileged/hostPath pod creation, CSR minting,
-nonResourceURLs /debug/pprof): accept or close via a scoped-ruleset lap.
 
 ## Repro
 

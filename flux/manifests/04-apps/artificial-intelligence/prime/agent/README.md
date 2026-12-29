@@ -136,7 +136,7 @@ Bearer auth, fail-closed (server rejects every POST without the token):
   `PRIME_A2A_AUTHORIZATION` on the LiteLLM pod, the same token with the
   `Bearer ` prefix in front
 - Broker registration: the `agents:` entry `prime-agent` in
-  [`litellm.yml`](../litellm/litellm.yml) points at
+  [`litellm.yml`](../../litellm/litellm.yml) points at
   `http://prime-agent.prime-agent.svc.cluster.local:8080` and sends that
   `Authorization` header, kagent agents reach this box via
   `a2a_send`/`a2a_task` like any other brokered agent

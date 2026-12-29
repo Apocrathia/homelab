@@ -362,7 +362,7 @@ Where the fixes live now:
   labels/resources and NetworkPolicy carve-outs the fleet needed)
   landed via the operator's direct push `5afa2dac2` ("fix(ai): converge
   git with the live 1.0.1 rollout"). MR !6137 carried the same substrate
-  values and is redundant now (still open).
+  values and is redundant now (closed unmerged).
 - The prevention (`dependsOn` the substrate release on the kagent
   HelmRelease) rides open MR !6143.
 

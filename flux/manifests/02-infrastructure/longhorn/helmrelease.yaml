@@ -48,8 +48,8 @@ spec:
       # NAS rustfs (S3-compatible).
       # Longhorn URL syntax: s3://<bucket>@<region>/ (trailing slash
       # required); the real endpoint rides in AWS_ENDPOINTS on the credential
-      # secret. See README.md ("CIFS -> S3 migration") for the tradeoff:
-      # CIFS-era backups become invisible in longhorn and stay on the NAS.
+      # secret. See README.md ("Backup") for the tradeoff: CIFS-era
+      # backups become invisible in longhorn and stay on the NAS.
       backupTarget: s3://longhorn@us-east-1/
       backupTargetCredentialSecret: longhorn-backup-target-secret
       # BackupVolume sync cadence (seconds). v1.13.0 syncs every BackupVolume

@@ -19,12 +19,15 @@ manual chores. Not a fake enterprise platform.
 | `helm/`           | Charts (including shared `generic-app`)                                                        |
 | `terraform/`      | OpenTofu/Terragrunt for Proxmox VMs and related infra                                          |
 | `fleet/`          | Fleet DM GitOps YAML (org settings, policies; applied via `fleetctl gitops` CI)                |
+| `ansible/`        | Host GitOps for non-Kubernetes Linux hosts (playbooks, roles, CI)                              |
+| `third-party/`    | Git submodules: SigmaHQ sigma rules, YARA signature-base                                       |
 | `secrets/`        | Local operator secrets (gitignored credentials; not GitOps CRs)                                |
 | `scripts/`        | Operator helper scripts                                                                        |
 | `docs/`           | Human docs + agent ledgers (`issues/`, `plans/`, `research/`); no tunable limits/versions here |
 | `.gitlab/`        | GitLab CI/CD pipelines and related config                                                      |
 | `.agents/`        | Portable agent config (this tree)                                                              |
 | `.claude/`        | Claude Code adapter: discovery symlinks                                                        |
+| `.prime/`         | Prime Agent adapter: generated always-on rule surface                                          |
 | `.scratch/`       | Throwaway renders and dumps (gitignored)                                                       |
 | `.worktrees/`     | Linked git worktrees for agent edits (gitignored; see [`worktrees.md`](../rules/worktrees.md)) |
 

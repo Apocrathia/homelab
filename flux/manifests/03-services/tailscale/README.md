@@ -66,18 +66,18 @@ tailnet split DNS, and authenticate through Authentik like every LAN user.
 
 ### Architecture
 
-- `tailnet-gateway.yaml` defines `CiliumGatewayClassConfig tailscale-gateway-config`
-  (the generated LoadBalancer Service gets `loadBalancerClass: tailscale`),
-  `GatewayClass cilium-tailscale`, and `Gateway tailnet-gateway` with one HTTPS
-  listener, `https-gateway-services`, serving
+- `tailnet-gateway.yaml` defines the `EnvoyProxy tailnet-gateway-config`
+  (the generated LoadBalancer Service gets `loadBalancerClass: tailscale`)
+  and `Gateway tailnet-gateway` (gatewayClassName `envoy`), whose
+  `https-gateway-services` HTTPS listener serves
   `*.gateway.services.apocrathia.com` with the main-gateway's wildcard
   certificate (admitted by the existing `cert-manager-secrets`
   ReferenceGrant in `03-services/gateway/`).
 - The operator turns the gateway's LoadBalancer Service into one tailnet
   device: `tailnet-gateway.taila8ef8c.ts.net`, tagged `tag:k8s`. The device
-  hostname is pinned by the Gateway's `spec.infrastructure.annotations`
-  (`tailscale.com/hostname`, propagated to the generated Service by Cilium);
-  without it the operator falls back to `<namespace>-<service-name>`.
+  hostname is pinned by the `EnvoyProxy`'s `envoyService.annotations`
+  (`tailscale.com/hostname`); without it the operator falls back to
+  `<namespace>-<service-name>`.
 - Tailnet split DNS resolves `gateway.services.apocrathia.com` for tailnet
   clients to this gateway instead of `main-gateway`; the resolver stack lives
   in [Tailnet DNS](../tailnet-dns/README.md).
@@ -87,8 +87,9 @@ tailnet split DNS, and authenticate through Authentik like every LAN user.
   and DNS (tcp/udp 53, the split-DNS resolver). Friend emails never live
   in git; the friends grant uses an email-free src such as
   `autogroup:member`: on this invite-only tailnet every member other
-  than the owner is a friend. Friends then get the same 443+53 access
-  and nothing else: no exit-node, no internet.
+  than the owner is a friend. Friends then get the front-door ports
+  (443 and DNS 53, plus the CoT listeners and the game ports; see the
+  grants in `policy.hujson`): no exit-node, no internet.
 
 ### Friend-facing routes
 
@@ -97,28 +98,31 @@ Every route a friend can reach MUST go through the `tailnet-gateway`
 SSO enforced somewhere in the path. Two sanctioned shapes, by app mode:
 
 - **Outpost (proxy-mode apps)**: backendRef is the app's Authentik outpost
-  Service (e.g. `ak-outpost-demo-app-outpost:9000`). Example:
-  `04-apps/demo-app/tailnet-httproute.yaml` (two-route shape: the
-  outpost-generated LAN route plus this app-side tailnet route).
+  Service (e.g. `ak-outpost-demo-app-outpost:9000`). The
+  outpost-generated route itself dual-parents `main-gateway` and
+  `tailnet-gateway` when the app enables `tailnet` in chart values
+  (example: `04-apps/demo-app/`).
 - **Direct (OIDC-mode apps)**: backendRef is the app's own Service and the
   app enforces Authentik OIDC itself, with redirect URIs already minted on
   the same hostname (e.g. jellyfin's `/sso/OID/...`). Example: jellyfin,
-  the chart-rendered route plus a postRenderers parentRef in its
-  `helmrelease.yaml` (same-httproute shape, no extra files).
+  the chart-rendered route dual-parents via the `tailnet` chart values
+  (same-httproute shape, no extra files).
 
 Direct backends with no Authentik auth in the path are forbidden: friends
 hit the same SSO, redirect URIs, and app permissions as on the LAN. The
 Authentik HTTPRoute in `03-services/authentik/httproute.yaml` dual-parents
-the IdP's own hostname on `main-gateway` so OIDC flows complete.
+the IdP's own hostname on `main-gateway` and `tailnet-gateway` so OIDC
+flows complete.
 
-Each app ships its own cross-namespace `ReferenceGrant` (in the authentik
-namespace, `from` the app's namespace) in the same file as its shared route;
-see the grant in the pilot file. The authentik manifests stay app-agnostic;
-do not add app namespaces to any grant there.
+Routes attach to `tailnet-gateway` cross-namespace through the
+`https-gateway-services` listener's `allowedRoutes: from: All`; no per-app
+`ReferenceGrant` is needed, and backends stay in each route's own
+namespace.
 
 Friends are invited as tailnet users; the friends grant in the tailnet
-policy uses an email-free src (no friends list in git). Until that grant
-lands, nothing friend-facing is reachable (deny-by-default).
+policy uses an email-free src (no friends list in git) and is already in
+place. Anything the grants do not cover stays unreachable
+(deny-by-default).
 
 ## Authentication
 

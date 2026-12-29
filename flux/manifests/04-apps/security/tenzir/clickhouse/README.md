@@ -86,10 +86,9 @@ Operator docs: service templates are specified in
 [`custom_resource_explained.md`](https://github.com/Altinity/clickhouse-operator/blob/master/docs/custom_resource_explained.md)
 (`.spec.templates.serviceTemplates`, note the warning there: the
 template `spec` is not merged with operator defaults, so ports must be
-stated), and the operator-created services pattern (CHI-level service
-
-- per-shard) is shown in
-  [`quick_start.md`](https://github.com/Altinity/clickhouse-operator/blob/master/docs/quick_start.md).
+stated), and the operator-created services pattern (CHI-level service +
+per-shard) is shown in
+[`quick_start.md`](https://github.com/Altinity/clickhouse-operator/blob/master/docs/quick_start.md).
 
 ## Apply order
 

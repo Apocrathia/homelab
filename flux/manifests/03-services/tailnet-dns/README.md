@@ -116,12 +116,13 @@ kubectl -n tailnet-dns run -it --rm dig --image=busybox --restart=Never --   nsl
 
 - **Friends cannot resolve app names**: check the split-DNS nameserver matches
   the current device IP, and that the tailnet policy grants their group
-  TCP/UDP 53 to `tag:k8s` (admins: grant already present; friends:
-  `group:friends` + grant land with the first invite).
+  TCP/UDP 53 to `tag:k8s` (the admin and `autogroup:member` grants are
+  already present in `policy.hujson`).
 - **`nslookup` fails for non-split zones**: intended. Only
-  the split-DNS zones (`access.apocrathia.com`, `services.apocrathia.com`,
-  `game.apocrathia.com`, `matrix.apocrathia.com`) are served; everything
-  else is REFUSED.
+  `apocrathia.com` names are answered (`gateway.services.apocrathia.com`
+  and `matrix.apocrathia.com` from etcd, the static game record,
+  `access.apocrathia.com` and LAN-only names forwarded to the VLAN
+  resolvers); everything else is REFUSED.
 - **Records missing after etcd restart**: ExternalDNS rebuilds on its next
   sync.
 

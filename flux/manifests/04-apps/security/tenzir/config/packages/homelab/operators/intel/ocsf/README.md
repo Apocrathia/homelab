@@ -1,6 +1,6 @@
 # intel OCSF operators
 
-> **Navigation**: [← homelab operators](../README.md)
+> **Navigation**: [← homelab operators](../../README.md)
 
 [`normalize.tql`](./normalize.tql): the raw_data wrapper for the
 OpenCTI feed. The vendored `stix::ocsf::normalize` maps the TAXII
