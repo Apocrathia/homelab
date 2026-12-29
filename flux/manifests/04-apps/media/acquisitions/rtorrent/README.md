@@ -34,7 +34,7 @@ per-namespace `rtorrent-secrets` OnePasswordItem from it:
 
 ### rTorrent
 
-Vanilla (rakshasa) rTorrent `0.16.12-r0`, installed by the
+Vanilla (rakshasa) rTorrent `0.16.2-r1`, installed by the
 `rtorrent-install` init container from Alpine's community repo into a
 shared emptyDir (no official image exists; the previous
 `jesec/rtorrent` fork proved unstable). The package version is pinned
