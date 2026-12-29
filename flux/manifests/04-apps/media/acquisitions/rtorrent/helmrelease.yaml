@@ -128,11 +128,6 @@ spec:
       # rtorrent backend sidecar; flood talks to it over pod-local SCGI loopback
       sidecars:
         - name: rtorrent
-          # Vanilla (rakshasa) rTorrent, pulled as sha256-pinned Arch
-          # packages into the shared emptyDir by the rtorrent-pull init
-          # container. This container provides the pinned glibc base
-          # (curl/openssl/ncurses deps) and runs the volume binary as the
-          # pod's uid 1000.
           # renovate: datasource=docker depName=public.ecr.aws/docker/library/archlinux
           image: public.ecr.aws/docker/library/archlinux@sha256:2ae190ae22928877ca9c8c3b6f4843db3462597fea2c376958402e05715f731c
           command: ["/rt/usr/bin/rtorrent"]
@@ -143,7 +138,6 @@ spec:
             - "-o"
             - system.daemon.set=true,import=/rtorrent-config/rtorrent.rc
           env:
-            # Volume-extracted packages put their libs in the volume
             - name: LD_LIBRARY_PATH
               value: "/rt/usr/lib"
           # Flood needs the same filesystem view as rtorrent for file
@@ -187,17 +181,6 @@ spec:
 
       # Gluetun VPN init container (with `restartPolicy: Always` to act as sidecar)
       initContainers:
-        # Vanilla rtorrent ships no image and no usable Alpine package
-        # (every alpine branch packages either the CurlGet-segfault or
-        # the startup-freeze release); Arch's extra repo tracks current
-        # upstream. This rootless init pulls the sha256-pinned packages
-        # (hashes cross-checked against extra.db; TLS + pin replaces
-        # apk's keyring verification) into the shared emptyDir and seeds
-        # the session directory on the Longhorn volume. Runs as the
-        # pod's uid 1000 like everything else. Tradeoffs: pod starts
-        # depend on the Arch geo mirror, and rtorrent version bumps are
-        # manual version+hash manifest edits (renovate has no arch
-        # manager).
         - name: rtorrent-pull
           # renovate: datasource=docker depName=public.ecr.aws/docker/library/archlinux
           image: public.ecr.aws/docker/library/archlinux@sha256:2ae190ae22928877ca9c8c3b6f4843db3462597fea2c376958402e05715f731c
