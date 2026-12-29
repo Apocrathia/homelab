@@ -188,15 +188,29 @@ spec:
           args:
             - |
               set -eu
+              # renovate: datasource=custom.arch-extra depName=rtorrent
+              rtorrent_version=0.16.33
               mirror="https://geo.mirror.pkgbuild.com/extra/os/x86_64"
-              verify_and_extract() {
-                curl -fsSL -o "/tmp/$1" "$mirror/$1"
-                echo "$2  /tmp/$1" | sha256sum -c -
-                tar --zstd -xf "/tmp/$1" -C /rt
+              curl -fsSL -o /tmp/extra.db "$mirror/extra.db"
+              field() {
+                tar -xzOf /tmp/extra.db --wildcards "$1-*/desc" |
+                  awk -v f="$2" '$0==f{getline; print; exit}'
               }
-              verify_and_extract rtorrent-0.16.33-1-x86_64.pkg.tar.zst acdd5c839be9a494cd7dff738dd5b915a4f5c12bcbe6d16fa370b09c73137435
-              verify_and_extract libtorrent-0.16.33-1-x86_64.pkg.tar.zst 68d78d4197386848a318991f439f37fb521d96e447f1ab251373169def74c982
-              verify_and_extract tinyxml2-11.0.0-2-x86_64.pkg.tar.zst 75ebed93d1496529b97068b17f4aad8c8932a4126f3f5e7ea31c46b0e43e218d
+              pull() {
+                file=$(field "$1" %FILENAME%)
+                sha=$(field "$1" %SHA256SUM%)
+                curl -fsSL -o "/tmp/$file" "$mirror/$file"
+                echo "$sha  /tmp/$file" | sha256sum -c -
+                tar --zstd -xf "/tmp/$file" -C /rt
+              }
+              arch_version=$(field rtorrent %VERSION%)
+              if [ "${arch_version%%-*}" != "$rtorrent_version" ]; then
+                echo "arch extra has rtorrent $arch_version, manifest pins $rtorrent_version" >&2
+                exit 1
+              fi
+              pull rtorrent
+              pull libtorrent
+              pull tinyxml2
               mkdir -p /config/rtorrent
           volumeMounts:
             - name: config

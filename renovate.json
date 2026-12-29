@@ -6,6 +6,16 @@
     "security:openssf-scorecard",
     "docker:pinDigests"
   ],
+  "customDatasources": {
+    "arch-extra": {
+      "defaultRegistryUrlTemplate": "https://archlinux.org/packages/search/json/?name={{packageName}}",
+      "format": "json",
+      "transformTemplates": [
+        "{ 'releases': [results[repo='extra'].{'version': pkgver}] }"
+      ]
+    }
+  },
+
   "vulnerabilityAlerts": {
     "enabled": true
   },
