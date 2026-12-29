@@ -133,7 +133,7 @@ spec:
           # container. This container only provides the pinned alpine base
           # (musl loader) and runs the volume binary as the pod's uid 1000.
           # renovate: datasource=docker depName=public.ecr.aws/docker/library/alpine
-          image: public.ecr.aws/docker/library/alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+          image: public.ecr.aws/docker/library/alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2
           command: ["/rt/usr/bin/rtorrent"]
           # Daemon mode stays in the foreground, -n skips default configs,
           # and import loads ours from the rtorrent-config ConfigMap.
@@ -196,7 +196,7 @@ spec:
         # no apk manager).
         - name: rtorrent-install
           # renovate: datasource=docker depName=public.ecr.aws/docker/library/alpine
-          image: public.ecr.aws/docker/library/alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+          image: public.ecr.aws/docker/library/alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2
           command: ["/bin/sh", "-c"]
           args:
             - |
@@ -208,7 +208,7 @@ spec:
               apk add --root /rt --no-cache \
                 --keys-dir /etc/apk/keys \
                 --repositories-file /etc/apk/repositories \
-                "rtorrent=0.16.12-r0"
+                "rtorrent=0.16.2-r1"
               mkdir -p /config/rtorrent
           securityContext:
             runAsUser: 0
