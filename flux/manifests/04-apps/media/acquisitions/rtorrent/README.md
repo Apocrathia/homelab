@@ -34,11 +34,12 @@ per-namespace `rtorrent-secrets` OnePasswordItem from it:
 
 ### rTorrent
 
-Vanilla (rakshasa) rTorrent `0.16.2-r1`, installed by the
+Vanilla (rakshasa) rTorrent, installed by the
 `rtorrent-install` init container from Alpine's community repo into a
 shared emptyDir (no official image exists; the previous
-`jesec/rtorrent` fork proved unstable). The package version is pinned
-in the manifest; apk signature-verifies the fetch. Tradeoffs: pod
+`jesec/rtorrent` fork proved unstable). The package version and base
+image are pinned in the HelmRelease (source of truth); apk
+signature-verifies the fetch. Tradeoffs: pod
 starts fetch from the Alpine CDN, and rtorrent version bumps are manual
 manifest edits.
 
