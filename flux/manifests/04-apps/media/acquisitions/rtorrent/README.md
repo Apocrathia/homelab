@@ -34,14 +34,17 @@ per-namespace `rtorrent-secrets` OnePasswordItem from it:
 
 ### rTorrent
 
-Vanilla (rakshasa) rTorrent, installed by the
-`rtorrent-install` init container from Alpine's community repo into a
-shared emptyDir (no official image exists; the previous
-`jesec/rtorrent` fork proved unstable). The package version and base
-image are pinned in the HelmRelease (source of truth); apk
-signature-verifies the fetch. Tradeoffs: pod
-starts fetch from the Alpine CDN, and rtorrent version bumps are manual
-manifest edits.
+Vanilla (rakshasa) rTorrent, pulled as sha256-pinned Arch `extra`
+packages by the rootless `rtorrent-pull` init container into a shared
+emptyDir (no official image exists; the previous `jesec/rtorrent` fork
+proved unstable, and every Alpine-packaged release crashes or freezes
+under load). Package versions and hashes are pinned in the HelmRelease
+(source of truth); hashes are cross-checked against the Arch repo
+database (`extra.db`) when bumping. The `rtorrent` container runs a
+pinned `archlinux` base (glibc, shared deps for the extracted packages)
+as the pod's uid 1000. Tradeoffs: pod starts fetch from the Arch geo
+mirror, and rtorrent version bumps are manual version+hash manifest
+edits (renovate has no arch manager).
 
 ### Storage
 

@@ -128,12 +128,13 @@ spec:
       # rtorrent backend sidecar; flood talks to it over pod-local SCGI loopback
       sidecars:
         - name: rtorrent
-          # Vanilla (rakshasa) rTorrent comes from Alpine's community repo,
-          # installed into the shared emptyDir by the rtorrent-install init
-          # container. This container only provides the pinned alpine base
-          # (musl loader) and runs the volume binary as the pod's uid 1000.
-          # renovate: datasource=docker depName=public.ecr.aws/docker/library/alpine
-          image: public.ecr.aws/docker/library/alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2
+          # Vanilla (rakshasa) rTorrent, pulled as sha256-pinned Arch
+          # packages into the shared emptyDir by the rtorrent-pull init
+          # container. This container provides the pinned glibc base
+          # (curl/openssl/ncurses deps) and runs the volume binary as the
+          # pod's uid 1000.
+          # renovate: datasource=docker depName=public.ecr.aws/docker/library/archlinux
+          image: public.ecr.aws/docker/library/archlinux@sha256:2ae190ae22928877ca9c8c3b6f4843db3462597fea2c376958402e05715f731c
           command: ["/rt/usr/bin/rtorrent"]
           # Daemon mode stays in the foreground, -n skips default configs,
           # and import loads ours from the rtorrent-config ConfigMap.
@@ -142,9 +143,9 @@ spec:
             - "-o"
             - system.daemon.set=true,import=/rtorrent-config/rtorrent.rc
           env:
-            # Volume-installed binary links against the volume's libs
+            # Volume-extracted packages put their libs in the volume
             - name: LD_LIBRARY_PATH
-              value: "/rt/usr/lib:/rt/lib"
+              value: "/rt/usr/lib"
           # Flood needs the same filesystem view as rtorrent for file
           # operations (move, rename, delete), so mount the shared volumes.
           volumeMounts:
@@ -164,7 +165,7 @@ spec:
                 mountPath: /rtorrent-config
                 readOnly: true
             emptyDir:
-              - name: rtorrent-install
+              - name: rtorrent-pull
                 mountPath: /rt
           # No liveness probe by design: rtorrent runs as PID 1 (the
           # command execs the daemon directly), so a process exit ends the
@@ -186,38 +187,40 @@ spec:
 
       # Gluetun VPN init container (with `restartPolicy: Always` to act as sidecar)
       initContainers:
-        # Vanilla rtorrent lives in Alpine's community repo, not in any
-        # published image; this init installs the version-pinned package
-        # (apk signature-verifies the fetch) into the shared emptyDir and
-        # seeds the session directory on the Longhorn volume. Root only
-        # for the install; the rtorrent container drops to the pod's
-        # uid 1000. Tradeoffs: pod starts depend on the Alpine CDN, and
-        # rtorrent version bumps are manual manifest edits (renovate has
-        # no apk manager).
-        - name: rtorrent-install
-          # renovate: datasource=docker depName=public.ecr.aws/docker/library/alpine
-          image: public.ecr.aws/docker/library/alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2
+        # Vanilla rtorrent ships no image and no usable Alpine package
+        # (every alpine branch packages either the CurlGet-segfault or
+        # the startup-freeze release); Arch's extra repo tracks current
+        # upstream. This rootless init pulls the sha256-pinned packages
+        # (hashes cross-checked against extra.db; TLS + pin replaces
+        # apk's keyring verification) into the shared emptyDir and seeds
+        # the session directory on the Longhorn volume. Runs as the
+        # pod's uid 1000 like everything else. Tradeoffs: pod starts
+        # depend on the Arch geo mirror, and rtorrent version bumps are
+        # manual version+hash manifest edits (renovate has no arch
+        # manager).
+        - name: rtorrent-pull
+          # renovate: datasource=docker depName=public.ecr.aws/docker/library/archlinux
+          image: public.ecr.aws/docker/library/archlinux@sha256:2ae190ae22928877ca9c8c3b6f4843db3462597fea2c376958402e05715f731c
           command: ["/bin/sh", "-c"]
           args:
             - |
               set -eu
-              apk add --root /rt --initdb --no-cache \
-                --keys-dir /etc/apk/keys \
-                --repositories-file /etc/apk/repositories \
-                alpine-keys
-              apk add --root /rt --no-cache \
-                --keys-dir /etc/apk/keys \
-                --repositories-file /etc/apk/repositories \
-                "rtorrent=0.16.2-r1"
+              mirror="https://geo.mirror.pkgbuild.com/extra/os/x86_64"
+              verify_and_extract() {
+                curl -fsSL -o "/tmp/$1" "$mirror/$1"
+                echo "$2  /tmp/$1" | sha256sum -c -
+                tar --zstd -xf "/tmp/$1" -C /rt
+              }
+              verify_and_extract rtorrent-0.16.33-1-x86_64.pkg.tar.zst acdd5c839be9a494cd7dff738dd5b915a4f5c12bcbe6d16fa370b09c73137435
+              verify_and_extract libtorrent-0.16.33-1-x86_64.pkg.tar.zst 68d78d4197386848a318991f439f37fb521d96e447f1ab251373169def74c982
+              verify_and_extract tinyxml2-11.0.0-2-x86_64.pkg.tar.zst 75ebed93d1496529b97068b17f4aad8c8932a4126f3f5e7ea31c46b0e43e218d
               mkdir -p /config/rtorrent
-          securityContext:
-            runAsUser: 0
           volumeMounts:
             - name: config
               mountPath: /config
           volumes:
             emptyDir:
-              - name: rtorrent-install
+              - name: rtorrent-pull
                 mountPath: /rt
         # Refresh the PIA server list into the shared gluetun-data volume
         # before gluetun starts

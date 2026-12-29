@@ -17,8 +17,8 @@ data:
     session.use_lock.set = no
 
     # Fixed peer port (outbound via gluetun VPN; no inbound port forwarding)
-    network.port_range.set = 49161-49161
-    network.port_random.set = no
+    network.listen.port.range.set = 49161-49161
+    network.listen.port.random.set = no
 
     # DHT + peer exchange
     dht.mode.set = auto
