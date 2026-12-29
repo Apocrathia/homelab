@@ -18,13 +18,16 @@ This deployment includes multiple generic-app HelmReleases:
 
 ### Architecture
 
-| Component  | Image                                         | Port | Purpose                   |
-| ---------- | --------------------------------------------- | ---- | ------------------------- |
-| API        | `ghcr.io/firecrawl/firecrawl:latest`          | 3002 | Main API server + workers |
-| Playwright | `ghcr.io/firecrawl/playwright-service:latest` | 3000 | Browser automation        |
-| Redis      | `redis:alpine`                                | 6379 | Job queues, rate limiting |
-| RabbitMQ   | `rabbitmq:3-management-alpine`                | 5672 | Message queue             |
-| PostgreSQL | `ghcr.io/firecrawl/nuq-postgres:latest`       | 5432 | Logging (with pg_cron)    |
+| Component  | Port | Purpose                   |
+| ---------- | ---- | ------------------------- |
+| API        | 3002 | Main API server + workers |
+| Playwright | 3000 | Browser automation        |
+| Redis      | 6379 | Job queues, rate limiting |
+| RabbitMQ   | 5672 | Message queue             |
+| PostgreSQL | 5432 | Logging (with pg_cron)    |
+
+Images are digest-pinned in each component's manifest (`helmrelease.yaml`,
+`redis.yaml`, `rabbitmq.yaml`, `postgres.yaml`, `playwright.yaml`).
 
 ## Access
 

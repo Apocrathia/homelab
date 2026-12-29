@@ -22,7 +22,7 @@ spec:
       namespace: artex
       # Upstream publishes no registry image. The app runs from the runtime
       # volume (/rt) assembled by the init containers below; this base
-      # provides python 3.14 (bbot venv, sqlmap) on trixie — bbot 3.0.2 caps at <3.15.
+      # provides python 3.14 (bbot venv, sqlmap) on trixie; bbot 3.0.2 caps at <3.15.
       # renovate: datasource=docker registryUrl=https://public.ecr.aws depName=docker/library/python
       image: public.ecr.aws/docker/library/python:3.14-slim-trixie@sha256:38252129834048ebaf378a26f982717f92dc6328708291e8638eb3d9c5940e58
       container:
@@ -355,8 +355,8 @@ spec:
         volumes:
           # Assembled toolbox + release binary; rebuilt per-slice on version
           # change, deliberately excluded from kopia backups. Capacity
-          # profiles are distinct across all four claims (12/30/1/10Gi) so
-          # no claim can bind another subsystem's Available PV.
+          # profiles are distinct across all four claims so no claim can
+          # bind another subsystem's Available PV.
           - name: runtime
             capacity: 12Gi
           # Traffic index, task files, transcripts, executor home
@@ -403,11 +403,9 @@ spec:
       owner: artex
       storage:
         storageClass: longhorn
-        # MUST exceed every storage.longhorn.volumes[].capacity (runtime
-        # 12Gi, data 30Gi, keys 1Gi): a CNPG claim with no volumeName can
-        # bind any still-Available static Longhorn PV of capacity >= its
-        # request. On first install the 10Gi claim stole the 12Gi runtime
-        # PV and stranded the app pod for hours. Longhorn thin-provisions,
+        # MUST exceed every storage.longhorn.volumes[].capacity: a CNPG
+        # claim with no volumeName can bind any still-Available static
+        # Longhorn PV of capacity >= its request. Longhorn thin-provisions,
         # so the oversized request costs nothing until used.
         size: 35Gi
       resources:

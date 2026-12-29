@@ -8,7 +8,7 @@ let $t0 = now()
 // cast to the stored shape) through the stamping sequence: uid mint,
 // (time, uid) sort, stream-mode attest (record fingerprint + chain
 // link). The fixtures share 6 distinct timestamps, so the sort sees
-// tie buckets of ~20k records broken by uid alone — sort-adversarial,
+// tie buckets of ~20k records broken by uid alone, sort-adversarial,
 // heavier than production. The baseline pins the COUNTS; the assert
 // is a floor of 1k records/s (~14x headroom over the measured rate,
 // so CI load cannot flake it). Re-measure with:

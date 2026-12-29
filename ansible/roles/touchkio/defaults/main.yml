@@ -30,7 +30,7 @@ touchkio_web_pager: true
 
 # Electron ozone platform: native Wayland under labwc. The X11/XWayland GL
 # path fails on trixie Pis (ANGLE "no backing OpenGL context"); wayland is
-# the verified path.
+# the working path.
 touchkio_ozone_platform: wayland
 
 # HDMI-attached kiosks only (bathroom-pi): pin vc4.force_hotplug=1 so TV

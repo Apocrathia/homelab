@@ -3,7 +3,7 @@ name: reconcile-docs
 description: >-
   Close the docs/backlog side of a lap: fix behavior docs the change made wrong;
   delete satisfied issues/plans; fix backlinks. Use after implement, before
-  draft-commit — not for AGENTS/.agents context drift.
+  draft-commit; not for AGENTS/.agents context drift.
 disable-model-invocation: true
 ---
 

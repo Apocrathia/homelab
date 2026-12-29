@@ -1,20 +1,17 @@
 # chaos-mesh's Authentik stack. HCL half of the canonical file pair.
 #
-# Pair contract: crossplane.yaml carries the Crossplane objects
-# (OnePasswordItem + ProviderConfig + Workspace); authentik.tf is the
-# single source of truth for the HCL. kustomization.yaml stitches them at
-# build time: configMapGenerator packages this file and the replacements
-# rule copies its bytes into spec.forProvider.module (source: Inline,
-# module: "" placeholder), so the rendered module stays byte-identical to
-# this file. Never render this directory outside kustomize.
+# Pair contract: crossplane.yaml carries the Crossplane objects and this
+# file is the single source of truth for the HCL; kustomization.yaml
+# stitches them at build time, so never render this directory outside
+# kustomize.
 #
 # ADDRESS PARITY with the live tfstate Secret
 # (tfstate-chaos-mesh-authentik-chaos-mesh): the resource and data-source
-# names below mirror terraform/modules/authentik-app exactly (the
-# module-era addresses). No changes: no state-mv gate, no recreate, no
-# import ids. There are NO import blocks here: tofu state holds the
-# objects, and if the state Secret is ever lost, re-adopt via manual tofu
-# import (ids from the live DB): never a blip.
+# names below mirror the live state addresses (same shape as
+# terraform/modules/authentik-app), so renaming any of them plans a
+# recreate. There are NO import blocks here: tofu state holds the
+# objects; if the state Secret is ever lost, re-adopt via manual tofu
+# import (ids from the live DB).
 #
 # Proxy mode: provider + application + admins binding + outpost. NOT
 # shared: live carries only the admins binding (no users binding, no
@@ -28,19 +25,15 @@ terraform {
     }
   }
 
-  # PARTIAL backend (the module's versions.tf shape): the per-app args
-  # (secret_suffix/namespace/in_cluster_config) come from the ProviderConfig
-  # spec.backendFile: the provider writes them to crossplane.remote.tfbackend
-  # and passes them via -backend-config at tofu init. The empty block MUST
-  # stay: -backend-config without a backend block falls back to the LOCAL
-  # backend (warning only), which reads an EMPTY state and plans a full
-  # duplicate create set: the parity bar dies right there.
+  # Partial backend: per-app args come from the ProviderConfig
+  # spec.backendFile at tofu init. The empty block must stay: without it
+  # tofu falls back to a local backend, reads an empty state, and plans a
+  # full duplicate create set.
   backend "kubernetes" {}
 }
 
 provider "authentik" {
-  # House convention for in-cluster Authentik consumers (kagent, the
-  # tak LDAP outpost, the kube-apiserver OIDC issuer): the public
+  # House convention for in-cluster Authentik consumers: the public
   # gateway hostname. The provider appends /api/v3 itself.
   url = "https://auth.gateway.services.apocrathia.com"
 

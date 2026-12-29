@@ -1,8 +1,7 @@
 ---
-# Sandbox egress grant for the investigator's lanes (replaces the 0.10.x
-# Agent.sandbox.network.allowedDomains entry). Write lane: plain HTTP to the
+# Sandbox egress grant for the investigator's lanes. Write lane: plain HTTP to the
 # investigations deployment's ingest Service, no auth (the deployment's
-# NetworkPolicy scopes callers). Query lane: the in-cluster Grafana API —
+# NetworkPolicy scopes callers). Query lane: the in-cluster Grafana API;
 # the gateway injects Authorization (the "Bearer " prefix plus the
 # investigator service-account token from grafana-investigator-token,
 # rendered by the OnePasswordItem in secret.yaml), so the value the runtime

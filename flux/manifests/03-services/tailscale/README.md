@@ -63,7 +63,6 @@ Friends reach homelab apps over Tailscale as invited tailnet users, not
 device-shares, and with no public DNS. They use the same
 `gateway.services.apocrathia.com` hostnames the LAN uses, resolve them via
 tailnet split DNS, and authenticate through Authentik like every LAN user.
-Plan and slice status: the "Tailnet split DNS for friends" plan (delete-on-ship'd; git history).
 
 ### Architecture
 
@@ -86,7 +85,7 @@ Plan and slice status: the "Tailnet split DNS for friends" plan (delete-on-ship'
   `terraform/deployments/tailscale/tailnet` (the console policy editor is
   locked) and is deny-by-default. Admins reach `tag:k8s` over HTTPS (443)
   and DNS (tcp/udp 53, the split-DNS resolver). Friend emails never live
-  in git; the friends grant (slice 3) uses an email-free src such as
+  in git; the friends grant uses an email-free src such as
   `autogroup:member`: on this invite-only tailnet every member other
   than the owner is a friend. Friends then get the same 443+53 access
   and nothing else: no exit-node, no internet.
@@ -98,13 +97,12 @@ Every route a friend can reach MUST go through the `tailnet-gateway`
 SSO enforced somewhere in the path. Two sanctioned shapes, by app mode:
 
 - **Outpost (proxy-mode apps)**: backendRef is the app's Authentik outpost
-  Service (e.g. `ak-outpost-demo-app-outpost:9000`). Pilot:
-  `04-apps/demo-app/tailnet-httproute.yaml` (interim two-route shape:
-  the outpost-generated LAN route plus this app-side tailnet route; the
-  chart learns to dual-parent the outpost route in slice 5).
+  Service (e.g. `ak-outpost-demo-app-outpost:9000`). Example:
+  `04-apps/demo-app/tailnet-httproute.yaml` (two-route shape: the
+  outpost-generated LAN route plus this app-side tailnet route).
 - **Direct (OIDC-mode apps)**: backendRef is the app's own Service and the
   app enforces Authentik OIDC itself, with redirect URIs already minted on
-  the same hostname (e.g. jellyfin's `/sso/OID/...`). Pilot: jellyfin:
+  the same hostname (e.g. jellyfin's `/sso/OID/...`). Example: jellyfin,
   the chart-rendered route plus a postRenderers parentRef in its
   `helmrelease.yaml` (same-httproute shape, no extra files).
 
@@ -119,8 +117,8 @@ see the grant in the pilot file. The authentik manifests stay app-agnostic;
 do not add app namespaces to any grant there.
 
 Friends are invited as tailnet users; the friends grant in the tailnet
-policy uses an email-free src (no friends list in git). Until it lands
-(slice 3), nothing friend-facing is reachable (deny-by-default).
+policy uses an email-free src (no friends list in git). Until that grant
+lands, nothing friend-facing is reachable (deny-by-default).
 
 ## Authentication
 

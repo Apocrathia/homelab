@@ -12,7 +12,7 @@ This deployment includes:
 - PostgreSQL database via CloudNativePG, with continuous WAL archiving and
   nightly barman base backups to rustfs (`s3://cnpg/endurain`, 14d retention)
 - Longhorn volume for activity files and user/server images
-- Authentik SSO via OIDC provider (blueprint-generated)
+- Authentik SSO via OIDC provider (chart-rendered)
 
 The deployment sets the required startup env vars only (`ENDURAIN_HOST`, DB
 credentials, `SECRET_KEY`, `FERNET_KEY`). Redis is not deployed: a single

@@ -49,18 +49,18 @@ spec:
                 key: cookie-signing-salt
                 optional: true
           # LLM: the openai provider slot points at the in-cluster LiteLLM
-          # gateway (operator decision; upstream's own docs describe this
-          # LiteLLM-proxy setup for their custom-provider flow, and the
-          # provider code notes "passthrough mode in LiteLLM"). The bundled
+          # gateway (upstream's own docs describe this LiteLLM-proxy setup
+          # for their custom-provider flow, and the provider code notes
+          # "passthrough mode in LiteLLM"). The bundled
           # OpenAI model catalog is served to the UI regardless of the
-          # backend URL - only names LiteLLM has deployments or aliases for
+          # backend URL: only names LiteLLM has deployments or aliases for
           # actually work; see the README's model list. Keys are env-only in
           # PentAGI (no web-UI credential editing); the app boots with zero
           # providers and flows fail until one is set.
           - name: OPEN_AI_SERVER_URL
             value: http://litellm.litellm.svc.cluster.local:4000/v1
-          # LiteLLM master key (field being added to the 1Password item);
-          # optional so the pod still boots if the field is not there yet.
+          # LiteLLM master key; optional so the pod boots before the
+          # field is set in the 1Password item.
           - name: OPEN_AI_KEY
             valueFrom:
               secretKeyRef:

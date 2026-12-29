@@ -41,7 +41,7 @@ data "authentik_flow" "authentication" {
   slug = "default-authentication-flow"
 }
 
-# Admins-group binding source, order-10 parity with the retired blueprint.
+# Admins-group binding source, order-10.
 # include_users=false keeps the group's member list out of the state
 # Secret.
 data "authentik_group" "admins" {
@@ -49,12 +49,11 @@ data "authentik_group" "admins" {
   include_users = false
 }
 
-# Proxy provider: 1:1 parity with the retired blueprint. mode=proxy: the
-# outpost owns the HTTPRoute, no forward-auth middleware anywhere, and this
-# module references no k8s objects.
-# intercept_header_auth is EXPLICIT false (blueprint parity): the TF default
-# is true: an omitted attribute would set it true on apply. skip_path_regex:
-# the blueprint set none, so none here either.
+# Proxy provider. mode=proxy: the outpost owns the HTTPRoute, no
+# forward-auth middleware anywhere, and this module references no k8s
+# objects.
+# intercept_header_auth is EXPLICIT false: the TF default is true, an
+# omitted attribute would set it true on apply. skip_path_regex: none.
 resource "authentik_provider_proxy" "openhands-proxy-provider" {
   name                  = "openhands-proxy-provider"
   mode                  = "proxy"
@@ -70,8 +69,8 @@ resource "authentik_provider_proxy" "openhands-proxy-provider" {
   access_token_validity = "hours=1"
 }
 
-# Application: 1:1 parity with the retired blueprint.
-# protocol_provider replaces the blueprint's provider FK.
+# Application.
+# protocol_provider replaces the provider FK.
 resource "authentik_application" "openhands" {
   name              = "OpenHands"
   slug              = "openhands"
@@ -86,8 +85,7 @@ resource "authentik_application" "openhands" {
 
 # IMMEDIATELY after the application: a proxy app without policies is open
 # to ALL authenticated users until these bindings land. The window is
-# intra-apply (seconds, single apply): chaos-mesh precedent. Order-10
-# parity with the retired blueprint.
+# intra-apply (seconds, single apply).
 resource "authentik_policy_binding" "openhands-admins" {
   target = authentik_application.openhands.uuid
   group  = data.authentik_group.admins.id
@@ -102,13 +100,11 @@ data "authentik_service_connection_kubernetes" "local" {
   name = "Local Kubernetes Cluster"
 }
 
-# Outpost: the piece that retires the blueprint (ConfigMap
-# authentik-blueprint-openhands, never applied live): this module owns the
-# full Authentik stack for the app, greenfield (no import blocks: there
-# is nothing live to adopt).
+# Outpost: this module owns the full Authentik stack for the app,
+# greenfield (no import blocks: there is nothing live to adopt).
 #
-# config: every key the blueprint set, value parity on values (jsonencode
-# formatting is diff-suppressed server-side). BOTH parentRefs,
+# config: value parity on values (jsonencode formatting is
+# diff-suppressed server-side). BOTH parentRefs,
 # main-gateway is the LAN door, tailnet-gateway is the admins' remote
 # door (no users-group binding: Authentik policy denies friends there);
 # the outpost-generated HTTPRoute dual-parents them and is the ONLY route

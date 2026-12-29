@@ -4,7 +4,7 @@
 Runs inside the romm container (see import-trigger.sh and the
 romm-esde-media-import CronJob). ES-DE media lives on the library share at
 <library>/media/<platform_slug>/<type>/<rom filename>.<ext>, produced by the
-esde-media-scraper job. This script fills MISSING RomM assets only — existing
+esde-media-scraper job. This script fills MISSING RomM assets only; existing
 files are never rewritten. DB pointers are always ensured even when the file
 already exists, so a rerun heals metadata clobbered by earlier passes.
 
@@ -28,7 +28,7 @@ Env:
                  (default: covers,3dboxes,physicalmedia,screenshots,
                  titlescreens,manuals,miximages,wheels)
     ROM_LETTERS  restrict to roms whose first filename character matches, e.g.
-                 "a-f,0-9" — shards big platforms into parallel segments; a
+                 "a-f,0-9": shards big platforms into parallel segments; a
                  bare token like "#" matches that literal first character
     DRY_RUN      1 = report what would be imported, write nothing
 """
@@ -41,8 +41,8 @@ import os
 from pathlib import Path
 
 # CIFS dirty page cache is charged to the pod cgroup; without flushing, a
-# bulk import OOM-kills the container (verified the hard way). Drop each
-# written file from the page cache and force writeback periodically.
+# bulk import OOM-kills the container. Drop each written file from the page
+# cache and force writeback periodically.
 _SYNC_EVERY = 20
 _written_since_sync = 0
 
@@ -129,7 +129,7 @@ def rom_in_bucket(rom, bucket: set[str] | None) -> bool:
 async def import_rom(rom, indexes, media_types, cover_source, dry_run) -> tuple[int, int]:
     """Import all missing assets for one rom.
 
-    Returns (files_written, db_keys_ensured) — in dry run, counts work that
+    Returns (files_written, db_keys_ensured): in dry run, counts work that
     WOULD happen. All DB changes accumulate into one update_rom call so media
     types don't clobber each other's ss_metadata keys.
     """

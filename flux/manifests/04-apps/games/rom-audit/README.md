@@ -31,8 +31,8 @@ Emulation/
 
 ## `systems.yaml`
 
-The operator maintains this file directly on the share at
-`Emulation/tools/rom-audit/systems.yaml`, it is not part of this Git repo.
+This file lives directly on the share at
+`Emulation/tools/rom-audit/systems.yaml`; it is not part of this Git repo.
 Copy the example below as a starting point and adjust `dat` filenames to
 match whatever DATs are actually on the share.
 

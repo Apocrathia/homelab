@@ -11,12 +11,12 @@ metadata:
     policies.kyverno.io/description: >-
       The generic-app chart ships the MAS config in a ConfigMap but carries
       no checksum annotation on the Deployment pod template, so ConfigMap-only
-      changes never roll the pod — MAS is distroless and reads mas-config.yaml
+      changes never roll the pod: MAS is distroless and reads mas-config.yaml
       only at startup, so a clients or issuer edit sits inert until a manual
       restart. When matrix-mas-config is written, stamp a changing annotation
-      on the mas Deployment pod template to trigger a rolling restart. Copied
-      from reload-crossview-on-configmap-change (same chart gap); keep the two
-      files structurally identical.
+      on the mas Deployment pod template to trigger a rolling restart. Same
+      chart gap as reload-crossview-on-configmap-change; keep the two files
+      structurally identical.
 spec:
   failurePolicy: Fail
   # Fires when the ConfigMap is written (admission); the mutate-existing
@@ -41,11 +41,9 @@ spec:
     namespaceSelector:
       matchLabels:
         kubernetes.io/metadata.name: matrix
-  # Resolve the target by API read instead of the legacy static
-  # mutate.targets entry: the CEL API can resolve targets from trigger
-  # variables, so the legacy "target must be static" caveat (kyverno#5546)
-  # no longer applies. Kept a fixed name/namespace anyway — there is exactly
-  # one mas Deployment. A missing Deployment resolves to null (no
+  # Resolve the target by API read: the CEL API resolves targets from
+  # trigger variables. Kept a fixed name/namespace anyway: there is
+  # exactly one mas Deployment. A missing Deployment resolves to null (no
   # targets), which skips the mutation instead of failing the ConfigMap
   # write.
   targetMatchConstraints:

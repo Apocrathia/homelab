@@ -59,7 +59,7 @@ model_list:
     model_info:
       mode: embedding
 
-  # Prime Inference (cloud): no manual catalog entries — the prime/*
+  # Prime Inference (cloud): no manual catalog entries: the prime/*
   # wildcard + check_provider_endpoint (helmrelease) lists the catalog
   # under prime/<id>; only pinned names keep an explicit entry
   # (glm-5.3-prime above).
@@ -196,7 +196,7 @@ mcp_servers:
     # Official GitLab MCP server, gateway-held credential. bearer_token sends
     # "Authorization: Bearer <auth_value>" upstream (LiteLLM MCPAuth
     # bearer_token). The PAT must be fine-grained with the MCP tool resource +
-    # Execute permission — classic PATs get 403 insufficient_scope. The value
+    # Execute permission; classic PATs get 403 insufficient_scope. The value
     # resolves from the litellm secret at config load (wired in
     # helmrelease.yaml as envVars.GITLAB_MCP_PAT). No extra_headers: the
     # gateway holds the only GitLab credential; callers authenticate to the

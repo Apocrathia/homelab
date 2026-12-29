@@ -14,17 +14,6 @@ This deployment includes Tdarr, a distributed transcoding system for audio and v
 
 ## Configuration
 
-This deployment uses a distributed architecture with separate server and node components for distributed transcoding across the cluster.
-
-### Key Features
-
-- **Distributed processing**: Server orchestrates tasks, nodes execute transcoding
-- **Persistent storage**: Configuration and cache stored on Longhorn volumes
-- **Media access**: SMB mounts for TV shows, movies, anime, and music libraries
-- **Shared workspace**: SMB scratch directory for transcoding operations
-- **Authentik integration**: SSO authentication through Authentik
-- **Gateway access**: Available at `https://tdarr.gateway.services.apocrathia.com`
-
 ### Security Configuration
 
 The deployment follows the standard container pattern:
@@ -60,22 +49,6 @@ Tdarr consists of two main components:
 2. **Tdarr Nodes**: Distributed processing units that execute transcoding tasks assigned by the server
 
 The nodes automatically connect to the server using internal Kubernetes service DNS at `tdarr-server.tdarr.svc.cluster.local:8266`.
-
-### Container Features
-
-- **Distributed architecture**: Server manages tasks, nodes execute transcoding
-- **Automatic scaling**: Nodes run on all cluster nodes via DaemonSet
-- **Shared media access**: All components access identical media libraries
-- **Plugin system**: Comprehensive plugin support for transcoding rules
-
-### Integration
-
-Tdarr integrates with other media management applications:
-
-- **Media libraries**: Direct access to TV shows, movies, anime, and music
-- **Plex/Jellyfin**: Can process media for improved compatibility
-- **Download clients**: Can monitor and process new downloads
-- **Storage systems**: Optimizes media for efficient storage
 
 ## Troubleshooting
 

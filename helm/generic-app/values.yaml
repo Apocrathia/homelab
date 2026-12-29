@@ -504,13 +504,12 @@ authentik:
   # - bookmark: Creates a dashboard-only entry in Authentik (no auth provider or outpost)
   mode: "proxy"
 
-  # Stack owner: "terraform" (default) or "blueprint" (retired lane;
-  # renders nothing). terraform: chart renders the provider-opentofu
-  # docs (OnePasswordItem + ProviderConfig + Workspace, source: Inline)
-  # with chart-generated per-app HCL composed from the values below
-  # (bookmark = the tile shape: application + bindings, no provider).
-  # Inline HCL only: no module refs, no chart-tag pins, no varmap.
-  # New apps deploy tofu-first.
+  # Stack owner: "terraform" (default) or "blueprint" (renders nothing).
+  # terraform: chart renders the provider-opentofu docs (OnePasswordItem +
+  # ProviderConfig + Workspace, source: Inline) with chart-generated
+  # per-app HCL composed from the values below (bookmark = the tile shape:
+  # application + bindings, no provider). Inline HCL only: no module refs,
+  # no chart-tag pins, no varmap. New apps deploy tofu-first.
   managedBy: "terraform"
 
   # The tofu lane composes from the `authentik` values block: every
@@ -565,7 +564,7 @@ authentik:
   # Unauthenticated paths configuration (regex patterns)
   # Paths matching these patterns will bypass authentik authentication
   # The tofu lane joins the list into skip_path_regex with newlines,
-  # byte-verbatim, no trailing newline (the grafana 18-byte lesson)
+  # byte-verbatim, no trailing newline
   # Example:
   # skipPathRegex:
   #   - "^/$"
@@ -586,27 +585,26 @@ authentik:
   # the app's live outpost into tofu state instead of colliding with it;
   # false (steady state) renders the import inert and the outpost
   # resource plans a plain CREATE. Born-tofu apps never set it: they have
-  # no live outpost to adopt. Deliberately separate from the varmap-era
-  # adoption machinery: no varmap key, no uuid in git.
+  # no live outpost to adopt. Deliberately separate from the adoption
+  # varmap machinery: no varmap key, no uuid in git.
   outpostAdopt: false
 
-  # Authentik server configuration. authentikHost is alive on both lanes
-  # (the tofu provider block reads it as its url); authentikHostInsecure +
-  # serviceConnection feed the outpost config on both lanes (the tofu
-  # outpost jsonencodes them; the retired blueprint set the same attrs)
+  # Authentik server configuration. The tofu provider block reads
+  # authentikHost as its url; the outpost config jsonencodes
+  # authentikHostInsecure + serviceConnection.
   authentikHost: "https://auth.gateway.services.apocrathia.com"
   authentikHostInsecure: true
   serviceConnection: "Local Kubernetes Cluster"
 
-  # Outpost configuration (both lanes - the tofu outpost jsonencodes
-  # replicas/namespace/logLevel; blueprint parity)
+  # Outpost configuration (the tofu outpost jsonencodes
+  # replicas/namespace/logLevel)
   replicas: 1
   namespace: authentik
   logLevel: info
 
-  # Gateway configuration (both lanes - the outpost's
-  # kubernetes_httproute_parent_refs; the outpost provisions its own
-  # HTTPRoute and ExternalDNS reads the route hostname for DNS)
+  # Gateway configuration - the outpost's kubernetes_httproute_parent_refs;
+  # the outpost provisions its own HTTPRoute and ExternalDNS reads the
+  # route hostname for DNS
   gateway:
     name: main-gateway
     namespace: envoy-system
@@ -671,7 +669,6 @@ authentik:
     # tokenValidity is DEAD in authentik 2026.8 (no column, not in the
     # goauthentik 2026.8.0 TF schema) - the tofu lane never writes it
 
-    # Grant types, pinned live-verbatim (the MISP lesson): the tofu HCL
     # Grant types, pinned live-verbatim: the tofu HCL always sends
     # grant_types explicitly (the authentik 2026.8 API does not backfill
     # it and an empty set rejects every authorize request). Default =

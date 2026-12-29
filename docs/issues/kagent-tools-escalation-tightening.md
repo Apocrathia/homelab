@@ -31,20 +31,20 @@ Ranked residuals:
    Receiver) so the Flux controllers (cluster-admin) act on them. Fix:
    deny that identity's writes on those CR kinds.
 3. MEDIUM remaining near-wildcard paths (read-any-secret cluster-wide,
-   exec into privileged pods, privileged/hostPath pod creation) — accept
+   exec into privileged pods, privileged/hostPath pod creation): accept
    or close via a scoped-ruleset lap.
 
 Closed 2026-11-20 by the kagent-tools read-role change (branch
 `fix/kagent-tools-impersonation`): impersonate, bind, escalate, approve,
-and sign verbs and all nonResourceURLs are no longer granted — the
+and sign verbs and all nonResourceURLs are no longer granted; the
 impersonation bypass and the CSR-minting and /debug/pprof residuals went
 with them.
 privileged pods, privileged/hostPath pod creation, CSR minting,
-nonResourceURLs /debug/pprof) — accept or close via a scoped-ruleset lap.
+nonResourceURLs /debug/pprof): accept or close via a scoped-ruleset lap.
 
 ## Repro
 
-N/A — review finding; evidence rides the guard MR review on branch
+N/A; review finding; evidence rides the guard MR review on branch
 `fix/kagent-tools-guards`.
 
 ## Acceptance
@@ -64,7 +64,7 @@ N/A — review finding; evidence rides the guard MR review on branch
 Item 1 is admission-unfenceable and needs its own design lap (RBAC carve-out).
 Items 2-3 are two more deny rules in kagent-tools-escalation-guard.yaml.
 Adjacent, separate: SA k8s-credential-provider (ate-system) holds a
-cluster-wide get-secrets ClusterRole (k8s-credential-provider-secret-reader) —
+cluster-wide get-secrets ClusterRole (k8s-credential-provider-secret-reader):
 a read-everything oracle outside the fence.
 
 ## Notes

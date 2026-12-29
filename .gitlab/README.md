@@ -53,7 +53,7 @@ Runs on MRs that modify `flux/manifests/**/*`. Builds kustomize overlays for bot
 
 Runs on every MR. Builds a prompt from the MR title, description, changed files, per-file change volume (numstat), and a version-pin-filtered diff (pin/digest/Renovate-config hunks only), then invokes the dedicated in-cluster `mr-summary-agent` (kagent) over A2A. The agent fetches upstream context (release notes, PRs, issues) for each version delta and posts a single self-updating comment to the MR via the gitlab-mcp server. Manual (non-version) changes are summarized at file level from the changed-files and change-volume lists.
 
-**Energy gate**: before invoking the agent, the job hashes the filtered diff and changed-files list and compares against the `<!-- hash:... -->` trailer on the existing change-summary comment. If the hash matches, the agent is **not invoked** at all (no energy spent on local inference). Rebases that don't change the actual diff — and prose-only edits that leave the pin hunks untouched — become 0-cost no-ops.
+**Energy gate**: before invoking the agent, the job hashes the filtered diff and changed-files list and compares against the `<!-- hash:... -->` trailer on the existing change-summary comment. If the hash matches, the agent is **not invoked** at all (no energy spent on local inference). Rebases that don't change the actual diff (and prose-only edits that leave the pin hunks untouched) become 0-cost no-ops.
 
 **How it works**:
 

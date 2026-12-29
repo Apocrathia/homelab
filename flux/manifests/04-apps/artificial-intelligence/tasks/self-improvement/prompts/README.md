@@ -6,7 +6,7 @@
 GitLab API (branch `agent/<slug>`, one MR), gate on the MR's CI pipeline,
 and return the iteration json block. The authority and constraint set (MR
 authoring yes; merge/approve/cluster-mutation/protected-paths/others'
-branches never; empty-pass valid) lives in the prompt text — the runner
+branches never; empty-pass valid) lives in the prompt text; the runner
 never grants those actions and verifies the claimed MR exists in the
 `agent/*` lane before logging it.
 

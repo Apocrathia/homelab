@@ -1,4 +1,4 @@
-# macOS 27 (Golden Gate) CIS — Network
+# macOS 27 (Golden Gate) CIS: Network
 # Authored in-house, modeled on the ee/cis/macos-26 policy queries
 # Cross-checked against NIST mSCP (CIS Apple macOS 27 Golden Gate Benchmark v1.0.0, published;
 # aligned to mSCP main's post-release CIS mapping, October 2026)
@@ -136,7 +136,7 @@
     -- /var/db/launchd.db written by load/unload -w, the modern
     -- /var/db/com.apple.xpc.launchd written by launchctl disable) or the
     -- plist's own Disabled key when no explicit enable override outranks
-    -- it. launchd_overrides rows are scoped to uid=0 — only the
+    -- it. launchd_overrides rows are scoped to uid=0: only the
     -- system-domain override applies to a system daemon.
     SELECT 1 WHERE
       NOT EXISTS (SELECT 1 FROM processes WHERE path = '/sbin/nfsd')

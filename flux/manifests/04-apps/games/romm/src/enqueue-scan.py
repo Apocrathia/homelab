@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Enqueue RomM library scan(s) on the in-pod RQ/Valkey queue.
 
-Runs inside the romm container (via kubectl exec). Bypasses HTTP/OIDC auth —
+Runs inside the romm container (via kubectl exec). Bypasses HTTP/OIDC auth:
 the worker already trusts jobs on its local queue, same as the UI websocket path.
 
 SCAN_TYPE may be a single type or a comma-separated list
@@ -9,10 +9,10 @@ SCAN_TYPE may be a single type or a comma-separated list
 
 Whole-library mode (default) enqueues one job per scan type covering every
 platform. The library (~36k roms, 200 platforms) can never finish inside the
-per-job 4h SCAN_TIMEOUT that way — the nightly CronJob therefore uses
-rotation mode:
+per-job 4h SCAN_TIMEOUT that way, so the nightly CronJob uses rotation
+mode:
 
-SCAN_ROTATION=N (N>0) enqueues ONE JOB PER PLATFORM for the day's slice —
+SCAN_ROTATION=N (N>0) enqueues ONE JOB PER PLATFORM for the day's slice:
 every platform whose id satisfies id % N == weekday (container TZ). Each
 platform gets its own SCAN_TIMEOUT (a slow platform's timeout costs only
 its own job), the serial worker (SCAN_WORKERS=1) drains the rest, and every
@@ -21,7 +21,7 @@ roms) converge over several rotations since each pass drops newly matched
 roms from the next unmatched scan.
 
 SCAN_SKIP_PENDING (default 40) skips enqueueing entirely while at least that
-many jobs are still pending — the previous night's slice has not drained and
+many jobs are still pending: the previous night's slice has not drained and
 piling another 58 jobs on would only grow the backlog.
 
 SCAN_DRY_RUN=1 prints the day's selection and queue state without enqueuing

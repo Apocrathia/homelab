@@ -81,7 +81,7 @@ async def call_agent(
 
 
 async def handle_webhook(request: web.Request) -> web.Response:
-    """POST / — accept a JSON body with a `prompt` field, dispatch to the agent."""
+    """POST /: accept a JSON body with a `prompt` field, dispatch to the agent."""
     request_id = str(uuid4())[:8]
 
     try:

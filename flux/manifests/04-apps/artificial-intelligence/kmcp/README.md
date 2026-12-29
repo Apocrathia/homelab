@@ -9,16 +9,16 @@ kmcp subchart in 1.0.x, so both moved here.
 
 ## Components
 
-- `kmcp-crds` — `MCPServer` CRD (`kagent.dev/v1alpha1`, unchanged schema from
+- `kmcp-crds`: `MCPServer` CRD (`kagent.dev/v1alpha1`, unchanged schema from
   the kagent-crds-embedded version)
-- `kmcp` — controller (cluster-scoped watch, leader election, secure metrics
+- `kmcp`: controller (cluster-scoped watch, leader election, secure metrics
   on 8443)
 
 ## Rollout prerequisite (operator)
 
 The live `mcpservers.kagent.dev` CRD sits in the deployed `kagent-crds`
-0.10.6 release manifest (the chart's `kmcp-crds` subchart), and
-kagent-crds 1.0.1 drops it — so that upgrade's prune deletes the CRD and
+release manifest (the chart's `kmcp-crds` subchart), and
+kagent-crds 1.0.1 drops it, so that upgrade's prune deletes the CRD and
 garbage-collects all 14 MCPServer CRs with it. Helm's delete path skips
 only resources annotated `helm.sh/resource-policy=keep`; ownership
 annotations are not consulted. Protect the CRD before the kagent-crds
@@ -30,7 +30,7 @@ kubectl annotate --overwrite crd mcpservers.kagent.dev helm.sh/resource-policy=k
 ```
 
 No ownership transfer is needed for kmcp-crds to adopt the existing CRD:
-the cluster's helm-controller (v1.7.1) runs install with take-ownership
+the cluster's helm-controller runs install with take-ownership
 enabled by default (`spec.install.disableTakeOwnership` defaults to
 false).
 

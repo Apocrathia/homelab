@@ -155,10 +155,9 @@ spec:
           volumes:
             configMap:
               # Volume name must differ from the Longhorn PVC volume
-              # (rtorrent-config = app.name + "config"); a collision made
-              # 0.0.91 drop the configMap volume and 0.0.93 render
-              # duplicates the API server rejects. The ConfigMap object
-              # itself stays rtorrent-config.
+              # (rtorrent-config = app.name + "config"): a collision breaks
+              # the render. The ConfigMap object itself stays
+              # rtorrent-config.
               - name: rtorrent-rc
                 configMapName: rtorrent-config
                 mountPath: /rtorrent-config
@@ -174,9 +173,8 @@ spec:
           # unauthenticated control channel exposed cluster-wide. A hung
           # rtorrent is a known gap: flood shows it as disconnected.
           resources:
-            # 256Mi OOMKilled on load with the 60-torrent Random set
-            # (piece-heavy multi-GB packs); 2Gi matches qbittorrent's
-            # limit for the same workload.
+            # Piece-heavy multi-GB packs OOM lower limits; 2Gi matches
+            # qbittorrent's limit for the same workload.
             requests:
               cpu: 50m
               memory: 256Mi
@@ -271,9 +269,9 @@ spec:
               value: "3000" # Allow Flood web UI
             - name: FIREWALL_OUTBOUND_SUBNETS
               value: "10.69.0.0/16" # Allow service subnet
-            # DNS Configuration - Use plain DNS to avoid DoT timeout issues with K8s search domains
+            # Plain DNS: DoT times out against K8s search domains
             - name: DOT
-              value: "off" # Disable DNS over TLS to avoid timeout issues with Kubernetes search domains
+              value: "off"
             - name: DNS_SERVER_ADDRESS
               value: "127.0.0.1" # DNS server binding address
             - name: DNS_ADDRESS

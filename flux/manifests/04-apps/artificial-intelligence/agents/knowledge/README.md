@@ -31,7 +31,7 @@ Other agents (like homelab-agent) call it to store and recall knowledge, look up
 - **Namespace**: `kagent` (the consolidated agent fleet): behavior in
   `agenttemplate.yaml`, thin `Agent` wrapper in `agent.yaml`. homelab-agent
   binds this agent as a same-namespace subAgent tool; this template binds no
-  subAgents of its own — kagent 1.0 forbids consecutive shared-template
+  subAgents of its own; kagent 1.0 forbids consecutive shared-template
   levels, and homelab-agent's binding already uses one. Callers that need
   web search invoke `search-agent` directly over A2A; knowledge-agent itself
   has no path to it.

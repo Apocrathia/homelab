@@ -78,31 +78,28 @@ spec:
           fi
 
           # Payload: the agent/ tree rides this repo, not a ConfigMap
-          # (the CM era died at the API server's 1 MiB limit). The
-          # per-path archive pull that replaced the CM died too:
-          # GitLab/Cloudflare rate-limit the anonymous archive endpoint
-          # per IP, and the homelab egress is ONE shared public IP
-          # (Renovate polling, Flux, every pod boot — same anonymous
-          # budget), so the fetch 406'd transiently. One mechanism now:
-          # the working-repo clone below IS the payload source — git's
-          # HTTPS endpoints with the token draw the separate
-          # authenticated budget, and the payload copies from the
-          # checkout, so the anonymous archive pool is out of the loop.
+          # (1 MiB API-server limit) and not the anonymous archive
+          # endpoint (GitLab/Cloudflare rate-limit it per IP, and the
+          # homelab egress is ONE shared public IP shared with Renovate
+          # polling, Flux, and every pod boot). One mechanism: the
+          # working-repo clone below IS the payload source; git's HTTPS
+          # endpoints with the token draw the separate authenticated
+          # budget, and the payload copies from the checkout.
 
           # The agent's working repo: a token-authenticated full clone of
-          # this repository at /opt/data/repos/homelab. Layout (operator,
-          # 2026-09-14): /opt/data/repos carries the associated repos
-          # (homelab clone, prime-agent source snapshot);
-          # /opt/data/workspace stays the agents' default cwd — scratch
-          # space, never a clone target. node:24-slim ships no git binary, and
-          # apt needs root — the pod runs as uid 1000 (runAsNonRoot;
-          # apt-get is Permission denied there, verified) — so git
-          # installs rootless like uv/fd: a pinned micromamba (static
-          # binary) pulls conda-forge's self-contained git into a PVC
-          # prefix. The image also has no system CA store (node's fetch
-          # works because node carries its own roots): node dumps its
-          # root store to a PEM once, and micromamba's ssl_verify points
-          # at it (micromamba ignores SSL_CERT_FILE env).
+          # this repository at /opt/data/repos/homelab. /opt/data/repos
+          # carries the associated repos (homelab clone, prime-agent
+          # source snapshot); /opt/data/workspace stays the agents'
+          # default cwd: scratch space, never a clone target.
+          # node:24-slim ships no git binary, and apt needs root; the
+          # pod runs as uid 1000 (runAsNonRoot; apt-get is Permission
+          # denied there), so git installs rootless like uv/fd: a pinned
+          # micromamba (static binary) pulls conda-forge's
+          # self-contained git into a PVC prefix. The image also has no
+          # system CA store (node's fetch works because node carries its
+          # own roots): node dumps its root store to a PEM once, and
+          # micromamba's ssl_verify points at it (micromamba ignores
+          # SSL_CERT_FILE env).
           git_prefix=/opt/data/git
           ca_pem=/opt/data/ca-root-certs.pem
           micromamba=/opt/data/bin/micromamba
@@ -135,18 +132,16 @@ spec:
           # Clone only if the target is not a repo yet (a present .git =
           # the pull below keeps it current). Strays without .git = warn +
           # skip (git refuses a non-empty target). The token rides the
-          # clone/pull process args only (http.extraheader) — never the
+          # clone/pull process args only (http.extraheader), never the
           # remote URL, never .git/config, never on disk. A failed clone
           # WARNs and degrades; the payload copy below then boots the
           # last good PVC copy (a later successful restart clones and
           # re-syncs).
           repo=/opt/data/repos/homelab
           mkdir -p /opt/data/workspace /opt/data/repos
-          # git-over-HTTPS auth: PRIVATE-TOKEN is an API-only header — the
-          # git endpoint ignores it, so the old extraheader silently ran
-          # clone/pull ANONYMOUS (outside the authenticated GitLab budget
-          # the comments relied on). Basic auth with the PAT as password
-          # works; the credential still rides process args only — never
+          # git-over-HTTPS auth: PRIVATE-TOKEN is an API-only header; the
+          # git endpoint ignores it. Basic auth with the PAT as password
+          # works; the credential still rides process args only, never
           # the remote URL, .git/config, disk.
           auth=""
           if [[ -n "${GITLAB_TOKEN:-}" ]]; then
@@ -166,11 +161,11 @@ spec:
               echo "WARN: $repo has pre-clone strays and no .git — skipping the repo clone (clean the dir; the next boot clones)"
             fi
           fi
-          # Pull on EVERY pod start: fast-forward only — NEVER reset
+          # Pull on EVERY pod start: fast-forward only, NEVER reset
           # --hard; the agents WORK in this clone and their local state
           # must never be destroyed by a boot. Any pull failure (network,
           # diverged main, dirty tree) WARNs and continues with the
-          # checkout as-is — the payload copy below reads the current
+          # checkout as-is; the payload copy below reads the current
           # files either way.
           if [[ -d "$repo/.git" ]]; then
             echo "pulling homelab (ff-only; never resets)"
@@ -183,7 +178,7 @@ spec:
             fi
           fi
 
-          # Payload reconcile: copies from the CLONE's working tree —
+          # Payload reconcile: copies from the CLONE's working tree,
           # the same files the agents work with, so a payload change
           # merged to main lands on the next pod restart, no manifest
           # MR. Compare-first (cp -u): unchanged files are not
@@ -198,12 +193,12 @@ spec:
           if [[ ! -f "$src/settings.json" ]]; then
             echo "WARN: payload source missing at $src — booting the last good copy from the PVC (extensions may be stale; next successful restart re-syncs)"
           else
-            # One folder per extension (index.ts + resources — the a2a/
+            # One folder per extension (index.ts + resources, the a2a/
             # scheme); the repo tree already carries the real nested
-            # shape, so the CM-era flat-key reassembly is gone. Nothing
+            # shape. Nothing
             # may live at the extensions root: the loader picks a root
             # index.ts FIRST and returns it as the ONLY extension,
-            # silently suppressing every folder — so root *.ts strays
+            # silently suppressing every folder, so root *.ts strays
             # from older flat layouts are removed on every boot.
             mkdir -p /opt/data/.prime/agent/extensions/activity-recap
             mkdir -p /opt/data/.prime/agent/extensions/litellm
@@ -255,7 +250,7 @@ spec:
           # build to a PATH dir on the PVC (PATH already carries
           # /opt/data/bin). The mkdir is load-bearing: nothing else creates
           # /opt/data/bin on a fresh (or current) PVC, and install fails on
-          # a missing parent — set -e would crashloop the pod.
+          # a missing parent; set -e would crashloop the pod.
           mkdir -p /opt/data/bin
           fd_installed=""
           if [[ -x /opt/data/bin/fd ]]; then
@@ -304,13 +299,12 @@ spec:
           node /opt/data/.prime/agent/extensions/webui/server.mjs &
           echo "prime-webui collector started (8788)"
 
-          # Discord bridge: the same always-on contract — the gateway must
-          # outlive "no agent running" too. Before this, only a session
-          # worker's beacon ever spawned it, so a pod restart killed the
-          # bridge until the next agent attach (the live outage: the pod
-          # booted with zero discord processes). The beacon's health-probe
-          # respawn stays the self-heal. Config-gated on the token (the
-          # beacon's own gate chain): no token, no bridge, silent skip.
+          # Discord bridge: the same always-on contract; the gateway must
+          # outlive "no agent running" too (a pod restart must not kill
+          # the bridge until the next agent attach). The beacon's
+          # health-probe respawn stays the self-heal. Config-gated on the
+          # token (the beacon's own gate chain): no token, no bridge,
+          # silent skip.
           if [[ -n "${DISCORD_BOT_TOKEN:-}" ]]; then
             nohup node /opt/data/.prime/agent/extensions/discord/server.mjs >>/opt/data/.prime/agent/logs/discord-bridge.log 2>&1 &
             echo "discord bridge started (8790)"
@@ -431,9 +425,9 @@ spec:
           # Discord gateway (agent/extensions/discord) go-live wiring. The
           # beacon factory gates on this env (or config bot_token) before
           # registering anything; the gateway resolves it via the same
-          # env->config chain. Same token fields the local Mac instance uses,
-          # scope-split (DISCORD_ALLOWED_*) or instance retirement is the
-          # operator's cutover call, not wired here.
+          # env->config chain. Same token fields the local Mac instance
+          # uses; scope-splitting (DISCORD_ALLOWED_*) or retiring the
+          # instance is a manual cutover, not wired here.
           - name: DISCORD_BOT_TOKEN
             valueFrom:
               secretKeyRef:
@@ -539,8 +533,8 @@ spec:
     # outpost owns the hostname: no straight route to the app service
     # (httproute stays off below; the outpost dials the app's ClusterIP
     # directly). The webui trusts the outpost (trustedCidrs = the cluster
-    # pod CIDR in the payload config.json: no env surface; the operator's
-    # gate decision), so SSO is the front door and the webui token is the
+    # pod CIDR in the payload config.json: no env surface), so SSO
+    # is the front door and the webui token is the
     # break-glass layer for anything the pod CIDR does not cover. NEVER
     # enable the shared/friends tier on this app: it would put SSO in
     # front of full agent control (see README). gatus stays off: a

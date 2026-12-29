@@ -23,7 +23,8 @@ spec:
       # Stay on 8.4 LTS: 26.x requires the 9.x LTS stepping stone
       # ("immediately preceding LTS" lineage rule); jumping from 8.4
       # aborts at data-dictionary init. Major updates are disabled in
-      # renovate.json until a deliberate 8.4 -> 9.x -> 26.x lap.
+      # renovate.json: the upgrade path is 8.4 -> 9.x -> 26.x, one
+      # major at a time.
       # renovate: datasource=docker depName=mysql
       image: mysql:8.4@sha256:40cbe63f35f4ebcf8261d4bf3eceabce8a7d0043fef38b36315206a0c91a60ea
       container:

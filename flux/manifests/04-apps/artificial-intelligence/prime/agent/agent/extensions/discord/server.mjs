@@ -7,48 +7,44 @@
  *
  * Plain ESM, Node stdlib only (native WebSocket + fetch; Node >= 22).
  * Zero npm deps, the cluster mirror stays two flat ConfigMap keys
- * (design D2; ponytail: swap to discord.js only if the bot outgrows
+ * (ponytail: swap to discord.js only if the bot outgrows
  * single-guild/low-rate usage, and only after solving node_modules-in-ConfigMap).
  *
- * Pieces (design doc: .scratch/discord-extension-research/design-proposal.md):
+ * Pieces:
  *   - control port (loopback, token-gated): /healthz, /internal/register,
  *     /internal/event, /internal/unregister, /internal/thread (agent-decided
  *     threading: the beacon's discord_thread tool promotes a channel
- *     conversation to a thread, same session), the beacon contract (D1/D8)
+ *     conversation to a thread, same session), the beacon contract
  *   - zero-dep gateway client: IDENTIFY, heartbeat+ACK liveness (2 missed
  *     ACKs -> reconnect+RESUME), exit classification (auth non-retryable),
- *     message-id dedup (RESUME replays events) (D2)
- *   - 8-gate fail-closed admission ladder (D4)
+ *     message-id dedup (RESUME replays events)
+ *   - 8-gate fail-closed admission ladder
  *   - thread-centric conversation mapping: conversations.json ledger,
- *     spawn/resume prime-agent rpc children per conversation (D3)
+ *     spawn/resume prime-agent rpc children per conversation
  *   - streaming discipline: one preview message per turn, throttled edits,
- *     saturated-preview dedup, reply-chained finalize splits (D6)
- *   - rate-limit discipline (production 2026-09-25 dead-thread fix): a 429
- *     parks every request to that route bucket for retry_after+margin,
- *     preview creates retry bounded with deltas parked (never one POST per
- *     delta), finalize paces splits, rejected references degrade to fresh sends
- *   - reaction ack on the trigger message (deferred hermes "reactions"): 👀 at
- *     turn start, ✅ on delivery, ⚠️ when nothing lands, fire-and-forget,
- *     reaction failures never touch reply delivery. Reliability (production
- *     2026-09-26): ⚠️ means DELIVERY failure only, a textless assistant
- *     message end (every tool-call message) never acks, the swap paces its
- *     ops (a stale ⚠️ is removed before ✅ lands), and a failed reaction op
- *     gets ONE delayed retry, never a delivery verdict. Finality (production
- *     2026-09-27 ⚠️-beside-✅): the verdict is TERMINAL, a delivered trigger
- *     is never downgraded; late settles/timeouts/failTurns are logged no-ops,
- *     and every ackFinal/failTurn logs its provenance + streamer state.
- *     Turn tokens (production 2026-09-28 under-ack): every dispatch bumps a
- *     per-streamer turn token; turn-scoped writers (finalize's tail, the
- *     settles, failTurn, failPending, /reset) capture it at entry and skip
- *     their writes on a bump, a dispatch landing mid-finalize can never have
- *     its fresh pending ack clobbered by the old turn's late tail
- *   - slash commands /ping /status /reset over the gateway, guild-scoped (D7)
- *   - internal token: constant-time compare, fail-closed (D9)
+ *     saturated-preview dedup, reply-chained finalize splits
+ *   - rate-limit discipline: a 429 parks every request to that route bucket
+ *     for retry_after+margin, preview creates retry bounded with deltas
+ *     parked (never one POST per delta), finalize paces splits, rejected
+ *     references degrade to fresh sends
+ *   - reaction ack on the trigger message: 👀 at turn start, ✅ on delivery,
+ *     ⚠️ when nothing lands, fire-and-forget, reaction failures never touch
+ *     reply delivery. ⚠️ means DELIVERY failure only; a textless assistant
+ *     message end (every tool-call message) never acks; the swap paces its
+ *     ops (a stale ⚠️ is removed before ✅ lands); a failed reaction op gets
+ *     ONE delayed retry, never a delivery verdict. The verdict is TERMINAL,
+ *     a delivered trigger is never downgraded. Turn tokens: every dispatch
+ *     bumps a per-streamer turn token; turn-scoped writers (finalize's tail,
+ *     the settles, failTurn, failPending, /reset) capture it at entry and
+ *     skip their writes on a bump, so a dispatch landing mid-finalize can
+ *     never have its fresh pending ack clobbered by the old turn's late tail
+ *   - slash commands /ping /status /reset over the gateway, guild-scoped
+ *   - internal token: constant-time compare, fail-closed
  *
  * Fail-closed: empty allowlists deny (+ one-time warning naming the fix).
  * No secrets in logs: the bot token and the internal token are never
  * printed, only their source. allowed_mentions {parse: []} rides EVERY
- * outbound send, so LLM output can never mass-ping (transport deny, D5).
+ * outbound send, so LLM output can never mass-ping (transport deny).
  */
 import * as http from "node:http";
 import * as fs from "node:fs";
@@ -61,30 +57,30 @@ import * as os from "node:os";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const API_BASE = "https://discord.com/api/v10";
 const GATEWAY_VERSION = "10";
-const INTENTS = (1 << 0) | (1 << 9) | (1 << 12) | (1 << 15); // GUILDS | GUILD_MESSAGES | DIRECT_MESSAGES | MESSAGE_CONTENT (privileged — enable in the Developer Portal)
+const INTENTS = (1 << 0) | (1 << 9) | (1 << 12) | (1 << 15); // GUILDS | GUILD_MESSAGES | DIRECT_MESSAGES | MESSAGE_CONTENT (privileged; enable in the Developer Portal)
 const MAX_MESSAGE_LENGTH = 2000;
 const SPLIT_THRESHOLD = 1900; // hermes semantics: split under the 2000 cap
-const PREVIEW_MIN_INTERVAL_MS = 2500; // belt fallback for cfg.preview_min_edit_ms (the knob's default twin — loadConfig always carries the coerced value; previewEdit takes this only on a hand-built cfg)
-const SEND_PACE_MS = 1200; // finalize paces split sends — the channel bucket is 5/5s (Discord)
+const PREVIEW_MIN_INTERVAL_MS = 2500; // belt fallback for cfg.preview_min_edit_ms (the knob's default twin; loadConfig always carries the coerced value; previewEdit takes this only on a hand-built cfg)
+const SEND_PACE_MS = 1200; // finalize paces split sends; the channel bucket is 5/5s (Discord)
 const RATE_LIMIT_MARGIN_MS = 100; // retry_after is a floor, not a wall
-const TYPING_INTERVAL_MS = 8000; // the indicator expires ~10s after each trigger — 8s keeps it continuously visible (own loop: DM typing events are unreliable, hermes)
+const TYPING_INTERVAL_MS = 8000; // the indicator expires ~10s after each trigger; 8s keeps it continuously visible (own loop: DM typing events are unreliable, hermes)
 const REGISTER_TIMEOUT_MS = 45000; // spawn -> register window before giving up
-const LEDGER_REAP_MS = 24 * 60 * 60 * 1000; // /status readability (2026-09-23 operator: stale null-session rows never reap): reaped at save time; a re-dispatch revives them before that
-const TURN_TIMEOUT_MS = 300000; // mid-turn silence window: no stream events for this long -> the turn failed visibly (production 2026-09-24 worker-recycle: a turn died silently and the thread went permanently mute; env knob DISCORD_TURN_TIMEOUT_MS)
+const LEDGER_REAP_MS = 24 * 60 * 60 * 1000; // /status readability: null-session rows are reaped at save time; a re-dispatch revives them before that
+const TURN_TIMEOUT_MS = 300000; // mid-turn silence window: no stream events for this long -> the turn fails visibly, never a mute thread (env knob DISCORD_TURN_TIMEOUT_MS)
 const SMOKE = process.argv.includes("--smoke");
 
 const log = (...args) => console.error("[discord-bot]", ...args);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const nowIso = () => new Date().toISOString();
 
-// ---------- config (read fresh per message so edits need no restart; D10) ----------
+// ---------- config (read fresh per message so edits need no restart) ----------
 const DEFAULTS = {
   bot_token: "",
   application_id: "",
-  public_key: "", // reserved: interaction-signature verification (HTTP interactions lap)
-  client_secret: "", // reserved: OAuth (later lap)
+  public_key: "", // reserved: interaction-signature verification (HTTP interactions)
+  client_secret: "", // reserved: OAuth (not yet wired)
   allowed_guild_ids: [],
-  allowed_users: [], // user IDs only in MVP (username/role allowlists need the SERVER_MEMBERS intent — deferred)
+  allowed_users: [], // user IDs only in MVP (username/role allowlists need the SERVER_MEMBERS intent; deferred)
   allow_all_users: false,
   allowed_channels: [], // channel IDs or "*"
   ignored_channels: [], // blacklist, "*"
@@ -93,10 +89,10 @@ const DEFAULTS = {
   require_mention: true,
   auto_thread: true, // DEPRECATED legacy key (schema-accepted, semantically ignored): thread_policy governs threading now
   thread_policy: "agent", // agent (default: quick answers stay in the channel; the AGENT promotes substantial topics to a thread via the discord_thread tool) | always (legacy: every triggering mention spawns a thread)
-  thread_rename: true, // hermes-catalog #10: mirror a routed session's REGISTERED name onto its thread (PATCH /channels/{threadId}); only threads — channels and DMs are never renamed
+  thread_rename: true, // mirror a routed session's REGISTERED name onto its thread (PATCH /channels/{threadId}); only threads: channels and DMs are never renamed
   home_channel: "",
   allow_bots: "none", // none | mentions | all
-  reply_to_mode: "first", // off | first ("all" is rejected at config load — splits are reply-chained, only chunk 1 can reference the trigger)
+  reply_to_mode: "first", // off | first ("all" is rejected at config load; splits are reply-chained, only chunk 1 can reference the trigger)
   max_splits: 8,
   default_cwd: "~",
   text_batch_ms: 600,
@@ -104,30 +100,30 @@ const DEFAULTS = {
   reactions: true, // ack on the trigger message: 👀 turn start -> ✅ delivered / ⚠️ failed
   guidelines: true, // beacon: inject Discord context + discord-guidelines.md into tagged sessions' system prompts
   guidelines_file: "", // beacon: guidelines markdown path ("" = <extension dir>/discord-guidelines.md)
-  relay_external: true, // TUI relay (discord-visibility lap): user input that did NOT arrive via /send lands on the conversation's Discord surface with a provenance tag (beacon -> /internal/relay; knob chain mirrored in index.ts — keep both in sync)
+  relay_external: true, // TUI relay: user input that did NOT arrive via /send lands on the conversation's Discord surface with a provenance tag (beacon -> /internal/relay; knob chain mirrored in index.ts, keep both in sync)
   webui_base_url: "", // webui conversation deeplinks ("" = feature off): <base>#/s/<sessionId> rides /status rows, discord_thread tool results, and session-death notices
-  first_response_link: true, // delivery-UX round 2 (2026-09-24 operator feedback): the FIRST finalized reply of a conversation appends the webui "view this conversation" line once — later replies stay clean; /status keeps its links row
-  preview_min_edit_ms: 2500, // delivery-UX round 2: minimum interval between streaming-preview EDITS — intermediate edits collapse inside the window (REST spam + flicker fix); finalize's chunk-1 edit always lands the final text
-  recovery: true, // durable recovery ledgers (hermes-catalog #2 + #7): missed-message replay + at-least-once reply delivery (below)
-  attachments: true, // inbound attachments (hermes-catalog #3 slice 1): text-compatible attachments inline into the dispatch text; false = zero fetches, the message text alone
-  attachment_max_bytes: 102400, // per-attachment inline cap (100KB) — an over-cap file never fetches whole; a one-line placeholder rides instead
+  first_response_link: true, // the FIRST finalized reply of a conversation appends the webui "view this conversation" line once; later replies stay clean; /status keeps its links row
+  preview_min_edit_ms: 2500, // minimum interval between streaming-preview EDITS; intermediate edits collapse inside the window (REST spam + flicker fix); finalize's chunk-1 edit always lands the final text
+  recovery: true, // durable recovery ledgers: missed-message replay + at-least-once reply delivery (below)
+  attachments: true, // inbound attachments: text-compatible attachments inline into the dispatch text; false = zero fetches, the message text alone
+  attachment_max_bytes: 102400, // per-attachment inline cap (100KB); an over-cap file never fetches whole; a one-line placeholder rides instead
 };
-// D10 renames from the pre-use scaffold; old keys carry over silently
+// old config keys -> current keys; either spelling loads
 const LEGACY_ALIASES = {
   mention_only: "require_mention",
   allowed_channel_ids: "allowed_channels",
 };
 
-// presence v1 (bot self-presence): sub-key deep-merged inside
-// loadConfig, deliberately NOT a flat DEFAULTS key, so config.example.json
-// (and its smoke key-set check) stays untouched
+// bot self-presence defaults: sub-key deep-merged inside loadConfig,
+// deliberately NOT a flat DEFAULTS key, so config.example.json (and its
+// smoke key-set check) stays untouched
 const PRESENCE_DEFAULTS = {
   enabled: false, // feature gate: disabled = zero op-3 sends, no timers
   type: 0, // 0 (Playing <name>, <state> in the profile pop-out) | 4 (custom status, text-only)
   name: "prime-agent",
   state_template: "{task} · {children}",
   idle_state: "listening",
-  status: "auto", // auto | dnd | invisible — a forced value wins over the auto mapping
+  status: "auto", // auto | dnd | invisible; a forced value wins over the auto mapping
   debounce_ms: 3000,
 };
 
@@ -214,8 +210,8 @@ function loadConfig() {
   cfg.allow_all_users = cfg.allow_all_users === true;
   cfg.allow_dm = cfg.allow_dm === true;
   cfg.require_mention = cfg.require_mention !== false; // default true
-  cfg.auto_thread = cfg.auto_thread !== false; // default true; legacy carry-over only — thread_policy is the semantic knob
-  cfg.thread_rename = cfg.thread_rename !== false; // default true — thread renames (hermes-catalog #10)
+  cfg.auto_thread = cfg.auto_thread !== false; // default true; legacy carry-over only; thread_policy is the semantic knob
+  cfg.thread_rename = cfg.thread_rename !== false; // default true: thread renames
   const tp = String(cfg.thread_policy); // "agent" (default) | "always"; anything else fails loud, never silently threads-everything or threads-nothing
   if (tp !== "agent" && tp !== "always")
     throw new Error(
@@ -227,7 +223,7 @@ function loadConfig() {
   cfg.allow_bots = ["none", "mentions", "all"].includes(String(cfg.allow_bots))
     ? String(cfg.allow_bots)
     : "none";
-  const rtm = String(cfg.reply_to_mode); // "all" is not implemented in the MVP — fail loud instead of silently acting as "first" (review finding 2)
+  const rtm = String(cfg.reply_to_mode); // "all" is not implemented: fail loud instead of silently acting as "first"
   if (rtm === "all")
     throw new Error(
       'config error: reply_to_mode "all" is not implemented — use "first" (splits are always reply-chained, so "all" would behave identically)',
@@ -247,15 +243,15 @@ function loadConfig() {
     Number.isFinite(batch) && batch >= 0 ? Math.floor(batch) : 600;
   cfg.typing_indicator = cfg.typing_indicator !== false;
   cfg.reactions = cfg.reactions !== false; // default true
-  cfg.recovery = cfg.recovery !== false; // default true — the durable ledgers (a false here means NO rows are written and NO boot replay happens; the flag is re-read at every write)
-  cfg.attachments = cfg.attachments !== false; // default true — inbound text-doc injection; re-read per message
+  cfg.recovery = cfg.recovery !== false; // default true; the durable ledgers (a false here means NO rows are written and NO boot replay happens; the flag is re-read at every write)
+  cfg.attachments = cfg.attachments !== false; // default true; inbound text-doc injection; re-read per message
   const aCap = Number(cfg.attachment_max_bytes);
   cfg.attachment_max_bytes =
     Number.isFinite(aCap) && aCap > 0 ? Math.floor(aCap) : 102400; // junk falls back to the 100KB default, never a silently-broken cap
-  cfg.guidelines = cfg.guidelines !== false; // default true — beacon prompt-injection gate (knob chain mirrored in index.ts — keep both in sync)
+  cfg.guidelines = cfg.guidelines !== false; // default true; beacon prompt-injection gate (knob chain mirrored in index.ts; keep both in sync)
   cfg.guidelines_file = String(cfg.guidelines_file ?? ""); // "" = the beacon's default path
-  cfg.relay_external = cfg.relay_external !== false; // default true — the TUI relay (knob chain mirrored in index.ts — keep both in sync)
-  cfg.first_response_link = cfg.first_response_link !== false; // default true — the one-shot webui line on a conversation's first delivered reply
+  cfg.relay_external = cfg.relay_external !== false; // default true; the TUI relay (knob chain mirrored in index.ts; keep both in sync)
+  cfg.first_response_link = cfg.first_response_link !== false; // default true; the one-shot webui line on a conversation's first delivered reply
   const pvMin = Number(cfg.preview_min_edit_ms);
   cfg.preview_min_edit_ms =
     Number.isFinite(pvMin) && pvMin >= 0 ? Math.floor(pvMin) : 2500; // junk falls back to the default, never a silently-broken throttle
@@ -267,7 +263,7 @@ function loadConfig() {
       )}`,
     );
   if (cfg.webui_base_url)
-    cfg.webui_base_url = cfg.webui_base_url.replace(/\/+$/, ""); // trailing slash normalized away — the deeplink is <base>#/s/<sessionId>
+    cfg.webui_base_url = cfg.webui_base_url.replace(/\/+$/, ""); // trailing slash normalized away; the deeplink is <base>#/s/<sessionId>
   cfg.bot_token = String(cfg.bot_token ?? "");
   cfg.application_id = String(cfg.application_id ?? "");
   cfg.home_channel = String(cfg.home_channel ?? "");
@@ -327,11 +323,11 @@ function loadConfig() {
   return cfg;
 }
 
-// ---------- internal beacon<->bot token (D9; identical chain in index.ts, keep in sync) ----------
-// chain (webui-beacon alignment, 2026-09-28): env DISCORD_EXT_TOKEN ->
-// config.json ext_token -> token file (discord-token, 0600, read fallback +
-// one-time migration source only, never written again) -> auto-generate +
-// persist to config. Never logged (only the source is).
+// ---------- internal beacon<->bot token (identical chain in index.ts, keep in sync) ----------
+// chain: env DISCORD_EXT_TOKEN -> config.json ext_token -> token file
+// (discord-token, 0600, read fallback + one-time migration source only,
+// never written again) -> auto-generate + persist to config. Never logged
+// (only the source is).
 const TOKEN_FILE =
   process.env.DISCORD_TOKEN_FILE ?? path.join(HERE, "discord-token");
 const CONFIG_FILE = path.join(HERE, "config.json");
@@ -343,7 +339,7 @@ function writeExtTokenToConfig(token, configFile) {
   try {
     cfg = JSON.parse(fs.readFileSync(configFile, "utf-8")) ?? {};
   } catch {} // missing/corrupt -> fresh object (readConfigFile discipline)
-  if (cfg.ext_token === token) return; // already there — idempotent no-op (both migrators race-safe)
+  if (cfg.ext_token === token) return; // already there; idempotent no-op (both migrators race-safe)
   const next = { ...cfg, ext_token: token };
   let mode = 0o600;
   try {
@@ -356,8 +352,8 @@ function writeExtTokenToConfig(token, configFile) {
   } catch {}
   fs.renameSync(tmp, configFile);
 }
-// one-time migration (pre-reorder installs): the machine token lived in the
-// discord-token file, fold it into config.json ext_token, then delete the
+// one-time migration: older installs keep the machine token in the
+// discord-token file; fold it into config.json ext_token, then delete the
 // file. Idempotent + atomic: the bot AND the beacon may both run it;
 // last-write-wins carries the same value. A failed config write keeps the
 // file (the token never exists in zero places).
@@ -370,10 +366,10 @@ function migrateTokenFileToConfig(token, tokenFile, configFile) {
   }
   try {
     fs.unlinkSync(tokenFile);
-  } catch {} // benign: config wins the chain — an orphaned file is inert
+  } catch {} // benign: config wins the chain; an orphaned file is inert
   return true;
 }
-// the chain, parameterized for the smoke's config twin (production entry:
+// the chain, parameterized for the smoke's config twin (live entry:
 // resolveToken, live paths). Identical in index.ts, keep both in sync.
 function resolveTokenFor(tokenFile, configFile) {
   if (process.env.DISCORD_EXT_TOKEN)
@@ -439,8 +435,8 @@ const SESSIONS_DIR =
 const startedAt = Date.now();
 
 const sessions = new Map(); // sessionId -> {sessionId, controlPort, pid, convKey, name, cwd, status, lastSeen} (register rows; /status display)
-const routing = new Map(); // convKey -> {sessionId, controlPort, pid, spawnPid} (ONLY the conversation's claimed session — the scope guard; pid = beacon's daemon-tree pid, spawnPid = our wrapper)
-const claims = new Map(); // convKey -> {at, cwd, known, sessionId, spawnPid} — spawn->session causal claim (webui pattern; pid matching is unusable here: beacons register daemon-tree pids, never the launcher's)
+const routing = new Map(); // convKey -> {sessionId, controlPort, pid, spawnPid} (ONLY the conversation's claimed session; the scope guard; pid = beacon's daemon-tree pid, spawnPid = our wrapper)
+const claims = new Map(); // convKey -> {at, cwd, known, sessionId, spawnPid}; spawn->session causal claim (webui pattern; pid matching is unusable here: beacons register daemon-tree pids, never the launcher's)
 const spawned = new Map(); // pid -> child process (stdin pipe must stay referenced or the rpc child dies; also the SIGTERM handle for register timeout and /reset)
 const pendingByConv = new Map(); // convKey -> {texts:[{triggerMessageId,text}], channelId, spawned, spawnAt, pid} (dispatch queued until register; pid = our wrapper, killed on register timeout)
 const streamers = new Map(); // convKey -> {channelId, triggerChannelId, triggerMessageId, previewId, previewShown, lastEditAt, busy, typingTimer, turnToken}
@@ -448,7 +444,7 @@ const batchers = new Map(); // convKey -> {items:[{triggerMessageId,text}], time
 const channels = new Map(); // channelId -> {id, type, parent_id} (seeded from GUILD_CREATE, REST-backfilled)
 const dedup = new Map(); // messageId -> 1, insertion-ordered LRU (~1k)
 const warnOnce = {}; // gate -> true after its one-time warning fired
-const verdicts = new Map(); // convKey -> latest claim-reject reason (the 2026-09-27 register-reason strings) — /status "down" rows surface it; display-only, the log lines stay the source of truth
+const verdicts = new Map(); // convKey -> latest claim-reject reason; /status "down" rows surface it; display-only, the log lines stay the source of truth
 let shuttingDown = false;
 
 // ---------- conversations ledger (disk is truth; D3) ----------
@@ -466,7 +462,7 @@ function loadLedger() {
 }
 const ledger = loadLedger(); // convKey -> {sessionId, cwd, channel_id, created, lastActive, name?}
 function reapLedger() {
-  // 2026-09-23 operator: "(none) down" rows never reap, a null-session row past LEDGER_REAP_MS drops from display AND file at save time; id'd rows stay (their sessions may resume)
+  // "(none) down" rows must never go stale: a null-session row past LEDGER_REAP_MS drops from display AND file at save time; id'd rows stay (their sessions may resume)
   const cut = Date.now() - LEDGER_REAP_MS;
   for (const [k, v] of ledger) {
     if (v?.sessionId != null) continue;
@@ -496,7 +492,7 @@ function dedupAdd(id) {
   return true;
 }
 
-// ---------- durable recovery (hermes-catalog #2 + #7): missed-message ledger + delivery-obligation ledger ----------
+// ---------- durable recovery: missed-message ledger + delivery-obligation ledger ----------
 // Hermes' gateway closes two crash windows with durable ledgers (SQLite there:
 // plugins/platforms/discord/recovery.py:55-80 + gateway/delivery_ledger.py:1-11);
 // here they are zero-dep append-only JSONL, the shapes the single-writer bot needs:
@@ -625,8 +621,8 @@ async function recoverySendRecoveredReply(row) {
           }`,
         );
         return null;
-      }); // chunks 2..N plain — the 2026-09-24 operator reference rule (a block's first chunk carries the only reference; this one is prefix-tagged anyway)
-    if (!m) return null; // a failed chunk stops the chain — the row stays pending; the next trigger retries
+      }); // chunks 2..N plain: a block's first chunk carries the only reference; this one is prefix-tagged anyway
+    if (!m) return null; // a failed chunk stops the chain; the row stays pending; the next trigger retries
     if (firstId == null) firstId = m.id;
     prevId = m.id;
   }
@@ -740,7 +736,7 @@ function recoveryPrune() {
       (a, b) =>
         (a.state === "pending" ? 0 : 1) - (b.state === "pending" ? 0 : 1) ||
         Date.parse(a.ts ?? "0") - Date.parse(b.ts ?? "0"),
-    ); // pending first, oldest first — the cap evicts done rows before pending ones
+    ); // pending first, oldest first; the cap evicts done rows before pending ones
     const trimmed = keep.slice(0, RECOVERY_MAX_ROWS);
     try {
       const tmp = file + ".tmp";
@@ -774,7 +770,7 @@ async function recoveryReplayCheck(row, cfg) {
     channel_id: String(row.channelId),
     author: { id: String(row.authorId ?? ""), bot: !!row.authorBot },
   };
-  const adm = await evaluateAdmission(synthetic, cfg); // gate 1 claims the id in the dedup LRU — a later gateway replay of the same id drops
+  const adm = await evaluateAdmission(synthetic, cfg); // gate 1 claims the id in the dedup LRU; a later gateway replay of the same id drops
   if (!adm.ok) return { ok: false, drop: `${adm.gate}: ${adm.reason}` };
   if (row.guildId) {
     // shared surfaces re-check the mention gate; DMs skip it (allow_dm was the gate, handleMessage parity)
@@ -789,7 +785,7 @@ async function recoveryReplayCheck(row, cfg) {
 }
 async function recoveryBootScan() {
   // gateway READY fires this once per process
-  if (recoveryScanned) return; // READY re-fires on reconnects — one scan per boot
+  if (recoveryScanned) return; // READY re-fires on reconnects; one scan per boot
   recoveryScanned = true;
   const cfg = loadConfig();
   if (!recoveryEnabled(cfg)) return;
@@ -850,21 +846,21 @@ async function recoveryBootScan() {
   }
 }
 
-// ---------- dispatch dedupe (2026-09-24 dm duplicate pairs, operator live
-// feedback): a per-conversation LRU of recently-dispatched trigger ids, checked
-// at dispatch ADMISSION. The recovery ledger's done rows ARE the durable record
-// (a done marker = a session accepted that dispatch); the LRU lazy-seeds from
-// them at first touch, so a repeat dies at admission across restarts too. This
-// is the belt under the /send-ack skip in dispatchToConversation: ANY path that
-// re-enters dispatch for an id already sent drops with one audit line.
-const DISPATCH_DEDUPE_WINDOW_MS = 24 * 60 * 60 * 1000; // generous window — a repeat inside 24h is never a new operator intent
+// ---------- dispatch dedupe: a per-conversation LRU of recently-dispatched
+// trigger ids, checked at dispatch ADMISSION. The recovery ledger's done
+// rows ARE the durable record (a done marker = a session accepted that
+// dispatch); the LRU lazy-seeds from them at first touch, so a repeat dies
+// at admission across restarts too. This is the belt under the /send-ack
+// skip in dispatchToConversation: ANY path that re-enters dispatch for an
+// id already sent drops with one audit line.
+const DISPATCH_DEDUPE_WINDOW_MS = 24 * 60 * 60 * 1000; // generous window: a repeat inside 24h is never new intent
 const DISPATCH_DEDUPE_MAX = 200; // per-conversation LRU cap; the ledger's 30-day boot prune bounds the durable side
 const dispatchSeen = new Map(); // convKey -> Map(id -> admittedAt ms)
 function dispatchSeenOf(convKey) {
   let m = dispatchSeen.get(convKey);
   if (!m) {
     m = new Map();
-    const byId = recoveryRows(recoveryFile(convKey)); // durable seed: DONE rows only — a pending row's replay obligation survives a restart
+    const byId = recoveryRows(recoveryFile(convKey)); // durable seed: DONE rows only; a pending row's replay obligation survives a restart
     if (byId)
       for (const row of byId.values())
         if (row.state === "done")
@@ -914,19 +910,18 @@ class RestError extends Error {
     this.status = status;
   }
 }
-// rate-limit state (production 2026-09-25, thread 1552402301740654662): retry-once
-// honored retry_after only for the failed request, every OTHER request kept
-// POSTing into the saturated channel bucket, so it never drained and the whole
-// reply died. Now a 429 parks ALL requests to that route bucket until
-// retry_after (+margin) passes. In-process map + timestamps, no deps.
+// rate-limit state: a 429 parks ALL requests to that route bucket until
+// retry_after (+margin) passes (pausing only the failed request lets every
+// other request keep POSTing into the saturated bucket, so it never
+// drains). In-process map + timestamps, no deps.
 const bucketCooldowns = new Map(); // bucketKey -> pause-until epoch ms
 let globalCooldownUntil = 0; // Discord "global": true 429s pause every route
 const bucketKeyOf = (apiPath, method = "") => {
   let m;
   if (method === "PATCH" && (m = apiPath.match(/^\/channels\/([^/]+)$/)))
-    return `chanpatch:${m[1]}`; // thread renames PATCH the bare channel route: own bucket — a rename 429 must never park getChannel's reads (hot gate path), and a saturated message bucket can never queue a rename
+    return `chanpatch:${m[1]}`; // thread renames PATCH the bare channel route: own bucket; a rename 429 must never park getChannel's reads (hot gate path), and a saturated message bucket can never queue a rename
   if ((m = apiPath.match(/^\/channels\/([^/]+)\/messages\/[^/]+\/reactions/)))
-    return `reactions:${m[1]}`; // reactions have their own cheap bucket — a saturated message bucket must not queue the ack
+    return `reactions:${m[1]}`; // reactions have their own cheap bucket; a saturated message bucket must not queue the ack
   if ((m = apiPath.match(/^\/channels\/([^/]+)\/messages/)))
     return `messages:${m[1]}`; // create + edit share the channel's message bucket
   if ((m = apiPath.match(/^\/channels\/([^/]+)\/typing/)))
@@ -937,7 +932,7 @@ const bucketKeyOf = (apiPath, method = "") => {
 };
 const parseRetryAfter = (data) => {
   let s = Number(data?.retry_after) || 1;
-  if (s > 100) s /= 1000; // ponytail: modern routes report seconds, legacy message routes ms — heuristic holds for both; upgrade: parse X-RateLimit headers
+  if (s > 100) s /= 1000; // ponytail: modern routes report seconds, legacy message routes ms; heuristic holds for both; upgrade: parse X-RateLimit headers
   return Math.min(s, 30);
 };
 async function bucketWaitKey(key) {
@@ -951,7 +946,7 @@ async function bucketWaitKey(key) {
 }
 async function bucketWait(apiPath, method = "") {
   return bucketWaitKey(bucketKeyOf(apiPath, method));
-} // attachment CDN GETs park their OWN key via bucketWaitKey — a slow CDN never queues a message send
+} // attachment CDN GETs park their OWN key via bucketWaitKey; a slow CDN never queues a message send
 const isUnknownReferenceError = (e) =>
   e instanceof RestError &&
   e.status === 400 &&
@@ -962,7 +957,7 @@ const isUnknownMessageError = (e) =>
     (e.status === 400 && /"code":\s*10008/.test(String(e.message))));
 const rest = {
   async request(method, apiPath, body, retried429 = false) {
-    await bucketWait(apiPath, method); // every request honors the bucket's cooldown — not just the one that got 429ed
+    await bucketWait(apiPath, method); // every request honors the bucket's cooldown; not just the one that got 429ed
     let res;
     try {
       res = await fetch(API_BASE + apiPath, {
@@ -1023,9 +1018,9 @@ const rest = {
       const m = await post();
       return m && m.id ? m : null;
     } catch (e) {
-      // production 2026-09-25: a type-0 reference resolves in-channel only, the
-      // auto-thread trigger lives in the PARENT channel, so every preview create
-      // 400ed MESSAGE_REFERENCE_UNKNOWN and the reply died. A fresh send beats a dead reply.
+      // a type-0 reference resolves in-channel only; the auto-thread trigger
+      // lives in the PARENT channel, so a reference there 400s
+      // MESSAGE_REFERENCE_UNKNOWN. A fresh send beats a dead reply.
       if (payload.message_reference && isUnknownReferenceError(e)) {
         log(
           "sendMessage: reply reference rejected — retrying as a fresh message",
@@ -1077,7 +1072,7 @@ const rest = {
       name: String(name).slice(0, 80),
       message_id: String(messageId),
       auto_archive_duration: 1440,
-    }; // type 11 = PUBLIC — production 2026-09-23: from-message creates came back PRIVATE (type 12, bot-only); belt-and-braces with the member-add
+    }; // type 11 = PUBLIC; from-message creates can come back PRIVATE (type 12, bot-only); belt-and-braces with the member-add
     try {
       return await rest.request(
         "POST",
@@ -1085,8 +1080,8 @@ const rest = {
         payload,
       );
     } catch (e) {
-      if (payload.type === undefined) throw e; // already retried without the hint — surface the failure
-      delete payload.type; // the type hint is belt-and-braces — an API that hard-rejects it must not kill auto-threading
+      if (payload.type === undefined) throw e; // already retried without the hint; surface the failure
+      delete payload.type; // the type hint is belt-and-braces; an API that hard-rejects it must not kill auto-threading
       log(
         `thread create with type 11 rejected (${
           e?.message ?? e
@@ -1100,12 +1095,12 @@ const rest = {
       "PUT",
       `/channels/${threadId}/thread-members/${userId}`,
     );
-  }, // 204 No Content — visibility is the feature (production 2026-09-23 private-thread trap)
+  }, // 204 No Content; visibility is the feature
   async patchThreadName(threadId, name) {
     return rest.request("PATCH", `/channels/${threadId}`, {
       name: String(name),
     });
-  }, // thread rename (hermes-catalog #10): the register path mirrors the session's registered name onto the thread
+  }, // thread rename: the register path mirrors the session's registered name onto the thread
   async getChannel(channelId) {
     return rest.request("GET", `/channels/${channelId}`);
   },
@@ -1134,36 +1129,36 @@ const rest = {
   },
 };
 
-// ---------- thread renames (hermes-catalog #10: the thread sidebar becomes the session index) ----------
+// ---------- thread renames: the thread sidebar becomes the session index ----------
 // A ROUTED session's registered name mirrors onto its thread (PATCH
 // /channels/{threadId} {name}). Only-if-changed guard: beacons re-register
 // every ~15s heartbeat, and the per-conversation cache skips the PATCH unless
 // the name CHANGED at the source, one PATCH per rename, never one per
 // heartbeat. The cache holds the last name WE set, never the thread's
 // current name: this path reads nothing (no GET, no gateway intent), so a
-// manual operator rename is never detected, and never fought either. The
-// heartbeats keep carrying the unchanged session name, which still equals
-// the cache, so the manual name survives until the session's name changes
-// at the source; the next change re-asserts then (README caveat). The cache
-// is set EAGERLY (before the PATCH): a failing rename warns once and is not
+// manual rename is never detected, and never fought either. The heartbeats
+// keep carrying the unchanged session name, which still equals the cache,
+// so the manual name survives until the session's name changes at the
+// source; the next change re-asserts then (README caveat). The cache is set
+// EAGERLY (before the PATCH): a failing rename warns once and is not
 // retried, the next attempt rides the next name change or a bot restart
 // (a restart re-asserts once per routed thread). Fire-and-forget by
 // contract: a rename can never block or fail a register.
-const THREAD_NAME_MAX = 100; // Discord caps thread names at 100 chars (the auto-thread create path clamps 80 — stricter by design for trigger text)
+const THREAD_NAME_MAX = 100; // Discord caps thread names at 100 chars (the auto-thread create path clamps 80; stricter by design for trigger text)
 const threadNameLastSet = new Map(); // convKey -> the last thread name WE set (the only-if-changed guard)
 const threadNameSlice = (s) =>
   String(s ?? "")
-    .replace(/[\r\n]+/g, " ") // newlines are invalid in channel names (a 400, not a cleanup) — collapse to a space
+    .replace(/[\r\n]+/g, " ") // newlines are invalid in channel names (a 400, not a cleanup); collapse to a space
     .replace(/@/g, "") // a thread name can never render as a ping
     .trim()
-    .slice(0, THREAD_NAME_MAX); // clamp — the presence-slice precedent
+    .slice(0, THREAD_NAME_MAX); // clamp
 function maybeRenameThread(convKey, name) {
   try {
     if (loadConfig().thread_rename !== true) return null; // knob off: zero PATCHes
-    if (!convKey || !convKey.startsWith("thread:")) return null; // only threads — channels and DMs are never renamed
+    if (!convKey || !convKey.startsWith("thread:")) return null; // only threads; channels and DMs are never renamed
     const clean = threadNameSlice(name);
     if (!clean) return null; // no name (or one that sanitizes to nothing): nothing to set
-    if (threadNameLastSet.get(convKey) === clean) return null; // unchanged at the source — no PATCH, no rate slot
+    if (threadNameLastSet.get(convKey) === clean) return null; // unchanged at the source; no PATCH, no rate slot
     threadNameLastSet.set(convKey, clean); // eager: a failing PATCH must not re-fire every heartbeat
     const threadId = convKey.slice("thread:".length);
     return rest.patchThreadName(threadId, clean).then(
@@ -1181,7 +1176,7 @@ function maybeRenameThread(convKey, name) {
   return null;
 }
 
-// ---------- conversation surface names (discord-visibility feedback lap) ----------
+// ---------- conversation surface names ----------
 // A convKey resolves to a name the BOT knows: the channel's Discord name, the
 // thread's title, or the DM recipient's display name. The name feeds the spawn
 // env (DISCORD_CONV_NAME -> the beacon names the session, "discord channel
@@ -1191,13 +1186,13 @@ function maybeRenameThread(convKey, name) {
 // prime-async (an unresolved key triggers ONE fire-and-forget getChannel
 // through the bucket-aware REST helper; the NEXT spawn/render carries the
 // name). Fetch failures never cache, every spawn retries until a name lands.
-const CONV_NAME_MAX = 26; // the operator's session-picker limit — the same clamp the beacon enforces on DISCORD_CONV_NAME
-const convNames = new Map(); // convKey -> resolved surface name (real names only — failures and the "dm" fallback stay out)
-const convNameFetching = new Set(); // in-flight fetches — a dispatch burst primes a key once, not once per message
+const CONV_NAME_MAX = 26; // the session-picker's display limit; the same clamp the beacon enforces on DISCORD_CONV_NAME
+const convNames = new Map(); // convKey -> resolved surface name (real names only; failures and the "dm" fallback stay out)
+const convNameFetching = new Set(); // in-flight fetches; a dispatch burst primes a key once, not once per message
 function convNameSlice(raw) {
   // readable-name style: the surface's own name, no newlines, never a ping, clamped
   return String(raw ?? "")
-    .replace(/[\r\n]+/g, " ") // a name renders in the /status table — one row per conversation, no embedded newlines
+    .replace(/[\r\n]+/g, " ") // a name renders in the /status table; one row per conversation, no embedded newlines
     .replace(/@/g, "") // a surface name can never render as a ping
     .replace(/\s+/g, " ")
     .trim()
@@ -1214,7 +1209,7 @@ function convNameFor(convKey) {
   if (!convKey || !convKey.includes(":")) return null;
   const hit = threadNameLastSet.get(convKey) ?? convNames.get(convKey); // threads: the rename mirror holds the freshest title we set; everything else: remembered create-thread/fetch names
   if (hit) return convNameSlice(hit);
-  return convKey.startsWith("dm:") ? "dm" : null; // the recipient display name is not resolved (yet) — "dm" beats the raw key; the spawn env still carries it and prime fetches the real name
+  return convKey.startsWith("dm:") ? "dm" : null; // the recipient display name is not resolved (yet); "dm" beats the raw key; the spawn env still carries it and prime fetches the real name
 }
 function primeConvName(convKey, channelId = null) {
   // fire-and-forget fetch: populates the cache for the NEXT spawn/render
@@ -1231,7 +1226,7 @@ function primeConvName(convKey, channelId = null) {
     id = convKey.slice(sep + 1);
   if (kind !== "channel" && kind !== "thread" && kind !== "dm") return;
   const target =
-    kind === "dm" ? channelId ?? ledger.get(convKey)?.channel_id : id; // dm keys hold the RECIPIENT id — the channel fetch needs the DM channel id (dispatch's, or the ledger row's)
+    kind === "dm" ? channelId ?? ledger.get(convKey)?.channel_id : id; // dm keys hold the RECIPIENT id; the channel fetch needs the DM channel id (dispatch's, or the ledger row's)
   if (!target) return;
   convNameFetching.add(convKey);
   rest
@@ -1259,13 +1254,13 @@ function primeConvName(convKey, channelId = null) {
           } — the fallback stays; the next spawn retries`,
         ),
     )
-    .finally(() => convNameFetching.delete(convKey)); // failures never cache — the retry rides the next spawn
+    .finally(() => convNameFetching.delete(convKey)); // failures never cache; the retry rides the next spawn
 }
 const convKeySlug = (k) =>
   String(k ?? "")
     .replace(/[^a-z0-9]+/gi, " ")
     .trim()
-    .replace(/\s+/g, " ") || String(k ?? ""); // the pre-name fallback — the same slug the beacon's sessionNameFor derives
+    .replace(/\s+/g, " ") || String(k ?? ""); // the pre-name fallback; the same slug the beacon's sessionNameFor derives
 const ellipsize = (s, n) => {
   const v = String(s ?? "");
   return v.length <= n ? v : v.slice(0, Math.max(1, n - 1)) + "…";
@@ -1313,7 +1308,7 @@ function scheduleReconnect() {
 }
 
 function onGatewayClose(sock, code, reason) {
-  if (!sock.__active) return; // intentional close — the reconnect is already scheduled by the caller
+  if (!sock.__active) return; // intentional close; the reconnect is already scheduled by the caller
   if (heartbeatTimer) {
     clearInterval(heartbeatTimer);
     heartbeatTimer = null;
@@ -1479,10 +1474,10 @@ async function dispatchGatewayEvent(t, d) {
         .catch((e) => log("home channel notice failed:", e?.message ?? e));
     }
     await syncSlashCommands((d?.guilds ?? []).map((g) => g.id).filter(Boolean)); // guild-scoped: instant availability (D7)
-    presence.forceSync(); // a fresh gateway session resets client presence — re-assert immediately (§8.3)
+    presence.forceSync(); // a fresh gateway session resets client presence; re-assert immediately (§8.3)
     recoveryBootScan().catch((e) =>
       log("recovery boot scan failed:", e?.message ?? e),
-    ); // durable replay of admitted-but-never-dispatched messages (recovery ledger #1) — fire-and-forget: READY handling never blocks on it
+    ); // durable replay of admitted-but-never-dispatched messages (recovery ledger #1); fire-and-forget: READY handling never blocks on it
   } else if (t === "RESUMED") {
     gatewayState = "connected";
     backoffMs = 1000;
@@ -1504,16 +1499,15 @@ async function dispatchGatewayEvent(t, d) {
 }
 
 // ---------- presence: bot self-presence via gateway op-3 ----------
-// v2 (2026-09-27, operator UX): the activity NAME, the visible member-list
-// line, is the active conversation's session name. v3 (2026-09-28): at idle
-// the NAME mirrors the idle STATE text; `name` is the deep fallback (README).
-// TEXT-ONLY by protocol: bots may set only name/state/type (+status) on their own
-// activity, no assets, details, timestamps, party, buttons, or emoji, ever.
-// Harness-extracted region BEGIN, .scratch/discord-rpc-assets/presence-harness.mjs
-// evals exactly this block: keep it self-contained (outer module state only
-// arrives through createPresence's parameters).
+// the activity NAME, the visible member-list line, is the active
+// conversation's session name; at idle the NAME mirrors the idle STATE text
+// (`name` is the deep fallback, README). TEXT-ONLY by protocol: bots may
+// set only name/state/type (+status) on their own activity, no assets,
+// details, timestamps, party, buttons, or emoji, ever.
+// Keep this block self-contained: outer module state only arrives through
+// createPresence's parameters.
 const PRESENCE_WINDOW_MS = 20000; // Discord limit: 5 presence updates / 20s
-const PRESENCE_MAX_SENDS = 4; // cap at 4 — one spare slot for the READY forceSync (§9)
+const PRESENCE_MAX_SENDS = 4; // cap at 4; one spare slot for the READY forceSync (§9)
 const PRESENCE_MAX_LEN = 128; // legacy name/state field limit (activity Info box)
 
 const presenceSlice = (s) => String(s ?? "").slice(0, PRESENCE_MAX_LEN);
@@ -1564,13 +1558,12 @@ function derivePresence(workingRows, pcfg) {
   };
 }
 
-// v2 (operator UX, 2026-09-27): the visible member-list line (the activity NAME)
-// reads the ACTIVE conversation, the most-recently-active ROUTED working row's
-// registered session name (the beacon carries it; heartbeats keep it fresh).
-// v3 (2026-09-28, idle-name consistency): at idle the NAME mirrors the idle
-// STATE text (pcfg.idle_state), both lines read "listening"; the product name
-// next to the account name was redundant. pcfg.name stays the deep fallback
-// when idle_state is empty. Status/state stay machine-wide, untouched.
+// the visible member-list line (the activity NAME) reads the ACTIVE
+// conversation, the most-recently-active ROUTED working row's registered
+// session name (the beacon carries it; heartbeats keep it fresh). At idle
+// the NAME mirrors the idle STATE text (pcfg.idle_state), both lines read
+// "listening"; pcfg.name stays the deep fallback when idle_state is empty.
+// Status/state stay machine-wide, untouched.
 function deriveActiveName(workingRows, pcfg) {
   const routed = workingRows.filter((r) => r && r.routed === true);
   if (!routed.length)
@@ -1620,7 +1613,7 @@ function createPresence({
   cancel = clearTimeout,
 }) {
   let lastSent = null; // key of the last op-3 actually sent (change detection)
-  let lastPayload = null; // last sent payload — READY forceSync re-asserts it (§8.3)
+  let lastPayload = null; // last sent payload; READY forceSync re-asserts it (§8.3)
   let pending = null; // latest desired pair awaiting debounce/slot/READY
   let timer = null; // trailing debounce (or cap-expiry resend) handle
   const window = []; // send timestamps inside the sliding 20s window
@@ -1674,7 +1667,7 @@ function createPresence({
             name: lastPayload.activities[0].name,
           }
         : null); // v2: READY re-asserts the active-conversation name too
-    if (!desired) return; // nothing derived yet — the first register refresh drives it
+    if (!desired) return; // nothing derived yet; the first register refresh drives it
     if (timer) {
       cancel(timer);
       timer = null;
@@ -1820,12 +1813,12 @@ function threadNameFrom(content) {
     .trim(); // mention tokens stripped, <=80 chars (hermes :5031-5048)
   return (s || "discord conversation").slice(0, 80);
 }
-// PRODUCTION 2026-09-23: every auto-thread came back PRIVATE (type 12) with
-// bot-only membership, the operator could not see the thread or any reply in
-// it, while delivery itself worked. From-message creates ignore the requested
-// type, so the trigger author is PUT into the members right after creation.
-// Visibility is the feature: retry once (house pattern), then say it loudly,
-// the thread is invisible to its author until a member-add succeeds.
+// from-message thread creates can ignore the requested type and come back
+// PRIVATE (type 12) with bot-only membership: delivery works but the thread
+// is invisible to its author. The trigger author is PUT into the members
+// right after creation. Visibility is the feature: retry once (house
+// pattern), then say it loudly, the thread stays hidden to its author
+// until a member-add succeeds.
 async function ensureThreadMember(threadId, userId, parentId) {
   if (!threadId || !userId) return;
   for (let attempt = 1; attempt <= 2; attempt++) {
@@ -1853,7 +1846,7 @@ async function ensureThreadMember(threadId, userId, parentId) {
     .catch(() => {});
 }
 
-// ---------- inbound attachments (hermes-catalog #3 slice 1: text-doc injection ≤100KB) ----------
+// ---------- inbound attachments: text-doc injection ≤100KB ----------
 // An admitted message's text-compatible attachments inline INTO the dispatch
 // text, the agent simply sees the content, zero agent-side changes. Only the
 // first ATTACHMENT_INLINE_MAX attachments fetch; everything else (non-text,
@@ -1862,7 +1855,7 @@ async function ensureThreadMember(threadId, userId, parentId) {
 // CDN never parks message sends), and never block dispatch: a failure is a
 // placeholder, not a lost message. The inflated text IS the dispatch text,
 // the recovery ledger stores it, so a replay re-dispatches the content.
-const ATTACHMENT_INLINE_MAX = 3; // per-message inline cap — beyond that, placeholders only
+const ATTACHMENT_INLINE_MAX = 3; // per-message inline cap; beyond that, placeholders only
 const ATTACHMENT_BUCKET_KEY = "attachments"; // dedicated bucket: a 429ing/slow CDN parks only attachment fetches
 const ATTACHMENT_TEXT_EXTS = new Set([
   ".txt",
@@ -1882,7 +1875,7 @@ const ATTACHMENT_TEXT_EXTS = new Set([
   ".mjs",
   ".py",
   ".sh",
-]); // extension allowlist — content_type text/* OR one of these; anything else is non-text
+]); // extension allowlist; content_type text/* OR one of these; anything else is non-text
 const attachmentFetchTimeoutMs = () => {
   const v = Number(process.env.DISCORD_ATTACHMENT_FETCH_TIMEOUT_MS);
   return Number.isFinite(v) && v > 0 ? v : 10000;
@@ -1905,7 +1898,7 @@ const fmtCapBytes = (n) => (n === 102400 ? "100KB" : `${n}-byte`); // the placeh
 // cancels the stream the moment the cap is crossed, never fetch-and-discard.
 async function fetchAttachment(att, cfg, retried429 = false) {
   const url = String(att?.proxy_url || att?.url || "");
-  if (!/^https?:\/\//.test(url)) throw new Error("no fetchable url"); // transport-level failures are not HTTP verdicts — the placeholder reason reads its message
+  if (!/^https?:\/\//.test(url)) throw new Error("no fetchable url"); // transport-level failures are not HTTP verdicts; the placeholder reason reads its message
   await bucketWaitKey(ATTACHMENT_BUCKET_KEY);
   let res;
   try {
@@ -1934,8 +1927,8 @@ async function fetchAttachment(att, cfg, retried429 = false) {
       bucketCooldowns.set(
         ATTACHMENT_BUCKET_KEY,
         Math.max(bucketCooldowns.get(ATTACHMENT_BUCKET_KEY) ?? 0, until),
-      ); // only the attachments bucket parks — a slow CDN never parks message sends
-    if (!retried429) return fetchAttachment(att, cfg, true); // bounded retry — the bucket is parked, the retry lands drained
+      ); // only the attachments bucket parks; a slow CDN never parks message sends
+    if (!retried429) return fetchAttachment(att, cfg, true); // bounded retry; the bucket is parked, the retry lands drained
     throw new RestError(429, raw.slice(0, 120));
   }
   if (res.status >= 400) {
@@ -1967,7 +1960,7 @@ async function fetchAttachment(att, cfg, retried429 = false) {
 // sequential fetches, bounded, returns the inline suffix ("" when nothing to say)
 async function inlineAttachments(atts, cfg) {
   let out = "";
-  let fetched = 0; // fetch attempts — the per-message bound that keeps a fetch storm out of admission
+  let fetched = 0; // fetch attempts; the per-message bound that keeps a fetch storm out of admission
   for (const att of atts) {
     const name = attName(att);
     if (fetched >= ATTACHMENT_INLINE_MAX) {
@@ -1985,7 +1978,7 @@ async function inlineAttachments(atts, cfg) {
         cap,
       )} cap]`;
       continue;
-    } // the payload's own size — zero fetch
+    } // the payload's own size; zero fetch
     try {
       fetched++;
       const r = await fetchAttachment(att, cfg);
@@ -2035,12 +2028,12 @@ async function handleMessage(msg) {
       const thread = await rest.createThread(channelId, msg.id, name); // auto-thread: each triggering mention becomes its own conversation (D3)
       convKey = `thread:${String(thread.id)}`; // thread id == starter message id in Discord
       channelId = String(thread.id);
-      rememberConvName(convKey, thread?.name ?? name); // the chosen title IS the surface name — no fetch needed (the API-echoed name wins)
+      rememberConvName(convKey, thread?.name ?? name); // the chosen title IS the surface name; no fetch needed (the API-echoed name wins)
       log(
         `auto-thread ${thread.id} created (type ${
           thread.type ?? "?"
         }) — adding the trigger author to its members`,
-      ); // record the ACTUAL returned type: production 2026-09-23 came back type 12 (private) against the type-11 request
+      ); // record the ACTUAL returned type: the API can answer type 12 (private) against a type-11 request
       await ensureThreadMember(
         String(thread.id),
         String(msg.author?.id ?? ""),
@@ -2059,7 +2052,7 @@ async function handleMessage(msg) {
       return;
     }
   } else {
-    convKey = `channel:${channelId}`; // thread_policy "agent" (the default): one shared session per channel, and the AGENT decides — quick answers stay here, substantial topics get promoted to a thread via the discord_thread tool
+    convKey = `channel:${channelId}`; // thread_policy "agent" (the default): one shared session per channel, and the AGENT decides; quick answers stay here, substantial topics get promoted to a thread via the discord_thread tool
     if (!passesMentionGate(keys, convKey, cfg, mentioned))
       return log(
         "admit: mention gate — shared channel message without mention",
@@ -2079,7 +2072,7 @@ async function handleMessage(msg) {
   const text = `Discord message from ${
     msg.author?.username ?? "unknown"
   }: ${content}${attSuffix}`;
-  // durable recovery (hermes-catalog #2): the pending row lands BEFORE dispatch,
+  // durable recovery: the pending row lands BEFORE dispatch,
   // a crash anywhere from here to dispatch acceptance replays this message on the
   // next boot (the raw dispatch text is what re-dispatch needs; files are 0600, gitignored)
   recoveryAdmit(
@@ -2097,9 +2090,10 @@ async function handleMessage(msg) {
     },
     cfg,
   );
-  // the trigger lives in msg.channel_id, policy "always" re-points channelId at the
-  // thread, and the reaction ack must hit the trigger where the operator sees it;
-  // the trigger author rides along so the discord_thread promotion can add them to the new thread's members
+  // the trigger lives in msg.channel_id, policy "always" re-points channelId
+  // at the thread, and the reaction ack must hit the trigger where its author
+  // sees it; the trigger author rides along so the discord_thread promotion
+  // can add them to the new thread's members
   enqueueForDispatch(
     convKey,
     channelId,
@@ -2157,7 +2151,7 @@ async function flushBatch(convKey, b) {
   recoveryMarkDone(
     convKey,
     b.items.map((it) => it.triggerMessageId),
-  ); // dispatch accepted (beacon ok / spawn custody — spawn-path failures are already visible via failPending): the recovery rows' replay obligation ends
+  ); // dispatch accepted (beacon ok / spawn custody; spawn-path failures are already visible via failPending): the recovery rows' replay obligation ends
 }
 
 // ---------- dispatch + spawn/resume (D1/D3) ----------
@@ -2165,25 +2159,20 @@ const beaconSendTimeoutMs = () => {
   const v = Number(process.env.DISCORD_SEND_TIMEOUT_MS);
   return Number.isFinite(v) && v > 0 ? v : 8000;
 }; // env: the smoke drives the wedged-beacon case fast (webui twin: 8s)
-// the beacon's per-session traffic credential (2026-09-24 hardening lap):
-// present the session token the beacon registered with; fall back to the
-// machine token ONLY for beacons that registered without one (pre-hardening
-// instances, their old /send gate accepts it, so live conversations survive
-// the lap; hardening #1's window note lives in the README).
+// the beacon's per-session traffic credential: present the session token
+// the beacon registered with; fall back to the machine token ONLY for
+// beacons that registered without one (their /send gate accepts it; the
+// window note lives in the README).
 const beaconAuthHeaders = (route) => {
   const t = route?.sessionToken ?? TOKEN;
   return t ? { "x-prime-token": t } : {};
 };
 async function beaconSend(route, text) {
-  // Returns { ok, unreachable }. ok = the beacon answered 200. unreachable = the
-  // port is GONE (refused/reset before any response, respawn is safe, nothing was
-  // delivered). A TIMEOUT is NOT unreachable, production 2026-09-26 double-reply
-  // (thread 1552441595486408829): the 8s /send HAD reached the worker (its turn ran
-  // and delivered) but the late response read as "dead", the self-heal respawn parked
-  // the same text, the original's heartbeat re-claimed the id-matched route, and the
-  // register flush re-delivered, two bot replies to one follow-up. On loopback a
-  // dead port refuses instantly, so a timeout means the beacon was REACHABLE and the
-  // /send is queued: treat as delivered, never respawn.
+  // Returns { ok, unreachable }. ok = the beacon answered 200. unreachable =
+  // the port is GONE (refused/reset before any response, respawn is safe,
+  // nothing was delivered). A TIMEOUT is NOT unreachable: on loopback a
+  // dead port refuses instantly, so a timeout means the beacon was
+  // REACHABLE and the /send is queued: treat as delivered, never respawn.
   try {
     const res = await fetch(`http://127.0.0.1:${route.controlPort}/send`, {
       method: "POST",
@@ -2207,17 +2196,19 @@ async function beaconSend(route, text) {
     return { ok: false, unreachable: !timedOut };
   }
 }
-// ---------- /stop (busy-UX, hermes-catalog #1): stop the CURRENT turn, keep the session ----------
-// NOT the /reset sledgehammer: /reset SIGTERMs the wrapper, and the turn keeps running
-// in the daemon's worker for up to 30s more (it may still complete and burn tokens).
-// /stop posts to the conversation's beacon, whose ctx.abort() is the REAL stop: it
-// cancels the LLM stream + in-flight turn actions + child runs, PARKS queue-visible
-// turns (the next message resumes them, agent-session requestAbort semantics), and
-// agent_end still fires on abort, so the EXISTING busy:false settle resolves the ack
-// (⚠️ if nothing landed, the operator stopped it; the provenance line reads via
-// busy-settle, the same path a tool-only turn takes, no new ack path). The session,
-// route, and wrapper all stay live. beaconSend's transport twin: token-gated loopback
-// POST, never a signal to a worker (daemon workers are the operator's).
+// ---------- /stop: stop the CURRENT turn, keep the session ----------
+// NOT the /reset sledgehammer: /reset SIGTERMs the wrapper, and the turn
+// keeps running in the daemon's worker for up to 30s more (it may still
+// complete and burn tokens). /stop posts to the conversation's beacon,
+// whose ctx.abort() is the REAL stop: it cancels the LLM stream + in-flight
+// turn actions + child runs, PARKS queue-visible turns (the next message
+// resumes them, agent-session requestAbort semantics), and agent_end still
+// fires on abort, so the EXISTING busy:false settle resolves the ack (⚠️ if
+// nothing landed, the turn was stopped; the provenance line reads via
+// busy-settle, the same path a tool-only turn takes, no new ack path). The
+// session, route, and wrapper all stay live. beaconSend's transport twin:
+// token-gated loopback POST, never a signal to a worker (daemon workers are
+// not ours to signal).
 async function beaconStop(route) {
   try {
     const res = await fetch(`http://127.0.0.1:${route.controlPort}/stop`, {
@@ -2228,7 +2219,7 @@ async function beaconStop(route) {
     return { ok: res.status === 200 };
   } catch {
     return { ok: false };
-  } // refused/reset = dead port; a timeout = live-but-wedged — either way nothing was confirmed stopped, and no respawn ever happens from /stop
+  } // refused/reset = dead port; a timeout = live-but-wedged; either way nothing was confirmed stopped, and no respawn ever happens from /stop
 }
 async function stopConv(inter, cfg) {
   let convKey;
@@ -2262,9 +2253,9 @@ async function dispatchToConversation(
   text,
   authorId,
 ) {
-  // dispatch-admission dedupe (2026-09-24 dm duplicate pairs): one message id,
-  // one dispatch, ever. Any re-entry (a double flushBatch, a replay, a future
-  // re-dispatch path) drops here with one audit line, before anything sends.
+  // dispatch-admission dedupe: one message id, one dispatch, ever. Any
+  // re-entry (a double flushBatch, a replay, a future re-dispatch path)
+  // drops here with one audit line, before anything sends.
   const dedupeId = String(triggerMessageId ?? "");
   if (dedupeId && !dispatchAdmit(convKey, dedupeId)) {
     log(
@@ -2277,7 +2268,7 @@ async function dispatchToConversation(
     );
     return;
   }
-  await recoveryDrainDelivery(convKey).catch(() => {}); // owed replies from a terminally failed delivery land FIRST (at-least-once, recovery ledger #2) — the drain is fail-soft and bounded (one paced chunk-chain per row)
+  await recoveryDrainDelivery(convKey).catch(() => {}); // owed replies from a terminally failed delivery land FIRST (at-least-once, recovery ledger #2); the drain is fail-soft and bounded (one paced chunk-chain per row)
   const l = ledger.get(convKey);
   if (l) {
     l.lastActive = nowIso();
@@ -2285,22 +2276,22 @@ async function dispatchToConversation(
   }
   const route = routing.get(convKey);
   let stalePort = null;
-  let ackedByLiveSession = false; // the /send verdict IS the ack (2026-09-24 dm triple duplicate, root cause): a beaconSend the live session accepted — or a timeout on a REACHABLE beacon (the turn queued there) — ends this dispatch; parking a second copy for a respawn would deliver the same message as two turns
+  let ackedByLiveSession = false; // the /send verdict IS the ack: a beaconSend the live session accepted, or a timeout on a REACHABLE beacon (the turn queued there), ends this dispatch; parking a second copy for a respawn would deliver the same message as two turns
   if (route) {
     const sent = await beaconSend(route, text);
     if (!sent.unreachable) {
       // 200 = the live session accepted the turn; a TIMEOUT on a reachable
-      // beacon = the /send queued there (2026-09-26 lesson). Either way the
-      // turn is the live session's obligation, no parked copy, no respawn.
+      // beacon = the /send queued there. Either way the turn is the live
+      // session's obligation: no parked copy, no respawn.
       ackedByLiveSession = true;
     } else {
-      // dead beacon (production 2026-09-24, thread 1552418888795291728: the daemon
-      // recycled the worker mid-turn, the wrapper lived on as a zombie holding a
-      // dead rpc, and the route kept pointing at the dead worker's port): SIGTERM
-      // the stale wrapper WE spawned (never a daemon worker, those are the
-      // operator's) and drop the stale route; spawnForConv below resumes the
-      // session and the parked text re-dispatches on the new register.
-      stalePort = route.controlPort; // the pre-heal beacon: if it is merely wedged (not dead), its later heartbeat must never re-claim the respawn's id-matched claim — the register flush would re-deliver (2026-09-26 double-reply guard)
+      // dead beacon: the daemon may recycle the worker mid-turn while the
+      // wrapper lives on as a zombie holding a dead rpc and the route keeps
+      // pointing at the dead worker's port. SIGTERM the stale wrapper WE
+      // spawned (never a daemon worker, those are not ours) and drop the
+      // stale route; spawnForConv below resumes the session and the parked
+      // text re-dispatches on the new register.
+      stalePort = route.controlPort; // the pre-heal beacon: if it is merely wedged (not dead), its later heartbeat must never re-claim the respawn's id-matched claim; the register flush would re-deliver
       routing.delete(convKey);
       if (route.spawnPid != null) {
         const c = spawned.get(route.spawnPid);
@@ -2329,14 +2320,14 @@ async function dispatchToConversation(
   st.triggerMessageId = triggerMessageId;
   st.triggerChannelId = triggerChannelId;
   st.triggerAuthorId = authorId ?? null;
-  st.turnToken = turnTokenOf(st) + 1; // TURN TOKEN BUMP: every in-flight writer of the PREVIOUS turn goes stale from here — its late tail (finalize resuming after the delivery awaits) can never clobber this turn's fresh ack state
-  ackEyes(convKey); // reaction ack: the channel-visible "turn started" signal (fire-and-forget — never blocks dispatch)
-  st.pendingAck = true; // this turn owes a ✅/⚠️ swap — finalize / failTurn / failPending / busy:false resolve it, never a silent strand
-  st.resolved = null; // (#2) a new turn opens the verdict — the previous trigger's delivered verdict stays final on ITS trigger (the ack guard matches ch/mid)
-  armTurnTimer(convKey); // the owed turn gets its watchdog at dispatch: a session that never starts streaming fails visibly after the window — no stranded 👀
-  startTyping(convKey, loadConfig()); // dispatch-time typing (production 2026-09-27 "never is typing"): busy events are NOT a reliable start signal — the first agent_start races the register flush (the beacon's registered flag flips only after the register 200 resolves, and the flush's /send starts the turn inside that window — probe-confirmed 2026-09-24), and a wedged turn emits nothing at all. The bot DISPATCHED this turn, so the indicator starts here. Idempotent: a late busy:true re-entering startTyping is a no-op.
+  st.turnToken = turnTokenOf(st) + 1; // TURN TOKEN BUMP: every in-flight writer of the PREVIOUS turn goes stale from here; its late tail (finalize resuming after the delivery awaits) can never clobber this turn's fresh ack state
+  ackEyes(convKey); // reaction ack: the channel-visible "turn started" signal (fire-and-forget; never blocks dispatch)
+  st.pendingAck = true; // this turn owes a ✅/⚠️ swap; finalize / failTurn / failPending / busy:false resolve it, never a silent strand
+  st.resolved = null; // (#2) a new turn opens the verdict; the previous trigger's delivered verdict stays final on ITS trigger (the ack guard matches ch/mid)
+  armTurnTimer(convKey); // the owed turn gets its watchdog at dispatch: a session that never starts streaming fails visibly after the window; no stranded 👀
+  startTyping(convKey, loadConfig()); // dispatch-time typing: busy events are NOT a reliable start signal (the first agent_start races the register flush: the beacon's registered flag flips only after the register 200 resolves, and the flush's /send starts the turn inside that window), and a wedged turn emits nothing at all. The bot DISPATCHED this turn, so the indicator starts here. Idempotent: a late busy:true re-entering startTyping is a no-op.
   if (!routing.get(convKey)) {
-    // loud-warn (production 2026-09-27 stuck-👀): a live tagged session for THIS conversation registered display-only, no route means its events can never drive the streamer, exactly the silent state that strands a 👀. The register-reason line is already in server.log; this says where to look.
+    // loud-warn: a live tagged session for THIS conversation registered display-only; no route means its events can never drive the streamer, exactly the silent state that strands a 👀. The register-reason line is already in server.log; this says where to look.
     for (const [sid, r] of sessions) {
       if (r.convKey === convKey) {
         log(
@@ -2349,7 +2340,7 @@ async function dispatchToConversation(
       }
     }
   }
-  if (ackedByLiveSession) return; // the acked dispatch ends here: the anchor above arms this trigger's verdict, the live session's events drive it, and NO parked copy ever re-delivers the text (the 2026-09-24 dm duplicate pairs)
+  if (ackedByLiveSession) return; // the acked dispatch ends here: the anchor above arms this trigger's verdict, the live session's events drive it, and NO parked copy ever re-delivers the text
   await spawnForConv(convKey, channelId, text, triggerMessageId, stalePort);
 }
 
@@ -2397,11 +2388,11 @@ async function spawnForConv(
   if (pending && Date.now() - pending.spawnAt < REGISTER_TIMEOUT_MS) {
     pending.texts.push({ text, triggerMessageId });
     return;
-  } // spawn already in flight — ride along
-  const convName = convNameFor(convKey); // cache-first — dispatch NEVER blocks on a fetch; unknown means this spawn goes unnamed and the beacon falls back
+  } // spawn already in flight; ride along
+  const convName = convNameFor(convKey); // cache-first; dispatch NEVER blocks on a fetch; unknown means this spawn goes unnamed and the beacon falls back
   if (!convNames.has(convKey) && !threadNameLastSet.has(convKey))
-    primeConvName(convKey, channelId); // unresolved (or the bare "dm" fallback): fetch fire-and-forget — the NEXT spawn carries the name
-  const spawnName = convName ? convNameSlice("discord " + convName) : null; // the session name the beacon uses verbatim — the "discord " prefix matches the convKey-slug fallback style
+    primeConvName(convKey, channelId); // unresolved (or the bare "dm" fallback): fetch fire-and-forget; the NEXT spawn carries the name
+  const spawnName = convName ? convNameSlice("discord " + convName) : null; // the session name the beacon uses verbatim; the "discord " prefix matches the convKey-slug fallback style
   if (SMOKE) {
     smokeSpawns.push({
       convKey,
@@ -2436,13 +2427,13 @@ async function spawnForConv(
     });
     saveLedger();
   }
-  // the causal claim (webui /internal/register pattern): a NEW spawn snapshots
-  // SESSIONS_DIR before spawning and adopts the first register with a session
-  // file absent from the snapshot, on this cwd, created after the spawn; a
-  // RESUME spawn links by its preset sessionId. pid matching is unusable,
-  // prime-agent delegates to the operator's daemon, so the beacon registers
-  // the daemon-tree worker pid, never the wrapper pid we spawned (production
-  // 2026-09-24: our own conversation registered display-only and timed out).
+  // the causal claim (webui /internal/register pattern): a NEW spawn
+  // snapshots SESSIONS_DIR before spawning and adopts the first register
+  // with a session file absent from the snapshot, on this cwd, created
+  // after the spawn; a RESUME spawn links by its preset sessionId. pid
+  // matching is unusable: prime-agent delegates to the host daemon, so the
+  // beacon registers the daemon-tree worker pid, never the wrapper pid we
+  // spawned.
   claims.set(convKey, {
     at: Date.now(),
     cwd,
@@ -2450,7 +2441,7 @@ async function spawnForConv(
     sessionId: resumeId ?? null,
     spawnPid: null,
     stalePort,
-  }); // stalePort: a live pre-heal beacon re-registering stays display-only (2026-09-26 double-reply guard)
+  }); // stalePort: a live pre-heal beacon re-registering stays display-only (double-reply guard)
   try {
     const child = spawn(
       "prime-agent",
@@ -2461,24 +2452,24 @@ async function spawnForConv(
         SESSIONS_DIR,
         "-e",
         path.join(HERE, "index.ts"), // the beacon; the child's session_start binds its control port and registers with us
-        ...(resumeId ? ["--resume", resumeId] : []), // transcript continuity on bot restart (proven webui shape)
+        ...(resumeId ? ["--resume", resumeId] : []), // transcript continuity on bot restart (the webui spawn shape)
       ],
       {
         cwd,
         env: {
           ...process.env,
           DISCORD_CONV_KEY: convKey, // scope-guard tag: only sessions carrying this conversation's claim may route
-          ...(spawnName ? { DISCORD_CONV_NAME: spawnName } : {}), // the surface-derived session name (new conversations AND resumes — the same env); absent on the first spawn before the fetch lands, and the beacon falls back to the convKey slug
+          ...(spawnName ? { DISCORD_CONV_NAME: spawnName } : {}), // the surface-derived session name (new conversations AND resumes; the same env); absent on the first spawn before the fetch lands, and the beacon falls back to the convKey slug
           DISCORD_BOT_PORT: String(PORT),
           DISCORD_SESSIONS_DIR: SESSIONS_DIR,
           ...(TOKEN ? { DISCORD_EXT_TOKEN: TOKEN } : {}),
         },
-        stdio: ["pipe", childLog(), childLog()], // stdin PIPE held open — the handle must stay referenced or the rpc child dies
+        stdio: ["pipe", childLog(), childLog()], // stdin PIPE held open; the handle must stay referenced or the rpc child dies
       },
     );
     spawned.set(child.pid, child);
     pendingByConv.get(convKey).pid = child.pid;
-    claims.get(convKey).spawnPid = child.pid; // route.spawnPid: the SIGTERM handle for /reset (the beacon pid belongs to the operator's daemon)
+    claims.get(convKey).spawnPid = child.pid; // route.spawnPid: the SIGTERM handle for /reset (the beacon pid belongs to the host daemon)
     child.on("error", (e) => {
       cleanupSpawn(child.pid);
       failPending(convKey, `spawn failed: ${e?.message ?? e}`);
@@ -2517,7 +2508,7 @@ function diskSessions() {
   return out.sort((a, b) => b.modified - a.modified);
 }
 function cleanupSpawn(pid) {
-  spawned.delete(pid); // routing never follows the wrapper: a daemon session outlives its launcher — routes clear on beacon unregister / failed dispatch instead
+  spawned.delete(pid); // routing never follows the wrapper: a daemon session outlives its launcher; routes clear on beacon unregister / failed dispatch instead
 }
 async function failPending(convKey, why) {
   const p = pendingByConv.get(convKey);
@@ -2531,10 +2522,10 @@ async function failPending(convKey, why) {
         c.kill("SIGTERM");
       } catch {}
     }
-  } // production leak fix: the timeout path takes its own wrapper down — only the wrapper we spawned is ours; daemon workers are the operator's, never signalled
+  } // the timeout path takes its own wrapper down: only the wrapper we spawned is ours; daemon workers are never signalled
   log(`conv ${convKey}: ${why}`);
-  const st = streamers.get(convKey); // a dead turn must not leave a stuck 👀 — swap the trigger to ⚠️ (fire-and-forget)
-  const tok = turnTokenOf(st); // captured at entry — a stale turn's failure must never ack or clear the CURRENT turn's state (belt: sync-fresh today)
+  const st = streamers.get(convKey); // a dead turn must not leave a stuck 👀; swap the trigger to ⚠️ (fire-and-forget)
+  const tok = turnTokenOf(st); // captured at entry; a stale turn's failure must never ack or clear the CURRENT turn's state (belt: sync-fresh today)
   if (tok !== turnTokenOf(st)) staleTurnSkip("failPending", tok, st);
   else {
     ackFinal(
@@ -2556,7 +2547,7 @@ async function failPending(convKey, why) {
         mid: st.triggerMessageId,
       };
       stopTyping(convKey);
-    } // the spawn died before the turn ran — resolve its pending state too (typing included: dispatch starts it now, so a dead spawn must stop it)
+    } // the spawn died before the turn ran; resolve its pending state too (typing included: dispatch starts it now, so a dead spawn must stop it)
   }
   await rest
     .sendMessage(
@@ -2584,17 +2575,17 @@ function streamerOf(convKey) {
   }
   return st;
 }
-// ---------- turn tokens (production 2026-09-28 under-ack): every dispatch bumps
-// st.turnToken (a per-streamer counter, monotonic, so a "(N vs M)" anomaly line
-// reads as "turn M superseded N" instead of two opaque ids). Turn-scoped writers
-// capture the token at ENTRY and skip their streamer writes when a newer dispatch
-// owns it. The bug: finalize's tail `pendingAck = false` runs after EVERY delivery
-// await, a dispatch(N+1) landing mid-finalize(N) had its fresh pendingAck=true
-// clobbered, stranding the new turn's 👀 (under-ack only, never over-ack).
-// Machine-scoped state (typing timer, the channel/trigger anchor) is NOT
-// token-gated: the next dispatch's own re-anchor owns that, per the existing
-// anchor semantics. Sync paths gate as belt-and-braces, the await-spanning
-// writers (finalize's tail, the preview writes) are the ones the guard lives for.
+// ---------- turn tokens: every dispatch bumps st.turnToken (a per-streamer
+// counter, monotonic, so a "(N vs M)" anomaly line reads as "turn M
+// superseded N" instead of two opaque ids). Turn-scoped writers capture the
+// token at ENTRY and skip their streamer writes when a newer dispatch owns
+// it, so a dispatch landing mid-finalize can never have its fresh
+// pendingAck clobbered by the old turn's late tail (under-ack only, never
+// over-ack). Machine-scoped state (typing timer, the channel/trigger
+// anchor) is NOT token-gated: the next dispatch's own re-anchor owns that,
+// per the existing anchor semantics. Sync paths gate as belt-and-braces,
+// the await-spanning writers (finalize's tail, the preview writes) are the
+// ones the guard lives for.
 function turnTokenOf(st) {
   return st?.turnToken ?? 0;
 }
@@ -2615,7 +2606,7 @@ function splitChunks(text, size) {
     let cut = s.lastIndexOf("\n", size);
     let skip = 0; // a whitespace cut consumes the separator so the next chunk starts AT a token; the newline cut keeps the "\n" head (existing behavior)
     if (cut < size * 0.5) {
-      // no newline in the back half: prefer a whitespace boundary, a hard cut lands mid-token and breaks a URL (2026-09-24 sizing defect, the agent-path twin of the /status fix)
+      // no newline in the back half: prefer a whitespace boundary, a hard cut lands mid-token and breaks a URL
       const floor = Math.ceil(size * 0.5);
       let ws = -1;
       for (let i = size; i >= floor; i--)
@@ -2634,32 +2625,35 @@ function splitChunks(text, size) {
   if (s || !chunks.length) chunks.push(s);
   return chunks.filter((c) => c.length);
 }
-// ---------- reaction ack (deferred hermes "reactions"): turn lifecycle on the TRIGGER ----------
-// The reply lands in the thread (or the channel), the trigger needs its own signal:
-// 👀 when the turn starts, ✅ when it lands, ⚠️ when nothing does. Every op is
-// fire-and-forget: a failed reaction logs and never touches reply delivery.
-// Reliability (production 2026-09-26 ⚠️-on-a-delivered-turn):
-//  - ⚠️ means DELIVERY failure only. It is put by finalize(delivered=0), failTurn,
-//    failPending, /reset, and the busy:false resolution of a textless turn, never
-//    by a mid-turn textless assistant message end and never by a reaction failure.
-//  - The swap is paced: reactions get their own per-message bucket, but back-to-back
-//    ops on one trigger still 429 together (the incident's 👀 PUT and ✅ PUT both
-//    429'd). rest.request's bucketWait re-checks the margin on every op; the pace
-//    below just keeps the two ops from racing the same window.
-//  - A failed reaction op gets ONE delayed retry, after that it logs and gives up;
-//    the delivered verdict (✅) is already decided and never downgraded.
-//  - The verdict is TERMINAL (production 2026-09-27 ⚠️-beside-✅): once a trigger
-//    resolves delivered, a later ackFinal(false) on it is a logged NO-OP, no
-//    event (late agent_end settle, watchdog, unregister, self-heal) may downgrade
-//    it. The fail swap also strips a stale ✅ before ⚠️ lands, so a trigger can
-//    never end with both marks even in the pre-resolution window.
-//  - Provenance: every ackFinal/failTurn call logs its path + the streamer state
-//    it fired on, the round logs verdicts, this names WHO decided them.
+// ---------- reaction ack: turn lifecycle on the TRIGGER ----------
+// The reply lands in the thread (or the channel), the trigger needs its own
+// signal: 👀 when the turn starts, ✅ when it lands, ⚠️ when nothing does.
+// Every op is fire-and-forget: a failed reaction logs and never touches
+// reply delivery.
+//  - ⚠️ means DELIVERY failure only. It is put by finalize(delivered=0),
+//    failTurn, failPending, /reset, and the busy:false resolution of a
+//    textless turn, never by a mid-turn textless assistant message end and
+//    never by a reaction failure.
+//  - The swap is paced: reactions get their own per-message bucket, but
+//    back-to-back ops on one trigger still 429 together; rest.request's
+//    bucketWait re-checks the margin on every op, the pace below just keeps
+//    the two ops from racing the same window.
+//  - A failed reaction op gets ONE delayed retry, after that it logs and
+//    gives up; the delivered verdict (✅) is already decided and never
+//    downgraded.
+//  - The verdict is TERMINAL: once a trigger resolves delivered, a later
+//    ackFinal(false) on it is a logged NO-OP, no event (late agent_end
+//    settle, watchdog, unregister, self-heal) may downgrade it. The fail
+//    swap also strips a stale ✅ before ⚠️ lands, so a trigger can never
+//    end with both marks even in the pre-resolution window.
+//  - Provenance: every ackFinal/failTurn call logs its path + the streamer
+//    state it fired on, the round logs verdicts, this names WHO decided
+//    them.
 const REACTION_EYES = "👀",
   REACTION_OK = "✅",
   REACTION_FAIL = "⚠️";
 const REACTION_SWAP_PACE_MS = 350; // ~0.3-0.5s DELETE->PUT gap (env: DISCORD_REACTION_PACE_MS drives the smoke)
-const REACTION_RETRY_MS = 5000; // delayed retry window for a failed ack op — the bucket cools inside rest.request first (env: DISCORD_REACTION_RETRY_MS)
+const REACTION_RETRY_MS = 5000; // delayed retry window for a failed ack op; the bucket cools inside rest.request first (env: DISCORD_REACTION_RETRY_MS)
 const reactionPaceMs = () => {
   const v = Number(process.env.DISCORD_REACTION_PACE_MS);
   return Number.isFinite(v) && v >= 0 ? v : REACTION_SWAP_PACE_MS;
@@ -2721,7 +2715,7 @@ async function ackFinal(
     `ackFinal(${ok ? "delivered" : "failed"}) via ${via} — trigger ${
       triggerChannelId ?? "(none)"
     }/${triggerMessageId ?? "(none)"}; ${stLine()}`,
-  ); // (#1 provenance) every terminal ack names its path + the state it fired on — the 2026-09-27 ⚠️-beside-✅ incident was invisible without it
+  ); // (#1 provenance) every terminal ack names its path + the state it fired on
   if (
     !ok &&
     st?.resolved?.ok === true &&
@@ -2734,9 +2728,8 @@ async function ackFinal(
     return;
   }
   if (!loadConfig().reactions || !triggerChannelId || !triggerMessageId) return;
-  // the swap removes stale marks BEFORE the verdict lands: a stale ⚠️ must never sit
-  // beside a ✅ (the delivered incident trigger ended with BOTH), a never-added
-  // emoji DELETE 404s harmlessly
+  // the swap removes stale marks BEFORE the verdict lands: a stale ⚠️ must
+  // never sit beside a ✅; a never-added emoji DELETE 404s harmlessly
   await ackOp(
     () =>
       rest.removeReaction(triggerChannelId, triggerMessageId, REACTION_EYES),
@@ -2755,7 +2748,7 @@ async function ackFinal(
       () =>
         rest.removeReaction(triggerChannelId, triggerMessageId, REACTION_OK),
       "remove stale ok",
-    ); // (#3 asymmetric cleanup) a genuine failure strips a stale ✅ too — the trigger can never end with both marks
+    ); // (#3 asymmetric cleanup) a genuine failure strips a stale ✅ too; the trigger can never end with both marks
     await sleep(reactionPaceMs());
   }
   await ackOp(
@@ -2776,7 +2769,7 @@ const typingIntervalMs = () => {
 function startTyping(convKey, cfg) {
   const st = streamerOf(convKey);
   if (!cfg.typing_indicator || st.typingTimer || !st.channelId) return;
-  let fails = 0; // consecutive failures — silent-but-dying is how the 12s/10s indicator gap happened; once per 5 keeps the log honest without spamming
+  let fails = 0; // consecutive failures: silent-but-dying must stay visible; once per 5 keeps the log honest without spamming
   const tick = () =>
     rest.typing(st.channelId).then(
       () => {
@@ -2788,7 +2781,7 @@ function startTyping(convKey, cfg) {
             `typing indicator failing (${fails} consecutive) on channel ${st.channelId}`,
           );
       },
-    ); // DM typing events are unreliable — own loop (hermes :3999-4034)
+    ); // DM typing events are unreliable; own loop
   tick();
   st.typingTimer = setInterval(tick, typingIntervalMs());
 }
@@ -2800,11 +2793,10 @@ function stopTyping(convKey) {
   }
 }
 
-// ---------- mid-turn death visibility (production 2026-09-24 worker recycle: a
-// turn died silently and the thread went permanently mute, no self-heal, no
-// failure notice, a zombie wrapper leaked). A turn that can never complete
+// ---------- mid-turn death visibility: a turn that can never complete
 // (worker death, unregister mid-turn, stream silence past the window) must
-// fail VISIBLY: ⚠️ on the stalled turn's trigger + a short channel notice. ----------
+// fail VISIBLY: ⚠️ on the stalled turn's trigger + a short channel notice,
+// never a permanently mute thread or a leaked zombie wrapper. ----------
 const turnTimeoutMs = () => {
   const v = Number(process.env.DISCORD_TURN_TIMEOUT_MS);
   return Number.isFinite(v) && v > 0 ? v : TURN_TIMEOUT_MS;
@@ -2831,7 +2823,7 @@ function armTurnTimer(convKey) {
 }
 async function failTurn(convKey, why) {
   const st = streamers.get(convKey);
-  const tok = turnTokenOf(st); // captured at ENTRY — the failure belongs to the turn that was current when it fired
+  const tok = turnTokenOf(st); // captured at ENTRY; the failure belongs to the turn that was current when it fired
   const stLine = () =>
     `streamer { pendingAck: ${st?.pendingAck ?? null}, busy: ${
       st?.busy ?? null
@@ -2863,7 +2855,7 @@ async function failTurn(convKey, why) {
         `ANOMALY: late failTurn (${why}) on a turn already resolved (${
           st.resolved.ok ? "delivered" : "failed"
         }) — no-op, the verdict is final`,
-      ); // (#2) the post-verdict watchdog / self-heal / unregister is inert — and now visible
+      ); // (#2) the post-verdict watchdog / self-heal / unregister is inert; and now visible
     return;
   }
   log(`failTurn: ${why} — ${stLine()}`); // (#1 provenance) which path failed the turn + the state it fired on
@@ -2873,7 +2865,7 @@ async function failTurn(convKey, why) {
   st.previewId = null;
   st.previewShown = null;
   st.lastEditAt = null;
-  st.parkedText = null; // parked preview deltas die with the turn — finalize was their only delivery
+  st.parkedText = null; // parked preview deltas die with the turn; finalize was their only delivery
   ackFinal(
     convKey,
     false,
@@ -2900,11 +2892,11 @@ async function failTurn(convKey, why) {
 }
 
 async function previewEdit(convKey, st, cfg, text) {
-  const tok = turnTokenOf(st); // captured at entry — the preview bookkeeping belongs to the turn this delta arrived on; a mid-await dispatch makes the resumed writes stale
+  const tok = turnTokenOf(st); // captured at entry; the preview bookkeeping belongs to the turn this delta arrived on; a mid-await dispatch makes the resumed writes stale
   const shown = truncatePreview(text);
   if (st.previewShown === shown) return; // saturated-preview dedup: past the cap every edit truncates to the same string (HH #8)
   const now = Date.now();
-  const minEditMs = Number(cfg?.preview_min_edit_ms); // the knob (default 2500ms): intermediate edits collapse inside the window — less REST spam, no flicker; finalize's chunk-1 edit always lands the final text
+  const minEditMs = Number(cfg?.preview_min_edit_ms); // the knob (default 2500ms): intermediate edits collapse inside the window; less REST spam, no flicker; finalize's chunk-1 edit always lands the final text
   if (
     st.previewId &&
     st.lastEditAt &&
@@ -2915,14 +2907,14 @@ async function previewEdit(convKey, st, cfg, text) {
   )
     return;
   if (!st.previewId) {
-    // preview-create resilience (production 2026-09-25): a failed create used to re-POST on EVERY delta, now deltas park and one bounded retry chain runs
+    // preview-create resilience: a failed create never re-POSTs on every delta; deltas park and one bounded retry chain runs
     if (tok !== turnTokenOf(st)) {
       staleTurnSkip("preview park", tok, st);
       return;
-    } // belt: entry-fresh today — a stale park would leave the OLD turn's delta for the new turn's preview
+    } // belt: entry-fresh today; a stale park would leave the OLD turn's delta for the new turn's preview
     st.parkedText = shown;
-    if (st.creating) return; // a chain is in flight — its next attempt picks up the freshest parked text
-    if (st.createCooldownUntil && now < st.createCooldownUntil) return; // post-give-up breath — finalize still delivers the full reply
+    if (st.creating) return; // a chain is in flight; its next attempt picks up the freshest parked text
+    if (st.createCooldownUntil && now < st.createCooldownUntil) return; // post-give-up breath; finalize still delivers the full reply
     st.creating = ensurePreview(st, cfg).finally(() => {
       st.creating = null;
     });
@@ -2933,7 +2925,7 @@ async function previewEdit(convKey, st, cfg, text) {
     if (tok !== turnTokenOf(st)) {
       staleTurnSkip("preview edit", tok, st);
       return;
-    } // a newer turn owns the bookkeeping — its preview must never be marked with this turn's text
+    } // a newer turn owns the bookkeeping; its preview must never be marked with this turn's text
     st.previewShown = shown;
     st.lastEditAt = now;
   } catch (e) {
@@ -2943,7 +2935,7 @@ async function previewEdit(convKey, st, cfg, text) {
       if (tok !== turnTokenOf(st)) {
         staleTurnSkip("preview recreate", tok, st);
         return;
-      } // the preview id may now be the NEW turn's — never null its bookkeeping from the old turn
+      } // the preview id may now be the NEW turn's; never null its bookkeeping from the old turn
       st.previewId = null;
       st.previewShown = null;
       st.lastEditAt = null;
@@ -2960,9 +2952,9 @@ const previewBackoffMs = () => {
   return Number.isFinite(v) && v >= 0 ? v : 2000;
 }; // env: the smoke keeps the bounded chain fast
 async function ensurePreview(st, cfg) {
-  const tok = turnTokenOf(st); // the chain retries across SECONDS of awaits — a dispatch landing mid-chain strands it; never adopt its landed message as the new turn's preview bookkeeping
+  const tok = turnTokenOf(st); // the chain retries across SECONDS of awaits; a dispatch landing mid-chain strands it; never adopt its landed message as the new turn's preview bookkeeping
   for (let attempt = 1; attempt <= PREVIEW_CREATE_MAX_ATTEMPTS; attempt++) {
-    const text = st.parkedText; // freshest parked delta at attempt time — the preview lands current, not stale
+    const text = st.parkedText; // freshest parked delta at attempt time; the preview lands current, not stale
     if (!text) return;
     try {
       const m = await rest.sendMessage(st.channelId, text, {
@@ -2972,7 +2964,7 @@ async function ensurePreview(st, cfg) {
         if (tok !== turnTokenOf(st)) {
           staleTurnSkip("preview create", tok, st);
           return;
-        } // the landed message belongs to a superseded turn's stream — the newer turn parks and creates its own
+        } // the landed message belongs to a superseded turn's stream; the newer turn parks and creates its own
         st.previewId = m.id;
         st.previewShown = text;
         st.lastEditAt = Date.now();
@@ -2988,7 +2980,7 @@ async function ensurePreview(st, cfg) {
     }
     if (attempt < PREVIEW_CREATE_MAX_ATTEMPTS) await sleep(previewBackoffMs());
   }
-  st.createCooldownUntil = Date.now() + PREVIEW_CREATE_COOLDOWN_MS; // bounded give-up — parked deltas wait for finalize (machine latch: a rate-limit artifact, not turn content — ungated)
+  st.createCooldownUntil = Date.now() + PREVIEW_CREATE_COOLDOWN_MS; // bounded give-up; parked deltas wait for finalize (machine latch: a rate-limit artifact, not turn content; ungated)
   log(
     "preview create gave up after bounded retries — deltas stay parked; finalize will deliver the reply",
   );
@@ -3000,14 +2992,14 @@ const sendPaceMs = () => {
 }; // env: the smoke proves the mechanism with a short pace
 
 async function finalize(convKey, st, cfg, fullText) {
-  const tok = turnTokenOf(st); // captured at ENTRY — every streamer write below is gated on the turn that opened it; a dispatch landing mid-delivery makes the tail stale
+  const tok = turnTokenOf(st); // captured at ENTRY; every streamer write below is gated on the turn that opened it; a dispatch landing mid-delivery makes the tail stale
   stopTyping(convKey);
-  st.finalizing = (st.finalizing ?? 0) + 1; // (#2) while finalize is in flight it owns the verdict: a concurrent busy:false settle (the agent_end races finalize's delivery awaits — production 2026-09-27 ⚠️-beside-✅) can never fire its own fail swap beside the delivered one
-  st.finalizingToken = tok; // the ownership window is TURN-scoped: a busy:false of a NEWER turn must not stand down behind this finalize (the tool-only N+1 witness) — the settle compares its own token
+  st.finalizing = (st.finalizing ?? 0) + 1; // (#2) while finalize is in flight it owns the verdict: a concurrent busy:false settle (the agent_end can race finalize's delivery awaits) can never fire its own fail swap beside the delivered one
+  st.finalizingToken = tok; // the ownership window is TURN-scoped: a busy:false of a NEWER turn must not stand down behind this finalize; the settle compares its own token
   try {
     const ackCh = st.triggerChannelId,
-      ackMid = st.triggerMessageId; // captured before the awaits — a mid-flight turn N+1 re-anchor must not steal the swap
-    const shownBefore = st.previewShown; // (#4) the preview's current LANDED content — captured pre-detach so a mid-flight N+1 edit cannot skew the identical-text skip
+      ackMid = st.triggerMessageId; // captured before the awaits; a mid-flight turn N+1 re-anchor must not steal the swap
+    const shownBefore = st.previewShown; // (#4) the preview's current LANDED content; captured pre-detach so a mid-flight N+1 edit cannot skew the identical-text skip
     const maxSplits = cfg.max_splits;
     let chunks = splitChunks(fullText, SPLIT_THRESHOLD);
     if (chunks.length > maxSplits) {
@@ -3020,13 +3012,12 @@ async function finalize(convKey, st, cfg, fullText) {
         notice;
     }
     const replyTo =
-      cfg.reply_to_mode !== "off" ? st.triggerMessageId : undefined; // reply_to_mode governs chunk 1's reference to the trigger ("all" is rejected at config load — not implemented)
-    // first-response deeplink (2026-09-24 operator feedback, delivery-UX round 2):
-    // the FIRST finalized reply of a conversation appends the webui "view this
-    // conversation" line, later replies stay clean; /status keeps its links row.
-    // Reserved on the ledger BEFORE delivery (a concurrent finalize never
-    // double-appends); a zero-delivery turn un-reserves below so the next reply
-    // carries the one-shot instead.
+      cfg.reply_to_mode !== "off" ? st.triggerMessageId : undefined; // reply_to_mode governs chunk 1's reference to the trigger ("all" is rejected at config load; not implemented)
+    // first-response deeplink: the FIRST finalized reply of a conversation
+    // appends the webui "view this conversation" line, later replies stay
+    // clean; /status keeps its links row. Reserved on the ledger BEFORE
+    // delivery (a concurrent finalize never double-appends); a zero-delivery
+    // turn un-reserves below so the next reply carries the one-shot instead.
     let firstLinkRsv = false,
       firstLinkLine = "",
       firstLinkInChunk = false;
@@ -3035,7 +3026,7 @@ async function finalize(convKey, st, cfg, fullText) {
       const uiLink = webuiLink(lrow?.sessionId ?? null, cfg);
       if (uiLink && lrow && lrow.firstLinkShown !== true) {
         lrow.firstLinkShown = true;
-        saveLedger(); // reserve — the ride is one-shot per conversation
+        saveLedger(); // reserve; the ride is one-shot per conversation
         firstLinkRsv = true;
         firstLinkLine = `view this conversation: ${uiLink}`;
         const last = chunks[chunks.length - 1];
@@ -3050,22 +3041,22 @@ async function finalize(convKey, st, cfg, fullText) {
       try {
         await st.creating;
       } catch {}
-    } // an in-flight create chain settles first — a late create must never land next to the reply as a duplicate
+    } // an in-flight create chain settles first; a late create must never land next to the reply as a duplicate
     // detach + reset BEFORE the awaited REST calls: a turn N+1
     // update arriving mid-finalize must never edit turn N's chunk-1, and the new
     // preview it creates mid-flight must survive finalize's settles
     let previewId = st.previewId;
     st.previewId = null;
     st.previewShown = null;
-    st.lastEditAt = null; // next text-bearing assistant message starts a fresh preview — UNGATED on purpose: the detach IS the anti-clobber for a mid-flight N+1 preview (finding 3); a stale token here means no N+1 preview exists yet, and detaching still frees the bookkeeping for the one it will create
+    st.lastEditAt = null; // next text-bearing assistant message starts a fresh preview; UNGATED on purpose: the detach IS the anti-clobber for a mid-flight N+1 preview (finding 3); a stale token here means no N+1 preview exists yet, and detaching still frees the bookkeeping for the one it will create
     if (tok !== turnTokenOf(st)) staleTurnSkip("finalize busy settle", tok, st);
     // this turn's settle must not clear the NEW turn's busy (its busy:true may already be landed)
-    else st.busy = false; // turn-end settle: busy cleared only by agent_end left a completed turn looking in-flight — a lost agent_end made the next self-heal failTurn (⚠️) a DELIVERED trigger
+    else st.busy = false; // turn-end settle: busy cleared only by agent_end left a completed turn looking in-flight; a lost agent_end made the next self-heal failTurn (⚠️) a DELIVERED trigger
     let delivered = 0;
     try {
       if (previewId) {
         if (shownBefore === chunks[0]) {
-          // (#4) short replies: the last preview delta IS the final text, an edit with identical bytes is a no-op Discord renders as "(edited)" (production UX nit); the preview message simply stays
+          // (#4) short replies: the last preview delta IS the final text, an edit with identical bytes is a no-op Discord renders as "(edited)"; the preview message simply stays
           log(
             "finalize: the preview already shows the final text — skipping the chunk-1 edit",
           );
@@ -3093,8 +3084,8 @@ async function finalize(convKey, st, cfg, fullText) {
       }
       for (const chunk of chunks.slice(1)) {
         await sleep(sendPaceMs()); // split pacing: stay under the 5/5s channel bucket; rest.request's bucket wait stacks on top
-        const m = await rest.sendMessage(st.channelId, chunk, {}); // chunks 2..N post PLAIN (2026-09-24 operator rule: the message_reference rides a block's FIRST chunk only — adjacency associates the rest, the reply header never repeats)
-        if (!m) break; // a failed chunk stops the chain — no silent gaps
+        const m = await rest.sendMessage(st.channelId, chunk, {}); // chunks 2..N post PLAIN: the message_reference rides a block's FIRST chunk only, adjacency associates the rest, the reply header never repeats
+        if (!m) break; // a failed chunk stops the chain; no silent gaps
         delivered++;
       }
       if (firstLinkRsv && !firstLinkInChunk) {
@@ -3107,9 +3098,9 @@ async function finalize(convKey, st, cfg, fullText) {
       log(`finalize failed: ${e?.message ?? e}`);
     }
     if (!delivered)
-      delivered = (await consolidatedFallback(st, fullText)) ? 1 : 0; // zero chunks landed — never drop the reply silently; the consolidated send still counts as delivered
+      delivered = (await consolidatedFallback(st, fullText)) ? 1 : 0; // zero chunks landed; never drop the reply silently; the consolidated send still counts as delivered
     if (!delivered)
-      recoveryPersistDelivery(convKey, st.channelId, fullText, cfg); // TERMINAL failure (every split path + the fallback): the finalized reply is now a durable delivery obligation — the drain retries it on the next dispatch / the 60s sweep (hermes delivery_ledger.py:37-49 at-least-once)
+      recoveryPersistDelivery(convKey, st.channelId, fullText, cfg); // TERMINAL failure (every split path + the fallback): the finalized reply is now a durable delivery obligation; the drain retries it on the next dispatch / the 60s sweep (hermes delivery_ledger.py:37-49 at-least-once)
     if (!delivered && firstLinkRsv) {
       // the reply never landed, un-reserve the one-shot so the NEXT delivered reply carries the link instead
       const lrow = ledger.get(convKey);
@@ -3118,21 +3109,22 @@ async function finalize(convKey, st, cfg, fullText) {
         saveLedger();
       }
     }
-    // turn-token guard (production 2026-09-28 under-ack): this tail runs after
-    // EVERY delivery await, a dispatch(N+1) that landed mid-delivery owns the
-    // streamer now, and clearing ITS fresh pendingAck=true here is what stranded
-    // the new turn's 👀. The verdict still lands: ackFinal below fires on the
-    // CAPTURED anchor, so this turn's ✅/⚠️ resolves its own trigger regardless.
+    // turn-token guard: this tail runs after EVERY delivery await, so a
+    // dispatch(N+1) that landed mid-delivery owns the streamer now, and
+    // clearing ITS fresh pendingAck=true here is what would strand the new
+    // turn's 👀. The verdict still lands: ackFinal below fires on the
+    // CAPTURED anchor, so this turn's ✅/⚠️ resolves its own trigger
+    // regardless.
     if (tok !== turnTokenOf(st)) staleTurnSkip("finalize tail", tok, st);
     else {
-      st.pendingAck = false; // the verdict is decided — an in-flight paced ack swap must never count as a failing turn to a later self-heal
-      st.resolved = { ok: delivered > 0, ch: ackCh, mid: ackMid }; // (#2) terminal verdict — delivered is FINAL: no later event may downgrade this trigger
+      st.pendingAck = false; // the verdict is decided; an in-flight paced ack swap must never count as a failing turn to a later self-heal
+      st.resolved = { ok: delivered > 0, ch: ackCh, mid: ackMid }; // (#2) terminal verdict; delivered is FINAL: no later event may downgrade this trigger
     }
-    ackFinal(convKey, delivered > 0, ackCh, ackMid, "finalize"); // 👀 (and a stale ⚠️) -> ✅ (delivered, even degraded) or ⚠️ (nothing landed) — fire-and-forget, never blocks the reply; captured anchor: fires for THIS turn even when a newer one owns the streamer
+    ackFinal(convKey, delivered > 0, ackCh, ackMid, "finalize"); // 👀 (and a stale ⚠️) -> ✅ (delivered, even degraded) or ⚠️ (nothing landed); fire-and-forget, never blocks the reply; captured anchor: fires for THIS turn even when a newer one owns the streamer
   } finally {
     st.finalizing = Math.max(0, (st.finalizing ?? 0) - 1);
     if (st.finalizing === 0) st.finalizingToken = null;
-  } // the ownership window closes on every path — a stuck counter would stand the settle down forever
+  } // the ownership window closes on every path; a stuck counter would stand the settle down forever
 }
 
 async function consolidatedFallback(st, fullText) {
@@ -3168,7 +3160,7 @@ async function onBeaconEvent(sessionId, event, data) {
     }
   }
   // scope guard: only conversations this bot spawned and routed are driven,
-  // the operator's interactive sessions never receive Discord traffic
+  // interactive (TUI/daemon-client) sessions never receive Discord traffic
   let convKey = null;
   for (const [k, r] of routing)
     if (r.sessionId === sessionId) {
@@ -3178,7 +3170,7 @@ async function onBeaconEvent(sessionId, event, data) {
   if (!convKey) return;
   const cfg = loadConfig();
   const st = streamerOf(convKey);
-  const tok = turnTokenOf(st); // captured at ENTRY — the settles below act for the turn that was current when the event arrived
+  const tok = turnTokenOf(st); // captured at ENTRY; the settles below act for the turn that was current when the event arrived
   if (event === "busy") {
     if (data?.busy) {
       if (tok !== turnTokenOf(st)) staleTurnSkip("busy start", tok, st);
@@ -3199,19 +3191,17 @@ async function onBeaconEvent(sessionId, event, data) {
           st.finalizing > 0 &&
           (st.finalizingToken ?? turnTokenOf(st)) === tok
         ) {
-          // token-aware: the window is TURN-scoped, a finalize of an OLDER turn never stands this settle down (the tool-only N+1 witness acked late, or never)
-          // (#2, production 2026-09-27 ⚠️-beside-✅) the agent_end raced finalize's
-          // delivery awaits: pendingAck is still true (finalize clears it only after
-          // them), so the OLD code fired ackFinal(false) CONCURRENTLY with finalize's
-          // own delivered swap, the paced stale-mark cleanups crossed (the delivered
-          // swap's DELETE ⚠️ ran before the fail swap's PUT ⚠️). Finalize owns the verdict while in flight; the settle
-          // stands down, no second verdict can cross it.
+          // token-aware: the window is TURN-scoped, a finalize of an OLDER turn never stands this settle down
+          // finalize owns the verdict while in flight: pendingAck clears only
+          // after finalize's delivery awaits, so a settle firing here would
+          // race the delivered swap with a concurrent ackFinal(false). The
+          // settle stands down, no second verdict can cross it.
           log(
             `conv ${convKey}: busy:false while finalize is in flight — finalize owns the verdict, the settle stands down`,
           );
         } else if (st.pendingAck) {
-          // turn-end settle (production 2026-09-26): pendingAck still set here means the
-          // whole turn produced no text message_end (a tool-only turn), nothing landed,
+          // turn-end settle: pendingAck still set here means the whole turn
+          // produced no text message_end (a tool-only turn), nothing landed,
           // resolve the trigger now (⚠️), never strand its 👀
           st.previewId = null;
           st.previewShown = null;
@@ -3244,13 +3234,13 @@ async function onBeaconEvent(sessionId, event, data) {
       }
     }
   } else if (event === "message_update") {
-    if (st.busy) armTurnTimer(convKey); // stream event — reset the silence watchdog
+    if (st.busy) armTurnTimer(convKey); // stream event; reset the silence watchdog
     if (typeof data?.text === "string" && data.text)
       await previewEdit(convKey, st, cfg, data.text);
   } else if (event === "message_end") {
-    armTurnTimer(convKey); // the end is a stream event — the window re-arms until busy:false clears it; a fully settled streamer makes the late watchdog a no-op
+    armTurnTimer(convKey); // the end is a stream event; the window re-arms until busy:false clears it; a fully settled streamer makes the late watchdog a no-op
     if (typeof data?.text === "string" && data.text.trim()) {
-      await finalize(convKey, st, cfg, data.text); // finalize detaches + resets the streamer BEFORE its awaits — a turn N+1 preview created mid-flight survives it
+      await finalize(convKey, st, cfg, data.text); // finalize detaches + resets the streamer BEFORE its awaits; a turn N+1 preview created mid-flight survives it
     } else if (
       st.resolved &&
       st.resolved.ch === st.triggerChannelId &&
@@ -3265,18 +3255,16 @@ async function onBeaconEvent(sessionId, event, data) {
         }) — no-op, the verdict is final`,
       );
     } else {
-      // textless assistant message end = a tool-call message (thinking+toolCall, no
-      // text block). Mid-turn state reset ONLY, production 2026-09-26: this branch
-      // acked ⚠️ on the trigger for EVERY textless end, so a delivered turn whose
-      // first assistant message was a tool call ended with BOTH ⚠️ and ✅ on its
-      // trigger. Nothing landed YET ≠ nothing will land: the ack resolves at
-      // finalize, at busy:false (tool-only turn), or at failTurn, never here.
+      // textless assistant message end = a tool-call message (thinking+toolCall,
+      // no text block). Mid-turn state reset ONLY: nothing landed YET ≠
+      // nothing will land; the ack resolves at finalize, at busy:false
+      // (tool-only turn), or at failTurn, never here.
       if (tok !== turnTokenOf(st)) staleTurnSkip("textless end reset", tok, st);
       // belt: sync-fresh today, a stale reset would null the NEW turn's preview
       else {
         st.previewId = null;
         st.previewShown = null;
-        st.busy = false; // settle: a lost agent_end must not leave busy stale — a later self-heal/unregister must never failTurn a completed turn
+        st.busy = false; // settle: a lost agent_end must not leave busy stale; a later self-heal/unregister must never failTurn a completed turn
       }
     }
   }
@@ -3332,7 +3320,7 @@ async function syncSlashCommands(guildIds) {
 async function interactionAuthorized(inter, cfg) {
   const userId = String(inter.member?.user?.id ?? inter.user?.id ?? "");
   // the gate-5 user mirror runs for DMs too: allow_dm must never act as an
-  // implicit user allowlist (fail-closed; review finding 1)
+  // implicit user allowlist (fail-closed)
   if (!cfg.allow_all_users && !listHas(cfg.allowed_users, userId)) return false; // mirrors gate 5
   if (!inter.guild_id) return cfg.allow_dm; // DM interaction: user gate above + allow_dm decide
   if (!cfg.allowed_guild_ids.includes(String(inter.guild_id))) return false; // mirrors gate 3
@@ -3361,7 +3349,7 @@ const relAge = (ms) => {
   return `${Math.floor(h / 24)}d`;
 };
 function otherSessions() {
-  // /status aggregate (2026-09-23 operator: the operator cares about their CONVERSATIONS, not every prime-agent session on the box), non-conversation rows: count + working count
+  // /status aggregate: conversations first (a Discord reader cares about their CONVERSATIONS, not every prime-agent session on the box), non-conversation rows: count + working count
   const convSids = new Set();
   for (const r of routing.values()) convSids.add(r.sessionId);
   let n = 0,
@@ -3373,23 +3361,22 @@ function otherSessions() {
   }
   return { n, w };
 }
-// /status fit-aware sizing (2026-09-24 review gap: at today's production size the
-// 1900-char slice silently cut the deeplink line MID-URL, and at >=22 rows it cut
-// inside the fenced table, unterminated fence, whole reply broken; the root
-// trap: padEnd column math let ONE wide legacy session-name cell inflate every
-// row). The reply is rendered to a budget INSIDE SPLIT_THRESHOLD so neither
-// knife (the trailing slice below, the type-4 callback slice in
-// rest.interactionCallback) can ever fire. Two caps make any ledger fit, both
-// losses EXPLICIT:
-//  - conversations cap: most-recent-first priority (lastActive/created), shown
-//    rows keep ledger order, and the table ends with a "+N more conversations"
-//    row INSIDE the fence; the fence and the aggregate line are structural and
-//    never sacrificed;
-//  - links cap: deeplinks ride the remaining budget, trimmed from the end with
-//    a "(+N more)" tail.
+// /status fit-aware sizing: the reply is rendered to a budget INSIDE
+// SPLIT_THRESHOLD so neither knife (the trailing slice below, the type-4
+// callback slice in rest.interactionCallback) can ever fire; a slice can
+// cut the deeplink line MID-URL, kill the fenced table with an
+// unterminated fence, and padEnd column math lets ONE wide session-name
+// cell inflate every row. Two caps make any ledger fit, both losses
+// EXPLICIT:
+//  - conversations cap: most-recent-first priority (lastActive/created),
+//    shown rows keep ledger order, and the table ends with a "+N more
+//    conversations" row INSIDE the fence; the fence and the aggregate line
+//    are structural and never sacrificed;
+//  - links cap: deeplinks ride the remaining budget, trimmed from the end
+//    with a "(+N more)" tail.
 // Column widths are computed over the SHOWN rows only, a dropped wide row
 // re-narrows its column for everyone.
-const STATUS_BUDGET = SPLIT_THRESHOLD - 200; // 200 = slack between the fit target and the hard knives — the render measures itself exactly, the margin is insurance
+const STATUS_BUDGET = SPLIT_THRESHOLD - 200; // 200 = slack between the fit target and the hard knives; the render measures itself exactly, the margin is insurance
 function statusText(cfg) {
   const head = [
     `gateway: ${gatewayState} · uptime ${Math.round(
@@ -3398,14 +3385,14 @@ function statusText(cfg) {
     `conversations (${ledger.size}):`,
   ];
   const header = ["#", "conversation", "state", "session", "up", "last"];
-  const entries = []; // ledger order — cells minus the # column (the ordinal rides the SHOWN rows, so a capped subset renumbers); recent = the cap's priority key
+  const entries = []; // ledger order; cells minus the # column (the ordinal rides the SHOWN rows, so a capped subset renumbers); recent = the cap's priority key
   for (const [k, v] of ledger) {
     const route = routing.get(k);
     const row = route ? sessions.get(route.sessionId) : null;
-    const live = !!(route && row); // a route whose session row expired (2+ missed heartbeats) is a dead beacon — down
+    const live = !!(route && row); // a route whose session row expired (2+ missed heartbeats) is a dead beacon; down
     let state = live ? (row.status === "working" ? "working" : "live") : "down";
     if (!live && verdicts.has(k))
-      state = `down ${ellipsize(verdicts.get(k), 20)}`; // the LATEST claim verdict, capped into the state column — the register log lines stay the source of truth
+      state = `down ${ellipsize(verdicts.get(k), 20)}`; // the LATEST claim verdict, capped into the state column; the register log lines stay the source of truth
     const name = v.name ?? sessions.get(v.sessionId)?.name ?? null; // presence v2: routed registers stamp the name on the ledger row, so dead rows keep the last known name
     entries.push({
       key: k,
@@ -3417,7 +3404,7 @@ function statusText(cfg) {
         relAge(Date.now() - Date.parse(v.created ?? "")),
         relAge(Date.now() - Date.parse(v.lastActive ?? "")),
       ],
-      url: webuiLink(v.sessionId, cfg) || null, // markdown links are not clickable inside code blocks — they ride ONE numbered line under the table instead
+      url: webuiLink(v.sessionId, cfg) || null, // markdown links are not clickable inside code blocks; they ride ONE numbered line under the table instead
       recent: Math.max(
         Date.parse(v.lastActive ?? "") || 0,
         Date.parse(v.created ?? "") || 0,
@@ -3425,7 +3412,7 @@ function statusText(cfg) {
     });
   }
   const { n: other, w } = otherSessions();
-  const agg = `${other} other sessions on this box (${w} working)`; // ONE aggregate line — no per-session row dump (2026-09-23 operator: a 39-row "(untagged) idle" wall was unreadable, and UUIDv7 ids born in the same ~65.5s window truncated to identical prefixes — the witnessed "duplicates")
+  const agg = `${other} other sessions on this box (${w} working)`; // ONE aggregate line, no per-session row dump (UUIDv7 ids born in the same ~65.5s window truncate to identical prefixes and read as duplicates)
   const tableLines = (sel) => {
     // widths over the SHOWN rows only, the subset recomputes its own columns
     const rows = [header, ...sel.map((e, i) => [String(i + 1), ...e.cells])];
@@ -3453,13 +3440,13 @@ function statusText(cfg) {
     moreRow = null;
   if (render(sel, null, null).length > STATUS_BUDGET) {
     // conversations cap: drop the least-recent row one at a time, exact strings, no estimates
-    const byRecent = [...entries].sort((a, b) => b.recent - a.recent); // stable — ties keep ledger order
+    const byRecent = [...entries].sort((a, b) => b.recent - a.recent); // stable; ties keep ledger order
     for (let keep = entries.length - 1; keep >= 1; keep--) {
       const keepSet = new Set(byRecent.slice(0, keep));
       sel = entries.filter((e) => keepSet.has(e)); // the shown rows keep ledger order
       moreRow = `+${entries.length - keep} more conversations`;
       if (render(sel, moreRow, null).length <= STATUS_BUDGET) break;
-    } // ponytail: keep=1 only overflows if one row alone exceeds ~1.4k chars (every cell source is capped/sliced today — unreachable); the trailing slice stays the backstop
+    } // ponytail: keep=1 only overflows if one row alone exceeds ~1.4k chars (every cell source is capped/sliced today; unreachable); the trailing slice stays the backstop
   }
   let linksLine = ""; // links cap: the deeplinks fill the remaining budget, trimmed from the end
   const links = [];
@@ -3484,8 +3471,8 @@ function statusText(cfg) {
   }
   for (const e of sel)
     if (!SMOKE && !convNames.has(e.key) && !threadNameLastSet.has(e.key))
-      primeConvName(e.key, ledger.get(e.key)?.channel_id); // fire-and-forget: only SHOWN rows warm their names (never in the smoke — no fetch may run before its REST stub exists)
-  return render(sel, moreRow, linksLine).slice(0, SPLIT_THRESHOLD); // the trailing slice is a dead backstop — the fit render lands <= STATUS_BUDGET
+      primeConvName(e.key, ledger.get(e.key)?.channel_id); // fire-and-forget: only SHOWN rows warm their names (never in the smoke; no fetch may run before its REST stub exists)
+  return render(sel, moreRow, linksLine).slice(0, SPLIT_THRESHOLD); // the trailing slice is a dead backstop; the fit render lands <= STATUS_BUDGET
 }
 const pingText = () =>
   `gateway ${gatewayState} · uptime ${Math.round(
@@ -3513,10 +3500,10 @@ async function resetConv(inter, cfg) {
       } catch {}
     } // stop the live wrapper too, else routing keeps steering the old session
     routing.delete(convKey);
-    claims.delete(convKey); // the reset session's beacon outlives its wrapper (daemon) — without this its ~15s heartbeat re-claims routing
+    claims.delete(convKey); // the reset session's beacon outlives its wrapper (daemon); without this its ~15s heartbeat re-claims routing
   }
   const st = streamers.get(convKey);
-  const tok = turnTokenOf(st); // captured at entry — /reset resolves the turn anchored when it read the streamer; a newer dispatch's ack debt is the watchdog's, not this ⚠️'s (belt: sync-fresh today)
+  const tok = turnTokenOf(st); // captured at entry; /reset resolves the turn anchored when it read the streamer; a newer dispatch's ack debt is the watchdog's, not this ⚠️'s (belt: sync-fresh today)
   if (st && (st.pendingAck || st.busy || st.previewId != null)) {
     // reviewer finding: /reset cleared routing/ledger without resolving the
     // in-flight turn's trigger, the turn dies with the wrapper, so swap its 👀
@@ -3544,8 +3531,8 @@ async function resetConv(inter, cfg) {
       );
     }
   }
-  ledger.delete(convKey); // sessionId record is dropped — a reset conversation resumes from nothing
-  verdicts.delete(convKey); // the dropped row can never display a verdict — no orphaned display state
+  ledger.delete(convKey); // sessionId record is dropped; a reset conversation resumes from nothing
+  verdicts.delete(convKey); // the dropped row can never display a verdict; no orphaned display state
   saveLedger();
   return "conversation reset — the next message starts a fresh session";
 }
@@ -3579,7 +3566,7 @@ async function handleInteraction(inter) {
         inter.id,
         inter.token,
         await stopConv(inter, cfg),
-      ); // busy-UX /stop: authz mirrors the ladder gates above — same interactionAuthorized path /ping /status /reset ride
+      ); // busy-UX /stop: authz mirrors the ladder gates above; same interactionAuthorized path /ping /status /reset ride
     return await rest.interactionCallback(
       inter.id,
       inter.token,
@@ -3636,11 +3623,11 @@ function remapConversationToThread(oldKey, threadId, st) {
       Math.max(0, loadConfig().text_batch_ms),
     );
     batchers.set(newKey, b);
-  } // a batcher mid-debounce would flush under the dead old key — re-arm under the new one
+  } // a batcher mid-debounce would flush under the dead old key; re-arm under the new one
   recoveryRemap(oldKey, newKey); // admitted-but-unflushed rows move with the conversation (flushBatch marks them done under the NEW key)
   streamers.delete(oldKey);
   streamers.set(newKey, st);
-  st.channelId = threadId; // replies land in the thread from now on; the ack keeps hitting the channel trigger where the operator sees it
+  st.channelId = threadId; // replies land in the thread from now on; the ack keeps hitting the channel trigger where the conversation started
   saveLedger();
 }
 async function onThreadPromote(body) {
@@ -3651,7 +3638,7 @@ async function onThreadPromote(body) {
     if (r.sessionId === sessionId) {
       convKey = k;
       break;
-    } // same lookup as onBeaconEvent — the live conversation of THIS session
+    } // same lookup as onBeaconEvent; the live conversation of THIS session
   if (!convKey)
     return {
       code: 409,
@@ -3686,7 +3673,7 @@ async function onThreadPromote(body) {
       name,
     ); // type 11 + member-add, exactly like the auto-thread path
     const threadId = String(thread.id);
-    rememberConvName(`thread:${threadId}`, thread?.name ?? name); // the agent-chosen title rides the re-keyed conversation — no fetch needed
+    rememberConvName(`thread:${threadId}`, thread?.name ?? name); // the agent-chosen title rides the re-keyed conversation; no fetch needed
     await ensureThreadMember(
       threadId,
       st.triggerAuthorId ?? null,
@@ -3709,23 +3696,24 @@ async function onThreadPromote(body) {
   }
 }
 
-// ---------- TUI relay (discord-visibility lap): external user input lands on the surface ----------
-// A conversation session is shared: the operator can talk to it through the
-// TUI / any daemon client while the conversation is also live on Discord. The
-// REPLY to such a turn already lands on the surface (the beacon's message_end
-// finalize path), but the question itself was invisible there: the surface
-// saw an answer to an unseen question. The beacon relays exactly that input
-// (the pi `input` event minus everything that arrived via the bot's own /send
-//, that text IS a Discord message already) to /internal/relay, and this
-// handler posts it on the conversation's surface attributed to the speaker.
+// ---------- TUI relay: external user input lands on the surface ----------
+// A conversation session is shared: the same conversation can be driven
+// through the TUI / any daemon client while it is also live on Discord.
+// The REPLY to such a turn already lands on the surface (the beacon's
+// message_end finalize path), but the question itself is invisible there:
+// the surface sees an answer to an unseen question. The beacon relays
+// exactly that input (the pi `input` event minus everything that arrived
+// via the bot's own /send, that text IS a Discord message already) to
+// /internal/relay, and this handler posts it on the conversation's surface
+// attributed to the speaker.
 // Payload contract: { sessionId: string, text: string, source?: string,
-// speaker?: string }, `speaker?` is forward-compat for a future agent-origin
-// relay path (e.g. A2A); the beacon never sends it today, and a missing
-// speaker renders as "the operator".
+// speaker?: string }, `speaker?` is forward-compat for a future
+// agent-origin relay path (e.g. A2A); the beacon never sends it today, and
+// a missing speaker renders as "the operator".
 // The agent transcript keeps exactly ONE copy (the session's own write):
 // this path never dispatches, the relay handler holds no dispatch call, and
-// the bot's own surface posts are dropped by the admission ladder's self gate
-// (gate 2) even if the gateway echoed them back.
+// the bot's own surface posts are dropped by the admission ladder's self
+// gate (gate 2) even if the gateway echoed them back.
 const SOURCE_LABELS = { interactive: "tui", rpc: "cli", extension: "webui" }; // pi input sources -> the client the surface reader knows
 async function onRelayExternal(body) {
   const sessionId = String(body?.sessionId ?? "");
@@ -3752,7 +3740,7 @@ async function onRelayExternal(body) {
       },
     }; // the /internal/thread 409 shape
   const channelId =
-    ledger.get(convKey)?.channel_id ?? streamers.get(convKey)?.channelId ?? ""; // the durable ledger row first, the live streamer anchor as fallback — a conversation with no known surface yet has nothing to relay onto
+    ledger.get(convKey)?.channel_id ?? streamers.get(convKey)?.channelId ?? ""; // the durable ledger row first, the live streamer anchor as fallback; a conversation with no known surface yet has nothing to relay onto
   if (!channelId)
     return {
       code: 409,
@@ -3762,11 +3750,11 @@ async function onRelayExternal(body) {
       },
     };
   const source = String(body?.source ?? "");
-  const label = (SOURCE_LABELS[source] || source || "external").slice(0, 80); // the pi input sources: interactive/rpc are the operator's TUI/CLI clients, extension is the webui composer; anything else names itself — clamped at the payload boundary so a hostile source can't eat the header budget
+  const label = (SOURCE_LABELS[source] || source || "external").slice(0, 80); // the pi input sources: interactive/rpc are the TUI/CLI clients, extension is the webui composer; anything else names itself. Clamped at the payload boundary so a hostile source can't eat the header budget
   const speaker = (
     (typeof body?.speaker === "string" ? body.speaker : "").trim() ||
     "the operator"
-  ).slice(0, 80); // all current sources are the operator — the admission ladder gates conversations to the operator's users; an explicit speaker (future agent-origin relay, e.g. A2A) names itself, same clamp
+  ).slice(0, 80); // all current sources are the human on the box: the admission ladder gates conversations to the allowlisted users; an explicit speaker (future agent-origin relay, e.g. A2A) names itself, same clamp
   const delivered = await postRelayChunks(channelId, text, speaker, label, cfg);
   if (delivered > 0)
     log(
@@ -3780,15 +3768,15 @@ async function onRelayExternal(body) {
   return { code: 200, body: { ok: true, relayed: delivered > 0 } };
 }
 // the finalize split discipline, minus the ack/preview machinery: chunked,
-// flood-capped, paced, reference-free (2026-09-24 operator rule). Display-only, never dispatches.
-// Relay shape (relay-quoting lap): the speaker's words, never the agent's own,
-// a bold attribution header + the text as a Discord blockquote. The RAW text
-// splits first and the "> " prefix applies per chunk (the header rides chunk 1
-// only), so every chunk of a long relay reads as quoted speech.
+// flood-capped, paced, reference-free. Display-only, never dispatches.
+// Relay shape: the speaker's words, never the agent's own, a bold
+// attribution header + the text as a Discord blockquote. The RAW text
+// splits first and the "> " prefix applies per chunk (the header rides
+// chunk 1 only), so every chunk of a long relay reads as quoted speech.
 function quoteRelay(raw) {
   return raw
     .split("\n")
-    .map((ln) => (ln.length ? "> " + ln : ">")) // a blank line becomes a bare ">" — the prefix alone keeps the quote block continuous instead of ending it
+    .map((ln) => (ln.length ? "> " + ln : ">")) // a blank line becomes a bare ">"; the prefix alone keeps the quote block continuous instead of ending it
     .join("\n");
 }
 function relayQuotePieces(text, header) {
@@ -3821,7 +3809,7 @@ async function postRelayChunks(channelId, text, speaker, label, cfg) {
     // the finalize flood cap, same discipline, same notice
     chunks = chunks.slice(0, cfg.max_splits);
     const notice =
-      "\n\n*(output truncated — full text is in the agent session)*"; // its own unquoted line AFTER the quote block — the bot's own speech, never the speaker's
+      "\n\n*(output truncated — full text is in the agent session)*"; // its own unquoted line AFTER the quote block; the bot's own speech, never the speaker's
     chunks[chunks.length - 1] =
       chunks[chunks.length - 1].slice(0, SPLIT_THRESHOLD - notice.length) +
       notice;
@@ -3831,8 +3819,8 @@ async function postRelayChunks(channelId, text, speaker, label, cfg) {
   try {
     for (const chunk of chunks) {
       if (prevId != null) await sleep(sendPaceMs()); // split pacing: the same 5/5s channel-bucket discipline finalize rides
-      const m = await rest.sendMessage(channelId, chunk, {}); // every chunk PLAIN (2026-09-24 operator rule: the last message in the conversation is the agent's own — a relay block references nothing; adjacency associates the splits)
-      if (!m) break; // a failed chunk stops the chain — no silent gaps
+      const m = await rest.sendMessage(channelId, chunk, {}); // every chunk PLAIN: the last message in the conversation is the agent's own, a relay block references nothing; adjacency associates the splits
+      if (!m) break; // a failed chunk stops the chain; no silent gaps
       prevId = m.id;
       delivered++;
     }
@@ -3862,17 +3850,16 @@ async function readJson(req) {
   }
 }
 
-// ---------- inbound control audit (send-route-audit 2026-09-24) ----------
+// ---------- inbound control audit ----------
 // One line per /internal/* request: who called (source socket/port), which
 // session, which credential class authenticated (never the value), the
 // verdict, the outcome, payload bytes. Never the token value, never the
-// message text, bytes + timestamp correlate with the receiving transcript.
-// 401s log ALWAYS (a wrong-token probe on the loopback port is the
-// highest-signal event the pre-audit build swallowed, the 2026-09-23
-// invisible /send mystery was invisible for exactly this reason).
-// Heartbeat registers SAMPLE (first-seen per session, then at most one line
-// per ~10 min), the register spam-guard's lesson: N live sessions
-// re-register every 15s; per-request lines would bury the log.
+// message text; bytes + timestamp correlate with the receiving transcript.
+// 401s log ALWAYS: a wrong-token probe on the loopback port is the
+// highest-signal event this audit exists for.
+// Heartbeat registers SAMPLE (first-seen per session, then at most one
+// line per ~10 min): N live sessions re-register every 15s; per-request
+// lines would bury the log.
 const REG_AUDIT_SAMPLE_MS = 10 * 60 * 1000;
 const regAuditAt = new Map(); // sessionId -> ms of the last emitted register audit line (pruned with the sessions row)
 const srcOf = (req) =>
@@ -3895,42 +3882,40 @@ async function onRegister(body) {
     sessionId,
     controlPort: Number(body.controlPort) || 0,
     pid,
-    sessionToken: body.sessionToken ? String(body.sessionToken) : null, // the per-session /send+/stop credential (2026-09-24 hardening): null = a pre-hardening beacon — beaconSend falls back to the machine token for it
+    sessionToken: body.sessionToken ? String(body.sessionToken) : null, // the per-session /send+/stop credential: null = a beacon that registered without one; beaconSend falls back to the machine token for it
     convKey: body.convKey ? String(body.convKey) : null,
     name: body.name ? String(body.name) : null,
     cwd: body.cwd ? String(body.cwd) : null,
     status: body.status ? String(body.status) : "unknown",
     lastSeen: Date.now(),
-    lastBusyAt: sessions.get(sessionId)?.lastBusyAt ?? null, // presence v1 (§8.2): busy flips stamp it — carry over re-register, the row object is replaced every heartbeat
+    lastBusyAt: sessions.get(sessionId)?.lastBusyAt ?? null, // presence v1 (§8.2): busy flips stamp it; carry over re-register, the row object is replaced every heartbeat
   };
-  const firstRegister = !sessions.has(sessionId); // beacons re-register on every ~15s heartbeat — only the first logs (spam guard, review finding 4)
-  const prevRouted = sessions.get(sessionId)?.routed ?? null; // carried across heartbeats like lastBusyAt — a route FLIP (routed -> display-only) is the recovery-loss moment and must log even mid-session
+  const firstRegister = !sessions.has(sessionId); // beacons re-register on every ~15s heartbeat; only the first logs (spam guard)
+  const prevRouted = sessions.get(sessionId)?.routed ?? null; // carried across heartbeats like lastBusyAt; a route FLIP (routed -> display-only) is the recovery-loss moment and must log even mid-session
   row.routed = false; // set below once the claim verdict is known
-  sessions.set(sessionId, row); // every session is recorded — /status display
+  sessions.set(sessionId, row); // every session is recorded; /status display
   for (const [k, s] of sessions)
     if (Date.now() - s.lastSeen > 90000) {
       sessions.delete(k);
       regAuditAt.delete(k);
-    } // prune rows past 2 missed heartbeats (the register-audit sample stamps ride along — no unbounded map)
+    } // prune rows past 2 missed heartbeats (the register-audit sample stamps ride along; no unbounded map)
   presence.refreshFromSessions(sessions); // presence v1: heartbeat name/status changes + row expiry, 15s worst case (§8.1)
   // scope guard: routing only for the session this conversation's spawn CLAIMED.
-  // prime-agent delegates to the operator's daemon, so the beacon registers the
-  // DAEMON-TREE worker pid, never the wrapper pid we spawned (production
-  // 2026-09-24: our own conversation registered "tagged pid … not spawned
-  // here", waited for a register that already happened, and timed out).
-  // The webui-proven causal claim replaces pid matching: a new spawn adopts
-  // the first register with a NEW session file (absent from the pre-spawn
-  // snapshot) on the spawn's cwd, created after the spawn; a resume spawn
-  // links by its preset sessionId. DISCORD_CONV_KEY tags the conversation,
-  // a subagent that inherits the tag registers a DIFFERENT sessionId (after
-  // the claim) and stays display-only; an untagged session never enters here.
+  // prime-agent delegates to the host daemon, so the beacon registers the
+  // DAEMON-TREE worker pid, never the wrapper pid we spawned. The causal
+  // claim replaces pid matching: a new spawn adopts the first register with
+  // a NEW session file (absent from the pre-spawn snapshot) on the spawn's
+  // cwd, created after the spawn; a resume spawn links by its preset
+  // sessionId. DISCORD_CONV_KEY tags the conversation, a subagent that
+  // inherits the tag registers a DIFFERENT sessionId (after the claim) and
+  // stays display-only; an untagged session never enters here.
   let routed = false;
-  let reason = null; // the claim verdict for a REJECTED register — production 2026-09-27 stuck-👀: a silently display-only register (no route -> no events -> stranded 👀) left nothing to diagnose; every reject names its failing leg now
+  let reason = null; // the claim verdict for a REJECTED register: a silently display-only register (no route -> no events -> stranded 👀) leaves nothing to diagnose; every reject names its failing leg
   const claim = row.convKey ? claims.get(row.convKey) : null;
-  // 2026-09-26 double-reply guard: a self-heal respawn claims by its preset
-  // sessionId, and the ORIGINAL (merely wedged) worker's heartbeat registers the
-  // SAME sessionId, without the stale-port check it re-claims the route and the
-  // register flush re-delivers the parked text (two replies to one follow-up).
+  // stale-port guard: a self-heal respawn claims by its preset sessionId,
+  // and the ORIGINAL (merely wedged) worker's heartbeat registers the SAME
+  // sessionId; without this check it re-claims the route and the register
+  // flush re-delivers the parked text (two replies to one follow-up).
   const staleBeacon = !!(
     claim?.stalePort && row.controlPort === claim.stalePort
   );
@@ -3951,9 +3936,9 @@ async function onRegister(body) {
   if (staleBeacon)
     reason = "stale pre-heal beacon port (2026-09-26 double-reply guard)";
   else if (claim && claim.sessionId === sessionId)
-    routed = true; // claimed/resumed earlier — heartbeats keep the route
+    routed = true; // claimed/resumed earlier; heartbeats keep the route
   else if (claim && claim.sessionId && causalPass) {
-    // worker-recovery hand-over (probe-proven 2026-09-24): a crashed worker's daemon recovery resumes the conversation as a NEW session id, the claim still holds the DEAD id and this register would go display-only, stranding the turn on 👀 with no route (the production 01a0d0fb incident). A NEW session file on the claim's cwd, created after the spawn, IS the conversation's continuation: hand the claim over. Same-tag subagents stay excluded (their session files live outside SESSIONS_DIR and fail causalPass); the wedged pre-heal beacon is already stopped by the stale-port guard above.
+    // worker-recovery hand-over: a crashed worker's daemon recovery resumes the conversation as a NEW session id, the claim still holds the DEAD id and this register would go display-only, stranding the turn on 👀 with no route. A NEW session file on the claim's cwd, created after the spawn, IS the conversation's continuation: hand the claim over. Same-tag subagents stay excluded (their session files live outside SESSIONS_DIR and fail causalPass); the wedged pre-heal beacon is already stopped by the stale-port guard above.
     const deadId = claim.sessionId;
     claim.sessionId = sessionId;
     routed = true;
@@ -3988,7 +3973,7 @@ async function onRegister(body) {
       reason = "the register carried no created timestamp";
     else reason = "the session was created before the spawn";
   } else if (row.convKey) {
-    // no claim at all: failPending (register timeout / failed spawn) or /reset dropped it. A RECOVERED session re-registering within the grace still claims (production 2026-09-27: the worker died on the name_session unhandled rejection, the daemon recovered it, but the claim was gone, the recovered session went display-only and the turn stuck on 👀 with no route and no events). The grace matches the ledger's known session id and cwd; the route (if any) must point at this session or nowhere, a route held by a DIFFERENT session is never stolen.
+    // no claim at all: failPending (register timeout / failed spawn) or /reset dropped it. A RECOVERED session re-registering within the grace still claims: the daemon recovered the worker but the claim was gone, the recovered session would go display-only and the turn would stick on 👀 with no route and no events. The grace matches the ledger's known session id and cwd; the route (if any) must point at this session or nowhere, a route held by a DIFFERENT session is never stolen.
     const l = ledger.get(row.convKey);
     const lastActiveMs = l ? Date.parse(l.lastActive ?? "") : NaN;
     const route = routing.get(row.convKey);
@@ -4042,25 +4027,25 @@ async function onRegister(body) {
     else if (routed) verdicts.delete(row.convKey);
   } // /status "down" rows surface the LATEST claim verdict (display-only state; the log lines above stay the source of truth)
   if (routed) {
-    const prevRoute = routing.get(row.convKey); // captured before the overwrite — a same-id register from a DIFFERENT port/pid is the worker-recovery shape (probe-proven) and also the multi-worker anomaly signature; log it once per flip
+    const prevRoute = routing.get(row.convKey); // captured before the overwrite: a same-id register from a DIFFERENT port/pid is the worker-recovery shape and also the multi-worker anomaly signature; log it once per flip
     routing.set(row.convKey, {
       sessionId,
       controlPort: row.controlPort,
       pid,
       sessionToken: row.sessionToken,
       spawnPid: claim?.spawnPid ?? claims.get(row.convKey)?.spawnPid ?? null,
-    }); // re-fetch: the recovery re-claim REPLACED the claim object — its spawnPid (carried from the old route) must still reach the route (the /reset SIGTERM handle); sessionToken rides the route so beaconSend/beaconStop present it
+    }); // re-fetch: the recovery re-claim REPLACED the claim object; its spawnPid (carried from the old route) must still reach the route (the /reset SIGTERM handle); sessionToken rides the route so beaconSend/beaconStop present it
     const l = ledger.get(row.convKey);
     if (l) {
       l.sessionId = sessionId;
       l.lastActive = nowIso();
       if (row.name) l.name = row.name;
       saveLedger();
-    } // the REGISTERED name rides the ledger row — /status keeps the last known name after the session dies
-    maybeRenameThread(row.convKey, row.name); // hermes-catalog #10: the routed thread mirrors the registered session name — fire-and-forget, a rename can never block or fail the register
+    } // the REGISTERED name rides the ledger row; /status keeps the last known name after the session dies
+    maybeRenameThread(row.convKey, row.name); // the routed thread mirrors the registered session name; fire-and-forget, a rename can never block or fail the register
     const pending = pendingByConv.get(row.convKey);
     if (pending) {
-      // queued dispatches ride the register, EXACTLY-ONCE (production 2026-09-27 triple-delivery): the pending is consumed BEFORE any send, so no later register (a worker recovery, a re-spawn) can ever flush the same text again
+      // queued dispatches ride the register, EXACTLY-ONCE: the pending is consumed BEFORE any send, so no later register (a worker recovery, a re-spawn) can ever flush the same text again
       pendingByConv.delete(row.convKey);
       const route = routing.get(row.convKey);
       for (const it of pending.texts) {
@@ -4072,8 +4057,8 @@ async function onRegister(body) {
         if (!sent.ok && sent.unreachable) {
           await failPending(row.convKey, "delivery after register failed");
           break;
-        } // port refused/reset: nothing reached the beacon — fail visibly
-        // !ok && !unreachable: the /send TIMED OUT on a reachable beacon, the turn is already queued there (the 2026-09-26 double-reply lesson): treated as delivered; never re-dispatched, never falsely failed
+        } // port refused/reset: nothing reached the beacon; fail visibly
+        // !ok && !unreachable: the /send TIMED OUT on a reachable beacon, the turn is already queued there: treated as delivered; never re-dispatched, never falsely failed
       }
     }
     if (firstRegister)
@@ -4094,12 +4079,11 @@ async function onRegister(body) {
           0,
           8,
         )}… (a worker recovery or re-register — three of these in a minute means multiple live bots, check the boot lines)`,
-      ); // the 2026-09-27 triple-delivery anomaly made visible: same-id registers from different workers
+      ); // same-id registers from different workers: the duplicate-delivery anomaly signature
   } else {
-    // claim-reject diagnostics (production 2026-09-27): the first register AND every
-    // route flip log the verdict, a display-only register was silent before, and the
-    // silent display-only state is exactly how stuck 👀 happen (witnessed 01a0d0fb:
-    // the register rejected with no reason and no route, so no events ever arrived)
+    // claim-reject diagnostics: the first register AND every route flip
+    // log the verdict; a silent display-only register is exactly how stuck
+    // 👀 happen, every reject names its failing leg
     if (firstRegister)
       log(
         `session ${sessionId.slice(0, 8)}… registered ${
@@ -4160,7 +4144,7 @@ const control = http.createServer(async (req, res) => {
           : { json: undefined, bytes: 0 };
       if (url.pathname === "/internal/register" && req.method === "POST") {
         const sid = String(body?.sessionId ?? "");
-        const first = !!sid && !sessions.has(sid); // first-seen per session — the sample stamps live on regAuditAt
+        const first = !!sid && !sessions.has(sid); // first-seen per session; the sample stamps live on regAuditAt
         const r = await onRegister(body);
         const sample =
           r.code !== 200 ||
@@ -4207,7 +4191,7 @@ const control = http.createServer(async (req, res) => {
           "ok",
           String(body.event),
           bytes,
-        ); // the event name rides outcome — message_update/message_end/busy tell the story without the text
+        ); // the event name rides outcome; message_update/message_end/busy tell the story without the text
         return sendJson(res, 200, { ok: true });
       }
       if (url.pathname === "/internal/thread" && req.method === "POST") {
@@ -4269,7 +4253,7 @@ const control = http.createServer(async (req, res) => {
         "ok",
         "404",
         bytes,
-      ); // an authed caller probing an unknown internal route — rare, always worth a line
+      ); // an authed caller probing an unknown internal route; rare, always worth a line
       return sendJson(res, 404, { error: "not found" });
     }
     return sendJson(res, 404, { error: "not found" });
@@ -4351,7 +4335,7 @@ async function main() {
 // against a recorded REST layer.
 let smokeSpawns = [];
 async function smoke() {
-  delete process.env.DISCORD_TURN_TIMEOUT_MS; // hermetic: the smoke arms real turn-watchdog timers and drives the window explicitly (section 5c) — an external tiny knob would fire mid-test
+  delete process.env.DISCORD_TURN_TIMEOUT_MS; // hermetic: the smoke arms real turn-watchdog timers and drives the window explicitly (section 5c); an external tiny knob would fire mid-test
   let failed = 0;
   const check = (name, cond, detail) => {
     if (cond) log(`SMOKE PASS: ${name}`);
@@ -4403,11 +4387,11 @@ async function smoke() {
     webui_base_url: "string", // webui conversation deeplinks base ("" = feature off)
     first_response_link: "boolean", // delivery-UX round 2: the one-shot webui line on a conversation's first delivered reply
     preview_min_edit_ms: "number", // delivery-UX round 2: minimum interval between streaming-preview edits
-    recovery: "boolean", // durable recovery ledgers (hermes-catalog #2 + #7)
-    attachments: "boolean", // inbound attachments (hermes-catalog #3 slice 1)
+    recovery: "boolean", // durable recovery ledgers
+    attachments: "boolean", // inbound attachments
     attachment_max_bytes: "number", // per-attachment inline cap (default 102400)
     ext_token: "string", // internal: beacon<->bot token in config.json (file/env normally used)
-    presence: "object", // presence v1 (presence-plan §6): nested block — sub-keys validated in loadConfig
+    presence: "object", // nested block; sub-keys validated in loadConfig
   };
   let schemaOk = true,
     schemaDetail = "";
@@ -4497,7 +4481,7 @@ async function smoke() {
     loadConfig().recovery === false,
   );
   delete process.env.DISCORD_RECOVERY;
-  // inbound attachments (hermes-catalog #3 slice 1): text-doc injection knobs
+  // inbound attachments: text-doc injection knobs
   check(
     "config: attachments default on (text-compatible attachments inline into the dispatch text)",
     DEFAULTS.attachments === true && typeof merged.attachments === "boolean",
@@ -4526,14 +4510,14 @@ async function smoke() {
     loadConfig().attachment_max_bytes === 102400,
   );
   delete process.env.DISCORD_ATTACHMENT_MAX_BYTES;
-  // thread renames (hermes-catalog #10): the knob + its env override
+  // thread renames: the knob + its env override
   check(
     "config: thread rename defaults on (the thread sidebar mirrors session names)",
     DEFAULTS.thread_rename === true &&
       typeof merged.thread_rename === "boolean",
     `thread_rename=${merged.thread_rename}`,
   );
-  const trEnvPrev = process.env.DISCORD_THREAD_RENAME; // a shell-provided knob must survive the smoke (the thread_policy precedent)
+  const trEnvPrev = process.env.DISCORD_THREAD_RENAME; // a shell-provided knob must survive the smoke
   process.env.DISCORD_THREAD_RENAME = "false";
   check(
     "config: DISCORD_THREAD_RENAME=false disables thread renames (zero PATCHes)",
@@ -4556,7 +4540,7 @@ async function smoke() {
     legacyMerged.require_mention === true,
     `require_mention=${legacyMerged.require_mention}`,
   );
-  // reply_to_mode validation (review finding 2): "all" is not implemented, it must
+  // reply_to_mode validation: "all" is not implemented, it must
   // fail loud at config load, never silently behave as "first"; off/first load clean
   process.env.DISCORD_REPLY_TO_MODE = "all";
   let allErr = "";
@@ -4592,8 +4576,8 @@ async function smoke() {
     offErr === "" && firstErr === "",
     offErr || firstErr,
   );
-  // delivery-UX round 2 knobs (2026-09-24 operator feedback): the first-response
-  // deeplink gate + the preview-edit throttle interval
+  // delivery-UX knobs: the first-response deeplink gate + the preview-edit
+  // throttle interval
   check(
     "config: first_response_link defaults true, preview_min_edit_ms defaults 2500 (delivery-UX round 2)",
     DEFAULTS.first_response_link === true &&
@@ -4619,8 +4603,8 @@ async function smoke() {
     loadConfig().first_response_link === false,
   );
   delete process.env.DISCORD_FIRST_RESPONSE_LINK;
-  // webui deeplinks (discord-visibility feedback lap): the knob, the helper, and /status
-  const wuiEnvPrev = process.env.DISCORD_WEBUI_BASE_URL; // env wins over config.json — the checks below set their own values and restore
+  // webui deeplinks: the knob, the helper, and /status
+  const wuiEnvPrev = process.env.DISCORD_WEBUI_BASE_URL; // env wins over config.json; the checks below set their own values and restore
   process.env.DISCORD_WEBUI_BASE_URL = "http://127.0.0.1:8788/"; // trailing slash must normalize away
   const wuiCfg = loadConfig();
   check(
@@ -4663,7 +4647,7 @@ async function smoke() {
       created: nowIso(),
       lastActive: nowIso(),
     });
-    convNames.set("channel:wui", "ask-homelab"); // a primed surface name (fetched, or createThread-remembered, in production)
+    convNames.set("channel:wui", "ask-homelab"); // a primed surface name (fetched, or createThread-remembered, live)
     const onText = statusText({ webui_base_url: "http://127.0.0.1:8788" });
     const offText = statusText({ webui_base_url: "" });
     check(
@@ -4698,7 +4682,7 @@ async function smoke() {
     );
   } catch {}
   const exampleKeys = example ? Object.keys(example).sort().join(",") : "";
-  const defaultKeys = Object.keys(DEFAULTS).concat("presence").sort().join(","); // presence is a nested block — deliberately not a flat DEFAULTS key
+  const defaultKeys = Object.keys(DEFAULTS).concat("presence").sort().join(","); // presence is a nested block; deliberately not a flat DEFAULTS key
   check(
     "config.example.json matches the schema key set",
     exampleKeys === defaultKeys,
@@ -4735,7 +4719,7 @@ async function smoke() {
   check("application_id present", creds.applicationId);
 
   // ---- 3. admission ladder (synthetic config + messages; recorded REST) ----
-  botUserId = "555000111222333444"; // realistic snowflake — mention-strip regexes expect numeric ids
+  botUserId = "555000111222333444"; // realistic snowflake; mention-strip regexes expect numeric ids
   channels.set("c1", { id: "c1", type: 0, parent_id: null });
   channels.set("t1", { id: "t1", type: 11, parent_id: "c1" });
   channels.set("dmch", { id: "dmch", type: 1, parent_id: null });
@@ -4747,8 +4731,8 @@ async function smoke() {
     reactions = [],
     memberAdds = [],
     chanPatches = [];
-  const realRequest = rest.request; // the production request (bucket cooldowns live inside it) — the pause test swaps it back in
-  let scripted = []; // 429/failure simulation: FIFO of {match?(method,p,body), error} — consumed on the first matching call AFTER recording, so POST counts stay honest
+  const realRequest = rest.request; // the original request (bucket cooldowns live inside it); the pause test swaps it back in
+  let scripted = []; // 429/failure simulation: FIFO of {match?(method,p,body), error}; consumed on the first matching call AFTER recording, so POST counts stay honest
   // hermetic: the base request becomes a fail-loud loopback backend, modeled
   // paths are recorded WITH the payload the real sendMessage/editMessage/
   // interactionCallback builders produced (so allowed_mentions assertions hit
@@ -4781,7 +4765,7 @@ async function smoke() {
         body,
         at: Date.now(),
       });
-    } // thread rename (hermes-catalog #10) — record, then fall through so scripted failures consume like every other mode
+    } // thread rename (hermes-catalog #10); record, then fall through so scripted failures consume like every other mode
     else if (
       (method === "PUT" || method === "DELETE") &&
       (m = p.match(
@@ -4796,7 +4780,7 @@ async function smoke() {
         path: p,
         at: Date.now(),
       });
-    } // add/remove own reaction — record, then fall through so scripted failures consume like every other mode (`at` proves the ack swap's pacing)
+    } // add/remove own reaction; record, then fall through so scripted failures consume like every other mode (`at` proves the ack swap's pacing)
     else if (
       method === "POST" &&
       (m = p.match(/^\/channels\/([^/]+)\/typing$/))
@@ -4808,7 +4792,7 @@ async function smoke() {
       (m = p.match(/^\/channels\/([^/]+)\/thread-members\/([^/]+)$/))
     ) {
       memberAdds.push({ threadId: m[1], userId: m[2], at: Date.now() });
-    } // add thread member — record, then fall through so scripted failures consume like every other mode (visibility is the feature)
+    } // add thread member; record, then fall through so scripted failures consume like every other mode (visibility is the feature)
     else if (
       method === "POST" &&
       (m = p.match(/^\/channels\/([^/]+)\/threads$/))
@@ -4820,7 +4804,7 @@ async function smoke() {
         type: body?.type,
       });
       return { id: `t-${body?.message_id}`, type: body?.type };
-    } // the payload's requested type is recorded — production returns the ACTUAL type in this field
+    } // the payload's requested type is recorded; the API returns the ACTUAL type in this field
     else if (
       method === "POST" &&
       (m = p.match(/^\/interactions\/([^/]+)\/[^/]+\/callback$/))
@@ -4846,17 +4830,17 @@ async function smoke() {
           name: c.name,
           recipients: c.recipients,
         }
-      : { id: String(id), type: 0, parent_id: null }; // name/recipients ride for the surface-name resolver (discord-visibility lap); channelInfo only reads id/type/parent_id
+      : { id: String(id), type: 0, parent_id: null }; // name/recipients ride for the surface-name resolver; channelInfo only reads id/type/parent_id
   };
   rest.gatewayBot = async () => {
     throw new Error("smoke: gatewayBot must never be called");
   };
 
-  // ---- 2b. conversation surface names (discord-visibility feedback lap) ----
+  // ---- 2b. conversation surface names ----
   // convNameFor is cache-first and NEVER fetches; primeConvName is the
   // fire-and-forget getChannel populating the cache. The spawn-record checks
   // assert exactly what DISCORD_CONV_NAME would carry (spawnForConv's SMOKE
-  // branch records it, the real env line is production-only).
+  // branch records it, the real env line only exists on live spawns).
   {
     const stubGetChannel = rest.getChannel;
     // (a) channel path: nothing before priming (dispatch never blocks), the fetched name caches
@@ -4916,7 +4900,7 @@ async function smoke() {
       convNameFor("dm:u9") === "dm",
       JSON.stringify(convNameFor("dm:u9")),
     );
-    primeConvName("dm:u9", "dmch-2"); // dm keys hold the RECIPIENT id — the fetch needs the DM channel id
+    primeConvName("dm:u9", "dmch-2"); // dm keys hold the RECIPIENT id; the fetch needs the DM channel id
     check(
       "names: a dm primes from the channel fetch's recipients[0] display name (global_name wins over username)",
       await until(() => convNameFor("dm:u9") === "Recipient Name"),
@@ -4937,7 +4921,7 @@ async function smoke() {
         names: [...convNames.keys()],
       }),
     );
-    rest.getChannel = stubGetChannel; // restore — the later sections ride the recording stub
+    rest.getChannel = stubGetChannel; // restore; the later sections ride the recording stub
     // (e) the sanitizer: no newlines, no pings, the 26-char picker clamp
     check(
       "names: convNameSlice strips newlines and @pings, collapses spaces, clamps to the 26-char picker limit",
@@ -4971,7 +4955,7 @@ async function smoke() {
       smokeSpawns.length === 2 && smokeSpawns[1].convName == null,
       JSON.stringify(smokeSpawns),
     );
-    smokeSpawns.length = 0; // hygiene — section 3 starts from a clean record
+    smokeSpawns.length = 0; // hygiene; section 3 starts from a clean record
     for (const k of ["channel:c-named", "thread:t-create", "dm:u9"])
       convNames.delete(k); // hygiene: no state survives the section
     threadNameLastSet.delete("thread:t-named");
@@ -5194,8 +5178,8 @@ async function smoke() {
         smokeSpawns[0].text.includes("summarize the PR"),
       smokeSpawns[0]?.text,
     );
-    // thread visibility (production 2026-09-23: every auto-thread came back PRIVATE
-    // type 12, bot-only, the operator could not see the thread or any reply)
+    // thread visibility: from-message creates can come back PRIVATE (type 12,
+    // bot-only) even when a public type is requested
     check(
       "e2e: auto-thread create payload requests a PUBLIC thread (type 11) — belt-and-braces with the member-add",
       threads.length === 1 && threads[0].type === 11,
@@ -5318,7 +5302,7 @@ async function smoke() {
         { ...baseCfg(), allow_dm: false },
       )) === false,
   );
-  process.env.DISCORD_ALLOWED_GUILDS = "g1"; // handleInteraction reads live config — same env injection as the e2e
+  process.env.DISCORD_ALLOWED_GUILDS = "g1"; // handleInteraction reads live config; same env injection as the e2e
   process.env.DISCORD_ALLOWED_USERS = "u1";
   process.env.DISCORD_ALLOWED_CHANNELS = "c1";
   await handleInteraction(inter);
@@ -5356,7 +5340,7 @@ async function smoke() {
     resetNone,
   );
 
-  // DM interaction authz matrix (review finding 1): the gate-5 user mirror runs for DM
+  // DM interaction authz matrix: the gate-5 user mirror runs for DM
   // interactions too, allow_dm alone must never be an implicit allow-all (fail-closed)
   const dmInter = (name, userId) => ({
     id: `i-${name}-${userId}`,
@@ -5388,7 +5372,7 @@ async function smoke() {
       allow_dm: false,
     })) === false,
   );
-  process.env.DISCORD_ALLOW_DM = "true"; // handleInteraction reads live config — env injection keeps the matrix hermetic
+  process.env.DISCORD_ALLOW_DM = "true"; // handleInteraction reads live config; env injection keeps the matrix hermetic
   process.env.DISCORD_ALLOWED_USERS = "u1";
   const dmDenied = [];
   for (const name of ["ping", "status", "reset", "stop"]) {
@@ -5433,17 +5417,17 @@ async function smoke() {
   delete process.env.DISCORD_ALLOWED_USERS;
 
   // ---- 4. streaming discipline against the recorded REST ----
-  process.env.DISCORD_SEND_PACE_MS = "50"; // finalize's split pacing stays fast here — the pacing mechanism itself is checked explicitly in section 4b
+  process.env.DISCORD_SEND_PACE_MS = "50"; // finalize's split pacing stays fast here; the pacing mechanism itself is checked explicitly in section 4b
   routing.set("conv:s", { sessionId: "s1", controlPort: 0, pid: 111 });
   const st4 = streamerOf("conv:s");
   st4.channelId = "chan-1";
   st4.triggerMessageId = "trig-1";
-  const rtmPrev4 = process.env.DISCORD_REPLY_TO_MODE; // the live config may carry "off" — the chunk-reference rule needs "first" here
+  const rtmPrev4 = process.env.DISCORD_REPLY_TO_MODE; // the live config may carry "off"; the chunk-reference rule needs "first" here
   process.env.DISCORD_REPLY_TO_MODE = "first";
   await onBeaconEvent("s1", "busy", { busy: true });
   check("stream: typing indicator started on turn", typings.length >= 1);
   await onBeaconEvent("s1", "message_update", { text: "first partial" });
-  await st4.creating; // the preview-create chain runs detached — settle before asserting
+  await st4.creating; // the preview-create chain runs detached; settle before asserting
   check(
     "stream: preview created once",
     sent.length === 1 && sent[0].content === "first partial",
@@ -5495,7 +5479,7 @@ async function smoke() {
     "stream: every outbound chunk <=1900 chars",
     sent.every((s) => s.content.length <= 1900),
   );
-  process.env.DISCORD_MAX_SPLITS = "2"; // finalize reads live config — env is the honest injection point
+  process.env.DISCORD_MAX_SPLITS = "2"; // finalize reads live config; env is the honest injection point
   await onBeaconEvent("s1", "message_end", { text: "a".repeat(1900 * 4) });
   delete process.env.DISCORD_MAX_SPLITS;
   check(
@@ -5513,7 +5497,7 @@ async function smoke() {
   routing.delete("conv:s");
   streamers.delete("conv:s");
 
-  // inter-turn race (review finding 3): a turn N+1 preview arriving mid-finalize must
+  // inter-turn race: a turn N+1 preview arriving mid-finalize must
   // edit nothing of turn N, chunk-1 keeps its finalized text, and the mid-flight
   // preview survives finalize instead of being wiped after the awaited REST calls
   routing.set("conv:r", { sessionId: "sr", controlPort: 0, pid: 222 });
@@ -5563,10 +5547,9 @@ async function smoke() {
   streamers.delete("conv:r");
 
   // ---- 4b. rate-limit resilience: 429 simulation against the recorded REST ----
-  // production 2026-09-25 (thread 1552402301740654662): a saturated channel
-  // bucket turned every streaming delta into a fresh POST and the reply died.
-  // These prove the new delivery layer end to end against the stubbed REST.
-  process.env.DISCORD_PREVIEW_BACKOFF_MS = "30"; // keep the bounded retry chain fast — mechanics, not the wall clock, are under test
+  // A saturated channel bucket must never kill a reply; these prove the
+  // delivery layer end to end against the stubbed REST.
+  process.env.DISCORD_PREVIEW_BACKOFF_MS = "30"; // keep the bounded retry chain fast; mechanics, not the wall clock, are under test
   const rl429 = () =>
     new RestError(
       429,
@@ -5622,7 +5605,7 @@ async function smoke() {
   );
   await onBeaconEvent("s-rl2", "message_update", {
     text: "still parked after give-up",
-  }); // inside the post-give-up cooldown — must not restart the chain
+  }); // inside the post-give-up cooldown; must not restart the chain
   check(
     "rl: post-give-up deltas park without new POSTs",
     stRl2.creating == null &&
@@ -5663,7 +5646,7 @@ async function smoke() {
         status: 200,
       });
     };
-    rest.request = realRequest; // the production request — bucket cooldowns live inside it
+    rest.request = realRequest; // the original request; bucket cooldowns live inside it
     try {
       const first = rest.request("POST", "/channels/ch-pause/messages", {
         content: "a",
@@ -5683,7 +5666,7 @@ async function smoke() {
           calls.map((t) => t - calls[0]),
         )} pause=${pauseMs}`,
       );
-      const retryIds = new Set([a?.id, b?.id]); // both parked requests wake at the same deadline — retry order is timing noise; assert the set
+      const retryIds = new Set([a?.id, b?.id]); // both parked requests wake at the same deadline; retry order is timing noise; assert the set
       check(
         "rl: a parked request still succeeds on its single retry",
         retryIds.size === 2 && retryIds.has("rt-2") && retryIds.has("rt-3"),
@@ -5720,13 +5703,13 @@ async function smoke() {
     );
     delete process.env.DISCORD_SEND_PACE_MS;
   }
-  // (d) a rejected reply reference degrades to a fresh send (production 400 MESSAGE_REFERENCE_UNKNOWN)
+  // (d) a rejected reply reference degrades to a fresh send (400 MESSAGE_REFERENCE_UNKNOWN)
   {
     routing.set("conv:ref", { sessionId: "s-ref", controlPort: 0, pid: 334 });
     const stRef = streamerOf("conv:ref");
     stRef.channelId = "chan-ref";
     stRef.triggerMessageId = "gone-trig";
-    process.env.DISCORD_REPLY_TO_MODE = "first"; // the live config may carry the operator's "off" workaround — inject the mode this scenario needs
+    process.env.DISCORD_REPLY_TO_MODE = "first"; // the live config may carry an "off" workaround; inject the mode this scenario needs
     scripted.push({
       match: (me, p, b) =>
         me === "POST" &&
@@ -5765,11 +5748,11 @@ async function smoke() {
     );
     delete process.env.DISCORD_REPLY_TO_MODE;
   }
-  // preview lifecycle across the reference-reject retry (sibling-observed "empty
-  // preview" 2026-09-23, 21:01:04Z): the 400'd reference attempt throws BEFORE
-  // any message exists, sendMessage returns the retried fresh send, and
-  // ensurePreview points previewId at the LANDED id, later edits must target
-  // exactly that message, never a dead/never-landed one
+  // preview lifecycle across the reference-reject retry: the 400'd reference
+  // attempt throws BEFORE any message exists, sendMessage returns the
+  // retried fresh send, and ensurePreview points previewId at the LANDED id,
+  // later edits must target exactly that message, never a dead/never-landed
+  // one
   {
     routing.set("conv:pvretry", {
       sessionId: "s-pvretry",
@@ -5910,7 +5893,7 @@ async function smoke() {
     const stRe = streamerOf("conv:react");
     stRe.channelId = "chan-react";
     stRe.triggerChannelId = "parent-react";
-    stRe.triggerMessageId = "trig-react"; // the trigger lives in the parent channel — the ack targets it there while the reply lands in the thread
+    stRe.triggerMessageId = "trig-react"; // the trigger lives in the parent channel; the ack targets it there while the reply lands in the thread
     const rOk = reactions.length;
     await onBeaconEvent("s-react", "message_end", { text: "ack this reply" }); // delivered -> swap (async + paced)
     check(
@@ -5942,8 +5925,8 @@ async function smoke() {
       ),
       JSON.stringify(okSwap.map((r) => r.path)),
     );
-    // the swap paces its ops (production 2026-09-26: the eyes PUT and the ok PUT both
-    // 429'd on one trigger, back-to-back reaction ops race the same per-message bucket)
+    // the swap paces its ops: back-to-back reaction ops on one trigger race
+    // the same per-message bucket and 429 together
     const okDel = okSwap.find((r) => r.op === "DELETE" && r.emoji === "👀"),
       okPut = okSwap.find((r) => r.op === "PUT" && r.emoji === "✅");
     check(
@@ -6046,11 +6029,11 @@ async function smoke() {
     );
     routing.delete("conv:react2");
     streamers.delete("conv:react2");
-    // (T2 regression, production 2026-09-26 ⚠️-on-a-delivered-turn) a FAILED reaction
-    // PUT (even after rest.request's own retry) never downgrades the delivered turn:
-    // one warn + one delayed retry, ✅ lands, ⚠️ never appears
+    // (T2) a FAILED reaction PUT (even after rest.request's own retry) never
+    // downgrades the delivered turn: one warn + one delayed retry, ✅ lands,
+    // ⚠️ never appears
     {
-      process.env.DISCORD_REACTION_RETRY_MS = "60"; // the delayed retry fires fast here — the production window is 5s
+      process.env.DISCORD_REACTION_RETRY_MS = "60"; // the delayed retry fires fast here; the real window is 5s
       routing.set("conv:reactfail", {
         sessionId: "s-reactfail",
         controlPort: 0,
@@ -6106,8 +6089,8 @@ async function smoke() {
       routing.delete("conv:reactfail");
       streamers.delete("conv:reactfail");
     }
-    // (T2 regression, the actual incident path) a tool-call assistant message end is
-    // TEXTLESS, mid-turn it must ack NOTHING (the delivered trigger must never end with BOTH ⚠️ and ✅)
+    // (T2) a tool-call assistant message end is TEXTLESS, mid-turn it must
+    // ack NOTHING (the delivered trigger must never end with BOTH ⚠️ and ✅)
     {
       routing.set("conv:tl", { sessionId: "s-tl", controlPort: 0, pid: 348 });
       const stTl = streamerOf("conv:tl");
@@ -6116,11 +6099,11 @@ async function smoke() {
       stTl.triggerMessageId = "trig-tl";
       stTl.pendingAck = true;
       await onBeaconEvent("s-tl", "busy", { busy: true });
-      // the incident shape: the turn's FIRST assistant message is a tool call, its
-      // stream is textless and its message end carries no text block
+      // a turn whose FIRST assistant message is a tool call: its stream is
+      // textless and its message end carries no text block
       await onBeaconEvent("s-tl", "message_update", { text: "" }); // tool-call streaming: no text block, no preview
       await onBeaconEvent("s-tl", "message_end", { text: "" }); // the tool-call message end
-      await new Promise((r) => setTimeout(r, 150)); // nothing async should have fired — give any bug a moment to speak
+      await new Promise((r) => setTimeout(r, 150)); // nothing async should have fired; give any bug a moment to speak
       check(
         "reack: a textless (tool-call) message end acks NOTHING mid-turn — no reaction touches the trigger, the ack stays owed",
         reactions.every((r) => r.messageId !== "trig-tl") &&
@@ -6166,7 +6149,7 @@ async function smoke() {
       routing.delete("conv:tl");
       streamers.delete("conv:tl");
     }
-    // (T2 completion) a tool-ONLY turn (no text message at all): nothing landed, the
+    // (T2) a tool-ONLY turn (no text message at all): nothing landed, the
     // ack resolves at busy:false with ⚠️, never a stranded 👀
     {
       routing.set("conv:tlo", { sessionId: "s-tlo", controlPort: 0, pid: 349 });
@@ -6177,7 +6160,7 @@ async function smoke() {
       stTo.pendingAck = true;
       await onBeaconEvent("s-tlo", "busy", { busy: true });
       await onBeaconEvent("s-tlo", "message_end", { text: "" }); // tool-call message, no text
-      await onBeaconEvent("s-tlo", "busy", { busy: false }); // turn over — nothing landed
+      await onBeaconEvent("s-tlo", "busy", { busy: false }); // turn over; nothing landed
       const toFail = await until(() =>
         reactions.some(
           (r) =>
@@ -6202,13 +6185,11 @@ async function smoke() {
       streamers.delete("conv:tlo");
     }
   }
-  // ---- 4c-bis. terminal delivered verdict (production 2026-09-27 ⚠️-beside-✅): once
-  // a turn resolves, NO later event may downgrade or re-resolve it. The incident: the
-  // agent_end (busy:false) raced finalize's delivery awaits, the settle fired
-  // ackFinal(false) CONCURRENTLY with finalize's delivered swap (pendingAck clears
-  // only after the awaits). Finalize now owns the
-  // verdict while in flight, the resolved verdict is inert-proof, and every late
-  // event is a logged no-op. ----
+  // ---- 4c-bis. terminal delivered verdict: once a turn resolves, NO later
+  // event may downgrade or re-resolve it. The agent_end (busy:false) can
+  // race finalize's delivery awaits (pendingAck clears only after them), so
+  // finalize owns the verdict while in flight, the resolved verdict is
+  // inert-proof, and every late event is a logged no-op. ----
   {
     routing.set("conv:term", { sessionId: "s-term", controlPort: 0, pid: 360 });
     const stT4 = streamerOf("conv:term");
@@ -6217,8 +6198,8 @@ async function smoke() {
     stT4.triggerMessageId = "trig-term";
     stT4.pendingAck = true;
     stT4.busy = true;
-    // (a1) the production race itself: the agent_end landing while finalize is
-    // parked inside its delivery awaits
+    // (a1) the race itself: the agent_end landing while finalize is parked
+    // inside its delivery awaits
     const realEditT4 = rest.editMessage;
     let releaseT4;
     const gateT4 = new Promise((r) => (releaseT4 = r));
@@ -6239,7 +6220,7 @@ async function smoke() {
         text: "the raced reply",
       }); // finalize parks on the gated chunk-1 edit
       await new Promise((r) => setTimeout(r, 50)); // finalize is inside its delivery awaits
-      await onBeaconEvent("s-term", "busy", { busy: false }); // the agent_end lands MID-finalize — the production trigger
+      await onBeaconEvent("s-term", "busy", { busy: false }); // the agent_end lands MID-finalize; the real trigger
       await new Promise((r) => setTimeout(r, 400)); // a buggy concurrent fail swap would have landed its ⚠️ by now (pace ~350ms)
       const stoodDown = capturedT4.some((l) =>
         l.includes("busy:false while finalize is in flight"),
@@ -6346,10 +6327,10 @@ async function smoke() {
       routing.delete("conv:term");
       streamers.delete("conv:term");
     }
-    // (c) identical-preview finalize skip (#4): a short reply whose last preview
-    // delta is byte-identical to the final text, the chunk-1 edit is skipped
-    // (production UX nit: "edited the message for no reason"); the preview message
-    // simply stays, and the delivered verdict still resolves
+    // (c) identical-preview finalize skip (#4): a short reply whose last
+    // preview delta is byte-identical to the final text skips the chunk-1
+    // edit (an identical edit renders "(edited)" for nothing); the preview
+    // message simply stays, and the delivered verdict still resolves
     {
       routing.set("conv:ident", {
         sessionId: "s-ident",
@@ -6393,10 +6374,10 @@ async function smoke() {
       streamers.delete("conv:ident");
     }
   }
-  // ---- 4c-ter. turn tokens (production 2026-09-28 under-ack): dispatch(N+1)
-  // landing mid-finalize(N) bumps the turn token; finalize(N)'s tail, parked
-  // behind its delivery awaits, used to clobber the fresh pendingAck=true,
-  // stranding the new turn's 👀 (under-ack only, never over-ack). Three orderings:
+  // ---- 4c-ter. turn tokens: dispatch(N+1) landing mid-finalize(N) bumps
+  // the turn token, so finalize(N)'s tail, parked behind its delivery
+  // awaits, skips its writes instead of clobbering the fresh
+  // pendingAck=true (under-ack only, never over-ack). Three orderings:
   // (a) the tail resuming AFTER the dispatch, (b) a tool-only N+1 settling
   // DURING the older finalize, (c) the normal single-turn flow unchanged. ----
   {
@@ -6429,7 +6410,7 @@ async function smoke() {
         text: "turn one final",
       }); // finalize(N) parks on the gated chunk-1 edit
       await new Promise((r) => setTimeout(r, 50));
-      routing.delete("conv:tok"); // the dispatch below must take the no-route path — no beacon call, no dead-beacon failTurn
+      routing.delete("conv:tok"); // the dispatch below must take the no-route path; no beacon call, no dead-beacon failTurn
       await dispatchToConversation(
         "conv:tok",
         "chan-tok",
@@ -6496,7 +6477,7 @@ async function smoke() {
           ),
         );
       }
-      await onBeaconEvent("s-tok", "busy", { busy: false }); // N+1 ends tool-only AFTER the tail — the SURVIVING debt must resolve
+      await onBeaconEvent("s-tok", "busy", { busy: false }); // N+1 ends tool-only AFTER the tail; the SURVIVING debt must resolve
       check(
         "token: the surviving pendingAck resolves — a tool-only N+1 after a mid-finalize N acks ⚠️ on its OWN trigger (the under-ack witness)",
         stTok.pendingAck === false &&
@@ -6534,7 +6515,7 @@ async function smoke() {
       streamers.delete("conv:tok");
       ledger.delete("conv:tok");
     }
-    // (b) the witness ordering: N+1 is tool-only and its busy:false lands WHILE
+    // (b) the tool-only ordering: N+1 is tool-only and its busy:false lands WHILE
     // finalize(N) still delivers, the settle must NOT stand down behind an
     // OLDER turn's finalize (the ownership window is turn-scoped now)
     {
@@ -6579,7 +6560,7 @@ async function smoke() {
           controlPort: 0,
           pid: 381,
         });
-        await onBeaconEvent("s-tok2", "busy", { busy: false }); // N+1 is TOOL-ONLY — its agent_end lands while finalize(N) is still parked
+        await onBeaconEvent("s-tok2", "busy", { busy: false }); // N+1 is TOOL-ONLY; its agent_end lands while finalize(N) is still parked
         check(
           "token: a tool-only N+1's busy:false does NOT stand down behind an OLDER turn's finalize — it resolves its own trigger immediately",
           stTk.pendingAck === false &&
@@ -6592,7 +6573,7 @@ async function smoke() {
             stoodDown: capTk.filter((l) => l.includes("stands down")).length,
           }),
         );
-        releaseTk(); // finalize(N)'s tail resumes — stale now
+        releaseTk(); // finalize(N)'s tail resumes; stale now
         await finTk;
         check(
           "token: finalize(N)'s tail then skips stale — the witness verdict on trig-tk-2 SURVIVES the delivery finishing",
@@ -6664,7 +6645,7 @@ async function smoke() {
         "trig-tk3",
         "hello",
         "u1",
-      ); // no route yet — hermetic; the REAL dispatch opens the turn (token 1)
+      ); // no route yet; hermetic; the REAL dispatch opens the turn (token 1)
       routing.set("conv:tok3", {
         sessionId: "s-tok3",
         controlPort: 0,
@@ -6683,7 +6664,7 @@ async function smoke() {
         await onBeaconEvent("s-tok3", "message_end", {
           text: "the whole reply",
         });
-        await onBeaconEvent("s-tok3", "busy", { busy: false }); // after the verdict — the existing resolved-match no-op
+        await onBeaconEvent("s-tok3", "busy", { busy: false }); // after the verdict; the existing resolved-match no-op
         check(
           "token: the normal single-turn flow is UNCHANGED — token matches end to end, no stale-write anomaly, the verdict resolves delivered",
           stTk3.pendingAck === false &&
@@ -6737,16 +6718,16 @@ async function smoke() {
   routing.delete("conv:react-off");
   streamers.delete("conv:react-off");
   if (reactionsEnvPrev === undefined) delete process.env.DISCORD_REACTIONS;
-  else process.env.DISCORD_REACTIONS = reactionsEnvPrev; // restore — a shell-provided gate must survive the smoke
+  else process.env.DISCORD_REACTIONS = reactionsEnvPrev; // restore; a shell-provided gate must survive the smoke
 
-  // ---- 4c-2. first-response deeplink (delivery-UX round 2, 2026-09-24 operator
-  // feedback): the FIRST finalized reply of a conversation appends the webui
-  // "view this conversation" line once; later replies stay clean; the knob and
-  // an unset webui_base_url gate it. The runner's webui_on variant is overridden
-  // and restored, both variants prove the same behavior.
+  // ---- 4c-2. first-response deeplink: the FIRST finalized reply of a
+  // conversation appends the webui "view this conversation" line once;
+  // later replies stay clean; the knob and an unset webui_base_url gate
+  // it. The runner's webui_on variant is overridden and restored, both
+  // variants prove the same behavior.
   {
     const wuiPrevF = process.env.DISCORD_WEBUI_BASE_URL;
-    process.env.DISCORD_WEBUI_BASE_URL = "http://127.0.0.1:8788"; // deterministic — the live config may differ per variant
+    process.env.DISCORD_WEBUI_BASE_URL = "http://127.0.0.1:8788"; // deterministic; the live config may differ per variant
     routing.set("conv:flink", {
       sessionId: "s-flink",
       controlPort: 0,
@@ -6876,7 +6857,7 @@ async function smoke() {
       }),
     );
     if (wuiPrevF === undefined) delete process.env.DISCORD_WEBUI_BASE_URL;
-    else process.env.DISCORD_WEBUI_BASE_URL = wuiPrevF; // restore — the runner's variant env must survive
+    else process.env.DISCORD_WEBUI_BASE_URL = wuiPrevF; // restore; the runner's variant env must survive
     for (const k of ["conv:flink", "conv:flink2", "conv:flink3"]) {
       routing.delete(k);
       ledger.delete(k);
@@ -6891,7 +6872,7 @@ async function smoke() {
     String(TYPING_INTERVAL_MS),
   );
   {
-    process.env.DISCORD_TYPING_INTERVAL_MS = "25"; // the smoke drives the counter fast — the production interval is asserted above
+    process.env.DISCORD_TYPING_INTERVAL_MS = "25"; // the smoke drives the counter fast; the real interval is asserted above
     const realTyping = rest.typing;
     let ticks = 0;
     rest.typing = async () => {
@@ -6976,7 +6957,7 @@ async function smoke() {
     "control: register without token is 401 (fail-closed)",
     resp.status === 401,
   );
-  // ---- 5a. inbound control audit (send-route-audit lap): 401s always, per-request lines, register first-seen + 10-min sampling ----
+  // ---- 5a. inbound control audit: 401s always, per-request lines, register first-seen + 10-min sampling ----
   {
     const cap = [];
     const origErr = console.error;
@@ -7014,7 +6995,7 @@ async function smoke() {
           status: "idle",
         }),
       }); // heartbeat re-register inside the window
-      regAuditAt.set("audit-hb", Date.now() - 11 * 60 * 1000); // backdate past the sample window — the next heartbeat logs again
+      regAuditAt.set("audit-hb", Date.now() - 11 * 60 * 1000); // backdate past the sample window; the next heartbeat logs again
       resp = await ctl("/internal/register", {
         method: "POST",
         headers: hdr,
@@ -7094,7 +7075,7 @@ async function smoke() {
     sessions.delete("audit-hb");
     regAuditAt.delete("audit-hb");
   }
-  // claim injection mirrors what spawnForConv builds in production (smoke never spawns)
+  // claim injection mirrors what spawnForConv builds on a live spawn (smoke never spawns)
   const claimFor = (convKey, o = {}) =>
     claims.set(convKey, {
       at: Date.now(),
@@ -7105,8 +7086,8 @@ async function smoke() {
       ...o,
     });
   const sFile = (n) => path.join(SESSIONS_DIR, n);
-  // production shape 2026-09-24: the wrapper pid we spawn (4242) is NEVER the
-  // beacon's pid (36904, the daemon-tree worker) and routing must still happen
+  // the live shape: the wrapper pid we spawn (4242) is NEVER the beacon's
+  // pid (the daemon-tree worker) and routing must still happen
   claimFor("thread:smoke"); // fresh new-session spawn: snapshot empty, cwd /tmp, wrapper 4242
   resp = await ctl("/internal/register", {
     method: "POST",
@@ -7153,7 +7134,7 @@ async function smoke() {
       cwd: "/tmp",
       status: "idle",
     }),
-  }); // real subagent shape (verified live 2026-09-24: rlm children's session files live under session-artifacts/, OUTSIDE SESSIONS_DIR — an in-dir file is the worker-recovery branch shape, which the causal hand-over must TAKE
+  }); // real subagent shape: rlm children's session files live under session-artifacts/, OUTSIDE SESSIONS_DIR. An in-dir file is the worker-recovery branch shape, which the causal hand-over must TAKE
   body = await resp.json();
   check(
     "control: same-tag subagent (different sessionId, after the claim) stays display-only",
@@ -7328,7 +7309,7 @@ async function smoke() {
       typingTimer:
         streamers.get("conv:s5")?.typingTimer != null ? "<running>" : null,
     }),
-  ); // turnTimer is a Timeout — never stringified raw (circular)
+  ); // turnTimer is a Timeout; never stringified raw (circular)
   resp = await ctl("/internal/unregister", {
     method: "POST",
     headers: hdr,
@@ -7347,14 +7328,14 @@ async function smoke() {
     "control: unregister clears routing",
     routing.has("thread:smoke") === false,
   );
-  // heartbeat spam guard (review finding 4): beacons re-register every ~15s,
+  // heartbeat spam guard: beacons re-register every ~15s,
   // only the first register of a session may log; heartbeats stay silent
   {
     const origErr = console.error;
     const captured = [];
     console.error = (...a) => captured.push(a.join(" ")); // log() dereferences console.error at call time
     try {
-      claimFor("thread:hb"); // fresh unclaimed spawn — this register CLAIMS it (first register logs)
+      claimFor("thread:hb"); // fresh unclaimed spawn; this register CLAIMS it (first register logs)
       await onRegister({
         sessionId: "hb-routed",
         controlPort: 1239,
@@ -7399,10 +7380,10 @@ async function smoke() {
     sessions.delete("hb-routed");
     sessions.delete("hb-plain");
   }
-  // ---- 5a2. thread renames (hermes-catalog #10: the thread sidebar becomes the session index) ----
+  // ---- 5a2. thread renames: the thread sidebar becomes the session index ----
   {
     const trPrev = process.env.DISCORD_THREAD_RENAME;
-    process.env.DISCORD_THREAD_RENAME = "true"; // force the feature on for this block — an ambient off-run still exercises the rename semantics (the 403/429 scenarios script failures a knob-off run would never consume)
+    process.env.DISCORD_THREAD_RENAME = "true"; // force the feature on for this block; an ambient off-run still exercises the rename semantics (the 403/429 scenarios script failures a knob-off run would never consume)
     const reg = (sid, n, convKey, name) =>
       ctl("/internal/register", {
         method: "POST",
@@ -7420,7 +7401,7 @@ async function smoke() {
         }),
       });
     try {
-      const base = chanPatches.length; // the thread:smoke register at the head of section 5 already fired one — count relative
+      const base = chanPatches.length; // the thread:smoke register at the head of section 5 already fired one; count relative
       const names = () =>
         chanPatches.slice(base).map((c) => `${c.threadId}:${c.name}`);
       claimFor("thread:rn1");
@@ -7471,7 +7452,7 @@ async function smoke() {
           threadNameSlice("a\nb\r\nc @x"),
         )} patches=${JSON.stringify(names())}`,
       );
-      const dirty = "x".repeat(150) + "\n@here tail"; // 150 chars + a newline + a ping — the raw register payload
+      const dirty = "x".repeat(150) + "\n@here tail"; // 150 chars + a newline + a ping; the raw register payload
       r = await (await reg("rn-1", 1, "thread:rn1", dirty)).json();
       check(
         "rename: a dirty registered name PATCHes its sanitized form",
@@ -7497,7 +7478,7 @@ async function smoke() {
         await reg("rn-ch", 3, "channel:rnch", "channel session")
       ).json();
       const rDm = await (await reg("rn-dm", 4, "dm:rndm", "dm session")).json();
-      await sleep(25); // settle — the non-thread gate is synchronous; any stray fire-and-forget would surface here (there must be none)
+      await sleep(25); // settle; the non-thread gate is synchronous; any stray fire-and-forget would surface here (there must be none)
       check(
         "rename: channel and DM conversations never PATCH (only threads rename)",
         rCh.routed === true &&
@@ -7541,7 +7522,7 @@ async function smoke() {
           r3.routed === true &&
           r4.routed === true &&
           warned &&
-          scripted.length === 0; // the check prints AFTER the restore — a swallowed PASS/FAIL line hides a failure (the audit-block pattern)
+          scripted.length === 0; // the check prints AFTER the restore; a swallowed PASS/FAIL line hides a failure (the audit-block pattern)
         rnFailDetail = `routed=${r3.routed}/${r4.routed} warns=${
           capRn.filter((l) => l.includes("thread rename")).length
         } scriptedLeft=${scripted.length}`;
@@ -7572,8 +7553,8 @@ async function smoke() {
         sessions.delete(s);
     }
   }
-  // ---- 5b. /status summary (2026-09-23 operator: "lol what is this nonsense",
-  // a 39-row untagged dump, apparent duplicate ids, stale rows that never reap) ----
+  // ---- 5b. /status summary: conversation-first aggregate, no untagged
+  // session dump, stale rows reaped ----
   {
     // registry dedup: the sessions map is keyed by sessionId, re-registers REPLACE
     await onRegister({
@@ -7596,10 +7577,11 @@ async function smoke() {
       JSON.stringify(sessions.get("dup-1")),
     );
     sessions.delete("dup-1");
-    // the witnessed "same id 7x" was a DISPLAY collision, not a registry append:
     // UUIDv7's first 8 hex chars carry only ~65.5s of timestamp, so distinct
-    // sessions born in the same minute truncate to identical row prefixes. The
-    // summary prints no per-session rows at all, the aggregate is the only trace.
+    // sessions born in the same minute truncate to identical row prefixes:
+    // a per-session "same id 7x" look is a DISPLAY collision, not a registry
+    // append. The summary prints no per-session rows at all, the aggregate
+    // is the only trace.
     const pfx = "01a0d10b";
     const aggBefore = otherSessions();
     await onRegister({
@@ -7647,8 +7629,8 @@ async function smoke() {
       created: nowIso(),
       lastActive: nowIso(),
     });
-    claimFor("thread:sum"); // fresh claim — the register routes and stamps the ledger row
-    claimFor("conv:sum-rej", { sessionId: "sum-other-1" }); // the claim holds a different session — this register REJECTS
+    claimFor("thread:sum"); // fresh claim; the register routes and stamps the ledger row
+    claimFor("conv:sum-rej", { sessionId: "sum-other-1" }); // the claim holds a different session; this register REJECTS
     const aggPre = otherSessions();
     await onRegister({
       sessionId: "sum-live-1",
@@ -7678,15 +7660,15 @@ async function smoke() {
       created: Date.now(),
       cwd: "/tmp",
       status: "idle",
-    }); // subagent file shape (outside SESSIONS_DIR — the causal hand-over cannot fire): display-only with a reason
+    }); // subagent file shape (outside SESSIONS_DIR; the causal hand-over cannot fire): display-only with a reason
     const t = statusText({ webui_base_url: "http://127.0.0.1:8788" });
     const tl = t.split("\n");
     const fenceAt = tl.indexOf("```");
     const table =
       fenceAt >= 0 ? tl.slice(fenceAt + 1, tl.lastIndexOf("```")) : [];
     const headerRow = table[0] ?? "";
-    const sumRow = table.find((l) => l.includes("status summary lap")) ?? ""; // thread:sum — the rename-mirrored title IS the surface name
-    const deadRow = table.find((l) => l.includes("channel sum dead")) ?? ""; // convKeySlug strips separators — the beacon's sessionNameFor derives the same slug
+    const sumRow = table.find((l) => l.includes("status summary lap")) ?? ""; // thread:sum; the rename-mirrored title IS the surface name
+    const deadRow = table.find((l) => l.includes("channel sum dead")) ?? ""; // convKeySlug strips separators; the beacon's sessionNameFor derives the same slug
     const rejRow = table.find((l) => l.includes("conv sum rej")) ?? "";
     const linksLine = tl.find((l) => /^\[\d+\]\(/.test(l)) ?? "";
     const aggNow = otherSessions();
@@ -7756,7 +7738,7 @@ async function smoke() {
     // reaping: null-session rows past the threshold drop from map AND file at save time
     const stale = new Date(
       Date.now() - (LEDGER_REAP_MS + 3600e3),
-    ).toISOString(); // 25h — past the 24h threshold
+    ).toISOString(); // 25h; past the 24h threshold
     ledger.set("conv:reap-old", {
       sessionId: null,
       cwd: "/tmp",
@@ -7777,7 +7759,7 @@ async function smoke() {
       channel_id: "r3",
       created: stale,
       lastActive: stale,
-    }); // has a session id — never age-reaped
+    }); // has a session id; never age-reaped
     saveLedger();
     let onDisk = {};
     try {
@@ -7809,13 +7791,14 @@ async function smoke() {
     sessions.delete("sum-live-1");
     sessions.delete("sum-rej-1");
   }
-  // ---- 5b2. /status fit-aware sizing (2026-09-24 review gap: the 1900-slice cut the
-  // deeplink line MID-URL at today's 14-row production size and killed the fence at
-  // >=22 rows, the padEnd column trap let one wide legacy name inflate every row) ----
+  // ---- 5b2. /status fit-aware sizing: the render must fit INSIDE
+  // SPLIT_THRESHOLD so no slice can cut the deeplink line MID-URL or kill
+  // the fence, and padEnd column math must not let one wide name inflate
+  // every row ----
   {
-    const savedLedger = [...ledger]; // this section owns the ledger exclusively — snapshot, clear, restore
+    const savedLedger = [...ledger]; // this section owns the ledger exclusively; snapshot, clear, restore
     ledger.clear();
-    const wui = "http://127.0.0.1:27888"; // production-shaped webui base (21 chars — the live config's length)
+    const wui = "http://127.0.0.1:27888"; // realistic webui base (21 chars; the live config's length)
     const sessId = (i) =>
       `01a0d10b-1f5d-74a1-b9be-d19ac${String(1000 + i).slice(1)}f21d`; // uuidv7-shaped (36 chars)
     const addRow = (tag, i, minsAgo, name, sid) =>
@@ -7826,7 +7809,7 @@ async function smoke() {
         name: name ?? null,
         created: new Date(Date.now() - 7200e3).toISOString(),
         lastActive: new Date(Date.now() - minsAgo * 60e3).toISOString(),
-      }); // lowest i = most recent (minsAgo grows with i) — the caps' recency priority is assertable
+      }); // lowest i = most recent (minsAgo grows with i); the caps' recency priority is assertable
     const shapeOf = (t) => {
       // the invariants that hold on EVERY side of the budget line
       const tl = t.split("\n");
@@ -7899,7 +7882,7 @@ async function smoke() {
         !tc.includes("]("),
       JSON.stringify({ len: sc.len, budget: STATUS_BUDGET }),
     );
-    // (b) today's production COUNT (14 rows, 12 with session ids) renders COMPLETE, no gratuitous caps
+    // (b) a realistic COUNT (14 rows, 12 with session ids) renders COMPLETE, no gratuitous caps
     ledger.clear();
     for (let i = 0; i < 14; i++)
       addRow("b", i, 5 + i, null, i < 12 ? undefined : null);
@@ -7940,7 +7923,7 @@ async function smoke() {
         /\+\d+ more/.test(firstCap) &&
         sdCap.fences === 2 &&
         sdCap.aggLast &&
-        STATUS_BUDGET - sdFit.len < 130, // one row+link+marker window — guards against a fit loop that caps early
+        STATUS_BUDGET - sdFit.len < 130, // one row+link+marker window; guards against a fit loop that caps early
       JSON.stringify({ fit: sdFit.len, cap: sdCap.len, budget: STATUS_BUDGET }),
     );
     // (e) splitChunks: the oversize links line splits at whitespace (the agent-path twin of the same defect)
@@ -7965,13 +7948,13 @@ async function smoke() {
       JSON.stringify(hard.map((c) => c.length)),
     );
     ledger.clear();
-    for (const [k, v] of savedLedger) ledger.set(k, v); // restore — no state survives the section
+    for (const [k, v] of savedLedger) ledger.set(k, v); // restore; no state survives the section
   }
-  // ---- claim diagnostics + worker-recovery hand-over (production 2026-09-27 stuck-👀 fixes) ----
-  // probe-proven 2026-09-24: a crashed worker's daemon recovery resumes the
-  // conversation as a NEW session id (new file, same conv tag, same cwd), the
-  // claim still holds the dead id and the recovered session went display-only,
-  // stranding the turn. The hand-over + grace + reason logs below are the fix.
+  // ---- claim diagnostics + worker-recovery hand-over ----
+  // a crashed worker's daemon recovery resumes the conversation as a NEW
+  // session id (new file, same conv tag, same cwd), the claim still holds
+  // the dead id and the recovered session would go display-only, stranding
+  // the turn. The hand-over + grace + reason logs below cover it.
   {
     const origErr = console.error;
     const captured = [];
@@ -8011,7 +7994,7 @@ async function smoke() {
         ),
         JSON.stringify(captured.filter((l) => l.includes("rcvr-rej"))),
       );
-      resetCaptured(); // F1: keep check lines — erase only the log traffic
+      resetCaptured(); // F1: keep check lines; erase only the log traffic
       // claim the conversation with a live session, then crash it: the recovered
       // branch registers with a NEW id + NEW session file, the hand-over must route it
       await onRegister({
@@ -8024,7 +8007,7 @@ async function smoke() {
         cwd: "/tmp",
         status: "idle",
       });
-      resetCaptured(); // F1: keep check lines — erase only the log traffic
+      resetCaptured(); // F1: keep check lines; erase only the log traffic
       const dr2 = await onRegister({
         sessionId: "rcvr-branch",
         controlPort: 3,
@@ -8055,7 +8038,7 @@ async function smoke() {
         ),
         JSON.stringify(captured.filter((l) => l.includes("handed over"))),
       );
-      resetCaptured(); // F1: keep check lines — erase only the log traffic
+      resetCaptured(); // F1: keep check lines; erase only the log traffic
       // a same-tag subagent (file outside SESSIONS_DIR) must NOT steal the handed-over claim
       const dr3 = await onRegister({
         sessionId: "rcvr-sub",
@@ -8103,7 +8086,7 @@ async function smoke() {
         captured.some((l) => l.includes("re-claimed after claim loss")),
         JSON.stringify(captured.filter((l) => l.includes("re-claimed"))),
       );
-      resetCaptured(); // F1: keep check lines — erase only the log traffic
+      resetCaptured(); // F1: keep check lines; erase only the log traffic
       // outside the grace: the same register stays display-only WITH the reason
       claims.delete("conv:rcvr");
       const lStale = ledger.get("conv:rcvr");
@@ -8125,27 +8108,27 @@ async function smoke() {
         JSON.stringify(dr5.body),
       );
       // the route-flip log: a session that WAS routed and goes display-only logs LOUDLY
-      const lostBeforeHb = captured.filter((l) => l.includes("LOST")).length; // the out-of-grace flip above logged once by design — the heartbeats below must add nothing
+      const lostBeforeHb = captured.filter((l) => l.includes("LOST")).length; // the out-of-grace flip above logged once by design; the heartbeats below must add nothing
       const dr6 = await onRegister({
         sessionId: "rcvr-branch",
         controlPort: 7,
         pid: 6106,
         convKey: "conv:rcvr",
         status: "idle",
-      }); // still display-only (prev register routed=false — no flip yet)
+      }); // still display-only (prev register routed=false; no flip yet)
       await onRegister({
         sessionId: "rcvr-branch",
         controlPort: 8,
         pid: 6107,
         convKey: "conv:rcvr",
         status: "idle",
-      }); // heartbeat — silent
+      }); // heartbeat; silent
       check(
         "diag: a display-only heartbeat after a display-only register stays silent (no flip spam)",
         captured.filter((l) => l.includes("LOST")).length === lostBeforeHb,
         JSON.stringify(captured.filter((l) => l.includes("LOST"))),
       );
-      resetCaptured(); // F1: keep check lines — erase only the log traffic
+      resetCaptured(); // F1: keep check lines; erase only the log traffic
       claimFor("conv:rcvr", { sessionId: "rcvr-branch", spawnPid: 4242 }); // claim matches -> next register routes again
       await onRegister({
         sessionId: "rcvr-branch",
@@ -8177,7 +8160,7 @@ async function smoke() {
     } finally {
       console.error = origErr;
       for (const l of captured) console.error(l);
-    } // re-emit EVERYTHING the window swallowed — check lines included, the count must print
+    } // re-emit EVERYTHING the window swallowed; check lines included, the count must print
     claims.delete("conv:rcvr");
     ledger.delete("conv:rcvr");
     routing.delete("conv:rcvr");
@@ -8206,8 +8189,8 @@ async function smoke() {
         created: Date.now(),
         cwd: "/tmp",
         status: "idle",
-      }); // display-only: claim mismatch and the file fails the causal check (outside SESSIONS_DIR — the subagent shape)
-      process.env.DISCORD_TURN_TIMEOUT_MS = "150"; // tiny window — the wedged turn fails fast here
+      }); // display-only: claim mismatch and the file fails the causal check (outside SESSIONS_DIR; the subagent shape)
+      process.env.DISCORD_TURN_TIMEOUT_MS = "150"; // tiny window; the wedged turn fails fast here
       const typingsBefore = typings.length;
       await dispatchToConversation(
         "conv:warn",
@@ -8257,7 +8240,7 @@ async function smoke() {
               r.op === "PUT" && r.emoji === "⚠️" && r.messageId === "trig-warn",
           ),
         5000,
-      ); // ackFinal paces its DELETE->PUT swap (~350ms) — the notice lands first, settle-poll the ⚠️
+      ); // ackFinal paces its DELETE->PUT swap (~350ms); the notice lands first, settle-poll the ⚠️
       check(
         "diag: the stuck-👀 shape (dispatch -> display-only register -> no events) ends in a VISIBLE timeout — ⚠️ + notice, never silent",
         warnTimedOut && warnFailed,
@@ -8273,7 +8256,7 @@ async function smoke() {
     } finally {
       console.error = origErr;
       for (const l of captured) console.error(l);
-    } // re-emit EVERYTHING the window swallowed — check lines included, the count must print
+    } // re-emit EVERYTHING the window swallowed; check lines included, the count must print
     claims.delete("conv:warn");
     ledger.delete("conv:warn");
     routing.delete("conv:warn");
@@ -8281,17 +8264,18 @@ async function smoke() {
     stopTyping("conv:warn");
     streamers.delete("conv:warn");
   }
-  // ---- exactly-once parked delivery across worker recovery (production 2026-09-27 triple-reply) ----
-  // One parked text, a wedged-but-reachable first beacon (the /send times out, the
-  // turn is queued), a RECOVERED worker re-registering: the flush must deliver the
-  // text exactly once, never falsely fail it, and the same-id re-register from a new
-  // pid must stay routed (the recovery keeps the conversation) while logging the
-  // route flip, three of those in a minute is the duplicate-gateway signature.
+  // ---- exactly-once parked delivery across worker recovery ----
+  // One parked text, a wedged-but-reachable first beacon (the /send times
+  // out, the turn is queued), a RECOVERED worker re-registering: the flush
+  // must deliver the text exactly once, never falsely fail it, and the
+  // same-id re-register from a new pid must stay routed (the recovery
+  // keeps the conversation) while logging the route flip, three of those
+  // in a minute is the duplicate-gateway signature.
   {
     const hangHits = [];
     const hangSrv2 = http.createServer((req) => {
       hangHits.push(req.url ?? "");
-    }); // accepts, never responds — a wedged-but-reachable beacon
+    }); // accepts, never responds; a wedged-but-reachable beacon
     const hang2Port = await new Promise((resolve) =>
       hangSrv2.listen(0, "127.0.0.1", () => resolve(hangSrv2.address().port)),
     );
@@ -8323,7 +8307,7 @@ async function smoke() {
         spawnPid: 9401,
       }); // resume-shaped claim
       const onceNoticeCount = () =>
-        sent.filter((s) => String(s.content).includes("session died")).length; // local — the shared noticesCount is declared further down smoke() (TDZ here)
+        sent.filter((s) => String(s.content).includes("session died")).length; // local; the shared noticesCount is declared further down smoke() (TDZ here)
       const noticesBeforeOnce = onceNoticeCount();
       const dr1 = await onRegister({
         sessionId: "once-sess",
@@ -8341,7 +8325,7 @@ async function smoke() {
         convKey: "conv:once",
         cwd: "/tmp",
         status: "idle",
-      }); // the RECOVERED worker (same id, new pid): the pending is consumed — no second delivery
+      }); // the RECOVERED worker (same id, new pid): the pending is consumed; no second delivery
       await new Promise((r) => setTimeout(r, 250));
       check(
         "once: the parked text flushes EXACTLY ONCE across the worker-death/recovery re-register (one /send hit; the timeout is delivered, not re-sent)",
@@ -8382,7 +8366,7 @@ async function smoke() {
         delete process.env.DISCORD_SEND_TIMEOUT_MS;
       else process.env.DISCORD_SEND_TIMEOUT_MS = sendPrevOnce;
       console.error = origErrOnce;
-      for (const l of capturedOnce) console.error(l); // re-emit EVERYTHING the window swallowed — check lines included, the count must print
+      for (const l of capturedOnce) console.error(l); // re-emit EVERYTHING the window swallowed; check lines included, the count must print
       hangSrv2.close();
       claims.delete("conv:once");
       ledger.delete("conv:once");
@@ -8391,11 +8375,12 @@ async function smoke() {
       streamers.delete("conv:once");
     }
   }
-  // register timeout must SIGTERM the wrapper it spawned (production leak 2026-09-24:
-  // the wrapper outlived the timeout by minutes), observable here via a spawn stub
+  // register timeout must SIGTERM the wrapper it spawned (a leaked
+  // wrapper outlives the timeout by minutes), observable here via a spawn
+  // stub
   {
     const killed = [];
-    spawned.set(9101, { kill: (sig) => killed.push(sig) }); // the stub wrapper handle — only the wrapper is fair game, never a daemon worker
+    spawned.set(9101, { kill: (sig) => killed.push(sig) }); // the stub wrapper handle; only the wrapper is fair game, never a daemon worker
     const staleAt = Date.now() - (REGISTER_TIMEOUT_MS + 1000);
     pendingByConv.set("conv:leak", {
       texts: [],
@@ -8475,7 +8460,7 @@ async function smoke() {
     method: "POST",
     headers: hdr,
     body: JSON.stringify({ sessionId: "tagged-1", name: "a thread" }),
-  }); // thread:smoke was unregistered — also unroutable now
+  }); // thread:smoke was unregistered; also unroutable now
   check(
     "control: /internal/thread for a dead conversation route answers 409",
     resp.status === 409,
@@ -8500,9 +8485,9 @@ async function smoke() {
     deadSend.ok === false && deadSend.unreachable === true,
     JSON.stringify(deadSend),
   );
-  // (T3 regression, production 2026-09-26 double-reply) a beacon that ACCEPTS the
-  // connection but never answers is NOT dead: the /send reached it (the queued turn
-  // runs on the live session), a timeout must never trigger the respawn path
+  // (T3) a beacon that ACCEPTS the connection but never answers is NOT
+  // dead: the /send reached it (the queued turn runs on the live session),
+  // a timeout must never trigger the respawn path
   {
     const hangSrv = http.createServer(() => {}); // accepts, never responds
     const hangPort = await new Promise((resolve) =>
@@ -8521,10 +8506,10 @@ async function smoke() {
     hangSrv.close();
   }
 
-  // ---- 5b. session-death resilience (production 2026-09-24, thread 1552418888795291728:
-  // the daemon recycled the conversation worker mid-turn; the wrapper lived on as
-  // a zombie holding a dead rpc, the route kept pointing at the dead worker's port,
-  // and the thread went permanently mute). Hermetic: the dead worker is a dead
+  // ---- 5b. session-death resilience: the daemon recycled the conversation
+  // worker mid-turn; the wrapper lives on as a zombie holding a dead rpc, the
+  // route keeps pointing at the dead worker's port, and the thread goes
+  // permanently mute. Hermetic: the dead worker is a dead
   // port + a stubbed wrapper handle, the smoke never spawns a real child and
   // never signals anything but its own spawn stubs. ----
   const noticesCount = () =>
@@ -8534,7 +8519,7 @@ async function smoke() {
   // failure when no prior turn was left hanging (a clean hand-off, not a funeral)
   {
     const killed = [];
-    spawned.set(9301, { kill: (sig) => killed.push(sig) }); // stub wrapper handle — only wrappers we spawned are ever signalled
+    spawned.set(9301, { kill: (sig) => killed.push(sig) }); // stub wrapper handle; only wrappers we spawned are ever signalled
     routing.set("conv:heal", {
       sessionId: "s-heal",
       controlPort: 1,
@@ -8553,7 +8538,7 @@ async function smoke() {
     stH.triggerChannelId = "parent-heal";
     stH.triggerMessageId = "trig-heal-1"; // a cleanly-finished prior turn: no pendingAck, not busy, no preview
     const healSpawnsBefore = smokeSpawns.length;
-    const noticesBeforeHeal = noticesCount(); // relative — the diag sections earlier in the run legitimately emit timeout notices by design
+    const noticesBeforeHeal = noticesCount(); // relative; the diag sections earlier in the run legitimately emit timeout notices by design
     await dispatchToConversation(
       "conv:heal",
       "chan-heal",
@@ -8593,11 +8578,11 @@ async function smoke() {
     ledger.delete("conv:heal");
     streamers.delete("conv:heal");
     routing.delete("conv:heal");
-    stopTyping("conv:heal"); // the new dispatch's typing loop (dispatch-time start) — stop it before the streamer cleanup
+    stopTyping("conv:heal"); // the new dispatch's typing loop (dispatch-time start); stop it before the streamer cleanup
   }
-  // (b) mid-turn beacon death: a stalled turn (👀 dispatched, typing active, agent_end
-  // never coming, the incident shape) plus a dead beacon on the NEXT dispatch fails
-  // the stalled turn VISIBLY, then the self-heal respawn still runs
+  // (b) mid-turn beacon death: a stalled turn (👀 dispatched, typing
+  // active, agent_end never coming) plus a dead beacon on the NEXT dispatch
+  // fails the stalled turn VISIBLY, then the self-heal respawn still runs
   {
     const killed = [];
     spawned.set(9302, { kill: (sig) => killed.push(sig) });
@@ -8687,7 +8672,7 @@ async function smoke() {
       JSON.stringify({ killed, spawn: smokeSpawns[smokeSpawns.length - 1] }),
     );
     clearInterval(stallTimer); // belt: harmless if failTurn already cleared it
-    stopTyping("conv:stall"); // the new dispatch's typing loop (dispatch-time start) — stop it before the streamer cleanup
+    stopTyping("conv:stall"); // the new dispatch's typing loop (dispatch-time start); stop it before the streamer cleanup
     spawned.delete(9302);
     ledger.delete("conv:stall");
     streamers.delete("conv:stall");
@@ -8765,10 +8750,10 @@ async function smoke() {
     routing.delete("conv:tto");
     streamers.delete("conv:tto");
   }
-  // (d) textless message_end mid-turn (production 2026-09-26): the reviewer's
-  // stranded-👀 protection MOVED to busy:false, a textless end is a tool-call
-  // message end, mid-turn state reset only; the tool-only turn's trigger resolves
-  // (⚠️) at the agent_end, never a stuck 👀 and never a mid-turn ⚠️
+  // (d) textless message_end mid-turn: a textless end is a tool-call
+  // message end, mid-turn state reset only; the tool-only turn's trigger
+  // resolves (⚠️) at the agent_end, never a stuck 👀 and never a mid-turn
+  // ⚠️
   {
     routing.set("conv:tle", { sessionId: "s-tle", controlPort: 1, pid: 343 });
     const stL = streamerOf("conv:tle");
@@ -8883,9 +8868,9 @@ async function smoke() {
     claims.delete("conv:unreg");
     streamers.delete("conv:unreg");
   }
-  // (f) thread-visibility fallback (production 2026-09-23: every auto-thread was
-  // born PRIVATE type 12, bot-only): when the member-add fails, it retries once,
-  // then tells the parent channel the thread may be hidden, never silent
+  // (f) thread-visibility fallback: when the member-add fails, it retries
+  // once, then tells the parent channel the thread may be hidden, never
+  // silent
   {
     const addsBefore = memberAdds.length;
     scripted.push({
@@ -8917,7 +8902,7 @@ async function smoke() {
       }),
     );
   }
-  // (g) T2 regression, a completed turn whose agent_end was LOST (worker died
+  // (g) T2: a completed turn whose agent_end was LOST (worker died
   // between message_end and agent_end): busy was settled at message_end, so the
   // next dispatch's dead-beacon self-heal must NOT failTurn the delivered turn
   // (the old code left busy stale and ⚠️'d + noticed a DELIVERED trigger)
@@ -9003,15 +8988,14 @@ async function smoke() {
     ledger.delete("conv:lostend");
     stopTyping("conv:lostend");
     streamers.delete("conv:lostend");
-    routing.delete("conv:lostend"); // stopTyping FIRST — the re-anchored dispatch left a live interval; deleting the streamer alone leaks an 8s tick into every later timing window (surfaced by round 2's longer schedule)
+    routing.delete("conv:lostend"); // stopTyping FIRST; the re-anchored dispatch left a live interval; deleting the streamer alone leaks an 8s tick into every later timing window (surfaced by round 2's longer schedule)
   }
-  // (h) T3 regression, dead-beacon self-heal re-delivers the parked text EXACTLY
-  // ONCE: the pre-heal beacon's heartbeat (same sessionId, same stale port) stays
-  // display-only (stale-port claim guard), and only the RESPAWN's register flushes
-  // (production 2026-09-26: the original worker's id-matched heartbeat re-claimed
-  // the resume claim and the flush re-delivered, two replies to one follow-up)
+  // (h) T3, dead-beacon self-heal re-delivers the parked text EXACTLY
+  // ONCE: the pre-heal beacon's heartbeat (same sessionId, same stale port)
+  // stays display-only (stale-port claim guard), and only the RESPAWN's
+  // register flushes
   {
-    const sendsToNew = []; // the respawn target beacon — counts its /send calls
+    const sendsToNew = []; // the respawn target beacon; counts its /send calls
     const newBeacon = http.createServer((req, res) => {
       sendsToNew.push(String(req.url));
       res.writeHead(200, { "content-type": "application/json" });
@@ -9027,7 +9011,7 @@ async function smoke() {
       controlPort: 1,
       pid: 351,
       spawnPid: 9305,
-    }); // port 1: refused — the beacon is dead
+    }); // port 1: refused; the beacon is dead
     ledger.set("conv:dbl", {
       sessionId: "sess-dbl",
       cwd: "/tmp",
@@ -9051,9 +9035,9 @@ async function smoke() {
         killed.length === 1,
       JSON.stringify({ spawns: smokeSpawns.slice(dblSpawnsBefore), killed }),
     );
-    // smoke mode records the spawn instead of building it, mirror the production
-    // spawnForConv state by hand: the resume claim (with the pre-heal port marked
-    // stale) and the parked text waiting for the respawn's register
+    // smoke mode records the spawn instead of building it, mirror the live
+    // spawnForConv state by hand: the resume claim (with the pre-heal port
+    // marked stale) and the parked text waiting for the respawn's register
     claims.set("conv:dbl", {
       at: Date.now(),
       cwd: "/tmp",
@@ -9119,9 +9103,8 @@ async function smoke() {
     claims.delete("conv:dbl");
     newBeacon.close();
   }
-  // (i) dispatch exactly-once (2026-09-24 dm duplicate pairs, operator live
-  // feedback, the ROOT CAUSE regression check): a beaconSend the live session
-  // ACKS is the dispatch's end, no parked copy, no respawn, no second /send.
+  // (i) dispatch exactly-once: a beaconSend the live session ACKS is the
+  // dispatch's end, no parked copy, no respawn, no second /send.
   {
     const liveHits = [];
     const liveBeacon = http.createServer((req, res) => {
@@ -9201,9 +9184,8 @@ async function smoke() {
     streamers.delete("conv:live");
     liveBeacon.close();
   }
-  // (j) the timeout twin: a REACHABLE-but-wedged beacon never respawns either,
-  // the 2026-09-26 comment ("no respawn, no parked re-dispatch") is finally the
-  // code; before round 2 the fall-through spawned + the register flush re-sent.
+  // (j) the timeout twin: a REACHABLE-but-wedged beacon never respawns
+  // either, no parked copy, no re-dispatch
   {
     const wedgedSrv = http.createServer(() => {}); // accepts, never answers
     const wedgedPort = await new Promise((resolve) =>
@@ -9258,11 +9240,11 @@ async function smoke() {
     typeof beaconMod.default === "function",
   );
   {
-    // the respawn env contract (production 2026-09-27 triple-delivery): a beacon whose
-    // BOT_PORT points at a dead non-canonical port must NEVER gift that free port to a
-    // second live bot, the respawned bot always targets the 8790 lock port instead
+    // the respawn env contract: a beacon whose BOT_PORT points at a dead
+    // non-canonical port must NEVER gift that free port to a second live
+    // bot, the respawned bot always targets the 8790 lock port instead
     const prevBp = process.env.DISCORD_BOT_PORT;
-    process.env.DISCORD_BOT_PORT = "60280"; // a dead probe-stub port — the exact incident shape
+    process.env.DISCORD_BOT_PORT = "60280"; // a dead probe-stub port: the wedged-beacon shape
     let envOk = false,
       envDetail = "";
     try {
@@ -9285,12 +9267,12 @@ async function smoke() {
       envDetail,
     );
   }
-  // ---- 6ts. token chain reorder + file->config migration (2026-09-28 webui-beacon alignment) ----
-  // chain: env DISCORD_EXT_TOKEN -> config.json ext_token -> discord-token file
-  // (read fallback + one-time migration source) -> generate + persist to
-  // config. Twin paths only, no check writes the live config.json (the
-  // module-scope production resolve already performed the one-time live
-  // migration, idempotently).
+  // ---- 6ts. token chain reorder + file->config migration ----
+  // chain: env DISCORD_EXT_TOKEN -> config.json ext_token -> discord-token
+  // file (read fallback + one-time migration source) -> generate + persist
+  // to config. Twin paths only, no check writes the live config.json (the
+  // module-scope resolve already performed the one-time live migration,
+  // idempotently).
   {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "discord-token-smoke-"));
     const twinCfg = path.join(dir, "config.json");
@@ -9464,7 +9446,7 @@ async function smoke() {
       registeredTools.push(t);
     },
   };
-  const abortCalls = []; // the /stop route's ctx.abort recorder (the real abort awaits idle — a promise mirrors the shape; the beacon's rejection guard covers both)
+  const abortCalls = []; // the /stop route's ctx.abort recorder (the real abort awaits idle; a promise mirrors the shape; the beacon's rejection guard covers both)
   const mockCtx = {
     sessionManager: {
       getSessionId: () => "smoke-session-1",
@@ -9481,8 +9463,9 @@ async function smoke() {
   };
   process.env.DISCORD_BOT_PORT = String(ctlPort);
   process.env.DISCORD_CONV_KEY = "thread:smoke-e2e";
-  // the production indirection: the wrapper pid the bot spawned (999999) is
-  // never the beacon's pid (process.pid here), the causal claim routes anyway
+  // the live indirection: the wrapper pid the bot spawned (999999) is
+  // never the beacon's pid (process.pid here), the causal claim routes
+  // anyway
   claims.set("thread:smoke-e2e", {
     at: Date.now(),
     cwd: "/tmp",
@@ -9518,9 +9501,10 @@ async function smoke() {
     ),
     JSON.stringify(registeredTools.map((t) => t?.name)),
   );
-  // (tool-description hardening, 2026-09-28: live failure evidence, two shared-channel
-  // TASKS narrated in-channel, never threaded. The trigger must ride the TOOL-CHOICE
-  // surface, the registered description + guidelines, not just the injected prompt.)
+  // (tool-description hardening) a shared-channel TASK can narrate
+  // in-channel instead of threading. The trigger must ride the TOOL-CHOICE
+  // surface, the registered description + guidelines, not just the
+  // injected prompt.
   const threadToolDef = registeredTools.find(
     (t) => t?.name === "discord_thread",
   );
@@ -9577,13 +9561,13 @@ async function smoke() {
       piCalls.sendUserMessage[1].opts?.deliverAs === "steer",
     JSON.stringify(piCalls.sendUserMessage),
   );
-  // ---- 6t. per-session token + inbound audit (2026-09-24 hardening lap: strict /send+/stop, 16KB cap, one line per request) ----
+  // ---- 6t. per-session token + inbound audit: strict /send+/stop, 16KB cap, one line per request ----
   {
     mockCtx.isIdle = () => true; // the audit probe rides the idle -> turn path
     const bRoute = routing.get("thread:smoke-e2e");
     const cap = [];
     const origErr = console.error;
-    console.error = (...a) => cap.push(a.join(" ")); // the beacon's audit channel is console.error — capture it
+    console.error = (...a) => cap.push(a.join(" ")); // the beacon's audit channel is console.error; capture it
     let probe = {};
     try {
       const okSend = await beaconSend(bRoute, "audit probe turn");
@@ -9742,12 +9726,12 @@ async function smoke() {
     edits.some((e) => e.content === "beacon final answer"),
     JSON.stringify(edits),
   );
-  // hygiene sweep (delivery-UX round 2): dispatch-armed typing intervals from
+  // hygiene sweep: dispatch-armed typing intervals from
   // sections whose turns never settled (dbl/recd/recovery replays, the streamer
   // deletes in their cleanups predate dispatch-time typing) must never tick into
   // the exact typings-count windows below
   for (const [k, st] of streamers) if (st.typingTimer) stopTyping(k);
-  // ---- 6a. turn signals + the name_session guard (production 2026-09-27 worker-death / stuck-👀 fixes) ----
+  // ---- 6a. turn signals + the name_session guard ----
   check(
     "beacon: subscribes turn_start (the redundant busy:true signal — probe-proven: the first agent_start races the register flush)",
     typeof handlers.turn_start === "function",
@@ -9773,7 +9757,7 @@ async function smoke() {
     );
     const timerFirst = stB.turnTimer,
       typingFirst = stB.typingTimer;
-    await handlers.agent_start(); // the redundant signal arriving late — must not double-start
+    await handlers.agent_start(); // the redundant signal arriving late; must not double-start
     await new Promise((res) => setTimeout(res, 150));
     check(
       "beacon: a late second busy signal never double-starts the typing loop (startTyping idempotent — the first busy's immediate tick posts exactly one typing, the second adds none)",
@@ -9798,9 +9782,10 @@ async function smoke() {
       "beacon: timerFirst was armed then replaced (armTurnTimer re-arms per signal — the watchdog survived the redundant flip)",
       timerFirst != null,
     );
-    // the worker-death guard: name_session's pi.setSessionName is fire-and-forget in the
-    // name-sessions extension, a supervisor name-collision rejection escapes as an
-    // unhandled rejection and KILLS the session worker (witnessed + probe-reproduced).
+    // the worker-death guard: name_session's pi.setSessionName is
+    // fire-and-forget in the name-sessions extension, a supervisor
+    // name-collision rejection escapes as an unhandled rejection and KILLS
+    // the session worker.
     const blockRes = await handlers.tool_call({
       type: "tool_call",
       toolCallId: "tc-1",
@@ -9825,7 +9810,7 @@ async function smoke() {
       JSON.stringify(passthrough),
     );
   }
-  // ---- 6s. /stop (busy-UX, hermes-catalog #1): stop the CURRENT turn, keep the session ----
+  // ---- 6s. /stop: stop the CURRENT turn, keep the session ----
   {
     const bRoute = routing.get("thread:smoke-e2e");
     const stStop = streamerOf("thread:smoke-e2e");
@@ -9835,7 +9820,7 @@ async function smoke() {
       channel_id: "chan-stop",
       created: nowIso(),
       lastActive: nowIso(),
-    }); // a routed register UPDATES ledger rows, never creates them — /stop resolves the conversation through the ledger, so the row exists here only for the check
+    }); // a routed register UPDATES ledger rows, never creates them; /stop resolves the conversation through the ledger, so the row exists here only for the check
     channels.set("smoke-e2e", { id: "smoke-e2e", type: 11, parent_id: "c1" }); // the interaction's thread channel resolves to the same convKey the beacon holds
     // (a) the beacon /stop route: token-gated ctx.abort (the webui POST /abort twin)
     let sresp = await fetch(`http://127.0.0.1:${bRoute.controlPort}/stop`, {
@@ -9846,12 +9831,12 @@ async function smoke() {
       "stop: beacon /stop without the token is 401 (fail-closed, like /send)",
       sresp.status === 401,
     );
-    const abortsAfterRoute = abortCalls.length; // the 401 never reached the handler — no abort may have fired
+    const abortsAfterRoute = abortCalls.length; // the 401 never reached the handler; no abort may have fired
     sresp = await fetch(`http://127.0.0.1:${bRoute.controlPort}/stop`, {
       method: "POST",
       headers: { "x-prime-token": bRoute.sessionToken ?? TOKEN },
       signal: AbortSignal.timeout(3000),
-    }); // the per-session token since the 2026-09-24 hardening — the machine token 401s
+    }); // the per-session token; the machine token 401s
     const sbody = await sresp.json();
     check(
       "stop: beacon /stop with the token answers 200 {ok:true} and calls ctx.abort exactly once",
@@ -9875,7 +9860,7 @@ async function smoke() {
         abortCalls.length === abortsAfterRoute + 1,
       stopIdle,
     );
-    // (c2) busy: the production path, a dispatched turn (pendingAck) with agent_start's busy flip, then /stop POSTs to the beacon and replies in-channel
+    // (c2) busy: the live path, a dispatched turn (pendingAck) with agent_start's busy flip, then /stop POSTs to the beacon and replies in-channel
     stStop.channelId = "chan-stop";
     stStop.triggerChannelId = "chan-stop";
     stStop.triggerMessageId = "trig-stop";
@@ -9898,9 +9883,10 @@ async function smoke() {
         aborts: abortCalls.length - abortsBeforeStop,
       }),
     );
-    // (d) the settle: agent_end still fires after ctx.abort, and the EXISTING busy-settle
-    // resolves the stopped turn, no new ack path (⚠️ if nothing landed: the operator
-    // stopped it; the provenance line names via busy-settle, the tool-only-turn path)
+    // (d) the settle: agent_end still fires after ctx.abort, and the EXISTING
+    // busy-settle resolves the stopped turn, no new ack path (⚠️ if nothing
+    // landed: the turn was stopped; the provenance line names via
+    // busy-settle, the tool-only-turn path)
     const origErrStop = console.error;
     const capStop = [];
     console.error = (...a) => capStop.push(a.join(" ")); // log() dereferences console.error at call time
@@ -9911,7 +9897,7 @@ async function smoke() {
       settled = await until(
         () => stStop.pendingAck === false && stStop.resolved?.ok === false,
         5000,
-      ); // ackFinal paces its swap — settle-poll, never read reactively
+      ); // ackFinal paces its swap; settle-poll, never read reactively
       stopWarn = await until(
         () =>
           !loadConfig().reactions ||
@@ -9950,22 +9936,23 @@ async function smoke() {
     );
     ledger.delete("thread:smoke-e2e");
     channels.delete("smoke-e2e"); // hygiene: no state survives the section
-    stopTyping("thread:smoke-e2e"); // the settle already stopped it — belt and braces against an early check exit
+    stopTyping("thread:smoke-e2e"); // the settle already stopped it; belt and braces against an early check exit
     streamers.delete("thread:smoke-e2e");
   }
-  // ---- 6r. TUI relay (discord-visibility lap): external user input lands on the surface ----
-  // The beacon's input handler is the extraction point: the pi `input` event
-  // carries the turn's raw user text + its source. Everything the bot's /send
-  // injected is ALREADY the user's own Discord message, the pending-match
-  // consumes it, never relays. Everything else (the operator's TUI / daemon
-  // client) POSTs /internal/relay; the bot posts it on the conversation's
-  // surface with a provenance tag WITHOUT dispatching (zero spawn records,
-  // zero batchers, the relay handler holds no dispatch call, and the
-  // admission ladder's self gate would drop the bot's own post anyway).
+  // ---- 6r. TUI relay: external user input lands on the surface ----
+  // The beacon's input handler is the extraction point: the pi `input`
+  // event carries the turn's raw user text + its source. Everything the
+  // bot's /send injected is ALREADY the user's own Discord message, the
+  // pending-match consumes it, never relays. Everything else (TUI /
+  // daemon client) POSTs /internal/relay; the bot posts it on the
+  // conversation's surface with a provenance tag WITHOUT dispatching
+  // (zero spawn records, zero batchers, the relay handler holds no
+  // dispatch call, and the admission ladder's self gate would drop the
+  // bot's own post anyway).
   {
     const capRelay = [];
     const origErrRelay = console.error;
-    console.error = (...a) => capRelay.push(a.join(" ")); // log() dereferences console.error at call time — the audit + relay lines land here
+    console.error = (...a) => capRelay.push(a.join(" ")); // log() dereferences console.error at call time; the audit + relay lines land here
     try {
       ledger.set("thread:smoke-e2e", {
         sessionId: "smoke-session-1",
@@ -9973,7 +9960,7 @@ async function smoke() {
         channel_id: "chan-relay",
         created: nowIso(),
         lastActive: nowIso(),
-      }); // 6s deleted the row — the relay resolves the surface through it
+      }); // 6s deleted the row; the relay resolves the surface through it
       check(
         "relay: beacon subscribes input (the extraction point: the turn's raw user text + its source)",
         typeof handlers.input === "function",
@@ -10029,7 +10016,7 @@ async function smoke() {
         text: "discord already shows this one",
         source: "extension",
       }); // the runtime's own emitInput for the /send-injected message
-      await sleep(200); // negative window — a would-be relay POST would have landed
+      await sleep(200); // negative window; a would-be relay POST would have landed
       check(
         "relay: /send-sourced input is consumed by the pending-match — no relay POST, no surface post",
         relayAudit().length === 1 &&
@@ -10168,7 +10155,7 @@ async function smoke() {
         "*(output truncated — full text is in the agent session)*";
       const pacePrevTr = process.env.DISCORD_SEND_PACE_MS;
       const splitsPrev = process.env.DISCORD_MAX_SPLITS;
-      process.env.DISCORD_SEND_PACE_MS = "10"; // two capped chunks ride one pace gap — keep it fast like (d)
+      process.env.DISCORD_SEND_PACE_MS = "10"; // two capped chunks ride one pace gap; keep it fast like (d)
       process.env.DISCORD_MAX_SPLITS = "2"; // deterministic: 4 raw pieces -> capped at 2 -> the notice rides the tail
       try {
         const postsBeforeTr = sent.filter(
@@ -10238,7 +10225,7 @@ async function smoke() {
       );
       // (d) long input -> chunked, paced, reply-chained, the finalize split discipline without the ack machinery
       const pacePrev = process.env.DISCORD_SEND_PACE_MS;
-      process.env.DISCORD_SEND_PACE_MS = "10"; // keep the paced chunk chain fast — the pacing mechanism itself is finalize's 4b check
+      process.env.DISCORD_SEND_PACE_MS = "10"; // keep the paced chunk chain fast; the pacing mechanism itself is finalize's 4b check
       const postsBeforeLong = sent.filter(
         (s) => s.channelId === "chan-relay",
       ).length;
@@ -10274,7 +10261,7 @@ async function smoke() {
           refs: longPosts.map((s) => s.opts.replyTo),
         }),
       );
-      ledger.delete("thread:smoke-e2e"); // hygiene — no state survives the section
+      ledger.delete("thread:smoke-e2e"); // hygiene; no state survives the section
     } finally {
       console.error = origErrRelay;
       for (const l of capRelay) console.error(l);
@@ -10296,7 +10283,7 @@ async function smoke() {
   // The first beacon instance above carries convKey thread:smoke-e2e; its
   // handler reads env + config.json per call, so every knob below rides env.
   const BASE_SP = "BASE SYSTEM PROMPT.";
-  const injectOn = loadConfig().guidelines; // env > config.json — the beacon's own resolution mirrored (keep both in sync)
+  const injectOn = loadConfig().guidelines; // env > config.json; the beacon's own resolution mirrored (keep both in sync)
   if (injectOn) {
     check(
       "inject: beacon subscribes before_agent_start",
@@ -10318,7 +10305,7 @@ async function smoke() {
     // (c) the knob kills the whole injection (env-gated like the reactions ack)
     process.env.DISCORD_GUIDELINES = "false";
     const offInj = await handlers.before_agent_start({ systemPrompt: BASE_SP });
-    delete process.env.DISCORD_GUIDELINES; // restore — a shell-provided gate must survive the smoke
+    delete process.env.DISCORD_GUIDELINES; // restore; a shell-provided gate must survive the smoke
     check(
       "inject: guidelines=false injects nothing for a tagged session",
       offInj === undefined,
@@ -10335,7 +10322,7 @@ async function smoke() {
     let missInj;
     try {
       missInj = await handlers.before_agent_start({ systemPrompt: BASE_SP });
-      await handlers.before_agent_start({ systemPrompt: BASE_SP }); // second call — the warn must not repeat
+      await handlers.before_agent_start({ systemPrompt: BASE_SP }); // second call; the warn must not repeat
     } finally {
       console.error = capErr;
     }
@@ -10373,8 +10360,8 @@ async function smoke() {
         !envInj.systemPrompt.includes("# Discord conversation guidelines"),
       JSON.stringify(envInj && envInj.systemPrompt.slice(0, 220)),
     );
-    // (b) untagged session (the operator's interactive sessions): no injection, ever
-    await beaconMod.default(mockPi); // fresh factory — DISCORD_CONV_KEY is deleted above, so convTag is null
+    // (b) untagged session (interactive TUI/daemon sessions): no injection, ever
+    await beaconMod.default(mockPi); // fresh factory; DISCORD_CONV_KEY is deleted above, so convTag is null
     const unInj = await handlers.before_agent_start({ systemPrompt: BASE_SP });
     check(
       "inject: untagged session gets no injection",
@@ -10419,7 +10406,7 @@ async function smoke() {
   // next message_end then finalizes INTO the thread.
   {
     const toolsBeforeUntagged = registeredTools.length;
-    await beaconMod.default(mockPi); // untagged factory (DISCORD_CONV_KEY is deleted above) — the operator's interactive sessions never get the tool
+    await beaconMod.default(mockPi); // untagged factory (DISCORD_CONV_KEY is deleted above); interactive sessions never get the tool
     check(
       "beacon: an untagged session never registers discord_thread",
       registeredTools.length === toolsBeforeUntagged,
@@ -10483,7 +10470,7 @@ async function smoke() {
       addsBefore = memberAdds.length;
     const toolDef = registeredTools
       .filter((t) => t?.name === "discord_thread")
-      .pop(); // by name — session_topic registers after discord_thread now
+      .pop(); // by name; session_topic registers after discord_thread now
     const toolRes = await toolDef.execute("call-1", {
       name: "pr summary thread",
     });
@@ -10580,7 +10567,7 @@ async function smoke() {
           (s) =>
             s.channelId === "t-m-tool" &&
             s.content.startsWith("the reply that lands in the thread"),
-        ), // startsWith: a resolved webui_base_url appends the one-shot first-response link to a promoted thread's FIRST reply — the channel routing is the assertion here
+        ), // startsWith: a resolved webui_base_url appends the one-shot first-response link to a promoted thread's FIRST reply; the channel routing is the assertion here
       JSON.stringify(sent.filter((s) => s.channelId === "t-m-tool")),
     );
     const toolAckOk = await until(
@@ -10607,11 +10594,10 @@ async function smoke() {
     delete process.env.DISCORD_CONV_KEY;
   }
 
-  // ---- 6d. presence v2/v3: the visible member-list line reads the active conversation; idle mirrors the state text ----
-  // Operator ask (2026-09-27, witnessed live): the activity NAME, the visible
-  // "Playing …" line, must show the ACTIVE conversation's session name.
-  // v3 (2026-09-28, idle-name consistency): at idle the NAME mirrors the idle
-  // STATE text (both lines read "listening"); `name` is the deep fallback when
+  // ---- 6d. presence: the visible member-list line reads the active conversation; idle mirrors the state text ----
+  // The activity NAME, the visible "Playing …" line, must show the ACTIVE
+  // conversation's session name; at idle the NAME mirrors the idle STATE
+  // text (both lines read "listening"); `name` is the deep fallback when
   // idle_state is empty. A LOCAL presence instance (fake clock + recording
   // wsSend, the harness pattern) drives the module contract, the live
   // instance defers while the gateway is down (smoke = gateway down).
@@ -10626,7 +10612,7 @@ async function smoke() {
       debounce_ms: 3000,
     };
     const opSent = [];
-    let t = 0; // fake clock, one fire per refresh spaced past PRESENCE_WINDOW_MS — the 4/20s cap never bites
+    let t = 0; // fake clock, one fire per refresh spaced past PRESENCE_WINDOW_MS; the 4/20s cap never bites
     const timers = new Map();
     const clock = {
       now: () => t,
@@ -10749,7 +10735,7 @@ async function smoke() {
         opSent[5].d.activities[0].name === "discord newer lap",
       JSON.stringify(opSent[5]?.d?.activities?.[0]),
     );
-    // v3 unit trio (the idle-name consistency lap): idle -> idle_state text;
+    // v3 unit trio: idle -> idle_state text;
     // empty/missing idle_state -> pcfg.name deep fallback; working routed rows
     // -> session name (the v2 branch is untouched)
     check(
@@ -10794,7 +10780,7 @@ async function smoke() {
   // (name + routed + busy stamps) is exactly what deriveActiveName picks above.
   {
     process.env.DISCORD_CONV_KEY = "thread:presence-v2";
-    claimFor("thread:presence-v2"); // fresh unclaimed spawn (cwd /tmp, wrapper 4242) — the named session registers and routes
+    claimFor("thread:presence-v2"); // fresh unclaimed spawn (cwd /tmp, wrapper 4242); the named session registers and routes
     const namedCtx = {
       sessionManager: {
         getSessionId: () => "smoke-presence-named",
@@ -10839,7 +10825,7 @@ async function smoke() {
     delete process.env.DISCORD_CONV_KEY;
   }
 
-  // ---- 6n. beacon session naming (discord-visibility feedback lap): DISCORD_CONV_NAME beats the convKey slug ----
+  // ---- 6n. beacon session naming: DISCORD_CONV_NAME beats the convKey slug ----
   {
     // (a) the bot-passed env name wins: messy spacing sanitizes, the 26-char picker clamp holds
     process.env.DISCORD_CONV_KEY = "channel:naming";
@@ -10884,7 +10870,7 @@ async function smoke() {
     delete process.env.DISCORD_CONV_NAME;
     // (b) a name-collision rejection retries ONCE with a short unique suffix, then gives up silently
     process.env.DISCORD_CONV_KEY = "thread:naming-retry";
-    process.env.DISCORD_CONV_NAME = "discord thread with a nice name"; // 31 chars — clamps to 26
+    process.env.DISCORD_CONV_NAME = "discord thread with a nice name"; // 31 chars; clamps to 26
     claimFor("thread:naming-retry");
     const retryCalls = [];
     const piR = {
@@ -10915,7 +10901,7 @@ async function smoke() {
         routing.get("thread:naming-retry")?.sessionId === "smoke-naming-2-9f";
       if (!retryRouted) await sleep(50);
     }
-    await new Promise((res) => setTimeout(res, 100)); // the rejection + the one retry settle — then SILENCE
+    await new Promise((res) => setTimeout(res, 100)); // the rejection + the one retry settle; then SILENCE
     check(
       "naming: a rejected name retries ONCE with the session-id suffix (base<=23 + ' ' + last2 of session id, still <=26) and then gives up silently — exactly 2 calls, no crash",
       retryRouted &&
@@ -10943,7 +10929,7 @@ async function smoke() {
   // chain (register payload -> row/presence -> thread title) follows.
   {
     const beatPrev = process.env.DISCORD_BEAT_INTERVAL_MS;
-    process.env.DISCORD_BEAT_INTERVAL_MS = "250"; // drive heartbeats fast (production 15s) — the assert rides beats here
+    process.env.DISCORD_BEAT_INTERVAL_MS = "250"; // drive heartbeats fast (real interval 15s); the assert rides beats here
     // (a1) a null-name session self-heals on a HEARTBEAT: the first register's
     // attempts fail (a collision), the next beat's assert re-tries and lands
     process.env.DISCORD_CONV_KEY = "thread:drift";
@@ -10987,7 +10973,7 @@ async function smoke() {
         return true;
       }
       return false;
-    }); // the first register's rejected pair settles — the collision window closes
+    }); // the first register's rejected pair settles; the collision window closes
     let healed = false;
     for (let i = 0; i < 40 && !healed; i++) {
       healed = sessions.get("smoke-assert-4f")?.name === "discord thread drift";
@@ -11059,7 +11045,7 @@ async function smoke() {
     process.env.DISCORD_CONV_KEY = "thread:topic-tool";
     claimFor("thread:topic-tool");
     const trPrev6o = process.env.DISCORD_THREAD_RENAME;
-    process.env.DISCORD_THREAD_RENAME = "true"; // this block's thread-title PATCH is the assertion — force the feature on (the 5a2 precedent)
+    process.env.DISCORD_THREAD_RENAME = "true"; // this block's thread-title PATCH is the assertion; force the feature on (the 5a2 precedent)
     const patchBase = chanPatches.length;
     let topicName = null;
     const topicCalls = [];
@@ -11084,7 +11070,7 @@ async function smoke() {
     await beaconMod.default(piTopic);
     const topicDef = registeredTools
       .filter((t) => t?.name === "session_topic")
-      .pop(); // the latest factory's instance — its closure binds topicCtx
+      .pop(); // the latest factory's instance; its closure binds topicCtx
     check(
       "topic: the session_topic tool registers in discord-tagged sessions (execute + parameters on the typebox/fallback surface)",
       topicDef?.name === "session_topic" &&
@@ -11260,13 +11246,13 @@ async function smoke() {
     claims.delete("thread:topic-unavail");
     routing.delete("thread:topic-unavail");
     if (trPrev6o === undefined) delete process.env.DISCORD_THREAD_RENAME;
-    else process.env.DISCORD_THREAD_RENAME = trPrev6o; // restore — a shell-provided knob must survive the smoke
+    else process.env.DISCORD_THREAD_RENAME = trPrev6o; // restore; a shell-provided knob must survive the smoke
     delete process.env.DISCORD_CONV_KEY;
     if (beatPrev === undefined) delete process.env.DISCORD_BEAT_INTERVAL_MS;
-    else process.env.DISCORD_BEAT_INTERVAL_MS = beatPrev; // restore — the env-injection pattern
+    else process.env.DISCORD_BEAT_INTERVAL_MS = beatPrev; // restore; the env-injection pattern
   }
 
-  // ---- 7. durable recovery (hermes-catalog #2 + #7): the missed-message ledger + the delivery-obligation ledger ----
+  // ---- 7. durable recovery: the missed-message ledger + the delivery-obligation ledger ----
   // The smoke recovery dir (RECOVERY_DIR -> recovery.smoke) is wiped at every
   // case start and at smoke end; sections 3-4c already exercised the live hooks
   // (admit rows, one 4c-terminal-failure delivery row) and their artifacts die
@@ -11284,7 +11270,7 @@ async function smoke() {
   {
     // (7a) admitted message -> pending row -> dispatch ok -> done row
     process.env.DISCORD_RECOVERY = "true";
-    process.env.DISCORD_ALLOWED_GUILDS = "g1"; // handleMessage reads live config — the section-3 e2e env-injection pattern
+    process.env.DISCORD_ALLOWED_GUILDS = "g1"; // handleMessage reads live config; the section-3 e2e env-injection pattern
     process.env.DISCORD_ALLOWED_USERS = "u1";
     process.env.DISCORD_ALLOWED_CHANNELS = "c1";
     process.env.DISCORD_REQUIRE_MENTION = "true";
@@ -11344,7 +11330,7 @@ async function smoke() {
       rC = fixture({ id: "r-already-done" }),
       rDenied = fixture({ id: "r-denied-user", authorId: "u9" });
     recoveryAppend(recoveryFile("channel:c1"), rC);
-    recoveryMarkDone("channel:c1", [rC.id]); // rC dispatched before downtime: pending row + done marker — the boot scan must NOT replay it
+    recoveryMarkDone("channel:c1", [rC.id]); // rC dispatched before downtime: pending row + done marker; the boot scan must NOT replay it
     for (const r of [rA, rB, rDenied])
       recoveryAppend(recoveryFile("channel:c1"), r);
     recoveryScanned = false;
@@ -11418,7 +11404,7 @@ async function smoke() {
     scripted.push({
       match: (me, p) => me === "POST" && p === "/channels/chan-recd/messages",
       error: rl429(),
-    }); // the consolidated fallback dies too — TERMINAL
+    }); // the consolidated fallback dies too; TERMINAL
     await onBeaconEvent("s-recd", "message_end", {
       text: "the reply that must survive the crash",
     });
@@ -11548,8 +11534,8 @@ async function smoke() {
       text: "x",
       state: "done",
     });
-    recoveryAppend(f7e, row7e("p-horizon", 31)); // 31 days — past the horizon, dropped at prune
-    for (let i = 0; i < 1001; i++) recoveryAppend(f7e, row7e(`p-${i}`, 1)); // 1k+1 done rows — the cap prunes to 1k
+    recoveryAppend(f7e, row7e("p-horizon", 31)); // 31 days; past the horizon, dropped at prune
+    for (let i = 0; i < 1001; i++) recoveryAppend(f7e, row7e(`p-${i}`, 1)); // 1k+1 done rows; the cap prunes to 1k
     recoveryScanned = false;
     await recoveryBootScan(); // prunes first; channel:prune carries no pending rows -> no replays, no notices
     const lines7e = fs.readFileSync(f7e, "utf-8").split("\n").filter(Boolean);
@@ -11575,13 +11561,13 @@ async function smoke() {
   }
 
   {
-    // (7f) inbound attachments (hermes-catalog #3 slice 1): text-doc injection
+    // (7f) inbound attachments: text-doc injection
     // ≤100KB. The inflated text IS the dispatch text, the recovery row stores
     // it and the spawn carries it. Hermetic: fetchAttachment is stubbed for the
     // e2e dispatch checks, then RESTORED for the fetch-helper checks (global
     // fetch swapped there, the section-4b pattern); nothing reaches discord.com.
     process.env.DISCORD_RECOVERY = "true";
-    process.env.DISCORD_ALLOWED_GUILDS = "g1"; // handleMessage reads live config — the 7a env-injection pattern
+    process.env.DISCORD_ALLOWED_GUILDS = "g1"; // handleMessage reads live config; the 7a env-injection pattern
     process.env.DISCORD_ALLOWED_USERS = "u1";
     process.env.DISCORD_ALLOWED_CHANNELS = "c1";
     process.env.DISCORD_REQUIRE_MENTION = "true";
@@ -11806,7 +11792,7 @@ async function smoke() {
         const r7f7 = await fetchAttachment(
           att({ filename: "liar.log", size: 5 }),
           loadConfig(),
-        ); // size says 5 bytes — the stream must win
+        ); // size says 5 bytes; the stream must win
         check(
           "attachments: the stream read enforces the cap on a lying/absent size (cancels early, never fetch-and-discard)",
           r7f7.tooLarge === true &&
@@ -11897,7 +11883,7 @@ async function smoke() {
     delete process.env.DISCORD_REQUIRE_MENTION;
   }
 
-  // transport-level ping deny (D5; review finding 8): the real payload builders ran
+  // transport-level ping deny: the real payload builders ran
   // for every recorded send, edit, and interaction callback, assert the deny rides each
   const amOk = (b) =>
     b !== null &&
@@ -11934,7 +11920,7 @@ async function smoke() {
   } catch {}
   try {
     fs.rmSync(RECOVERY_DIR, { recursive: true, force: true });
-  } catch {} // recovery rows carry raw message text — the smoke never leaves them behind
+  } catch {} // recovery rows carry raw message text; the smoke never leaves them behind
   log(`smoke complete: ${failed === 0 ? "ALL PASS" : failed + " FAILURES"}`);
   process.exit(failed === 0 ? 0 : 1);
 }

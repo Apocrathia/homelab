@@ -7,13 +7,12 @@ each MR.
 Turn the fact rows (`iid`, `title`, `why`, `labels`) into a compact morning
 review list, ordered by what the operator should act on first:
 
-1. **Ready to merge**, held only by expired-cooldown timing or pipeline
-   flake; say "merge now is safe" and why.
+1. **Ready to merge**, held only by pipeline flake or approval lag;
+   say "merge now is safe" and why.
 2. **Decide**, majors, infra flags, breaking-change risk: one line each on
    what the decision is (e.g. "whisparr v3 = DB migration, backup first").
    Pull the actual concern from the title/labels; do not pad.
-3. **Waiting**, superseded (Renovate will retarget), cooldown still running,
-   pipelines pending.
+3. **Waiting**, superseded (Renovate will retarget), pipelines pending.
 4. **Stuck**, dead upstream sources, unparseable metadata, repeated gate
    failures; suggest the manual next step (close, ignore, or pin).
 

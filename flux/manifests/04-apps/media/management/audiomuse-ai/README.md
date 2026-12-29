@@ -10,7 +10,7 @@ This deployment includes:
 
 - Upstream Helm chart from [NeptuneHub/AudioMuse-AI-helm](https://github.com/NeptuneHub/AudioMuse-AI-helm)
 - Flask web frontend and worker (same image, split by `SERVICE_TYPE`) plus the chart's Redis
-- CloudNativePG PostgreSQL 15 cluster (upstream builds and tests against PG15) with nightly barman backups
+- CloudNativePG cluster (PG major pinned in `postgres.yaml`) with daily barman backups
 - Authentik proxy outpost for external access (admin-only)
 
 All application configuration (media server, AI providers, local users) lives in the database and is set through the browser setup wizard. Only the database credentials and timezone are env-managed.

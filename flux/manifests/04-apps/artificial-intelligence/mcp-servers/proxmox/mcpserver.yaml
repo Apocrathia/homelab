@@ -12,10 +12,9 @@ metadata:
 spec:
   # ProxmoxMCP-Plus serves native streamable-http, so it runs as ONE
   # long-running process. Under transportType: stdio the kmcp adapter spawns
-  # the command per session; each spawn re-ran a pip install from GitHub
-  # (a repo clone per session, ~10s setup, git zombies) and leaked ~90Mi
-  # backends until the container OOM-killed (73 restarts / 2d11h). The
-  # prebuilt image also removes pip-at-pod-start entirely.
+  # the command per session, and each spawn re-runs the upstream's pip
+  # install from GitHub (repo clone per session, git zombies, leaked
+  # backends). The prebuilt image also removes pip-at-pod-start entirely.
   transportType: http
   httpTransport:
     path: /mcp

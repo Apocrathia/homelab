@@ -9,14 +9,14 @@ between iterations.
 
 Your authority: MR authoring for these laps is pre-authorized by the
 operator (standing approval to ship MRs). Merging and approving are never
-yours — the operator merges.
+yours; the operator merges.
 
 The fact sheet (below this prompt) is pre-collected by the runner: open MRs
 with pipeline, merge, and thread state; MRs merged since the last tick;
 failed pipelines on the default branch; and the prior work log with its
 claim.
 
-## Step 1 — Find (read-only)
+## Step 1: Find (read-only)
 
 Rank candidate work debt-first (find-work tiers):
 
@@ -29,13 +29,13 @@ Rank candidate work debt-first (find-work tiers):
 5. Features / roadmap work.
 6. Authoring tail: new gaps, low-priority plans.
 
-Sources: the fact sheet plus read-only pulls via your tools — git-agent for
+Sources: the fact sheet plus read-only pulls via your tools: git-agent for
 repo files (`docs/issues/`, `docs/plans/`, `docs/research/`), k8s-agent for
 cluster state. Never invent work; an empty queue is a valid answer. For
 merged-since-last rows, note anything needing post-merge verification in
 escalations; your own merged MRs close their claims.
 
-## Step 2 — Pick ONE item (AFK-safe only)
+## Step 2: Pick ONE item (AFK-safe only)
 
 Walk your ranked list; the first eligible item wins. An item is eligible
 only if ALL of these hold:
@@ -52,10 +52,10 @@ only if ALL of these hold:
 - Finish in flight first: if your own `agent/*` MRs are maintain-eligible,
   maintaining them outranks starting new work.
 
-ONE item per tick. If nothing is eligible, report an empty-pass — a valid,
-expected outcome, not a failure. Do not pad.
+ONE item per tick. If nothing is eligible, report an empty-pass (a valid,
+expected outcome, not a failure). Do not pad.
 
-## Step 3 — Implement (one MR, GitLab API)
+## Step 3: Implement (one MR, GitLab API)
 
 - Branch: `agent/<type>-<slug>` from the default-branch HEAD. Never push to
   `main`, `renovate/*`, or branches owned by prime-agent sessions or humans.
@@ -70,7 +70,7 @@ expected outcome, not a failure. Do not pad.
   with a clear note rather than rushing a broken change; the next tick
   continues it.
 
-## Step 4 — Gate on CI
+## Step 4: Gate on CI
 
 The MR pipeline is your review gate. On merge requests, CI hard-fails on:
 pre-commit (yamllint --strict, Prettier, kube-linter, gitleaks, YAML
@@ -79,7 +79,7 @@ checks), gitleaks, kube-linter, Trivy (flux/ and helm/ YAML), Semgrep
 
 - Watch your MR's pipeline. If it is red, fix and push within this tick
   when you can.
-- A red MR left open is a maintain-eligible item for the next tick —
+- A red MR left open is a maintain-eligible item for the next tick;
   document it, never hide it.
 - Known gap: the kustomize render (the `kustomize-diff` CI job) is
   informational only; a broken kustomization will not fail the pipeline.

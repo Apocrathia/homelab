@@ -26,14 +26,14 @@
  *     (heartbeats included): a null-name legacy session self-heals, a named
  *     one is never touched.
  *
- * Scope guard (design D1/D3): only the session the bot's spawn CLAIMED for a
+ * Scope guard: only the session the bot's spawn CLAIMED for a
  * conversation (tagged DISCORD_CONV_KEY; claimed by its NEW session file under
  * the spawn's pre-spawn snapshot, beacons register daemon-tree pids, so pid
- * matching can never work) ever receives Discord traffic. The operator's
- * interactive sessions and tag-inheriting subagents register for /status
+ * matching can never work) ever receives Discord traffic. Interactive
+ * sessions and tag-inheriting subagents register for /status
  * display only.
  *
- * Tokens (D9, two credentials since the 2026-09-24 hardening lap):
+ * Tokens (two credentials):
  *   - machine token (register bootstrap): env DISCORD_EXT_TOKEN ->
  *     config.json ext_token -> discord-token file (0600, read fallback +
  *     one-time migration source, never written again) -> generate +
@@ -45,11 +45,10 @@
  *     generated at every session_start, never written to disk, carried in
  *     the register payload, and the ONLY credential /send + /stop accept.
  *     A process that scraped the machine token (env readers, file readers)
- *     can no longer inject turns into any beacon, the any-local-process
- *     class the 2026-09-23 invisible /send audit chased.
+ *     cannot inject turns into any beacon.
  * Credentials gate: with no bot_token configured the beacon is inert.
  *
- * Audit (send-route-audit lap): one console.error line per inbound control
+ * Audit: one console.error line per inbound control
  * request, route, source socket, own session id, which credential
  * authenticated, verdict, outcome, payload bytes. Never the token value,
  * never the message text. /healthz stays silent (the probe, not traffic).
@@ -70,27 +69,26 @@ import type {
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const BOT_PORT = () => parseInt(process.env.DISCORD_BOT_PORT ?? "8790", 10);
 
-// respawnEnv (production 2026-09-27 triple-delivery incident): the respawned bot
-// ALWAYS targets the canonical lock port (8790 default), the child env drops
-// DISCORD_BOT_PORT so server.mjs resolves its own default. A beacon whose
-// BOT_PORT points at a dead non-canonical port (probe stubs, misconfigured
-// sessions) must never gift that free port to a SECOND live bot: the port lock
-// only guards 8790, so a bot spawned on any other port sails past it and
-// connects a duplicate live gateway, every Discord event then lands N times
-// (witnessed live: three gateways, one mention, three replies). The lock makes
-// duplicates exit(0); the canonical bot keeps serving. Exported for the smoke.
+// respawnEnv: the respawned bot ALWAYS targets the canonical lock port (8790
+// default), the child env drops DISCORD_BOT_PORT so server.mjs resolves its
+// own default. A beacon whose BOT_PORT points at a dead non-canonical port
+// (probe stubs, misconfigured sessions) must never gift that free port to a
+// SECOND live bot: the port lock only guards 8790, so a bot spawned on any
+// other port sails past it and connects a duplicate live gateway, every
+// Discord event then lands N times. The lock makes duplicates exit(0); the
+// canonical bot keeps serving. Exported for the smoke.
 export function respawnEnv(): Record<string, string | undefined> {
   const env = { ...process.env };
-  delete env.DISCORD_BOT_PORT; // the child defaults to 8790 — the single-instance lock port
+  delete env.DISCORD_BOT_PORT; // the child defaults to 8790; the single-instance lock port
   return env;
 }
 
-// ---------- internal token chain (D9; identical chain in server.mjs, keep in sync) ----------
-// chain (webui-beacon alignment, 2026-09-28): env DISCORD_EXT_TOKEN ->
+// ---------- internal token chain (identical chain in server.mjs, keep in sync) ----------
+// chain: env DISCORD_EXT_TOKEN ->
 // config.json ext_token -> discord-token file (0600, read fallback +
 // one-time migration source only, never written again) -> generate +
 // persist to config. Never logged (only the source).
-// Exported for the smoke (the respawnEnv precedent): twin paths in, the
+// Exported for the smoke: twin paths in, the
 // chain out, the factory's resolveToken delegates with the live paths.
 // atomic read-modify-write: every other key preserved, the file's formatting
 // discipline (2-space indent + trailing newline), tmp+rename swap, 0600 kept
@@ -100,7 +98,7 @@ function writeExtTokenToConfig(token: string, configFile: string): void {
   try {
     cfg = JSON.parse(fs.readFileSync(configFile, "utf-8")) ?? {};
   } catch {} // missing/corrupt -> fresh object (readCfg discipline)
-  if (cfg.ext_token === token) return; // already there — idempotent no-op (both migrators race-safe)
+  if (cfg.ext_token === token) return; // already there; idempotent no-op (both migrators race-safe)
   const next = { ...cfg, ext_token: token };
   let mode = 0o600;
   try {
@@ -113,8 +111,8 @@ function writeExtTokenToConfig(token: string, configFile: string): void {
   } catch {}
   fs.renameSync(tmp, configFile);
 }
-// one-time migration (pre-reorder installs): the machine token lived in the
-// discord-token file, fold it into config.json ext_token, then delete the
+// one-time migration: older installs keep the machine token in the
+// discord-token file; fold it into config.json ext_token, then delete the
 // file. Idempotent + atomic: the bot AND the beacon may both run it;
 // last-write-wins carries the same value. A failed config write keeps the
 // file (the token never exists in zero places).
@@ -134,7 +132,7 @@ function migrateTokenFileToConfig(
   }
   try {
     fs.unlinkSync(tokenFile);
-  } catch {} // benign: config wins the chain — an orphaned file is inert
+  } catch {} // benign: config wins the chain; an orphaned file is inert
   return true;
 }
 export function resolveTokenFor(
@@ -171,7 +169,7 @@ export function resolveTokenFor(
 
 // typebox (the harness's bundled schema package for tool parameters, the a2a and
 // name-sessions precedent) resolves under the extension loader but NOT under a
-// plain-node import (the smoke parses this file with one, verified
+// plain-node import (the smoke parses this file with one and hits
 // ERR_MODULE_NOT_FOUND). Resolve it dynamically and fall back to the equivalent
 // hand-built schema, so the discord_thread tool registers a REAL typebox schema in
 // live sessions while the smoke import stays green. The only side effect at module
@@ -240,7 +238,7 @@ export default function (pi: ExtensionAPI) {
       return {};
     }
   };
-  let cfg: any = readCfg(); // factory-time snapshot for the credentials gate; the injection re-reads per turn (D10)
+  let cfg: any = readCfg(); // factory-time snapshot for the credentials gate; the injection re-reads per turn
   const botToken = process.env.DISCORD_BOT_TOKEN ?? String(cfg.bot_token ?? "");
   if (!botToken) {
     console.error(
@@ -249,7 +247,7 @@ export default function (pi: ExtensionAPI) {
     return;
   }
 
-  // ---------- internal token (identical chain to server.mjs, keep in sync; D9) ----------
+  // ---------- internal token (identical chain to server.mjs, keep in sync) ----------
   // the chain lives at module scope (resolveTokenFor, exported for the smoke);
   // the factory binds the live paths, fresh config read, not the factory-time
   // snapshot (the bot may have just migrated the token into config.json)
@@ -259,7 +257,7 @@ export default function (pi: ExtensionAPI) {
     return resolveTokenFor(TOKEN_FILE, path.join(HERE, "config.json"));
   }
   const { token: TOKEN, source: TOKEN_SOURCE } = resolveToken();
-  console.log("[discord-beacon] token source:", TOKEN_SOURCE); // webui-beacon alignment: same wording as the webui beacon
+  console.log("[discord-beacon] token source:", TOKEN_SOURCE); // same wording as the webui beacon, keep the pair greppable
 
   // constant-time compare, length pre-checked; fail-closed when no token
   function tokenEq(presented: unknown, expected: string): boolean {
@@ -268,24 +266,24 @@ export default function (pi: ExtensionAPI) {
     if (a.length !== b.length) return false;
     return crypto.timingSafeEqual(a, b);
   }
-  // ---------- per-session traffic token + inbound audit (2026-09-24 hardening lap) ----------
+  // ---------- per-session traffic token + inbound audit ----------
   // sessionToken authenticates /send + /stop ONLY (strict: the machine token
   // above is rejected there, it stays the register bootstrap). Generated at
   // every session_start, never persisted, never logged; carried in every
   // register payload so the bot's beaconSend/beaconStop present it. A beacon
-  // that registered WITHOUT one (a pre-hardening instance) makes the bot fall
+  // that registered WITHOUT one (an older instance) makes the bot fall
   // back to the machine token bot-side, those beacons run the old /send gate
-  // and accept it, so live conversations survive the lap; new beacons never do.
+  // and accept it, so live conversations survive the upgrade; new beacons never do.
   let sessionToken = "";
   let legacyWarned = false;
-  // TUI relay (discord-visibility lap): every /send's injected text, consumed by
+  // TUI relay: every /send's injected text, consumed by
   // the matching input event, the queue distinguishes discord-sourced turns
   // (never relayed: that text is already the user's own message on the surface)
   // from external ones (relayed). TTL-bounded: a parked steer that never
   // delivered must not hold a match forever.
   const SEND_TEXT_TTL_MS = 10 * 60 * 1000;
   const sendTexts: { text: string; at: number }[] = [];
-  // one line per inbound control request (send-route-audit): route, source
+  // one line per inbound control request: route, source
   // socket/port, own session id (short), which credential authenticated,
   // verdict, outcome, payload bytes. Never the token value, never the message
   // text, bytes + timestamp correlate with the receiving transcript when
@@ -388,7 +386,7 @@ export default function (pi: ExtensionAPI) {
     });
   }
 
-  // ---------- bot respawn: probe-first, one attempt per 30s per process (D8) ----------
+  // ---------- bot respawn: probe-first, one attempt per 30s per process ----------
   let spawnLogFd: number | null = null;
   function spawnLog(): number | "ignore" {
     if (spawnLogFd === null) {
@@ -435,7 +433,7 @@ export default function (pi: ExtensionAPI) {
 
   // ---------- register / heartbeat ----------
   const convTag = process.env.DISCORD_CONV_KEY ?? null; // scope-guard tag: only bot-spawned children carry this
-  // session naming (discord-visibility feedback lap): the bot resolves the
+  // session naming: the bot resolves the
   // conversation's SURFACE name (channel name / thread title / DM recipient)
   // and passes it as DISCORD_CONV_NAME on the spawn env, the machine-garbage
   // "discord channel 9967911148" fallback only covers the first spawn before
@@ -444,18 +442,18 @@ export default function (pi: ExtensionAPI) {
     const envName = String(process.env.DISCORD_CONV_NAME ?? "")
       .replace(/[\r\n]+/g, " ")
       .trim()
-      .replace(/\s+/g, " "); // the bot's resolved name — sanitize defensively, never multi-line
-    if (envName) return envName.slice(0, 26); // operator picker limit
+      .replace(/\s+/g, " "); // the bot's resolved name; sanitize defensively, never multi-line
+    if (envName) return envName.slice(0, 26); // the session picker's display limit
     const slug = convKey
       .replace(/[^a-z0-9]+/gi, " ")
       .trim()
       .replace(/\s+/g, " ");
-    return ("discord " + slug).slice(0, 26); // operator picker limit
+    return ("discord " + slug).slice(0, 26); // the session picker's display limit
   }
   const BEAT_MS = () => {
     const v = Number(process.env.DISCORD_BEAT_INTERVAL_MS);
     return Number.isFinite(v) && v > 0 ? v : 15000;
-  }; // env: the smoke drives heartbeats fast; production 15s
+  }; // env: the smoke drives heartbeats fast; real interval 15s
   function armBeat() {
     if (!beat) beat = setInterval(() => register(true), BEAT_MS());
   }
@@ -477,7 +475,7 @@ export default function (pi: ExtensionAPI) {
         // naming is cosmetic; a name-collision rejection must NEVER crash the
         // session worker (unhandled-rejection kill: "name already exists").
         // The daemon's name registry can still reject a FRESH name as a
-        // duplicate (a separate operator fix session): retry ONCE with a
+        // duplicate (a name held by a dead session): retry ONCE with a
         // short unique suffix, "<last2 of session id>" kept inside the
         // picker limit, then give up silently (the next heartbeat re-asserts).
         const base = sessionNameFor(convTag);
@@ -513,15 +511,15 @@ export default function (pi: ExtensionAPI) {
       sessionId,
       controlPort,
       pid: process.pid,
-      ...(sessionToken ? { sessionToken } : {}), // the per-session /send+/stop credential — the bot stores it on the route row and presents it; beacons WITHOUT one (pre-hardening) make the bot fall back to the machine token
+      ...(sessionToken ? { sessionToken } : {}), // the per-session /send+/stop credential; the bot stores it on the route row and presents it; beacons WITHOUT one (pre-hardening) make the bot fall back to the machine token
       ...(convTag ? { convKey: convTag } : {}),
       name: safe(() => sm.getSessionName?.()),
       // the claim inputs (webui beacon shape): prime-agent delegates to the
-      // operator's daemon, so pid alone can never prove this session belongs
+      // host daemon, so pid alone can never prove this session belongs
       // to the bot's spawn, the bot adopts the first NEW session file on the
       // spawn's cwd, created after the spawn (file ∉ pre-spawn snapshot)
       file: safe(() => sm.getSessionFile?.()),
-      created: safe(() => sm.getHeader?.()?.timestamp), // session-start stamp — strictly after our wrapper spawned
+      created: safe(() => sm.getHeader?.()?.timestamp), // session-start stamp; strictly after our wrapper spawned
       cwd: safe(() => sm.getCwd?.()),
       status: safe(() => (ctx?.isIdle?.() ? "idle" : "working")) ?? "working",
     };
@@ -530,7 +528,7 @@ export default function (pi: ExtensionAPI) {
       registeredNow();
       return;
     }
-    armBeat(); // any failure still arms the beat — a bot restart self-heals on the next tick
+    armBeat(); // any failure still arms the beat; a bot restart self-heals on the next tick
     await ensureBotUp();
     if (heartbeat) return;
     if (!retry)
@@ -576,24 +574,24 @@ export default function (pi: ExtensionAPI) {
   // ---------- discord context injection (conversation sessions learn their surface) ----------
   // Bot-spawned conversations had no idea they run inside Discord. Appends a
   // live "## Discord context" block (surface in words + surface id) plus
-  // discord-guidelines.md to the system prompt, name-sessions precedent:
+  // discord-guidelines.md to the system prompt, name-sessions pattern:
   // before_agent_start may return { systemPrompt }; merge by APPENDING to
   // event.systemPrompt, never replacing.
-  // Gate: DISCORD_CONV_KEY (the scope-guard tag), operator sessions and
+  // Gate: DISCORD_CONV_KEY (the scope-guard tag), interactive sessions and
   // untagged sessions are never touched. Knobs env > config.json, identical
   // chain to server.mjs loadConfig (keep both in sync):
   //   guidelines (default true; env DISCORD_GUIDELINES) and
   //   guidelines_file (default <HERE>/discord-guidelines.md; env DISCORD_GUIDELINES_FILE).
-  let guidelinesWarned = false; // one warn per session — the context block still injects without the file
+  let guidelinesWarned = false; // one warn per session; the context block still injects without the file
   function describeSurface(convKey: string): string {
     if (convKey.startsWith("thread:")) return "a Discord thread";
     if (convKey.startsWith("dm:")) return "a direct-message conversation";
     if (convKey.startsWith("channel:")) return "a shared channel";
-    return "a Discord conversation"; // ponytail: unknown key shape — truthful words beat a crash
+    return "a Discord conversation"; // ponytail: unknown key shape; truthful words beat a crash
   }
   pi.on("before_agent_start", async (event) => {
     if (!convTag) return; // scope guard: discord conversation sessions only
-    const liveCfg = readCfg(); // knobs read per turn — config edits need no reload
+    const liveCfg = readCfg(); // knobs read per turn; config edits need no reload
     const envOn = process.env.DISCORD_GUIDELINES;
     const on =
       envOn !== undefined && envOn !== ""
@@ -627,7 +625,7 @@ export default function (pi: ExtensionAPI) {
     return { systemPrompt: event.systemPrompt + block };
   });
 
-  // ---------- webui conversation deeplinks (discord-visibility feedback lap) ----------
+  // ---------- webui conversation deeplinks ----------
   // Mirrors server.mjs's knob chain: DISCORD_WEBUI_BASE_URL (non-empty) >
   // config.json webui_base_url; http(s) required, trailing slashes stripped.
   // A malformed base yields "", the agent's turn never throws over a config
@@ -647,8 +645,8 @@ export default function (pi: ExtensionAPI) {
   };
 
   // ---------- discord_thread tool (thread_policy "agent"): the agent decides ----------
-  // Registered ONLY in discord-tagged sessions (the scope-guard tag), the
-  // operator's interactive sessions never see it. Same registerTool surface as the
+  // Registered ONLY in discord-tagged sessions (the scope-guard tag),
+  // interactive sessions never see it. Same registerTool surface as the
   // a2a and name-sessions extensions: { name, label, description, promptGuidelines,
   // parameters, async execute(toolCallId, params) }. The tool POSTs the bot's
   // /internal/thread: the bot creates a PUBLIC thread from the conversation's
@@ -696,7 +694,7 @@ export default function (pi: ExtensionAPI) {
           name,
         });
         if (code === 200 && json?.ok) {
-          const uiLink = webuiLink(sessionId); // "" when the feature is off — the conversation moved WITH this session, so the link still opens it
+          const uiLink = webuiLink(sessionId); // "" when the feature is off; the conversation moved WITH this session, so the link still opens it
           return {
             content: [
               {
@@ -723,7 +721,7 @@ export default function (pi: ExtensionAPI) {
       },
     });
 
-    // ---------- session_topic tool (discord-visibility round 2): topic renames ----------
+    // ---------- session_topic tool: topic renames ----------
     // The spawn-time name (the bot's DISCORD_CONV_NAME surface name) is accurate
     // at spawn and goes stale as the work evolves, "always initially just
     // 'discord something'". The agent renames the conversation when the topic
@@ -750,7 +748,7 @@ export default function (pi: ExtensionAPI) {
         const raw = String(params?.name ?? "")
           .replace(/[\r\n]+/g, " ")
           .trim()
-          .replace(/\s+/g, " "); // the sessionNameFor discipline — never multi-line
+          .replace(/\s+/g, " "); // the sessionNameFor discipline; never multi-line
         if (!raw) {
           return {
             content: [
@@ -771,7 +769,7 @@ export default function (pi: ExtensionAPI) {
             ],
           };
         }
-        const name = raw.slice(0, 26); // the operator picker limit (sessionNameFor's clamp)
+        const name = raw.slice(0, 26); // the session picker's display limit (sessionNameFor's clamp)
         // guarded setSessionName: a rejection (a dead session holds the name) retries
         // ONCE with the "<last2 of session id>" suffix, then gives up silently, the
         // register-path pattern, awaited so the tool can report the outcome
@@ -791,7 +789,7 @@ export default function (pi: ExtensionAPI) {
                   () => finish(true),
                   () => finish(false),
                 );
-              else finish(true); // sync success — no promise returned (the register-path bare-return shape)
+              else finish(true); // sync success; no promise returned (the register-path bare-return shape)
             } catch {
               finish(false);
             } // sync-throw -> the guarded failure leg, never a worker crash
@@ -832,9 +830,9 @@ export default function (pi: ExtensionAPI) {
     });
   }
 
-  // ---------- session-name tool guard (production 2026-09-27 worker-death fix) ----------
-  // WITNESSED (daemon log 01:15:13Z): the model's name_session call can KILL the
-  // session worker mid-turn. The operator's name-sessions extension runs
+  // ---------- session-name tool guard ----------
+  // The model's name_session call can KILL the session worker mid-turn. The
+  // name-sessions extension runs
   // pi.setSessionName(name) fire-and-forget with no catch, a supervisor
   // name-collision rejection ("an agent of that name already exists at depth 0",
   // eviction off = dead saved sessions hold names forever) escapes as an unhandled
@@ -843,7 +841,7 @@ export default function (pi: ExtensionAPI) {
   // cascades into a stuck 👀. The beacon names discord conversations itself
   // (registeredNow -> sessionNameFor, rejection caught there), so the model's call
   // is redundant, and here it is fatal. Block it benignly in discord-tagged
-  // sessions; untagged sessions (the operator's interactive work) keep the tool.
+  // sessions; untagged sessions (interactive work) keep the tool.
   const NAME_TOOLS = new Set([
     "name_session",
     "set_session_name",
@@ -863,7 +861,7 @@ export default function (pi: ExtensionAPI) {
   // ---------- session lifecycle ----------
   pi.on("session_start", async (_event, c) => {
     ctx = c;
-    sessionToken = crypto.randomUUID(); // the per-session /send+/stop credential — fresh at every session_start (a /reload re-registers and re-binds the route to the new token)
+    sessionToken = crypto.randomUUID(); // the per-session /send+/stop credential; fresh at every session_start (a /reload re-registers and re-binds the route to the new token)
     control = http.createServer(async (req, res) => {
       const serve = (code: number, type: string, body: string) => {
         res.writeHead(code, { "content-type": type });
@@ -880,8 +878,7 @@ export default function (pi: ExtensionAPI) {
         return serve(200, "application/json", JSON.stringify({ ok: true })); // silent by design: the health probe, not traffic
       // strict per-session gate: ONLY this session's token opens /send + /stop.
       // 401s always audit, a wrong-token probe on the loopback port is the
-      // highest-signal event the pre-audit build swallowed whole (the 2026-09-23
-      // invisible /send mystery was invisible for exactly this reason).
+      // highest-signal security event on this port.
       const presented = req.headers["x-prime-token"];
       if (!sessionToken || !tokenEq(presented, sessionToken)) {
         audit(req, url.pathname, "none", "fail", "401", declaredBytes(req));
@@ -906,7 +903,7 @@ export default function (pi: ExtensionAPI) {
           total += (ch as Buffer).length;
           if (total > SEND_MAX_BYTES) break;
           chunks.push(ch as Buffer);
-        } // stop buffering past the cap — the rest is discarded with the response
+        } // stop buffering past the cap; the rest is discarded with the response
         if (total > SEND_MAX_BYTES) {
           audit(req, "/send", "session", "ok", "413", total);
           return serve(413, "text/plain", "payload too large");
@@ -923,12 +920,12 @@ export default function (pi: ExtensionAPI) {
           audit(req, "/send", "session", "ok", "400", total);
           return serve(400, "text/plain", "empty");
         }
-        sendTexts.push({ text, at: Date.now() }); // the relay's negative: this text is ALREADY on the Discord surface — the input event consumes the match below
+        sendTexts.push({ text, at: Date.now() }); // the relay's negative: this text is ALREADY on the Discord surface; the input event consumes the match below
         while (
           sendTexts.length &&
           Date.now() - sendTexts[0].at > SEND_TEXT_TTL_MS
         )
-          sendTexts.shift(); // TTL prune — a parked steer that never delivered self-heals
+          sendTexts.shift(); // TTL prune; a parked steer that never delivered self-heals
         try {
           const idle = safe(() => ctx?.isIdle?.());
           if (idle) {
@@ -965,13 +962,13 @@ export default function (pi: ExtensionAPI) {
         }
       }
       if (req.method === "POST" && url.pathname === "/stop") {
-        // busy-UX /stop (hermes-catalog #1): the webui POST /abort twin, the per-session gate above already covers this route like /send
-        const p: any = safe(() => ctx?.abort?.()); // abort() = requestAbort (the LLM stream + in-flight turn actions cancel, queue-visible turns PARK — the next message resumes them) + await idle; agent_end still fires on abort, so the busy:false settle resolves the ack on its own
-        if (p && typeof p.then === "function") p.catch(() => {}); // fire-and-forget: an abort rejection must never escape as an unhandled rejection (the 2026-09-27 worker-death lesson)
+        // /stop: the webui POST /abort twin, the per-session gate above already covers this route like /send
+        const p: any = safe(() => ctx?.abort?.()); // abort() = requestAbort (the LLM stream + in-flight turn actions cancel, queue-visible turns PARK; the next message resumes them) + await idle; agent_end still fires on abort, so the busy:false settle resolves the ack on its own
+        if (p && typeof p.then === "function") p.catch(() => {}); // fire-and-forget: an abort rejection must never escape as an unhandled rejection
         audit(req, "/stop", "session", "ok", "stop", declaredBytes(req));
         return serve(200, "application/json", JSON.stringify({ ok: true }));
       }
-      audit(req, url.pathname, "session", "ok", "404", declaredBytes(req)); // an authed caller probing an unknown route — rare, always worth a line
+      audit(req, url.pathname, "session", "ok", "404", declaredBytes(req)); // an authed caller probing an unknown route; rare, always worth a line
       return serve(404, "text/plain", "not found");
     });
     control.listen(0, "127.0.0.1", () => {
@@ -980,8 +977,8 @@ export default function (pi: ExtensionAPI) {
     });
   });
 
-  // ---------- TUI relay (discord-visibility lap): external user input lands on the Discord surface ----------
-  // A conversation session is shared: the operator can talk to it through the
+  // ---------- TUI relay: external user input lands on the Discord surface ----------
+  // A conversation session is shared: the human can talk to it through the
   // TUI / any daemon client while the conversation is also live on Discord. The
   // REPLY to such a turn already lands on the surface (message_end -> finalize),
   // but the question itself was invisible there: the surface saw an answer
@@ -1003,7 +1000,7 @@ export default function (pi: ExtensionAPI) {
   }
   function relayExternal(text: string, source: string) {
     if (!registered || !ctx) return; // same discipline as forward(): nothing exists to relay onto before the route lands
-    if (!convTag) return; // scope guard: only bot-spawned conversation sessions relay — the operator's interactive sessions are never a Discord conversation
+    if (!convTag) return; // scope guard: only bot-spawned conversation sessions relay; interactive sessions are never a Discord conversation
     if (!relayExternalOn()) return;
     const sessionId = safe(() => ctx!.sessionManager.getSessionId());
     if (!sessionId) return;
@@ -1020,7 +1017,7 @@ export default function (pi: ExtensionAPI) {
     if (at >= 0) {
       sendTexts.splice(at, 1);
       return;
-    } // discord-sourced — already on the surface
+    } // discord-sourced; already on the surface
     relayExternal(text, String(event?.source ?? ""));
   });
 
@@ -1028,18 +1025,18 @@ export default function (pi: ExtensionAPI) {
     const m: any = event.message;
     if (m?.role !== "assistant") return;
     const text = textOf(m.content);
-    if (text) forward("message_update", { text }); // cumulative text — the bot throttles edits its side
+    if (text) forward("message_update", { text }); // cumulative text; the bot throttles edits its side
   });
   pi.on("message_end", async (event) => {
     const m: any = event.message;
     if (m?.role !== "assistant") return;
     forward("message_end", { text: textOf(m.content) });
   });
-  // ---------- turn signals (production 2026-09-27 typing-never-appears fix) ----------
-  // PRODUCTION FACT (spawned-agents.log, 52k events): rpc sessions emit BOTH pairs,
-  // agent_start/agent_end (779/834 witnessed) AND turn_start/turn_end (168/181), and
-  // the runtime forwards both to extension handlers (compiled _emitExtensionEvent:
-  // every event type has an emit branch). The bot's typing/timer do not DEPEND on
+  // ---------- turn signals ----------
+  // rpc sessions emit BOTH event pairs, agent_start/agent_end AND
+  // turn_start/turn_end, and the runtime forwards both to extension handlers
+  // (compiled _emitExtensionEvent: every event type has an emit branch). The
+  // bot's typing/timer do not DEPEND on
   // these (they start at dispatch), so these forwards are the redundant live signal,
   // whichever pair a future runtime delivers, busy:true arrives. turn_start also covers
   // the register-flush race: the FIRST agent_start of a spawned session fires while the
@@ -1047,11 +1044,10 @@ export default function (pi: ExtensionAPI) {
   // flips, forward() drops exactly that one; the next turn_start still lands mid-run.
   // turn_end is deliberately NOT forwarded as busy:false: it fires after EVERY tool-call
   // turn mid-run, and a mid-run settle resolves the trigger ⚠️ while the agent keeps
-  // working, the exact 2026-09-26 ⚠️-on-a-delivered-turn shape. agent_end (834
-  // witnessed in production) is the true loop-end; a lost agent_end is the turn timer's
+  // working. agent_end is the true loop-end; a lost agent_end is the turn timer's
   // job, never a mid-run turn_end's.
   let noticedAgentStart = false,
-    noticedTurnStart = false; // one-time receipt notices — production evidence in the worker stderr (daemon supervisor log)
+    noticedTurnStart = false; // one-time receipt notices; evidence lands in the worker stderr (daemon supervisor log)
   pi.on("agent_start", async () => {
     if (!noticedAgentStart) {
       noticedAgentStart = true;
@@ -1071,7 +1067,7 @@ export default function (pi: ExtensionAPI) {
         "[discord-beacon] live signal: turn_start received (forwarding busy)",
       );
     } // console.error: only stderr reaches the daemon supervisor log
-    forward("busy", { busy: true }); // mid-run turns keep the busy signal warm — idempotent on the bot side
+    forward("busy", { busy: true }); // mid-run turns keep the busy signal warm; idempotent on the bot side
   });
 
   pi.on("session_shutdown", async (event) => {

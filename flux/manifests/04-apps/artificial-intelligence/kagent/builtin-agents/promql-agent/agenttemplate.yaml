@@ -1,13 +1,9 @@
 ---
-# Vendored from the kagent 0.10.4 chart subchart `promql-agent` — the 1.0.1
-# chart dropped every agent subchart, so the deployed 0.10.x Agent is
-# re-created here at v1alpha3 (AgentTemplate + thin Agent). The
-# systemPrompt is the deployed systemMessage, byte-preserved
-# (no changes).
-# `{{include "builtin/…"}}` lines resolve against the chart-created
-# kagent-builtin-prompts ConfigMap (promptTemplate.dataSources).
+# Vendored from the kagent 0.10.x chart subcharts; provenance and fidelity
+# notes live in ../README.md.
+# `{{include "builtin/…"}}` lines resolve against the kagent-builtin-prompts
+# ConfigMap (promptTemplate.dataSources).
 # a2aConfig.skills is dropped: v1alpha3 synthesizes the AgentCard.
-# modelConfig default-model-config is the chart-created one.
 apiVersion: api.kagent.dev/v1alpha3
 kind: AgentTemplate
 metadata:

@@ -1,6 +1,6 @@
 # slskd
 
-A modern client-server for the Soulseek file-sharing network, with a web UI for
+A client-server for the Soulseek file-sharing network, with a web UI for
 searching, downloading, browsing shares, and chat.
 
 > **Navigation**: [← Back to Media README](../../README.md)

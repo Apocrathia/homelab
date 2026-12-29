@@ -37,7 +37,7 @@
 // stream in memory and this node's flood classes are the fleet's
 // biggest volume: the window keeps the sort's working set inside the
 // pod's memory limit. 90m, not 60m: the window must OVERLAP the 1h
-// walk cadence, not tile with it — at exactly 60m == cadence the
+// walk cadence, not tile with it; at exactly 60m == cadence the
 // stamping leg can land a record up to ~90s after a walk's SELECT
 // snapshot, and its event time then excludes it from every later
 // walk, a permanent late-write band where in-place content tamper is
@@ -49,8 +49,8 @@
 // server, so it walks as an unbounded full-table scan). The operators'
 // sort()-canonicalized serialization plus the strip's artifact
 // inversion is what makes the recompute match what the stamping leg
-// stamped: the stamp side hashes the strip-nulls canonical form — the
-// same shape the serializer's row keeps — so the null-carrying records
+// stamped: the stamp side hashes the strip-nulls canonical form, the
+// same shape the serializer's row keeps, so the null-carrying records
 // (the tetragon maps' unmapped nulls) verify clean through the same
 // round trip (pinned by tetragon-verify-roundtrip-fork).
 every 1h {
@@ -63,8 +63,7 @@ every 1h {
     tls=false
   // Scope to THIS deployment's chain: the 4001 class scope pulls the
   // netflow deployment's 4001 rows too (the shared table); without this
-  // filter the walk flags netflow's chain and doubles its findings
-  // (found 2026-12-13: ~19.4k false findings/walk from here).
+  // filter the walk flags netflow's chain and doubles its findings.
   where attestation_list[0].chain_uid == "tetragon"
   homelab::record_integrity::verify product="homelab-detection",
     title="Detection record chain break",
@@ -74,7 +73,7 @@ every 1h {
     link="stream"
   fork {
     // The skipped-orphan metric leg: verify passes previous-scheme
-    // rows through marked — their fingerprints were hashed over the
+    // rows through marked; their fingerprints were hashed over the
     // null-carrying pre-INSERT shape
     // the ClickHouse round trip drops irrecoverably, so they can never
     // verify from the row (verify.tql's self-describing skip). Count
@@ -87,7 +86,7 @@ every 1h {
       value=skipped_orphans,
       labels={pipeline_name: "tetragon-attest-verify", node: "tetragon"}
   }
-  // Findings leg: marked orphans are not breaks — they never reach the
+  // Findings leg: marked orphans are not breaks; they never reach the
   // finding rails.
   where _skipped_orphan? != true
   fork {

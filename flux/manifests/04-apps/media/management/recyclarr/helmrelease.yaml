@@ -28,7 +28,7 @@ spec:
         env:
           - name: TZ
             value: "America/Denver"
-          # v9: image runs a persistent server; schedule moved to settings.yml
+          # v9 image runs a persistent server; the schedule lives in settings.yml
           # API Keys from 1Password
           - name: RECYCLARR_API_KEY
             valueFrom:

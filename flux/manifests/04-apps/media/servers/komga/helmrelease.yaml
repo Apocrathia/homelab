@@ -141,15 +141,11 @@ spec:
       enabled: true
       itemPath: "vaults/Secrets/items/komga-secrets"
 
-    # Authentik stack owned by the chart-rendered provider-opentofu Workspace
-    # with chart-generated inline HCL (the file-pair pattern, same shape as
-    # gatus/immich/jetkvm: no module refs, no varmap in git). The chart
-    # composes the HCL from this block; adoption ids never enter git: they
-    # ride a gate-time live patch on the Workspace varmap (the W0 runbook in
-    # the MR body). Live attrs match the composed surface (sub_mode
-    # user_email, the email scope shadowed by the custom
-    # komga-email-verified-mapping, grant_types the live 2-value set); no
-    # config overrides needed.
+    # Authentik stack owned by the chart-rendered provider-opentofu
+    # Workspace with chart-generated inline HCL (the file-pair pattern,
+    # same shape as gatus/immich/jetkvm: no module refs, no varmap in
+    # git). The chart composes the HCL from this block; adoption ids
+    # never enter git.
     authentik:
       enabled: true
       managedBy: terraform
@@ -179,14 +175,14 @@ spec:
         redirectUris:
           - url: "https://komga.gateway.services.apocrathia.com/login/oauth2/code/authentik"
             matchingMode: "strict"
-        # Live-verbatim pin: the Authentik 2026.8 API does not backfill grant_types;
-        # backfills grant_types: always sent in the generated HCL.
+        # Always sent in the generated HCL: the Authentik API does not
+        # backfill grant_types.
         grantTypes:
           - "authorization_code"
           - "refresh_token"
-        # The client_id file lane (replaces the valuesFrom carrier): the
-        # ProviderConfig materializes the SAME 1Password-backed Secret key the
-        # app consumes (komga-secrets.oidc-client-id) as the tofu workdir's
+        # The client_id file lane: the ProviderConfig materializes the SAME
+        # 1Password-backed Secret key the app consumes
+        # (komga-secrets.oidc-client-id) as the tofu workdir's
         # oidc-client-id file; the generated HCL reads
         # client_id = trimspace(file("oidc-client-id")): the value never
         # enters git.

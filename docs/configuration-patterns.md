@@ -84,9 +84,8 @@ The overall pattern is `[app].[host].[network].[domain].[tld]`.
 - **Non-chart surfaces**: the file pair (`crossplane.yaml` + `authentik.tf`)
   stitched by kustomize; `flux/manifests/03-services/authentik/tiles/` and
   the per-area pairs (flux-system, cilium, …)
-- **Legacy**: the chart-rendered `authentik-blueprint.yaml` ConfigMap lane was
-  retired in generic-app 0.0.88; authentik's own tree blueprints
-  (`blueprints/`) are a separate surface and remain
+- **authentik tree blueprints**: authentik's own `blueprints/` tree is a
+  separate surface, independent of the chart's authentik lanes
 
 ## Database Patterns
 

@@ -18,8 +18,7 @@ Cilium load-balancer pieces. Every block is values-gated; only enabled pieces
 render.
 
 `templates/` deliberately carries no README of its own: Helm parses every file
-in that directory as a manifest, so a prose README breaks `helm template` (the
-2026-11-19 folder-README addition did exactly that until it moved here).
+in that directory as a manifest, so a prose README breaks `helm template`.
 
 ## Features
 
@@ -103,7 +102,7 @@ All available configuration values for the chart:
 | `secrets.enabled`                              | bool   | `true`                                              | Enable 1Password secrets integration                                                                                                 |
 | `secrets.itemPath`                             | string | `vaults/Secrets/items/demo-app-secrets`             | 1Password item path                                                                                                                  |
 | `authentik.enabled`                            | bool   | `true`                                              | Enable Authentik SSO integration                                                                                                     |
-| `authentik.managedBy`                          | string | `terraform`                                         | Authentik stack owner: the chart-rendered provider-opentofu lane (blueprint lane retired in 0.0.88)                                  |
+| `authentik.managedBy`                          | string | `terraform`                                         | Authentik stack owner: the chart-rendered provider-opentofu lane (blueprint renders nothing)                                         |
 | `authentik.displayName`                        | string | `Demo Application`                                  | Display name in Authentik                                                                                                            |
 | `authentik.externalHost`                       | string | `https://demo.gateway.services.apocrathia.com`      | External URL                                                                                                                         |
 | `authentik.ssoLaunchUrl`                       | string | `""`                                                | Direct SSO entrypoint for the library tile; empty = the app's own URL                                                                |
@@ -166,7 +165,7 @@ All available configuration values for the chart:
 | `postgres.resources.requests.cpu`              | string | `""`                                                | CPU request for PostgreSQL pods                                                                                                      |
 | `postgres.resources.limits.memory`             | string | `""`                                                | Memory limit for PostgreSQL pods                                                                                                     |
 | `postgres.resources.limits.cpu`                | string | `""`                                                | CPU limit for PostgreSQL pods                                                                                                        |
-| `postgres.postgresql.parameters`               | object | `{}`                                                | PostgreSQL configuration parameters                                                                                                  |
+| `postgres.postgresql.parameters`               | object | see `values.yaml`                                   | PostgreSQL configuration parameters                                                                                                  |
 | `postgres.affinity.enablePodAntiAffinity`      | bool   | `true`                                              | Enable pod anti-affinity for PostgreSQL pods                                                                                         |
 | `postgres.affinity.podAntiAffinityType`        | string | `preferred`                                         | Pod anti-affinity type                                                                                                               |
 | `postgres.affinity.topologyKey`                | string | `kubernetes.io/hostname`                            | Topology key for pod anti-affinity                                                                                                   |
@@ -771,9 +770,8 @@ authentik:
 
 #### Authentik stack ownership: `managedBy`
 
-`authentik.managedBy` picks who owns the app's Authentik stack (the
-blueprint lane was retired in 0.0.88; `terraform` is the default and only
-lane):
+`authentik.managedBy` picks who owns the app's Authentik stack
+(`terraform` is the default; `blueprint` renders nothing):
 
 - **`terraform`**: the chart renders the provider-opentofu stack
   (`OnePasswordItem` + `ProviderConfig` + `Workspace`, `source: Inline`)
@@ -790,9 +788,9 @@ lane):
   empty-id import and plans a duplicate create. Two-way plan-time
   validation fails loudly both ways: `adoption=true` with any id empty;
   ids set with `adoption=false`.
-- **Proxy mode declares the per-app outpost** (chart-blueprint parity):
-  service-connection lookup + `authentik_outpost` with the full
-  chart-blueprint config: parentRefs main-gateway always, tailnet when
+- **Proxy mode declares the per-app outpost**:
+  service-connection lookup + `authentik_outpost` with the full outpost
+  config: parentRefs main-gateway always, tailnet when
   `tailnet.enabled`. The outpost provisions its own HTTPRoute from
   `kubernetes_httproute_parent_refs`, so ExternalDNS reads the route
   hostname for DNS and proxy apps render no route of their own

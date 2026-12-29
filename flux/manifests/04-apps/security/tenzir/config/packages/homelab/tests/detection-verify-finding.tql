@@ -6,14 +6,14 @@ from_file env("TENZIR_INPUT") {
 }
 // The finding-rail proof: the record the verify pipelines write into
 // ocsf.events (Detection Finding 2004) must (1) pass
-// ocsf_derive + ocsf_cast clean (class 2004 schema-native — the cast
+// ocsf_derive + ocsf_cast clean (class 2004 schema-native; the cast
 // gate the pipeline rides before the to_clickhouse INSERT) and (2) land
 // inside the Grafana tenzir-findings rule's WHERE clauses
 // (03-services/observability/grafana/alerting/tenzir-findings.yaml,
 // first arm): class_uid = 2004, severity_id >= 4, and the finding-label
 // coalesce resolving on finding_info.title. Fixture =
 // detection-verify-tamper's stored-shape chain (fingerprint_mismatch on
-// a2, chain_link_mismatch on audit-b — two findings through the leg).
+// a2, chain_link_mismatch on audit-b; two findings through the leg).
 homelab::record_integrity::verify product="homelab-detection",
   title="Detection record chain break",
   uid_prefix="detection",
@@ -21,7 +21,7 @@ homelab::record_integrity::verify product="homelab-detection",
   windowed=true,
   link="stream"
 // Findings only reach here (the walk drops intact records); pin the
-// finding time for the baseline — the operator stamps now() live.
+// finding time for the baseline; the operator stamps now() live.
 time = 2026-10-17T11:30:00Z
 // The scheduled pipeline's write leg, as it runs on the node: the
 // finding rides ocsf_derive + ocsf_cast into the lake's class shape.

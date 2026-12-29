@@ -1,4 +1,4 @@
-# macOS 27 (Golden Gate) CIS — System Access, Authentication and Authorization
+# macOS 27 (Golden Gate) CIS: System Access, Authentication and Authorization
 # Authored in-house, modeled on the ee/cis/macos-26 policy queries
 # Cross-checked against NIST mSCP (CIS Apple macOS 27 Golden Gate Benchmark v1.0.0, published;
 # aligned to mSCP main's post-release CIS mapping, October 2026)
@@ -24,13 +24,13 @@
       (or `og-rw` if execute rights are required)
   query: |
     -- Every top-level directory under /Users is audited, including
-    -- orphaned homes of deleted accounts and hidden entries — the users
+    -- orphaned homes of deleted accounts and hidden entries: the users
     -- table alone misses both (mSCP issue #258), and ordinary globbing
     -- omits leading-dot entries, so the hidden pattern is added
     -- explicitly and the . / .. entries it also matches are excluded.
     -- /Users/Shared is not a user home and stays excluded.
     -- A second enumeration checks each interactive account's configured
-    -- home from the users table directly — the /Users scan expands only
+    -- home from the users table directly; the /Users scan expands only
     -- one path level, so a nested home such as /Users/engineering/alice
     -- and a home outside /Users are visible only here; a top-level home
     -- is checked twice, harmlessly. uid_signed >= 500 is the macOS
@@ -106,7 +106,7 @@
   query: |
     -- A nonzero amfi_get_out_of_my_way value disables AMFI. Every zero
     -- representation the AMFI table QA verifies as enabled is accepted
-    -- (fleetdm/fleet#48516): 0x0, 0, 00, 0b0 and their case variants —
+    -- (fleetdm/fleet#48516): 0x0, 0, 00, 0b0 and their case variants:
     -- an optional 0x/0b prefix followed by zeros only, at a token
     -- boundary. Nonzero values (0x1, 0x01, 0b101, 0x0b0) and malformed
     -- tokens are violations. The inner check fires even when
@@ -201,12 +201,12 @@
         -- path components: the AssetsV2 locks and downloadDir
         -- directories and their descendants, and the legacy httpdlib
         -- download cache. Every matcher is case-sensitive regex, not
-        -- LIKE — SQLite LIKE folds ASCII case, and a case-sensitive
+        -- LIKE: SQLite LIKE folds ASCII case, and a case-sensitive
         -- Data volume treats differently cased paths as distinct
-        -- files that must stay in scope — and the httpdlib cache
+        -- files that must stay in scope; the httpdlib cache
         -- component is bounded to one path segment so its wildcard
         -- cannot span a slash. A rogue sibling named locks-rogue,
-        -- Locks, or roguehttpdlib/child stays in scope — this
+        -- Locks, or roguehttpdlib/child stays in scope: this
         -- control exists to catch exactly that.
         AND NOT (
           path = '/System/Volumes/Data/System/Library/AssetsV2/locks'
@@ -249,7 +249,7 @@
     -- dot entries, matching the remediation's find, so the enumeration
     -- runs through find_cmd; ownership/mode/xattr exclusions apply through
     -- an exact-path join back to the file table. (Patterns delivered via
-    -- joins do expand — verified live — but they still omit dot entries,
+    -- joins do expand, but they still omit dot entries,
     -- which is the reason find_cmd is required here.)
     SELECT 1 WHERE NOT EXISTS (
       SELECT 1 FROM find_cmd fc
@@ -290,7 +290,7 @@
       - Value: <integer>5</integer> (or any value ≤ 5)
     Note: if this setting is enforced through the DDM declaration
     (com.apple.configuration.passcode.settings) instead of the profile, this
-    policy cannot verify it — no osquery or Fleet table exposes DDM
+    policy cannot verify it: no osquery or Fleet table exposes DDM
     declaration status or effective values on the device (managed_policies
     reads only the /Library/Managed Preferences profile cache, and pwd_policy
     is console-user dependent). Fleet verifies declarations server-side
@@ -357,7 +357,7 @@
       - Value: <integer>15</integer> (or any value ≥ 15)
     Note: if this setting is enforced through the DDM declaration
     (com.apple.configuration.passcode.settings) instead of the profile, this
-    policy cannot verify it — no osquery or Fleet table exposes DDM
+    policy cannot verify it: no osquery or Fleet table exposes DDM
     declaration status or effective values on the device (managed_policies
     reads only the /Library/Managed Preferences profile cache, and pwd_policy
     is console-user dependent). Fleet verifies declarations server-side
@@ -382,8 +382,8 @@
           -- metadata that can disagree with it, so the content form
           -- takes precedence. The bridge from the password attribute
           -- to the quantifier may cross at most the regex's own
-          -- opening quote, so a quantifier in a later predicate —
-          -- or an earlier one — cannot supply the extracted length;
+          -- opening quote, so a quantifier in a later predicate
+          -- (or an earlier one) cannot supply the extracted length;
           -- a password predicate with no quantifier matches nothing
           -- and the parameters decide. An alternation or an optional
           -- construct anywhere in a password expression disqualifies
@@ -392,13 +392,13 @@
           -- below the quantifier's minimum, so no {N,} inside them
           -- proves a bound for every match, and the parameters
           -- decide instead. Optional constructs are the postfix ?,
-          -- the zero-or-more *, and any zero-valued repetition — {0,,
+          -- the zero-or-more *, and any zero-valued repetition: {0,,
           -- the exact {0}, and their leading-zero spellings such as
           -- {00}; with none of those and no alternation, every
           -- element of the
           -- expression is on every match's path, so any {N,}
           -- quantifier is a true lower bound (a multi-quantifier
-          -- expression may understate its minimum — the fail-closed
+          -- expression may understate its minimum, the fail-closed
           -- direction).
           SELECT CAST(
             COALESCE(
@@ -468,7 +468,7 @@
       - Value: <integer>365</integer> (or any value ≤ 365)
     Note: if this setting is enforced through the DDM declaration
     (com.apple.configuration.passcode.settings) instead of the profile, this
-    policy cannot verify it — no osquery or Fleet table exposes DDM
+    policy cannot verify it: no osquery or Fleet table exposes DDM
     declaration status or effective values on the device (managed_policies
     reads only the /Library/Managed Preferences profile cache, and pwd_policy
     is console-user dependent). Fleet verifies declarations server-side
@@ -529,7 +529,7 @@
       - Value: <integer>24</integer> (or any value ≥ 24)
     Note: if this setting is enforced through the DDM declaration
     (com.apple.configuration.passcode.settings) instead of the profile, this
-    policy cannot verify it — no osquery or Fleet table exposes DDM
+    policy cannot verify it: no osquery or Fleet table exposes DDM
     declaration status or effective values on the device (managed_policies
     reads only the /Library/Managed Preferences profile cache, and pwd_policy
     is console-user dependent). Fleet verifies declarations server-side
@@ -596,17 +596,17 @@
     one of those roles is system storage when its container has a volume mounted
     under /System/Volumes, or when the container holds a System or Data volume,
     which is how an external macOS disk identifies its role volumes without a
-    /System/Volumes mount. An external macOS disk's System volume — sealed
+    /System/Volumes mount. An external macOS disk's System volume (sealed
     system storage that is unencrypted by design while its Data sibling
-    carries the user data — is exempt only with sealed-form identity on
+    carries the user data) is exempt only with sealed-form identity on
     top of the container evidence: a System-role volume is exempt when its
     signed snapshot is mounted, its container holds a Data-role sibling,
     and no volume of that container is mounted under /System/Volumes. A
-    read-only mount of the base volume is not sealed identity — the mount
+    read-only mount of the base volume is not sealed identity: the mount
     mode is user-selectable and protects against writes, not disclosure.
     The boot container fails that test, so its real System volume still
-    depends on the sealed snapshot at /, and a user volume tagged System —
-    mounted in any mode, or unmounted — stays in scope. Any other
+    depends on the sealed snapshot at /, and a user volume tagged System
+    (mounted in any mode, or unmounted) stays in scope. Any other
     volume mounted anywhere else, including /Volumes or a custom mount
     point, stays in scope even when it shares that
     container. This covers the external
@@ -615,8 +615,8 @@
     Apple's sealed, read-only asset cryptex volumes have no role and cannot be encrypted, so they
     are excluded. Volume names are user-editable, so cryptexes are identified by positive mount
     evidence (the volume's device is mounted under /System/Volumes/Preboot/Cryptexes), not by a
-    name suffix a user volume could share. Read-only APFS disk images — Xcode simulator runtimes,
-    mounted installers — are also excluded: they are immutable, cannot be user storage, and carry
+    name suffix a user volume could share. Read-only APFS disk images (Xcode simulator runtimes,
+    mounted installers) are also excluded: they are immutable, cannot be user storage, and carry
     the read-only mount flag (mSCP issue #828).
   resolution: |
     Manual method:
@@ -641,8 +641,8 @@
         -- a mounted volume: an extra internal volume from diskutil
         -- apfs addVolume, mounted under /Volumes, shares the boot
         -- container and stays in scope. The external macOS disk's
-        -- own System volume — sealed system storage whose Data
-        -- sibling carries the user data — is the one mounted
+        -- own System volume (sealed system storage whose Data
+        -- sibling carries the user data) is the one mounted
         -- exception, and only outside the boot container, with
         -- sealed-form identity: its signed snapshot mounted.
         NOT (
@@ -698,20 +698,20 @@
             -- The System volume of an external macOS disk is sealed
             -- system storage, not user data: it is unencrypted by
             -- design while its Data sibling carries the user data.
-            -- Roles are user-assignable, so the role — with or
-            -- without a role-tagged Data sibling — does not exempt a
+            -- Roles are user-assignable, so the role (with or
+            -- without a role-tagged Data sibling) does not exempt a
             -- volume by itself: the exemption also requires
             -- sealed-form identity, which only macOS produces: the
             -- volume's signed snapshot mounted (diskNsMsK, the same
             -- evidence the boot System volume's exemption uses). A
             -- read-only mount of the base volume is not sealed
-            -- identity — the mount mode is user-selectable and
+            -- identity: the mount mode is user-selectable and
             -- read-only mounting neither encrypts the volume nor
-            -- prevents disclosure of its contents — so it does not
+            -- prevents disclosure of its contents, so it does not
             -- carry the exemption. The container must also positively
-            -- be an external macOS container — a Data-role sibling
+            -- be an external macOS container (a Data-role sibling
             -- and no volume of this container mounted under
-            -- /System/Volumes — so the boot container's real System
+            -- /System/Volumes), so the boot container's real System
             -- volume still depends on its snapshot at / and a
             -- boot-container user volume tagged System stays in
             -- scope. A user-data volume tagged System mounted in any
@@ -745,8 +745,8 @@
         -- Apple's sealed, read-only asset cryptex volumes (Siri models, PKI
         -- trust store) have no role and cannot be encrypted, so they must
         -- not count. Volume names are user-editable, so a cryptex is
-        -- identified by positive mount evidence — its device is mounted
-        -- under /System/Volumes/Preboot/Cryptexes — never by a name suffix
+        -- identified by positive mount evidence (its device is mounted
+        -- under /System/Volumes/Preboot/Cryptexes), never by a name suffix
         -- that a user volume could share.
         AND NOT EXISTS (
           SELECT 1 FROM mounts
@@ -757,17 +757,17 @@
         -- runtimes) are immutable and cannot be user storage; macOS
         -- exposes them as external APFS volumes with FileVault off
         -- (mSCP issue #828 documents the simulator runtime case). The
-        -- osquery surface has no positive disk-image identifier —
-        -- block_devices reports synthesized image containers as
-        -- AppleAPFSMedia carrying the physical SSD's model (verified
-        -- live) — so the exemption is restricted to mount roots the
+        -- osquery surface has no positive disk-image identifier
+        -- (block_devices reports synthesized image containers as
+        -- AppleAPFSMedia carrying the physical SSD's model), so the
+        -- exemption is restricted to mount roots the
         -- OS or an administrator controls, where image-backed runtime
         -- content lives: cryptexes and SFR on the sealed system
         -- volume, and Xcode's system simulator-runtime roots under
         -- /Library/Developer/CoreSimulator (admin-owned). The
         -- per-user ~/Library/Developer/CoreSimulator tree is
-        -- user-writable and never hosts runtime mounts — runtimes
-        -- mount from the system location — so it is not exempt: a
+        -- user-writable and never hosts runtime mounts (runtimes
+        -- mount from the system location), so it is not exempt: a
         -- user mounting a volume read-only there (diskutil supports
         -- readOnly with an arbitrary -mountPoint) stays in scope.
         -- The admin-owned roots remain forgeable by an administrator
@@ -792,7 +792,7 @@
         -- volume named to end in 'Cryptex' would escape both this
         -- control and the APFS coverage 5.3.2 delegates to it.
         -- Unmounted cryptexes that surface in apfs_volumes during
-        -- update windows are the documented residual — no positive
+        -- update windows are the documented residual: no positive
         -- signal exists without a mount, and no osquery surface
         -- identifies disk images.
     );
@@ -808,7 +808,7 @@
   description: |
     While FileVault protects the boot volume, data may be copied to attached external storage and reduce the protection afforded by FileVault. All external user data volumes (APFS or HFS+) must be encrypted to protect user data from loss or tampering.
 
-    Note: the external APFS half of this control is audited by CIS 5.3.1 — fleetd's apfs_volumes table cannot distinguish internal from external disks, so 5.3.1 evaluates external APFS user volumes as well, role-tagged or not. Unmounted Preboot, Recovery, Update, and VM volumes that share a container with a System or Data volume are system storage, not findings. An external macOS disk's System volume is sealed system storage that is unencrypted by design; it is likewise not a finding only when its signed snapshot is mounted, its container holds a Data-role volume, and no volume of that container is mounted under /System/Volumes. A read-only mount of the base volume is not sealed identity. This policy covers the HFS+ half: modern macOS has no internal HFS+ storage, so an HFS+ mount under /Volumes is external media or a disk image. Every HFS+ mount under /Volumes must be encrypted, read-only or not — the mSCP audit exempts only read-only volumes positively identified as disk images, no osquery surface provides that identification, and a read-only physical drive still exposes its data. A mounted read-only disk image fails until unmounted. An HFS+ mount with no disk_encryption row fails closed.
+    Note: the external APFS half of this control is audited by CIS 5.3.1: fleetd's apfs_volumes table cannot distinguish internal from external disks, so 5.3.1 evaluates external APFS user volumes as well, role-tagged or not. Unmounted Preboot, Recovery, Update, and VM volumes that share a container with a System or Data volume are system storage, not findings. An external macOS disk's System volume is sealed system storage that is unencrypted by design; it is likewise not a finding only when its signed snapshot is mounted, its container holds a Data-role volume, and no volume of that container is mounted under /System/Volumes. A read-only mount of the base volume is not sealed identity. This policy covers the HFS+ half: modern macOS has no internal HFS+ storage, so an HFS+ mount under /Volumes is external media or a disk image. Every HFS+ mount under /Volumes must be encrypted, read-only or not; the mSCP audit exempts only read-only volumes positively identified as disk images, no osquery surface provides that identification, and a read-only physical drive still exposes its data. A mounted read-only disk image fails until unmounted. An HFS+ mount with no disk_encryption row fails closed.
   resolution: |
     Manual method:
     Use Disk Utility to erase the external volume and format as APFS (Encrypted) or Mac OS Extended (Journaled, Encrypted).
@@ -817,7 +817,7 @@
     -- mSCP audit exempts only read-only volumes positively identified as
     -- disk images, and no osquery surface identifies images (block_devices
     -- carries no protocol), so the read-only mount flag alone cannot carry
-    -- the exemption — a read-only physical drive still exposes its data.
+    -- the exemption; a read-only physical drive still exposes its data.
     -- A mounted read-only disk image fails here until unmounted; that is
     -- the safer error and is documented in the description.
     SELECT 1 WHERE
@@ -934,7 +934,7 @@
   description: |
     macOS has a privilege that can be granted to any user that will allow that user to unlock active users' sessions. Disabling this prevents unauthorized persons from viewing potentially sensitive information.
 
-    Note: For organizations using Platform Single-Sign-On (PSSO), this setting can cause issues with PSSO syncing. Verify PSSO status via `/usr/bin/sudo app-sso platform -s`. A PSSO deployment may delegate this right (system.login.screensaver naming a rule such as psso-screensaver that itself requires authenticate-session-owner); the query follows that delegation one level, as the mSCP 27 audit does, and requires class rule on both records — a class allow record grants the right unconditionally and its rule array is inert.
+    Note: For organizations using Platform Single-Sign-On (PSSO), this setting can cause issues with PSSO syncing. Verify PSSO status via `/usr/bin/sudo app-sso platform -s`. A PSSO deployment may delegate this right (system.login.screensaver naming a rule such as psso-screensaver that itself requires authenticate-session-owner); the query follows that delegation one level, as the mSCP 27 audit does, and requires class rule on both records: a class allow record grants the right unconditionally and its rule array is inert.
   resolution: |
     Terminal Method:
       /usr/bin/sudo /usr/bin/security authorizationdb write system.login.screensaver authenticate-session-owner
@@ -1002,8 +1002,8 @@
           -- comparison mirrors the top-level guard: k-of-n below the
           -- entry count lets another delegate (e.g. the built-in
           -- allow rule) satisfy the mechanism alone, while an
-          -- explicit k-of-n equal to the count — or no k-of-n at
-          -- all — still requires every entry, so a one-entry rule
+          -- explicit k-of-n equal to the count (or no k-of-n at
+          -- all) still requires every entry, so a one-entry rule
           -- with k-of-n = 1 carries the ODV.
           SELECT 1
           FROM authdb AS top, json_each(JSON_EXTRACT(top.json_result, '$.rule')) AS elem
@@ -1045,21 +1045,21 @@
     -- The mSCP 27 audit counts PolicyBanner.rtf* and requires exactly one
     -- artifact; a layout with both .rtf and .rtfd (or .txt alongside
     -- either) is ambiguous and fails. Artifacts are counted BEFORE
-    -- validation — a valid banner alongside an invalid sibling fails —
+    -- validation (a valid banner alongside an invalid sibling fails),
     -- and the count includes .txt for the same single-artifact principle.
     -- The count enumerates the whole PolicyBanner.* family in
     -- /Library/Security, not only the three displayable names: a sibling
     -- such as PolicyBanner.rtf.backup is not displayable but still makes
     -- the layout ambiguous, so exactly one family member may exist. GLOB
-    -- carries the prefix match because SQLite LIKE folds ASCII case —
+    -- carries the prefix match because SQLite LIKE folds ASCII case:
     -- the validated paths below are case-sensitive, and on a
     -- case-sensitive APFS volume a differently cased file is a different
     -- file that must not inflate the count.
     -- A whitespace-only .txt renders no message, so that arm requires
     -- text that survives trimming, matching the LoginwindowText arms in
-    -- the login-window policy. RTF is a markup container — control
+    -- the login-window policy. RTF is a markup container (control
     -- words and font tables are indistinguishable from visible text
-    -- through any osquery surface — so the RTF arms require nonzero
+    -- through any osquery surface), so the RTF arms require nonzero
     -- size only, and a structurally empty RTF is the documented
     -- residual (the mSCP audit itself validates no content at all).
     SELECT 1 WHERE
@@ -1154,8 +1154,8 @@
     -- written by launchctl load/unload -w; the modern disabled DB at
     -- /var/db/com.apple.xpc.launchd is written by launchctl disable)
     -- outranks the static plist's Disabled key, so a job whose plist says
-    -- Disabled but whose override says enabled — the exact state the
-    -- resolution's launchctl load -w produces — counts as enabled.
+    -- Disabled but whose override says enabled (the exact state the
+    -- resolution's launchctl load -w produces) counts as enabled.
     -- Without an enable override, the job is enabled only when its plist
     -- is not Disabled and neither override database marks it Disabled.
     -- uid=0 scopes overrides to the system domain: a user-domain override

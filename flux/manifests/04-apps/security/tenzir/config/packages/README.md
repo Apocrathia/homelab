@@ -6,14 +6,14 @@ Local TQL packages of the `homelab` configuration, one folder per
 package, resolved as `path` dependencies from
 [`../package.yaml`](../package.yaml):
 
-- [`homelab/`](./homelab/README.md) — parse, OCSF mapping, findings,
+- [`homelab/`](./homelab/README.md): parse, OCSF mapping, findings,
   and record-integrity operators for the feeds this repo ingests, plus
   the sigma rule constants
-- [`netflow/`](./netflow/README.md) — vendored `read_netflow` → OCSF
+- [`netflow/`](./netflow/README.md): vendored `read_netflow` → OCSF
   Network Activity mapping (the netflow deployment)
-- [`stix/`](./stix/README.md) — vendored TAXII 2.1 fetch + STIX → OCSF
+- [`stix/`](./stix/README.md): vendored TAXII 2.1 fetch + STIX → OCSF
   OSINT mapping (the core deployment's intel factory)
-- [`tenzir/`](./tenzir/README.md) — vendored utilities; the OSINT
+- [`tenzir/`](./tenzir/README.md): vendored utilities; the OSINT
   context pair the core and netflow deployments load through
 
 Every config branch ships the whole `packages/` tree (the CI sync

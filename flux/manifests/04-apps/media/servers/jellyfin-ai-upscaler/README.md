@@ -6,7 +6,7 @@ CPU ONNX upscaling service for the [Jellyfin AI Upscaler plugin](https://github.
 
 ## Overview
 
-- Cluster-internal FastAPI service on port 5000 (`docker7-cpu` image)
+- Cluster-internal FastAPI service on port 5000 (CPU image variant)
 - Model, cache, and auth-token state on Longhorn
 - Shared-secret `API_TOKEN` via 1Password (`X-Api-Token`)
 - No Gateway route: Jellyfin reaches it over cluster DNS
@@ -26,7 +26,7 @@ service's circuit breaker opens after repeated upscale failures (e.g. a
 model/input mismatch) and `/health` then returns 503 until it resets. That is
 a degraded-but-alive state: restarting the container does not clear the
 breaker's cause and the plugin immediately re-triggers it, so HTTP liveness
-produced an endless restart loop (157 restarts, Sep 2026). Readiness on
+produced an endless restart loop. Readiness on
 `/health` still pulls a degraded pod out of the Service endpoints, and Gatus
 alerts on the same signal.
 

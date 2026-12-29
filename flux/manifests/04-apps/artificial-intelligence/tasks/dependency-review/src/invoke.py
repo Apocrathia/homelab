@@ -62,9 +62,9 @@ ALL_AGENT_LABELS = VERDICT_LABELS + (
     "agent-review:agent-held",
 )
 # The ONLY flag labels the sweep applies. Anything else the agent returns
-# (source-mismatch, regression, bug-storm, ...) is note text, not a label,
-# live finding: agents invent vocabulary and free-form labels confuse the
-# operator ("why is it a downgrade?").
+# (source-mismatch, regression, bug-storm, ...) is note text, not a label:
+# agents invent vocabulary, and free-form labels read as noise on the
+# board.
 ALLOWED_FLAGS = {
     "agent-review:infra",
     "agent-review:major",
@@ -161,11 +161,10 @@ AGENT_HELD_LABEL = "agent-review:agent-held"
 def protect_prior_agent_hold(v: dict, prior_labels: list[str]) -> dict:
     """A judgment-unavailable pass must not overwrite a prior agent hold.
 
-    Live finding (2026-09-19): the review sweep held tracearr v2.4.0 on
-    regression report #1193; a later sweep whose A2A turn timed out fell back
-    to deterministic verdicts and re-passed it. The merge-stage agent caught
-    the flip-flop — this keeps the review record from lying in the first
-    place. A successful agent turn clears the marker on its next pass.
+    A sweep whose A2A turn fails falls back to deterministic verdicts and
+    could re-pass an MR a prior sweep held; the merge stage would catch
+    the flip-flop too late. A successful agent turn clears the marker on
+    its next pass.
     """
     if v["verdict"] == "pass" and AGENT_HELD_LABEL in (prior_labels or []):
         v = dict(v)
@@ -213,7 +212,7 @@ def parse_prior_reason(body: str) -> str:
 def apply_pin(v: dict, pin: dict, prior_reason: str) -> dict:
     """Pinned MR precedence: effective verdict is the more severe of (deterministic, pin).
 
-    A deterministic cooldown hold clearing to pass does NOT lift the pin — the
+    A deterministic cooldown hold clearing to pass does NOT lift the pin; the
     agent's reason stands until the branch changes. A deterministic OSV block
     outranks a hold pin (verdict + reason carry); the pin line re-stamps
     regardless so the downgrade survives once the OSV hit clears.
@@ -231,10 +230,10 @@ def apply_pin(v: dict, pin: dict, prior_reason: str) -> dict:
 def hard_verdict(f: dict, dep: Dep, cooldown_h: float, infra_cooldown_h: float) -> dict:
     """Gates the agent may not upgrade past. Returns verdict dict.
 
-    The age-based cooldown gate is removed — Renovate's minimumReleaseAge
-    (now 1 day) enforces release staleness before the MR even opens.
-    cooldown_h / infra_cooldown_h are kept as zero-valued function params
-    for call-site compatibility only.
+    The age-based cooldown gate is gone; Renovate's minimumReleaseAge
+    enforces release staleness before the MR even opens. cooldown_h /
+    infra_cooldown_h are zero-valued function params kept for call-site
+    compatibility only.
     """
     verdict, reason, flags = "pass", "", []
     is_infra = _is_infra(dep.pkg or "", dep.title, dep.branch)
@@ -505,11 +504,11 @@ async def main() -> int:
     mrs = await gl.open_renovate_mrs()
     LOG.info("open renovate MRs: %s", len(mrs))
 
-    # No freshness skip on updated_at: the old check was self-defeating (the
-    # sweep's own note/label writes ARE the MR activity), and periodic
-    # re-review is required anyway (superseded/OSV/bug-storm signals appear
-    # over time). The single
-    # updated-in-place review note is the idempotency now.
+    # No freshness skip on updated_at: the sweep's own note/label writes
+    # ARE the MR activity, so an updated_at check would skip everything it
+    # touched. Periodic re-review is required anyway (superseded/OSV/
+    # bug-storm signals appear over time); the updated-in-place review note
+    # is the idempotency.
     if not mrs:
         return 0
 
@@ -650,7 +649,7 @@ async def main() -> int:
         if dry_run:
             LOG.info("DRY RUN !%s -> %s (%s)\n%s\n---", dep.iid, v["verdict"].upper(), dep.pkg, note)
             continue
-        if dep.iid in existing_notes:  # fetched during pin detection — no re-fetch
+        if dep.iid in existing_notes:  # fetched during pin detection; no re-fetch
             existing = existing_notes[dep.iid]
         else:
             existing = pick_review_note(await gl.list_notes(dep.iid))

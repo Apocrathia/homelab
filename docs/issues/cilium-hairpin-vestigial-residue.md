@@ -63,7 +63,7 @@ NetworkPolicy file.
 ## Notes
 
 Out of scope: the jupyterhub z2jh chart NetworkPolicy decision (chart-values
-proxy/singleuser policy — operator call, not this cleanup), and a stale
+proxy/singleuser policy: operator call, not this cleanup), and a stale
 NetworkPolicy in the `default` namespace that exists only live (not in git;
 operator deletes out-of-band if wanted). Census evidence:
 cnp-hairpin-census.md (Mac-local scratch; durable refs: !6211, !6214).

@@ -10,13 +10,13 @@ description: |
   attestation predate the chain epoch and are skipped (docs/issues/
   tenzir-record-integrity-attestations.md: pre-stamping rows are out of
   scope). Rows stamped under the serialization "tenzir-sorted-json" are
-  SKIPPED the same per-row, self-describing way — their fingerprints were
+  SKIPPED the same per-row, self-describing way: their fingerprints were
   hashed over the null-carrying pre-INSERT shape, which the ClickHouse
   round trip drops irrecoverably, so no row-side recompute can ever
   reproduce them. A skipped row
   still walks the chain (the adjacency check compares stored
   fingerprints, scheme-independent) and passes through MARKED with
-  _skipped_orphan: true instead of dying silently — the caller's metric
+  _skipped_orphan: true instead of dying silently; the caller's metric
   leg counts the marked rows so the orphan cohort stays visible; the
   finding rails must filter the marker out (every walk pipeline does).
   A mid-chain record whose chain link is absent is the documented
@@ -24,30 +24,30 @@ description: |
   node lost its in-memory chain state) and is not a break: the
   per-record fingerprint recompute still catches content tampering
   across restarts. The link access must stay structural (length()): on
-  homogeneous batches — one class table, every verify walk — schema
+  homogeneous batches (one class table, every verify walk), schema
   unification types the out-of-bounds link access through the
   siblings' element schema and the string-typed fingerprint path
   reads as the empty string instead of null, which would flag a false
   chain_link_mismatch on every post-restart record.
-  Chains are walked per attestation_list[0].chain_uid — the OCSF chain
+  Chains are walked per attestation_list[0].chain_uid: the OCSF chain
   identifier (objects/attestation.md: "querying events whose
-  attestation.chain_uid matches retrieves the full chain") — which is
+  attestation.chain_uid matches retrieves the full chain"), which is
   the case spine on the investigations plane and the node identity on
-  the detection plane. The finding's dressing — product, title, uid
-  prefix, and the scope word in the description — is the caller's plane
+  the detection plane. The finding's dressing (product, title, uid
+  prefix, and the scope word in the description) is the caller's plane
   identity. The record itself is schema-native class 2004: severity 4
   (the Grafana findings gate) and finding_info (singular, required by
-  Detection Finding — the finding_info.title / finding_info.uid typed
+  Detection Finding; the finding_info.title / finding_info.uid typed
   columns and the alert rule's finding-label coalesce read it), so the
   scheduled verify pipelines can ocsf_derive + ocsf_cast the finding
   and write it into ocsf.events (Detection Finding 2004) to ride the
   existing alert rails. `windowed` covers bounded read-backs (rolling-window
   detection walks): the walk cannot see the predecessor of the first
-  record it visits, so that record's link checks are skipped — its
+  record it visits, so that record's link checks are skipped; its
   per-record fingerprint recompute still runs. `link` selects the chain
-  shape the attest operator stamped: "caller" (investigations — the
+  shape the attest operator stamped: "caller" (investigations: the
   single attestation carries prev_event and its fingerprint covers it)
-  or "stream" (detection — attestation_list[0] is the record
+  or "stream" (detection: attestation_list[0] is the record
   fingerprint hashed without prev_event, the chain link rides
   un-hashed in attestation_list[1]; the recompute rebuilds
   attestation_list[0] with the link stripped from the input, and the
@@ -56,43 +56,43 @@ args:
   named:
     - name: product
       type: string
-      description: The finding's metadata.product.name — the plane
-        identity (homelab-investigations / homelab-detection).
+      description: The finding's metadata.product.name (the plane
+        identity, homelab-investigations / homelab-detection).
     - name: title
       type: string
       description: The finding_info title ("Investigations record chain
         break" / "Detection record chain break").
     - name: uid_prefix
       type: string
-      description: The finding_info uid prefix — the uid reads
+      description: The finding_info uid prefix; the uid reads
         prefix, literal -attest-, then the chain uid.
     - name: scope_word
       type: string
-      description: The chain descriptor in the finding description —
+      description: The chain descriptor in the finding description,
         "case" (investigations) or "chain" (detection).
     - name: windowed
       type: bool
-      description: True for bounded read-backs — the first record of
+      description: True for bounded read-backs; the first record of
         each chain in the walk may reference a predecessor outside the
         read window, so its link checks are skipped. False walks the
-        whole store (investigations) — a chain head referencing a
+        whole store (investigations); a chain head referencing a
         predecessor the walk never saw is a deletion.
     - name: link
       type: string
       default: caller
-      description: caller — the investigations shape (attestation_list[0]
-        carries prev_event inside its hash). stream — the detection shape
+      description: caller is the investigations shape (attestation_list[0]
+        carries prev_event inside its hash). stream is the detection shape
         (attestation_list[0] is the record fingerprint; the chain link
         rides un-hashed in attestation_list[1]).
 ---
 
 // One pass in time order per chain: bounded read-back, so sort first and
 // the group's inner pipeline sees each key's events in that order
-// (reference/operators/lag.md — "The operator follows input order within
+// (reference/operators/lag.md: "The operator follows input order within
 // its pipeline"). The metadata.uid tie-break makes the order a
 // deterministic total order: the detection plane mints a uid on every
 // archived record precisely so same-second stamps (k8s-audit volume)
-// sort reproducibly here — the stamp side sorts on the same key pair,
+// sort reproducibly here; the stamp side sorts on the same key pair,
 // and a tie left to input order would differ between the archive pass
 // and the read-back walk (a false chain_link_mismatch).
 where attestation_list? != null
@@ -101,25 +101,25 @@ group attestation_list[0].chain_uid {
   // ---- the previous-scheme skip (the self-describing seam exclusion) ------
   // A row whose attestation_list[0].fingerprint.serialization is the
   // previous scheme ("tenzir-sorted-json") was stamped over the
-  // null-carrying shape — the fingerprints reproduce only under the
+  // null-carrying shape: the fingerprints reproduce only under the
   // map-null-restoring reconstruction, which no read-side inversion can
   // derive from the row (Tenzir's serializer drops null object fields
   // and null list elements recursively at write). Skipping is per-row
   // off the stored serialization string
-  // — no time-window hack, no deploy-seam guess — and the skipped row
+  // (no time-window hack, no deploy-seam guess), and the skipped row
   // still walks the chain below: the adjacency check compares STORED
   // fingerprints on both sides, scheme-independent, so deletions and
   // splices inside the orphan cohort still surface. What the orphan
   // loses is the content-tamper verdict only.
-  // NB: _is_orphan is assigned only AFTER the recompute below — the
+  // NB: _is_orphan is assigned only AFTER the recompute below: the
   // recompute spreads ...this, and a plumbing field written before it
   // would enter every hash input (the invariant the recompute comment
   // states: nothing has been written into the record yet). The guard
   // below inlines the test for exactly that reason.
 
   // ---- the recompute (must see a clean record) -----------------------------
-  // Nothing has been written into the record yet — no walk state, no
-  // plumbing fields — so the spread below hashes the stored record with
+  // Nothing has been written into the record yet (no walk state, no
+  // plumbing fields), so the spread below hashes the stored record with
   // the attestation rebuilt exactly as the attest operator assembled it
   // pre-fingerprint (OCSF rule, vendored objects/attestation.md: the
   // hash covers the entire event including the attestation's own
@@ -127,7 +127,7 @@ group attestation_list[0].chain_uid {
   // attestation's fingerprint and signatures). The canonical form is
   // the stamp side's round-trip-stable shape: print_json(..., strip=
   // true) drops null fields, null list elements, and emptied
-  // records/lists recursively — exactly what Tenzir's serializer drops
+  // records/lists recursively, exactly what Tenzir's serializer drops
   // writing the JSON columns, so the read-back reproduces the stamp
   // input byte-for-byte. The versioned scheme name
   // "tenzir-sorted-json-snn" in the stored fingerprint is what the
@@ -138,13 +138,13 @@ group attestation_list[0].chain_uid {
   // is stripped from the hash input because at stamp time
   // attestation_list[0] was hashed over the record before the link
   // existed.
-  // Orphans skip the recompute entirely — not a verdict, an exclusion
+  // Orphans skip the recompute entirely: not a verdict, an exclusion
   // (hashing the row to compare against a fingerprint it can never
   // reproduce would only ever fire). The null also keeps the
   // finding evidence honest: an orphan that breaks on its CHAIN checks
-  // still emits a finding, with computed_fingerprint: null — not
+  // still emits a finding, with computed_fingerprint: null, not
   // recomputed, because it cannot be.
-  // NB: the explicit parentheses are load-bearing — TQL conditional
+  // NB: the explicit parentheses are load-bearing: TQL conditional
   // expressions chain LEFT-associatively, so a bare three-arm chain
   // would route stream-mode orphans into the caller-form recompute
   // instead of the null.
@@ -161,7 +161,7 @@ group attestation_list[0].chain_uid {
       },
     ],
     // The stream stamp nulled the caller's prev_tail (the batch-seam
-    // field) in its hash input the same way — the stored record carries
+    // field) in its hash input the same way; the stored record carries
     // no prev_tail, and the stripped canonical form drops the null on
     // both sides identically. The caller shape never sees the field.
     // raw_data is nulled for the same stamp-side parity: the ocsf.events
@@ -169,7 +169,7 @@ group attestation_list[0].chain_uid {
     // fingerprint must verify for the row's full horizon, so the
     // recompute is indifferent to whether the read-back carried the
     // column's value, its expired NULL, or nothing at all (the walk's
-    // reconstruction never merges the column back — ocsf/read.tql).
+    // reconstruction never merges the column back; ocsf/read.tql).
     prev_tail: null,
     raw_data: null,
   }).sort(), strip=true)) if $link == "stream" else hash_sha256(print_json(({
@@ -194,7 +194,7 @@ group attestation_list[0].chain_uid {
   // attestation_list[0]; the stream shape rides it un-hashed in
   // attestation_list[1] (absent on genesis and restart records). The
   // length guard on the stream shape is load-bearing: on a homogeneous
-  // batch — one class table, the shape every verify walk reads —
+  // batch (one class table, the shape every verify walk reads),
   // schema unification lets the out-of-bounds attestation_list[1]? on
   // a stripped-link record resolve through the linked siblings'
   // element schema, and the string-typed prev_event fingerprint path
@@ -206,10 +206,10 @@ group attestation_list[0].chain_uid {
   _link_att = attestation_list[0] if $link == "caller" else (attestation_list[1]? if length(attestation_list) > 1 else null)
 
   // ---- the walk state -------------------------------------------------------
-  // The predecessor's tail in this chain's time order — written AFTER the
+  // The predecessor's tail in this chain's time order: written AFTER the
   // recompute so it never enters the hash input. Read-only walk state
   // over complete records: no write, no ordering hazards. The fp is the
-  // record fingerprint (attestation_list[0]) in both link shapes — that
+  // record fingerprint (attestation_list[0]) in both link shapes; that
   // is what the chain links reference.
   lag value={
     uid: metadata.uid,
@@ -222,7 +222,7 @@ group attestation_list[0].chain_uid {
   // and on restart records. The stream-mode branch is a structural
   // normalization, and it is load-bearing: attest stamps TWO
   // attestations on linked records and exactly ONE on genesis/restart
-  // records, so a length-1 list is the documented no-link shape — and
+  // records, so a length-1 list is the documented no-link shape, and
   // on a homogeneous batch (one class table, the shape every node's
   // verify walk reads) schema unification lets the siblings' element
   // schema type the out-of-bounds link access, so the string-typed
@@ -231,34 +231,34 @@ group attestation_list[0].chain_uid {
   // record. A kept-but-tampered link (length 2, the fingerprint edited
   // to "" post-stamp) takes the else branch and still mismatches
   // loudly.
-  // NB: the guard must be the explicit if-else form — a bare
+  // NB: the guard must be the explicit if-else form: a bare
   // `x = null if c` is an if-expression with an implicit null else,
   // and would null the stored fingerprint on EVERY record.
   _stored_prev_fp = null if $link == "stream" and length(attestation_list) < 2 else _link_att?.prev_event?.fingerprint?.value?
   _break = null
   // Content mutation: the recomputed fingerprint differs from the stored
-  // one — the record (or its stored attestation) was altered after
+  // one: the record (or its stored attestation) was altered after
   // stamping. This is the check that survives chain restarts. The
   // orphan guard is load-bearing: an orphan's _recomputed is null by
   // construction, and null != <stored hex string> would fire on every
-  // skipped row — the flood the skip exists to prevent.
+  // skipped row: the flood the skip exists to prevent.
   if not _is_orphan and _recomputed != attestation_list[0]?.fingerprint?.value? {
     _break = "fingerprint_mismatch"
   } else {
     if _prev? == null {
       // The first record of this chain the walk sees. Unwindowed: a
       // stored prev_event with no walked predecessor means the chain
-      // head references a record the walk never saw — deletion of the
+      // head references a record the walk never saw: deletion of the
       // chain's earlier records (a first record with prev_event can
-      // never have been stamped — its predecessor existed at stamp
+      // never have been stamped; its predecessor existed at stamp
       // time). Windowed: the predecessor may simply live outside the
-      // read window — not a break.
+      // read window, not a break.
       if _stored_prev_fp? != null and not $windowed {
         _break = "chain_head_missing"
       }
     } else if _stored_prev_fp? != null and _stored_prev_fp != _prev?.fp? {
       // Broken link: prev_event does not reference the immediately
-      // preceding record of this chain — deletion, reorder, or splice.
+      // preceding record of this chain: deletion, reorder, or splice.
       // In the stream shape this adjacency check is also the chain
       // link's integrity check: the un-hashed link attestation carries
       // no fingerprint of its own for a recompute, so this is where a
@@ -266,7 +266,7 @@ group attestation_list[0].chain_uid {
       _break = "chain_link_mismatch"
     }
     // A mid-chain record with no chain link is the documented
-    // restart case — the attest operator warned at write time — and no
+    // restart case (the attest operator warned at write time) and no
     // break.
   }
 
@@ -274,18 +274,18 @@ group attestation_list[0].chain_uid {
   // where false drops the event (a bare drop is a field-list operator);
   // the broken record's fields survive only inside the finding's unmapped
   // evidence block. A chain-tail deletion (no successor references it)
-  // stays invisible to this walk — the honest limit of an unanchored
+  // stays invisible to this walk: the honest limit of an unanchored
   // hash chain, documented in the datalake README. An orphan with no
   // break passes through MARKED (_skipped_orphan) instead of silent:
   // the caller's metric leg counts the skipped cohort so the exclusion
   // stays visible; an orphan with a break still finds (the chain checks
   // are scheme-independent, so its finding carries computed_fingerprint:
-  // null — honestly not recomputed).
+  // null, honestly not recomputed).
   if _break == null {
     // Intact old-contract row: the skipped orphan (see the skip comment
-    // above) — marked, not silent.
+    // above): marked, not silent.
     if _is_orphan {
-      // The walk's plumbing fields leave with the marker — the intact
+      // The walk's plumbing fields leave with the marker; the intact
       // path dies (where false) and the finding path replaces this
       // entirely, so only this branch needs the cleanup.
       drop _recomputed?, _link_att?, _prev?, _stored_prev_fp?, _break?, _is_orphan?
@@ -314,7 +314,7 @@ group attestation_list[0].chain_uid {
       type_uid: 200401,
       // finding_info (singular): class 2004 requires it, and the lake's
       // finding_info.title / finding_info.uid typed columns plus the
-      // Grafana findings rule's finding-label coalesce read it — the
+      // Grafana findings rule's finding-label coalesce read it; the
       // verify findings ride the same rails the sigma findings do.
       finding_info: {
         uid: f"{$uid_prefix}-attest-{attestation_list[0].chain_uid}",

@@ -28,8 +28,7 @@ cutoff = (date.today() - timedelta(days=90)).isoformat()
 # date"); minimal trims each event to a few small fields
 # (id/uuid/timestamp/published/…; this script reads only the
 # id). The REST branch returns the bare event array with no
-# result cap (verified against the MISP 2.5.44
-# EventsController source).
+# result cap.
 # semgrep flags the urllib calls below as
 # python.lang.security.audit.dynamic-urllib-use-detected (audit rule: any
 # non-literal urlopen arg; it matches by pattern and has no sanitizer).

@@ -51,7 +51,7 @@ spec:
             - port: "5672"
               protocol: TCP
             # Management HTTP API (15672): the platform lists/deletes queues
-            # through it during runtime migrations (e.g. V20260420).
+            # through it during runtime migrations.
             - port: "15672"
               protocol: TCP
     - toEndpoints:
@@ -64,26 +64,20 @@ spec:
               protocol: TCP
     # Object storage: NAS RustFS instance (S3-compatible, plain HTTP on the LAN
     # segment). toCIDR, not toFQDNs: the NAS lives at 10.100.1.50 in the same
-    # LAN range as the gateway LB pool (10.100.1.x), and Cilium's FQDN identity
-    # never produced an allow for it - the platform pod's S3 connect timed out
-    # (verified: unlocked pods reach the NAS in ~4ms; the CNP-selected pod did
-    # not). The IP is static on the LAN.
+    # LAN range as the gateway LB pool (10.100.1.x), Cilium's FQDN identity
+    # does not produce an allow for it, and the IP is static on the LAN.
     - toCIDR:
         - 10.100.1.50/32
       toPorts:
         - ports:
             - port: "9009"
               protocol: TCP
-    # OIDC hairpin to the gateway LB (10.100.1.99). Since main-gateway moved
-    # to Envoy Gateway (envoy-system, 2026-11-18), in-cluster dials to the LB
-    # IP are service-translated at the source node to the EG proxy pods, and
-    # egress policy is evaluated against the proxy pod identity on listener
-    # port 10443 (svc 443 -> targetPort 10443), not against reserved:ingress
-    # as in the old Cilium Gateway shape. The proxy then reaches authentik
-    # with its own identity, so no direct authentik allow is needed. Verified
-    # live: the platform's SYN to 10.100.1.99:443 was EGRESS DENIED as
-    # openaev -> envoy-system/...-main-gateway-...:10443 (hubble); an
-    # unrestricted pod in this namespace gets 200 on the same URL in ~5ms.
+    # OIDC hairpin to the gateway LB (10.100.1.99): in-cluster dials to the
+    # LB IP are service-translated at the source node to the Envoy Gateway
+    # proxy pods (envoy-system), and egress policy is evaluated against the
+    # proxy pod identity on listener port 10443 (svc 443 -> targetPort
+    # 10443), not against reserved:ingress. The proxy then reaches authentik
+    # with its own identity, so no direct authentik allow is needed.
     - toEndpoints:
         - matchLabels:
             app.kubernetes.io/name: envoy

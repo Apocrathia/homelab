@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Self-test for mr_change_summary_prompt.py — stdlib only, no framework.
+"""Self-test for mr_change_summary_prompt.py: stdlib only, no framework.
 
 Run from the repo root:
 

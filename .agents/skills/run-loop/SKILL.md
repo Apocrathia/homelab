@@ -3,7 +3,7 @@ name: run-loop
 description: >-
   Constant-loop orchestrator: walk find-work Launch briefs in scout,
   unattended, or attended mode. Never a persona. Use for Cron scouts and
-  AFK/attended lap walks — not for inventing work.
+  AFK/attended lap walks; not for inventing work.
 disable-model-invocation: true
 ---
 

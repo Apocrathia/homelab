@@ -42,11 +42,11 @@ Plugins are installed to `/app/plugins` with each plugin in its own subdirectory
 
 - `/app/plugins/FreePackages/FreePackages.dll`
 
-The init container downloads a pinned release from GitHub — the `V7` asset, matched to the ASF major. ASF's built-in plugin auto-updates are disabled: the copy-config init container forces `PluginsUpdateMode: 0` (Whitelist) plus an empty `PluginsUpdateList` into `ASF.json`, overriding any whitelist in 1Password, so a plugin release targeting a different ASF major can never restart-loop the pod. Plugin upgrades happen by bumping the pinned URL in the HelmRelease.
+The init container downloads a pinned release from GitHub: the `V7` asset, matched to the ASF major. ASF's built-in plugin auto-updates are disabled: the copy-config init container forces `PluginsUpdateMode: 0` (Whitelist) plus an empty `PluginsUpdateList` into `ASF.json`, overriding any whitelist in 1Password, so a plugin release targeting a different ASF major can never restart-loop the pod. Plugin upgrades happen by bumping the pinned URL in the HelmRelease.
 
-FreePackages is filtered to `NoCostOnly` — marked-down-to-free and limited-time packages only. The copy-config init container forces `FreePackagesFilters` into `Apocrathia.json`, since the plugin's default also claims free-to-play games (library spam).
+FreePackages is filtered to `NoCostOnly`: marked-down-to-free and limited-time packages only. The copy-config init container forces `FreePackagesFilters` into `Apocrathia.json`, since the plugin's default also claims free-to-play games (library spam).
 
-ASFFreeGames was removed on 2026-12-03: its Reddit feed claims free-to-play games by default (library flood), and it has no ASF-7-compatible build. The copy-config init purges `/app/config/plugin-staging/` and the old `freegames.json.config` from the volume. The `freegames.json.config` key in the 1Password item is unused and can be deleted whenever.
+ASFFreeGames is not deployed: its Reddit feed claims free-to-play games by default (library flood), and it has no ASF-7-compatible build. The copy-config init purges `/app/config/plugin-staging/` and the old `freegames.json.config` from the volume. The `freegames.json.config` key in the 1Password item is unused and can be deleted whenever.
 
 ### Access
 
@@ -55,8 +55,9 @@ ASFFreeGames was removed on 2026-12-03: its Reddit feed claims free-to-play game
 
 ## Authentication
 
-Authentik SSO via a proxy provider created by the Authentik blueprint, with
-a custom icon and display name.
+Authentik SSO via a proxy provider rendered by the generic-app chart's
+authentik block (see `helmrelease.yaml`), with a custom icon and display
+name.
 
 ## Security Considerations
 

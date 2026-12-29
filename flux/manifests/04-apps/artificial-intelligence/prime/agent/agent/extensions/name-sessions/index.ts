@@ -1,7 +1,7 @@
 /**
- * Session naming enforcement (operator rule, 2026-09-18; limit added same day).
+ * Session naming enforcement (operator rule).
  *
- * Prime Agent sessions start UUID-only. The operator finds sessions by name
+ * Prime Agent sessions start UUID-only. Sessions are found by name
  * in /resume and `prime-agent agents` (Ctrl+N filters to named). A harness
  * prompt note asks agents to name conversations, but a soft prompt rule gets
  * skipped when the agent dives into work, 4 substantive sessions ran after
@@ -12,7 +12,7 @@
  *     Works in every mode (interactive, daemon, -p); no daemon-roster lookup,
  *     unlike `prime-agent rename`, which only works on active daemon sessions.
  *     Hard-validates the 26-character limit: the session-picker title column
- *     truncates at 26 chars (operator-measured), so longer names are rejected
+ *     truncates at 26 chars, so longer names are rejected
  *     with a count and the agent retries with a shorter slug.
  *  2. While a session is unnamed, every agent turn's system prompt ends with
  *     a naming directive. Clears automatically once named.

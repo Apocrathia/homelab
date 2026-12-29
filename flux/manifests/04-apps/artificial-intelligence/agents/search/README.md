@@ -64,7 +64,7 @@ The agent uses the kagent `MCPServer` in `mcp-firecrawl` namespace:
 
 ### 1Password Secrets
 
-Model access uses the shared `kagent-secrets` item (`litellm-api-key`) — the
+Model access uses the shared `kagent-secrets` item (`litellm-api-key`), the
 same one every fleet ModelConfig reads. The per-agent
 `search-agent-secrets` item (`vaults/Secrets/items/search-agent-secrets`) is
 still synced by `secret.yaml` but nothing consumes it.

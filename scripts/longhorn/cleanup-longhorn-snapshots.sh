@@ -1,5 +1,5 @@
 #!/bin/bash
-# Comprehensive Longhorn snapshot cleanup script
+# Longhorn snapshot cleanup script
 # Handles three types of cleanup:
 # 1. Old recurring job snapshots beyond retention policy
 # 2. Old system-generated snapshots (no RecurringJob label)

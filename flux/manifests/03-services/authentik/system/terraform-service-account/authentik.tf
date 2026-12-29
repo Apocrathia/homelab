@@ -1,50 +1,43 @@
 # The tofu workspaces' own service account. HCL half of the canonical
 # file pair.
 #
-# Pair contract: crossplane.yaml carries the Crossplane objects
-# (ProviderConfig + Workspace); authentik.tf is the single source of truth
-# for the HCL. kustomization.yaml stitches them at build time:
-# configMapGenerator packages this file and the replacements rule copies
-# its bytes into spec.forProvider.module (source: Inline, module: ""
-# placeholder), so the rendered module stays byte-identical to this file.
-# Never render this directory outside kustomize.
+# Pair contract: crossplane.yaml carries the Crossplane objects and this
+# file is the single source of truth for the HCL; kustomization.yaml
+# stitches them at build time, so never render this directory outside
+# kustomize.
 #
-# UNIT: the
-# terraform-workspace-manager role, the ak-terraform service account, and
-# the API token every tofu workspace, this one included, authenticates
-# with. THE CIRCULARITY: the SA's own token authenticates the workspace
-# that manages it (the state Secret this module writes is written under a
-# token this module adopts). ADOPT-ONLY: never create, never rotate, never
-# delete the token: a rotation breaks every workspace until the vault
-# field is re-copied (the key lives only in the
-# 1Password item crossplane-terraform-secrets, field
-# authentik-terraform-token, rendered as the ns-authentik
-# authentik-terraform-token Secret by crossplane/authentik-terraform-token.yaml).
+# UNIT: the terraform-workspace-manager role, the ak-terraform service
+# account, and the API token every tofu workspace (this one included)
+# authenticates with. THE CIRCULARITY: the SA's own token authenticates
+# the workspace that manages it. ADOPT-ONLY: never create, never rotate,
+# never delete the token: a rotation breaks every workspace until the
+# vault field is re-copied (the key lives only in the 1Password item
+# crossplane-terraform-secrets, field authentik-terraform-token, rendered
+# as the ns-authentik authentik-terraform-token Secret by
+# crossplane/authentik-terraform-token.yaml).
 #
 # PERMISSIONS STAY UNMANAGED (the provider ID-space trap): the live role
 # carries token/user/propertymapping/role CRUD, stage + flow reads,
-# guardian view, and source + oauthsource view plus oauthsource
-# change. No oauthsource add/delete: the 403-on-create is the
-# adopt-only guardrail. authentik_rbac_permission_role is UNUSABLE on provider
-# 2026.8.0: its Create stores an assigned-row id that its Read never
-# matches back (the ID-space bug); so NO permission_role resources live
-# here, and the role models NAME-ONLY: the role resource's Read pulls no
-# permissions and the RoleRequest carries name only, so the 60 rows stay
-# live-unmanaged and every plan reads No changes.
+# guardian view, and source + oauthsource view plus oauthsource change;
+# no oauthsource add/delete (the 403-on-create is the adopt-only
+# guardrail). authentik_rbac_permission_role is UNUSABLE: its Create
+# stores an assigned-row id that its Read never matches back (the
+# ID-space bug), so NO permission_role resources live here and the role
+# models NAME-ONLY: the RoleRequest carries name only, the permission
+# rows stay live-unmanaged, and every plan reads No changes.
 #
-# TF MODELS FULL ATTRIBUTES: tofu updates are not partial. Every field the provider's
-# Read writes into state is either declared live-verbatim below or
-# provably equal to the TF default (omitted, commented inline). The plan
-# staying at No changes is the correctness contract: any diff on the user
-# triggers the provider's UPDATE call, which re-sends the full
+# TF MODELS FULL ATTRIBUTES: tofu updates are not partial. Every field
+# the provider's Read writes into state is either declared live-verbatim
+# below or provably equal to the TF default (omitted, commented inline).
+# The plan staying at No changes is the correctness contract: any diff on
+# the user triggers the provider's UPDATE call, which re-sends the full
 # UserRequest (groups=[] included: the live user carries no groups, and
 # the contract is what keeps that true).
 #
-# GATE: the merge-gate varmap carries adoption:true + the
-# role uuid + the user pk ONCE (born-with-varmap). The token imports
-# UNGATED by identifier (see the import block). Witness ids are GATE-TIME
-# ONLY; NEVER in git; if the state Secret is ever lost, re-run the gate
-# with fresh ids from the live DB.
+# GATE: the merge-gate varmap sets adoption:true + the witness ids once;
+# ids are gate-time only and never in git. If the state Secret is ever
+# lost, re-run the gate with fresh ids from the live DB. The token
+# imports ungated by identifier.
 
 terraform {
   required_providers {
@@ -54,13 +47,10 @@ terraform {
     }
   }
 
-  # PARTIAL backend (the module's versions.tf shape): the per-app args
-  # (secret_suffix/namespace/in_cluster_config) come from the ProviderConfig
-  # spec.backendFile: the provider writes them to crossplane.remote.tfbackend
-  # and passes them via -backend-config at tofu init. The empty block MUST
-  # stay: -backend-config without a backend block falls back to the LOCAL
-  # backend (warning only), which reads an EMPTY state and plans a full
-  # duplicate create set: the adopt-only bar dies right there.
+  # Partial backend: per-app args come from the ProviderConfig
+  # spec.backendFile at tofu init. The empty block must stay: without it
+  # tofu falls back to a local backend, reads an empty state, and plans a
+  # full duplicate create set.
   backend "kubernetes" {}
 }
 
@@ -75,22 +65,21 @@ provider "authentik" {
 }
 
 # The workspace-manager role. Name-only by design: authentik_rbac_role
-# cannot inline permissions, and the 60 live permission rows stay
-# unmanaged (header note: the provider ID-space bug). A rename here is a
-# safe PUT (the API's role update never touches permission rows).
+# cannot inline permissions, and the live permission rows stay unmanaged
+# (header note: the provider ID-space bug). A rename here is a safe PUT
+# (the API's role update never touches permission rows).
 resource "authentik_rbac_role" "workspace_manager" {
   name = "terraform-workspace-manager"
 }
 
-# The service account every tofu workspace authenticates as. Live-verbatim:
-# pk rides the varmap, type service_account, active, email "",
-# path "users", attributes {}, NO groups. Omitted == TF defaults:
-# is_active (true), path ("users"), attributes ("{}", JSON-diff
-# suppressed), email (""): password is never declared (sensitive; the
-# service account carries no usable password and the provider never reads
-# it). groups omitted: the live user carries none and the provider's
-# ListConsistentMerge keeps [] == []: a diff on any field would re-send
-# groups=[], a no-op on a groupless user; keep it that way.
+# The service account every tofu workspace authenticates as.
+# Omitted == TF defaults: is_active (true), path ("users"), attributes
+# ("{}", JSON-diff suppressed), email (""). password is never declared
+# (sensitive; the service account carries no usable password and the
+# provider never reads it). groups omitted: the live user carries none
+# and the provider's ListConsistentMerge keeps [] == []: a diff on any
+# field would re-send groups=[], a no-op on a groupless user; keep it
+# that way.
 resource "authentik_user" "workspace_manager" {
   username  = "ak-terraform"
   name      = "Terraform workspaces"
@@ -110,9 +99,8 @@ resource "authentik_user" "workspace_manager" {
 # dying at its stored (inert) expires timestamp. expires omitted: the
 # live row carries the creation-time default timestamp, expiring=false
 # renders it inert, and the provider's Read never writes the field back.
-# intent api == the TF default (declared anyway: the tenzir-lap token
-# precedent; explicit on the tier's bootstrap credential). description is
-# live-verbatim: omitting plans a wipe to "".
+# intent api == the TF default (declared anyway: explicit on the tier's
+# bootstrap credential). description omitted plans a wipe to "".
 resource "authentik_token" "workspace_manager" {
   identifier  = "terraform-workspace-manager"
   user        = authentik_user.workspace_manager.id
@@ -123,10 +111,9 @@ resource "authentik_token" "workspace_manager" {
 
 # ---------------------------------------------------------------------------
 # ADOPTION VARIABLES: the generated-id import gate. Defaults (adoption
-# false, ids empty) validate clean and leave the gated import blocks below
-# inert. The ONLY setter is the merge-gate varmap:
-# injected into the Workspace once, cleared after the adoption apply.
-# The ids themselves NEVER appear in git.
+# false, ids empty) leave the gated imports below inert; the only setter
+# is the merge-gate varmap, injected once and cleared after the adoption
+# apply. Witness ids never appear in git.
 # ---------------------------------------------------------------------------
 variable "adoption" {
   description = "Merge-gate switch: adopt the live blueprint-created role, user and token into tofu state (default off)."
@@ -135,8 +122,7 @@ variable "adoption" {
 
   # Gate 1: adoption=true with any id empty is a miswire: abort loudly.
   # An empty id means tofu silently skips that import and plans a
-  # duplicate create: the jetkvm blink (the name/username unique indexes
-  # 400 loudly, but the loud failure is still a broken workspace).
+  # duplicate create.
   validation {
     condition     = !var.adoption || (var.import_role_uuid != "" && var.import_user_pk != 0)
     error_message = "ADOPTION GATE: adoption=true requires import_role_uuid and import_user_pk (witness ids from the gate varmap: gate-time only, never in git). An empty id means tofu silently skips the import and plans a duplicate create."
@@ -163,19 +149,10 @@ variable "import_user_pk" {
 }
 
 # ---------------------------------------------------------------------------
-# ADOPTION IMPORTS. The role uuid and user pk are GENERATED, so they ride
-# for_each-gated blocks (plain variable-id imports
-# blink: tofu silently skips an empty-id import and plans a duplicate
-# create; count is rejected on import blocks). Default off (toset([])),
-# armed once at the merge gate by the witness varmap and inert again
-# while the resources are in state (tofu skips import blocks for
-# in-state resources). The TOKEN imports UNGATED: tokens import by
-# IDENTIFIER: a static literal declared in the resource above, NOT a
-# generated id (CoreTokensRetrieve is identifier-keyed, lookup_field
-# "identifier"; the token_uuid never becomes the tofu id): same design as
-# the ungated application-by-slug imports (gatus, tak-ldap): a lost
-# state Secret re-adopts the token row on the next plan automatically.
-# Witness ids NEVER appear in git.
+# ADOPTION IMPORTS: static-literal ids import ungated; generated ids
+# ride the for_each gate above (tofu rejects count on import blocks, and
+# an empty-id import is silently skipped and a duplicate create
+# planned). Imports targeting in-state resources are no-ops.
 # ---------------------------------------------------------------------------
 import {
   to = authentik_token.workspace_manager

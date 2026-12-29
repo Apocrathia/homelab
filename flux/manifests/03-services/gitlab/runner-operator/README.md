@@ -13,7 +13,7 @@ deployment, executor RBAC, and generated config for each.
 
 Two sources, four Flux objects, split by ownership:
 
-- **Upstream (GitRepository `gitlab-runner-operator`, tag `v1.55.1`)**
+- **Upstream (GitRepository `gitlab-runner-operator`, tag `v1.56.0`)**
   - `services-gitlab-runner-operator-crds`: applies `config/crd` from the
     tag. Renders standalone as exactly the `Runner` CRD
     (`runners.apps.gitlab.com`).
@@ -43,7 +43,7 @@ they can flow from the tag directly. The manager Deployment is the rendered
 `config/manager/manager.yaml` + `auth_proxy_patch.yaml` spec, carried here
 with house hardening (non-root, read-only rootfs, dropped capabilities,
 `seccompProfile: RuntimeDefault`; both images already run as non-root
-users — manager uid 1001, kube-rbac-proxy uid 65534).
+users: manager uid 1001, kube-rbac-proxy uid 65534).
 
 Couplings that must stay in sync with the upstream rbac render: the metrics
 Service selects `app.kubernetes.io/name: gitlab-runner-operator` pods and
@@ -56,7 +56,7 @@ Renovate drives the whole path:
 
 1. The tag pin in `gitrepository.yaml` (`git-tags` datasource) bumps to a
    new upstream tag. CRD and RBAC then apply from the new tag on their next
-   reconciliation — no repo change needed for them.
+   reconciliation; no repo change needed for them.
 2. The manager image pin in `deployment.yaml` is a separate `docker` dep
    and should move with the operator version; the kube-rbac-proxy pin moves
    when upstream bumps its offline-install table (rare).

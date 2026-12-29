@@ -1,12 +1,12 @@
 ---
-title: "LiteLLM config to Terraform (Crossplane OpenTofu) — lap 1"
+title: "LiteLLM config to Terraform (Crossplane OpenTofu): lap 1"
 status: active
 found_at: 2026-12-04
 updated_at: 2026-12-04
 area: apps
 ---
 
-# LiteLLM config to Terraform — lap 1 (models, fallbacks, search, agents)
+# LiteLLM config to Terraform: lap 1 (models, fallbacks, search, agents)
 
 ## Goal
 
@@ -66,7 +66,7 @@ catalogs instead of git edits.
 - Fallbacks are config-side (router_settings in helm values), NOT
   litellm_fallback (first-apply finding, 2026-12-05): the /fallback API
   validates targets against exact model-group names, and wildcard-routed
-  ids (prime/deepseek/deepseek-v4-pro) are not groups — the tofu create
+  ids (prime/deepseek/deepseek-v4-pro) are not groups; the tofu create
   400s. The runtime fallback re-routes targets through full name
   resolution, so wildcard ids work from config. Verified against
   v1.108.2 run_async_fallback.
@@ -76,7 +76,7 @@ catalogs instead of git edits.
   Workspace litellm → `tfstate-litellm-litellm`. Separate from
   the authentik state (`tfstate-litellm-authentik-litellm`) and the CI
   `terraform/` stack.
-- Prune guard: managementPolicies [Observe, Create, Update] — a GitOps prune
+- Prune guard: managementPolicies [Observe, Create, Update]; a GitOps prune
   can never run tofu destroy against the live proxy config.
 - Provider keys stay out of git AND state: `model_api_key` values are literal
   `os.environ/OPENAI_API_KEY`-style refs. Verified in v1.108.2 source:
@@ -87,13 +87,13 @@ catalogs instead of git edits.
   `X-Prime-Team-ID` cannot ride `os.environ/` through the DB path (nested
   dict values are NOT expanded, only top-level strings), and a file()-read
   literal leaks conditionally into the Workspace CR status.conditions and
-  namespace Warning Events on any failed apply — the BerriAI provider
+  namespace Warning Events on any failed apply (the BerriAI provider
   embeds the full request body in error strings and its redaction list
-  covers api_key/token but not extra_headers; provider-opentofu then pipes
+  covers api_key/token but not extra_headers); provider-opentofu then pipes
   tofu stderr into the CR condition and Events. The config-file loader
   expands nested os.environ/ refs at load (glm-5.3-prime proves it live),
   so the value stays an unexpanded ref everywhere except the proxy pod.
-  Cost: new Prime models need a yml edit (rare) — OpenAI/Anthropic/Ollama
+  Cost: new Prime models need a yml edit (rare); OpenAI/Anthropic/Ollama
   churn, the actual pain, is wildcard-covered.
 - Prime discovery works (verified 2026-12-05, unauthenticated): Prime
   serves its catalog at BOTH https://api.pinference.ai/v1/models and
@@ -111,14 +111,14 @@ catalogs instead of git edits.
     meta-llama/llama-3.1-8b-instruct is RETIRED from the Prime catalog
     (absent from the 140-model list), so the old lane was already dead
     upstream; qwen3.5-9b-fast is the small/fast replacement (multimodal:
-    text/image/video input, 262K context — catalog-verified; operator may
-    swap — one-line change)
+    text/image/video input, 262K context (catalog-verified; the operator
+    may swap; one-line change)
   - fallback targets `deepseek-v4-prime`/`kimi-k3-prime` ->
     `prime/deepseek/deepseek-v4-pro` / `prime/moonshotai/kimi-k3` in
     litellm.tf
   - `qwen3.8-prime` -> dropped entirely, nothing consumes it; resolves
     docs/issues/litellm-qwen38-prime-drift.md (upstream qwen/qwen3.8-max
-    also absent from the catalog — the hourly-404 issue's own finding),
+    also absent from the catalog: the hourly-404 issue's own finding),
     which is DELETED per the issues README delete-on-ship convention
     (acceptance arm "entry is gone from litellm.yml" met by this diff;
     precedents d99c02912, 75709cd3a)
@@ -148,21 +148,21 @@ catalogs instead of git edits.
   (glm-5.3-prime) all pin names that keep existing (explicit TF resources or
   yml stragglers). No repo consumer pins the bare names that become
   wildcard-prefixed (gpt-5, `claude-*`, llama3.2, `qwen3.5-*`...). Open WebUI
-  pickers will show the new prefixed ids — accepted.
+  pickers will show the new prefixed ids; accepted.
 - Provider endpoints all verified present in the v1.108.2 API:
   /model/new, /fallback CRUD, /search_tools CRUD, /v1/agents CRUD.
 
 ## Steps
 
-- [x] `litellm.tf` (new) — see file spec below
-- [x] `crossplane.yaml` — append litellm ProviderConfig + Workspace
-- [x] `kustomization.yaml` — configMapGenerator litellm-module +
+- [x] `litellm.tf` (new): see file spec below
+- [x] `crossplane.yaml`: append litellm ProviderConfig + Workspace
+- [x] `kustomization.yaml`: configMapGenerator litellm-module +
       replacements rule into Workspace litellm
-- [x] `litellm.yml` — shrink model_list to 3 stragglers + Prime lane,
+- [x] `litellm.yml`: shrink model_list to 3 stragglers + Prime lane,
       drop search_tools, drop 8 kagent agents
-- [x] `helmrelease.yaml` — drop router_settings.fallbacks, add
+- [x] `helmrelease.yaml`: drop router_settings.fallbacks, add
       check_provider_endpoint
-- [x] `README.md` — model-config-split section (operator ruling 2026-12-05:
+- [x] `README.md`: model-config-split section (operator ruling 2026-12-05:
       tofu-managed half + yml stragglers, 3-6 lines)
 - [x] Validate: kustomize build + stitch byte-identity, tofu fmt/validate,
       yamllint, prettier, gitleaks
@@ -211,7 +211,7 @@ Wildcards (4 resources, comments explaining each):
 - `litellm_model.ollama_wildcard`: model_name `ollama/*`,
   custom_llm_provider "openai", base_model `*`,
   model_api_base "os.environ/OLLAMA_OPENAI_API_BASE"
-  Abliterated trio (parity with current main after fefbbe59b — the ollama_chat
+  Abliterated trio (parity with current main after fefbbe59b; the ollama_chat
   stanza in an earlier draft of this plan was written from a stale checkout):
 
 - `litellm_model.qwen3_5_abliterated_small`: model_name
@@ -223,8 +223,8 @@ Wildcards (4 resources, comments explaining each):
 - `..._large`: "qwen3.5-abliterated-large",
   "huihui_ai/qwen3.5-abliterated:27b-Claude"
 
-Comment for the trio: openai/ path + OLLAMA_OPENAI_API_BASE, NOT ollama_chat
-— prime-agent sends `store: true` on every chat-completions request and
+Comment for the trio: openai/ path + OLLAMA_OPENAI_API_BASE, NOT ollama_chat:
+prime-agent sends `store: true` on every chat-completions request and
 ollama_chat's param whitelist cannot carry it (UnsupportedParamsError hard
 400); huihui_ai/... namespaced ids pass intact through openai/ on v1.108.2
 (fefbbe59b evidence).
@@ -246,7 +246,7 @@ protocolVersion exactly as in the yml today):
   "Homelab Agent", infrastructure-agent "Infrastructure Agent",
   investigator-agent "Investigator Agent", knowledge-agent
   "Knowledge Agent", media-agent "Media Agent", search-agent
-  "Search Agent" — url
+  "Search Agent": url
   `http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/<agent-name>`,
   protocolVersion "1.0"
 
@@ -317,17 +317,17 @@ model_list keeps exactly (comments preserved/adapted):
 
 - text-embedding-3-small (openai/, os.environ/OPENAI_API_KEY)
 - glm-5.3-prime (full entry incl. model_info supports_reasoning +
-  reasoning_effort_levels) — kagent + mecatl pin this name; TF provider
+  reasoning_effort_levels); kagent + mecatl pin this name; TF provider
   ModelInfo has no surface for these fields
 - nomic-embed-text (ollama/, drop_params, mode embedding)
 - glm-5.3-prime is the ONLY explicit Prime entry (slice 2 dropped
-  qwen3.8-prime, deepseek-v4-prime, kimi-k3-prime, llama3.1-8b-prime —
+  qwen3.8-prime, deepseek-v4-prime, kimi-k3-prime, llama3.1-8b-prime;
   the catalog comes from discovery, consumers use `prime/<id>` wildcard
   ids; see Decisions for the mapping)
 - a new `prime/*` wildcard entry: model_name `prime/*`, litellm_params
   model `openai/*`, api_base "https://api.pinference.ai/api/v1",
   api_key "os.environ/PRIME_API_KEY", extra_headers X-Prime-Team-ID
-  "os.environ/PRIME_TEAM_ID" — same shape as the existing prime rows so
+  "os.environ/PRIME_TEAM_ID": same shape as the existing prime rows so
   the loader expands the nested ref; comment states why the lane is not
   tofu-managed
 
@@ -366,7 +366,7 @@ tofu validate` in the litellm dir (provider pulled from the registry)
   openai/anthropic/ollama/prime catalogs, bounded by the global defaults
   (60k TPM / 600 RPM per key). Curation tool when wanted: key/team
   `models` allowlists. Per-deployment tpm/rpm caps on the wildcards were
-  deliberately NOT set — one deployment carries the whole provider lane,
+  deliberately NOT set: one deployment carries the whole provider lane,
   so a cap there throttles all of it.
 - Later-lap candidate: a dedicated revocable proxy_admin virtual key for
   the litellm workspace instead of the master key (scim-token lane

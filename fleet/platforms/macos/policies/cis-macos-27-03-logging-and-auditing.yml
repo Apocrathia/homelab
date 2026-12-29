@@ -1,4 +1,4 @@
-# macOS 27 (Golden Gate) CIS — Logging and Auditing
+# macOS 27 (Golden Gate) CIS: Logging and Auditing
 # Authored in-house, modeled on the ee/cis/macos-26 policy queries
 # Cross-checked against NIST mSCP (CIS Apple macOS 27 Golden Gate Benchmark v1.0.0, published;
 # aligned to mSCP main's post-release CIS mapping, October 2026)
@@ -141,7 +141,7 @@
           -- then the whole remainder of the token is the class name:
           -- getauclassnam_r resolves it by exact string match against
           -- /etc/security/audit_class, and bsm_class.c takes any
-          -- colon-free name shorter than AU_CLASS_NAME_MAX (8) —
+          -- colon-free name shorter than AU_CLASS_NAME_MAX (8):
           -- ORG is a valid site class, an eight-character name such
           -- as org_auth is not. The token name is therefore any
           -- non-empty run without the token separator (comma) or the
@@ -156,7 +156,7 @@
               OR NOT EXISTS (
                 -- Only a hash at the first byte is a comment
                 -- (bsm_class.c checks linestr[0]); an indented hash
-                -- line is not a comment — it fails classfromstr and
+                -- line is not a comment: it fails classfromstr and
                 -- terminates the enumeration, so it is malformed for
                 -- this scan too. Active class definitions resolve a
                 -- token.
@@ -170,7 +170,7 @@
                 -- rejected unless the name is shorter than
                 -- AU_CLASS_NAME_MAX (8) and the description present
                 -- and shorter than AU_CLASS_DESC_MAX (72), measured in
-                -- bytes as strlen does — an eight-character name such
+                -- bytes as strlen does: an eight-character name such
                 -- as org_auth defines no class and never resolves a
                 -- token, and a multibyte description is rejected at
                 -- the same byte bound the parser enforces.
@@ -259,7 +259,7 @@
             -- the effective mask (OpenBSM applies SUB_FROM_MASK in
             -- order), and a custom class whose mask overlaps a
             -- required class removes those event bits by value, not
-            -- by name — SQL cannot evaluate the hex mask arithmetic,
+            -- by name: SQL cannot evaluate the hex mask arithmetic,
             -- so ANY caret subtraction is rejected rather than
             -- mask-evaluated: the sanctioned flags forms use the
             -- minus exclusions only.
@@ -311,7 +311,7 @@
     -- destination path token follows the same quote-aware tokenizer
     -- (next_word_from_string strips whole-token quotes from it too),
     -- so the path matcher accepts the token with or without a pair
-    -- of surrounding quotes — and only a PAIR of the same character:
+    -- of surrounding quotes, and only a PAIR of the same character:
     -- the tokenizer terminates a quoted token with the quote that
     -- opened it, so a mismatched ' / " pair does not delimit the
     -- path at all. Query
@@ -327,7 +327,7 @@
                -- dest=/tmp/ttl=365) must not match. ASL applies an
                -- action's options sequentially and each ttl=
                -- assignment replaces the previous one, so a greedy
-               -- prefix extracts the LAST ttl on the line — the
+               -- prefix extracts the LAST ttl on the line: the
                -- effective retention.
                CAST(regex_match(lower(line), '.*(?:^|[ \t])["'']?ttl=([0-9]+)', 1) AS INTEGER) AS val
         FROM file_lines
@@ -401,7 +401,7 @@
     -- size, so each token is normalized to days / GiB by its unit
     -- before the thresholds apply; a 1y or 5120M line is equivalent to
     -- 365d or 5G and must not parse as NULL. A suffixless value is
-    -- bytes, not days — OpenBSM's parser defaults a missing multiplier
+    -- bytes, not days: OpenBSM's parser defaults a missing multiplier
     -- to 'B' (bsm_control.c), so expire-after:60 is 60 bytes and fails.
     -- Unit casing is significant and preserved: OpenBSM routes uppercase
     -- multipliers to the size parser and lowercase to the time parser
@@ -414,7 +414,7 @@
              -- OpenBSM writes both operands into the same output: a second
              -- age-typed operand overwrites the first (and likewise for
              -- size), so the LAST operand of each kind is the effective
-             -- one — expire-after:60d OR 1d retains for one day.
+             -- one; expire-after:60d OR 1d retains for one day.
              CASE
                WHEN unit2 IN ('s', 'h', 'd', 'y') THEN days2
                ELSE days1
@@ -462,7 +462,7 @@
             -- consume one, so '+60d' is 60 days.
             CAST(regex_match(line, '^expire-after:\s*\+?([0-9]+)', 1) AS REAL) AS num1,
             -- The unit class is restricted to the spellings audit_control(5)
-            -- defines with OpenBSM's casing — lowercase s/h/d/y and
+            -- defines with OpenBSM's casing: lowercase s/h/d/y and
             -- uppercase B/K/M/G: an unrestricted [A-Za-z] capture would eat
             -- the O in OR after a suffixless number, and case folding would
             -- accept invalid configurations OpenBSM rejects.
@@ -502,8 +502,8 @@
           -- or time_t with no overflow check, so an operand above the
           -- unit's 64-bit product bound wraps and can leave the
           -- effective retention far below the threshold; operands
-          -- beyond the bound — or beyond unsigned 64-bit range, which
-          -- strtoul would saturate — are rejected here rather than
+          -- beyond the bound (or beyond unsigned 64-bit range, which
+          -- strtoul would saturate) are rejected here rather than
           -- wrap- or saturation-modeled. A minus sign is likewise
           -- rejected outright: sscanf accepts it by wrapping the
           -- unsigned parse, which is pathological configuration.
@@ -561,21 +561,21 @@
           -- operator scanset %[ \tadnorADNOR] fails only when it
           -- matches zero characters, so text whose first character
           -- cannot start the operator charset right after the unit or
-          -- the single space is trailing junk the parser ignores —
-          -- '60d#retention' is 60 days and '6000000000 garbage' is
-          -- six billion bytes — while an operator-charset run needs
+          -- the single space is trailing junk the parser ignores
+          -- ('60d#retention' is 60 days and '6000000000 garbage' is
+          -- six billion bytes), while an operator-charset run needs
           -- a valid operator and second operand or the line is
           -- rejected ('60d garbage' is three conversions). Any other
-          -- character directly after a suffixless number — '#', a
-          -- tab, an invalid letter — is consumed as the multiplier
+          -- character directly after a suffixless number ('#', a
+          -- tab, an invalid letter) is consumed as the multiplier
           -- and setexpirecond rejects it, so '6000000000#retention'
           -- is malformed, not six billion bytes.
           regex_match(line, '^expire-after:\s*\+?[0-9]+[shdyBKMG]?\s*(?:[Oo][Rr]|[Aa][Nn][Dd])\s*\+?[0-9]+[shdyBKMG].*$', 0) IS NOT NULL
           OR regex_match(line, '^expire-after:\s*\+?[0-9]+($|(?:[shdyBKMG]|[ ])(?:$|[^ 0-9\tadnorADNOR].*$))', 0) IS NOT NULL
         )
         -- An attached letter that is not a valid unit is an invalid
-        -- configuration — OpenBSM routes it to the wrong-kind parser and
-        -- rejects it — so it fails here rather than falling to the bytes
+        -- configuration: OpenBSM routes it to the wrong-kind parser and
+        -- rejects it, so it fails here rather than falling to the bytes
         -- default (a large invalid-suffix value like 6000000000D must not
         -- parse as 5.6 GiB). The default 'd' is a valid unit and only
         -- stands in for an absent suffix or a spaced operator.
@@ -605,13 +605,13 @@
     Terminal Method:
       /usr/bin/sudo /usr/sbin/chown -R root:wheel /etc/security/audit_control
       # Ownership must also be repaired across every configured audit
-      # tree and the default /var/audit — otherwise the ownership
+      # tree and the default /var/audit, otherwise the ownership
       # predicates keep failing after remediation. The dir: directive
       # is matched exactly so a directive that merely starts with dir
       # cannot feed its operand to these commands.
       /usr/bin/sudo /usr/sbin/chown -R root:wheel /var/audit $(/usr/bin/grep '^dir:' /etc/security/audit_control | /usr/bin/awk -F: '{print $2}')
       /usr/bin/sudo /bin/chmod -R 440 /etc/security/audit_control
-      # Directories need execute permission for root to traverse them —
+      # Directories need execute permission for root to traverse them:
       # chmod the files 0440 and the directories 0750 separately. The
       # query audits every descendant directory's mode, not only the
       # configured roots, so the directory repair is recursive too.
@@ -621,7 +621,7 @@
       # The query requires the default /var/audit tree even when a custom
       # dir: is configured, so the remediation must repair both.
       # The control also requires no ACLs. osquery exposes no ACL columns
-      # for arbitrary paths, so the query cannot verify them — clear ACLs
+      # for arbitrary paths, so the query cannot verify them; clear ACLs
       # here so remediation covers what the audit cannot see.
       /usr/bin/sudo /bin/chmod -N /etc/security/audit_control
       /usr/bin/sudo /bin/chmod -R -N /var/audit $(/usr/bin/grep '^dir:' /etc/security/audit_control | /usr/bin/awk -F: '{print $2}')
@@ -652,7 +652,7 @@
         -- directory while it is running. Its mode is not the trail file's
         -- mode; the target is a separate row. Child directories use the
         -- same modes as the audit directory itself. The tree is listed
-        -- with find so hidden children are included — a %% glob seeds
+        -- with find so hidden children are included; a %% glob seeds
         -- traversal from an ordinary dot-omitting glob.
         SELECT 1
         FROM find_cmd AS fc
@@ -674,15 +674,15 @@
         FROM (
           -- Three pattern shapes per configured tree: recursive (%%),
           -- top-level hidden (.%), and hidden at depth under visible
-          -- ancestors (%%/.%) — find_cmd cannot take a runtime directory,
+          -- ancestors (%%/.%); find_cmd cannot take a runtime directory,
           -- so the glob patterns are the available enumeration, and each
           -- covers one gap of ordinary globbing. Descendants of hidden
           -- directories inside a custom tree are the documented residual:
           -- reaching them needs a second-level recursive glob seeded from
           -- a hidden entry, which also matches the . and .. path
-          -- components and escapes the tree (verified: the expansion
-          -- cannot be bounded safely). The default /var/audit arm has no
-          -- such gap — find recurses fully there.
+          -- components and escapes the tree (the expansion cannot be
+          -- bounded safely). The default /var/audit arm has no
+          -- such gap: find recurses fully there.
           SELECT CONCAT(ltrim(rtrim(regex_match(line, '^dir:(.+)', 1), ' ' || char(9)), ' ' || char(9)), shape) AS dir
           FROM file_lines, (
             SELECT '/%%' AS shape

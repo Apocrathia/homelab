@@ -20,14 +20,14 @@ Flux rolls the ConfigMap while a job is active, the old ConfigMap is deleted
 and the k8s `backoffLimit` retry pod can never mount it:
 
 `MountVolume.SetUp failed for volume "scripts": configmap
-"self-improvement-scripts-877c8cdm2t" not found` — pod stuck
+"self-improvement-scripts-877c8cdm2t" not found`; pod stuck
 Pending/Init:PodInitializing indefinitely; the job burns to
 DeadlineExceeded (90m) counting a failure it can never attempt.
 
 Observed live on the 2026-11-23 22:11Z fire: attempt 1 format-failed on the
 old parser, !6269 merged 22:15:56Z, Flux rolled the ConfigMap at 22:25:25Z
 (new `5d62tk86h5`, old deleted in the same roll), retry pod `-b8vxb` wedged
-on the deleted name, job terminal DeadlineExceeded 23:41:02Z — a full tick
+on the deleted name, job terminal DeadlineExceeded 23:41:02Z: a full tick
 lost plus a dead-weight pod for ~70 minutes.
 
 ## Repro
@@ -55,7 +55,7 @@ job's retry pod pins the pre-roll ConfigMap name.
 
 `disableNameSuffixHash: true` on the self-improvement scripts generator
 trades the hash-roll guarantee (running pods keep their mounted content until
-replaced) for retry survivability — for an hourly CronJob that re-creates
+replaced) for retry survivability; for an hourly CronJob that re-creates
 pods every tick, the trade is fine. Alternatively restructure the retry so it
 does not depend on the pinned volume name.
 

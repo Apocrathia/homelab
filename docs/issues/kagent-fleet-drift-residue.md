@@ -19,20 +19,20 @@ The `5afa2dac2` convergence drift class closed across the fleet READMEs
 `b6af701e0`) but four verified residue spots remain on main:
 
 1. `agents/homelab/agent.yaml` systemPrompt specialist #1 lists "web searches"
-   as a knowledge-agent trigger. Knowledge lost its search subAgent binding —
+   as a knowledge-agent trigger. Knowledge lost its search subAgent binding:
    it carries only qdrant/openzim/deepwiki MCP tools and has no path to
    search-agent.
 2. Specialist #3 claims "helm-agent (via k8s-agent)" routing. The vendored
    k8s-agent AgentTemplate binds no subAgents (kagent-tool-server only), and
-   homelab-agent binds no helm-agent — the instructed route has no backing
+   homelab-agent binds no helm-agent; the instructed route has no backing
    edge.
 3. `agents/search/agent.yaml` thin-wrapper header still justifies the template
-   shape with "so other agents can bind it as a same-namespace subAgent tool"
-   — nothing binds search-agent (callers reach it directly over A2A). The
+   shape with "so other agents can bind it as a same-namespace subAgent tool",
+   but nothing binds search-agent (callers reach it directly over A2A). The
    same boilerplate header sits in `agents/home/agent.yaml`; nothing binds
    home-agent either.
 4. `kagent/README.md` troubleshooting still carries
-   `kubectl get sandboxtemplates -A` — zero CRs of that kind exist
+   `kubectl get sandboxtemplates -A`; zero CRs of that kind exist
    cluster-wide (commit `b6af701e0` dropped the same dead line from the
    search README for exactly that reason).
 
@@ -45,7 +45,7 @@ diagram in `agents/README.md`.
 ## Acceptance
 
 - homelab's systemPrompt specialist list matches what its bindings can
-  actually do (drop-not-convert per the `5afa2dac2` precedent — A2A notes
+  actually do (drop-not-convert per the `5afa2dac2` precedent; A2A notes
   live in human-facing surfaces, never prompts).
 - Wrapper headers state the real shape (nothing binds search/home; template
   extraction is the fleet-consolidation pattern).
@@ -70,6 +70,6 @@ observability note for the shape).
 The README-level claims flagged alongside these in the drift-class MR bodies
 (builtin-agents README's homelab→observability claim, the search
 AgentTemplate header, the missing Firecrawl docs) are already fixed on main
-by `4aed01f17` and `b6af701e0` — do not redo them. The surviving spots were
+by `4aed01f17` and `b6af701e0`; do not redo them. The surviving spots were
 flagged in the fleet-mermaid and search-README MR bodies (mm-mr-body.md,
-sr-mr-body.md — Mac-local scratch, not durable).
+sr-mr-body.md, Mac-local scratch, not durable).

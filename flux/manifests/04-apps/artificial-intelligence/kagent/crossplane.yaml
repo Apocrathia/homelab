@@ -5,12 +5,12 @@ metadata:
   name: authentik-terraform-token
   namespace: kagent
 spec:
-  # Scoped Authentik service-account token. Never a bare managed Secret,
-  # the operator creates the 1Password item crossplane-terraform-secrets
-  # (vault "Secrets", field authentik-terraform-token), and the OnePassword
-  # Connect operator syncs it as the authentik-terraform-token Secret
-  # consumed by the ProviderConfig in this file. Same item as every other
-  # file-pair app; the namespace differs.
+  # Scoped Authentik service-account token. The 1Password item
+  # crossplane-terraform-secrets (vault "Secrets", field
+  # authentik-terraform-token) holds the value; the OnePassword Connect
+  # operator syncs it as the authentik-terraform-token Secret consumed by
+  # the ProviderConfig in this file. Same item as every other file-pair
+  # app; the namespace differs.
   itemPath: "vaults/Secrets/items/crossplane-terraform-secrets"
 ---
 apiVersion: opentofu.m.upbound.io/v1beta1
@@ -65,9 +65,8 @@ spec:
     # copies its bytes into this module field: crossplane.yaml +
     # authentik.tf are the canonical file pair, and the HCL file is the
     # single source of truth (never render this directory outside
-    # kustomize). No varmap in git: ever: the app values live in the HCL,
-    # and the ADOPTION varmap exists only as a gate-time patch on the
-    # applied Workspace. The live objects are blueprint-created and ride
-    # in tofu state; the tree's reconcile plans No changes.
+    # kustomize). No varmap in git: the app values live in the HCL, and
+    # the adoption varmap exists only as a gate-time patch on the applied
+    # Workspace.
     source: Inline
     module: ""

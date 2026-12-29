@@ -26,8 +26,8 @@ See `helmrelease.yaml` for storage settings including replica count, data locali
 
 `longhorn-backup-target-secret` (OnePasswordItem in `secret.yaml`) holds the
 backup-target credentials. Field names are fixed UPPER_CASE keys. Longhorn
-reads them directly and cannot remap them (rationale in the CIFS → S3
-migration note below):
+reads them directly and cannot remap them (rationale in the backup-target
+note below):
 
 - `AWS_ACCESS_KEY_ID`: S3 access key
 - `AWS_SECRET_ACCESS_KEY`: S3 secret key
@@ -43,7 +43,7 @@ manifest.
 
 ## Backup
 
-- **Target**: S3 on the NAS rustfs; target URL and credential wiring live in `helmrelease.yaml` (see the CIFS → S3 migration note below)
+- **Target**: S3 on the NAS rustfs; target URL and credential wiring live in `helmrelease.yaml` (see the backup-target note below)
 - **Schedule**: Recurring jobs configured in `recurringjobs.yaml`
 - **Retention**: Configurable per backup job
 
@@ -86,22 +86,18 @@ base names (strip the trailing `-<8 hex>` hash) against live volumes:
 RBAC (`prune-rbac.yaml`) grants only what the cross-check and the deletion
 flow need, nothing more.
 
-### CIFS → S3 migration
+### Backup target (rustfs S3)
 
-The backup target is rustfs S3 on the NAS (not CIFS): every CIFS probe costs
-a full SMB mount/ls/umount subprocess chain (see the sync livelock note
-below), while S3 does listing without per-op mounts. Existing in-cluster
-rustfs consumers (loki, mimir, tempo, kopia, tenzir) already use the same
-endpoint shape.
+The backup target is rustfs S3 on the NAS: S3 does listing without per-op
+mounts, where a CIFS probe cost a full SMB mount/ls/umount subprocess chain.
+Existing in-cluster rustfs consumers (loki, mimir, tempo, kopia, tenzir) use
+the same endpoint shape.
 
-**Accepted tradeoff:** switching targets makes all
-CIFS-era backups **invisible to longhorn**: they stop showing in the UI and
-cannot be restored from it. The data itself **remains on the NAS** under the
-old share until separately cleaned; nothing deletes it. Restore points
+**CIFS-era backups are invisible to longhorn:** they do not show in the UI
+and cannot be restored from it. The data itself **remains on the NAS** under
+the old share until separately cleaned; nothing deletes it. Restore points
 rebuild on the target as the recurring jobs run, with the schedules and
-retention configured in `recurringjobs.yaml`. longhorn's own
-`cleanupBackupVolumeNotExistOnBackupTarget` pass drops the stale CIFS-era
-CRs; the prune CronJob keeps the target clean from then on.
+retention configured in `recurringjobs.yaml`.
 
 **Provisioning**: follow
 [`docs/infrastructure/rustfs-bucket-user-creation.md`](../../../../docs/infrastructure/rustfs-bucket-user-creation.md)
@@ -117,13 +113,11 @@ into UPPER_CASE env vars.
 ### Backup store sync livelock
 
 `helmrelease.yaml` raises `defaultBackupStore.pollInterval` above the chart
-default. v1.13.0's backup-target sync
-probes **every** BackupVolume against the target per pass: each probe is a
-subprocess chain (backup head + ls + umount) doing a full SMB mount against
-slow CIFS. If a pass cannot drain inside the interval, the gate re-opens
-immediately and the sync loop runs continuously.
-The raised interval gives each pass room to finish; cron driven backups are
-unaffected.
+default. v1.13.0's backup-target sync probes **every** BackupVolume against
+the target per pass, each probe a subprocess chain. If a pass cannot drain
+inside the interval, the gate re-opens immediately and the sync loop runs
+continuously. The raised interval gives each pass room to finish; cron
+driven backups are unaffected.
 
 ## Troubleshooting
 

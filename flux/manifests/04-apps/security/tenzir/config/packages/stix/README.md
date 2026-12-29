@@ -23,5 +23,4 @@ is the archive); re-copy the whole directory from a pinned-or-newer
 upstream commit when refreshing, then prune back to the runtime
 subset. The `.tql` operators land byte-for-byte; `package.yaml` gets
 the repo's hook treatment (`---` document start, prettier layout)
-because pre-commit enforces it — same conformance the original
-vendoring applied.
+because pre-commit enforces it.

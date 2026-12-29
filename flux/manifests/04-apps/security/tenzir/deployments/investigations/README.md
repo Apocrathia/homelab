@@ -19,4 +19,4 @@ two instances on one store is undefined behavior).
 4. `tenzir deployment tracker set --branch investigations --auto-deploy true`.
 
 Pipeline content: [`../../config/deployments/investigations/`](../../config/deployments/investigations/).
-investigations-ingest-http (the agent write path on :8080) and investigations-attest-verify (the per-case record_integrity walk). The deployment keeps the agent-written plane's blast radius off the detection plane; the NetworkPolicy scopes ingress to the kagent and hermes-agent namespaces. Resources: 2 CPU / 2 Gi limits.
+investigations-ingest-http (the agent write path on :8080) and investigations-attest-verify (the per-case record_integrity walk). The deployment keeps the agent-written plane's blast radius off the detection plane; the NetworkPolicy scopes ingress to the kagent and hermes-agent namespaces (resources in [`helmrelease.yaml`](./helmrelease.yaml)).

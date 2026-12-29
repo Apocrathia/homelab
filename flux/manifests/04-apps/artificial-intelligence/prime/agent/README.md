@@ -33,7 +33,7 @@ This deployment includes:
   their local state survives boots); git installs rootless via conda-forge
   (`node:24-slim` ships no git and the pod runs as uid 1000, so
   apt is not an option)
-- PVC layout (operator, 2026-09-14): `/opt/data/repos/` carries the
+- PVC layout: `/opt/data/repos/` carries the
   associated repos (homelab clone, prime-agent source snapshot);
   `/opt/data/workspace` is the agents' default cwd, scratch space,
   never a clone target. Session cwd is harness-owned (container
@@ -52,7 +52,7 @@ This deployment includes:
   standalone A2A server (message/send + tasks/get) on the declared port 8080,
   ClusterIP-only, so kagent agents can call prime-agent back through the
   broker (see [Inbound A2A](#inbound-a2a))
-- `agent/extensions/name-sessions/index.ts` names every session (operator rule):
+- `agent/extensions/name-sessions/index.ts` names every session:
   registers the `name_session` tool and appends a naming directive to every
   turn while the session is unnamed (26-character limit, picker column truncates)
 - `agent/settings.json` seeded once (delete from the PVC to re-seed); runtime

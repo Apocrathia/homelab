@@ -32,12 +32,12 @@ this = ocsf_derive(this)
 this = ocsf_cast(this)
 // The chain tails the live pipeline supplies via context_enrich on the
 // investigations-chains context (keyed by the case spine); the fixtures
-// bake the previous records' real tails — the exact values the node's
-// context would carry — so the chain links in the baseline are the ones a
+// bake the previous records' real tails, the exact values the node's
+// context would carry, so the chain links in the baseline are the ones a
 // live case stamps. case-attest-2: both opens are genesis records with
-// identical pinned content — no tails, so the pair proves serialization
+// identical pinned content (no tails), so the pair proves serialization
 // determinism end to end (the dedicated determinism test pins the
-// mechanism itself). case-attest-3: no tail — the update of a case whose
+// mechanism itself). case-attest-3: no tail; the update of a case whose
 // chain state the node no longer holds; attest warns (the designed
 // restart warning; quiet: true keeps the baseline warning-free) and
 // stamps the record without prev_event.

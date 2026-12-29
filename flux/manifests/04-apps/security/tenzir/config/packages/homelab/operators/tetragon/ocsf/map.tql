@@ -65,7 +65,7 @@ $ocsf.type_uid = $ocsf.class_uid * 100 + $ocsf.activity_id
 // the raw copy for a month, not for 400 days. The arms above already map process
 // identity, endpoints, files, and containers into OCSF; the residue keeps
 // only what no OCSF field carries: the pod the process ran in (name and
-// namespace — the container profile holds the container, not the pod) and
+// namespace; the container profile holds the container, not the pod) and
 // the tetragon policy for kprobe events. Everything else the raw event
 // held is intentionally not kept.
 _pod = ($input.process_exec?.process?.pod?).otherwise($input.process_exit?.process?.pod?).otherwise($input.process_kprobe?.process?.pod?)

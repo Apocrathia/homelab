@@ -18,4 +18,4 @@ two instances on one store is undefined behavior).
 4. `tenzir deployment tracker set --branch netflow --auto-deploy true`.
 
 Pipeline content: [`../../config/deployments/netflow/`](../../config/deployments/netflow/).
-netflow-ingest (the UDP collector behind tenzir-ingest-lb), netflow-attest-verify (the record_integrity walk), opencti-osint-loader (the deployment-local ocsf-osint context). Resources: 2 CPU / 4 Gi limits.
+netflow-ingest (the UDP collector behind tenzir-ingest-lb), netflow-attest-verify (the record_integrity walk), opencti-osint-loader (the deployment-local ocsf-osint context; resources in [`helmrelease.yaml`](./helmrelease.yaml)).

@@ -1,6 +1,5 @@
 ---
 description: Remove signs of AI-generated writing from text.
-globs: **/*.md
 alwaysApply: true
 ---
 
@@ -80,7 +79,7 @@ not isolated hits, are the signal; the budget says when a hit counts.
 7. Repeated sentence openings (cap): several sentences starting with the same
    subject. Merge or vary.
 8. Dash saturation (cap): existing operator prose keeps its dashes; new
-   agent-authored prose adds none (operator ruling, 2026-11-25). Density is
+   agent-authored prose adds none (operator ruling). Density is
    the tell on inherited text. Period, comma, colon, or parentheses instead.
 9. Stacked qualifiers (cap 1): "to be fair", "could potentially", "might
    arguably". One qualifier at most; commit to the claim.

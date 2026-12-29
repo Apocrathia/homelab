@@ -6,7 +6,7 @@
 // list (Fleet server source); if the fleet ever outgrows a single
 // response, add a paginate lambda on the `after` +
 // `order_key=hostname` keyset params) and writes each host as one
-// 5001 event per pull — the point-in-time inventory the
+// 5001 event per pull, the point-in-time inventory the
 // fleet-assets-loader reads latest-per-uuid. The append
 // default fails loudly if the ClickHouse DDL is missing. every 1h fires at pipeline
 // start, then hourly.

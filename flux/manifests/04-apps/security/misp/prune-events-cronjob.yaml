@@ -1,7 +1,7 @@
 ---
-# Daily prune of MISP events older than 90 days, by the event `date` field -
-# the retention authority of the 90-day threat-intel window (operator doctrine
-# 2026-11-01). MISP has no native age-based event expiry, so this CronJob is
+# Daily prune of MISP events older than 90 days, by the event `date` field:
+# the retention authority of the 90-day threat-intel window. MISP has no
+# native age-based event expiry, so this CronJob is
 # the mechanism: REST query for events dated before the cutoff, then delete
 # each one. The event `date` (content date) is the semantic "intel age":
 # abuse.ch backfill events carry historical dates with recent timestamps, so
@@ -54,17 +54,15 @@ spec:
               command: ["python", "/app/prune_events.py"]
               env:
                 # In-cluster Service, same direct-to-Service path as the
-                # mariadb sibling cronjobs - no gateway hairpin, no TLS
+                # mariadb sibling cronjobs: no gateway hairpin, no TLS
                 # needed. The auth key header rides the pod network.
                 - name: MISP_URL
                   value: http://misp.misp.svc.cluster.local:8080
                 # Delete-capable MISP auth key (dedicated user, org
-                # Apocrathia) - the opencti connector's misp-key is
-                # read-only. The operator mints the key and adds the
-                # `prune-key` field to the `misp-secrets` 1Password item
-                # post-merge (README); until it syncs, fired jobs wait on
-                # the missing key (CreateContainerConfigError), the same
-                # intended step-0 ordering as the misp-key pattern.
+                # Apocrathia); the opencti connector's misp-key is
+                # read-only. The key lives in the `misp-secrets` 1Password
+                # item, field `prune-key` (README); until it syncs, fired
+                # jobs wait on the missing key (CreateContainerConfigError).
                 - name: MISP_KEY
                   valueFrom:
                     secretKeyRef:

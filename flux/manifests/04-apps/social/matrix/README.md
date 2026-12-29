@@ -106,7 +106,7 @@ io.element.msc4512.proxy_url: http://lk-jwt.matrix.svc.cluster.local:8080
    docker run --rm ghcr.io/element-hq/synapse:<tag from helmrelease.yaml> generate
    # → take /data/matrix.apocrathia.com.signing.key (signing-key)
    ```
-2. **DNS**: nothing to add, `matrix.apocrathia.com` deliberately has no public DNS record, and no per-deploy DNS step remains. The name resolves for tailnet members via the tailnet split-DNS zone plus the CoreDNS static record in `03-services/tailnet-dns` (both shipped in the repo by the sibling MR), and `matrix.gateway.services.apocrathia.com` keeps resolving via the existing split DNS.
+2. **DNS**: nothing to add: `matrix.apocrathia.com` deliberately has no public DNS record, and there is no per-deploy DNS step. The name resolves for tailnet members via the tailnet split-DNS zone plus the CoreDNS static record in `03-services/tailnet-dns` (both in this repo), and `matrix.gateway.services.apocrathia.com` keeps resolving via the existing split DNS.
 3. **Apply** and wait: CNPG bootstrap, both HelmReleases, workspace sync (creates the `matrix` Authentik application + OAuth2 provider, client id `matrix`).
 4. **Client secrets**: copy the OAuth2 client secrets from the Authentik UI (`element-oidc-provider` and `sable-oidc-provider`) into the `element-oidc-client-secret` and `sable-oidc-client-secret` fields, then restart the `mas` deployment.
 5. **First login = JIT provision**. Promote yourself:

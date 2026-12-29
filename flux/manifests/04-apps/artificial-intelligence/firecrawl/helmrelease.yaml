@@ -142,7 +142,7 @@ spec:
     authentik:
       enabled: false
 
-    # No HTTPRoute - Authentik proxy handles routing
+    # No HTTPRoute
     gatus:
       enabled: true
       path: /v0/health/liveness

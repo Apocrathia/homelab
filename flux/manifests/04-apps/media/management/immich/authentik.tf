@@ -8,29 +8,27 @@
 # module: "" placeholder), so the rendered module stays byte-identical to
 # this file. Never render this directory outside kustomize.
 #
-# ADOPTION (blueprint-created objects, live and NOT in tofu state): the
-# provider + application + admins binding are LIVE, minted by the retired
-# authentik-blueprint-* ConfigMap: never in tofu state. This workspace
-# ADOPTS them, no cleanup companion (every object adopts; the blueprint
-# CM prunes away and the live objects survive for tofu to take over):
+# The authentik objects predate this workspace and are held in tofu state
+# via the import blocks at the bottom of this file:
 #   - the application import is UNGATED: authentik_application imports
-#     by slug (a static literal, verified against provider 2026.8.0
-#     source: CoreApplicationsRetrieve + d.SetId(res.Slug));
-#   - every GENERATED id rides GATED import blocks on adoption variables,
-#     default off: var.adoption (bool) + var.import_provider_pk (number)
+#     by slug (a static literal);
+#   - the provider and binding ids are GENERATED (pk/uuid), so they ride
+#     GATED import blocks on adoption variables, default off:
+#     var.adoption (bool) + var.import_provider_pk (number)
 #     + var.import_binding_admins_pk (string).
 # Two-way plan-time gate: adoption=true with any id empty FAILS loudly;
 # ids set with adoption=false FAILS loudly; defaults validate clean.
-# Steady state (varmap absent): imports inert (resources already in
-# state: tofu skips import blocks for in-state resources), plan reads No
-# changes forever. The merge gate injects the witness varmap once at merge; steady state: varmap absent, gated imports inert.
+# Steady state (vars at defaults): imports inert (tofu skips import
+# blocks for in-state resources), plan reads No changes. If the state
+# Secret is ever lost, re-arm the gated imports with the live ids (query
+# the authentik API), apply once, then return the vars to defaults; the
+# ids never appear in git.
 #
 # OIDC mode: oauth2 provider + application + admins binding. NOT shared:
-# no users binding resource (the users data source stays declared,
-# module-shape parity). Standard openid/email/profile scopes only: no
-# custom mappings. NO outpost (oidc apps run none). THREE redirect URIs
-# (blueprint parity): the web login callback, the user-settings OAuth
-# link, and the mobile app's app.immich:///oauth-callback scheme.
+# no users binding resource. Standard openid/email/profile scopes only:
+# no custom mappings. NO outpost (oidc apps run none). THREE redirect
+# URIs: the web login callback, the user-settings OAuth link, and the
+# mobile app's app.immich:///oauth-callback scheme.
 
 terraform {
   required_providers {
@@ -60,11 +58,9 @@ provider "authentik" {
   token = file("authentik-token")
 }
 
-# Blueprint !Find lookups become data sources. authentik ships these
-# three flows with every install, so they pre-exist any apply. The
-# authentication flow is unused in oidc mode (the module declares it
-# ungated: module-shape parity); unreferenced data sources are fine,
-# tofu still reads and stores them.
+# authentik ships these three flows with every install, so they
+# pre-exist any apply. The authentication flow is unused in oidc mode;
+# unreferenced data sources are fine, tofu still reads and stores them.
 data "authentik_flow" "provider-authorization" {
   slug = "default-provider-authorization-implicit-consent"
 }
@@ -77,18 +73,15 @@ data "authentik_flow" "authentication" {
   slug = "default-authentication-flow"
 }
 
-# Admins-group binding source, order-10 parity with the retired blueprint.
-# include_users=false keeps the group's member list out of the state
-# Secret.
+# Admins-group binding source. include_users=false keeps the group's
+# member list out of the state Secret.
 data "authentik_group" "admins" {
   name          = "admins"
   include_users = false
 }
 
-# Users-group binding source: module-shape parity: the module declares
-# this data source ungated. immich is NOT shared (no users binding
-# resource); unreferenced data sources are fine: tofu still reads and
-# stores them.
+# Users-group binding source, unreferenced: immich is NOT shared (no
+# users binding resource); tofu still reads and stores it.
 data "authentik_group" "users" {
   name          = "users"
   include_users = false
@@ -99,9 +92,7 @@ data "authentik_certificate_key_pair" "signing" {
   name = "authentik Self-signed Certificate"
 }
 
-# Standard scope mappings, looked up by scope_name (oidc mode): the
-# module's for_each form unrolled over this app's fixed scope list. No
-# custom mappings.
+# Standard scope mappings, looked up by scope_name. No custom mappings.
 data "authentik_property_mapping_provider_scope" "openid" {
   scope_name = "openid"
 }
@@ -117,8 +108,7 @@ data "authentik_property_mapping_provider_scope" "profile" {
 # ---------------------------------------------------------------------------
 # ADOPTION VARIABLES: the generated-id import gate. Defaults (adoption
 # false, ids empty) validate clean and leave the import blocks below
-# inert. The ONLY setter is the merge-gate varmap (injected into the Workspace once, then cleared):
-# ids never appear in git.
+# inert. Ids are set only via a runtime varmap, never in git.
 # ---------------------------------------------------------------------------
 variable "adoption" {
   description = "Merge-gate switch: adopt the live blueprint-created provider + binding into tofu state (MR recipe §8; default off)."
@@ -151,26 +141,24 @@ variable "import_binding_admins_pk" {
   default     = ""
 }
 
-# The OIDC provider: the LIVE blueprint-created provider ADOPTED into
-# tofu state via the gated import block at the bottom of this file.
+# The OIDC provider, adopted into tofu state via the gated import block
+# at the bottom of this file.
 resource "authentik_provider_oauth2" "app" {
   name = "immich-oidc-provider"
 
-  # No authentication_flow: the blueprint omits it too (Optional, no
-  # TF default: null is never sent; authentik falls back to the default
-  # authentication flow).
+  # No authentication_flow (Optional, no TF default: null is never sent;
+  # authentik falls back to the default authentication flow).
   authorization_flow = data.authentik_flow.provider-authorization.id
   invalidation_flow  = data.authentik_flow.invalidation.id
 
-  # client_id is REQUIRED by the TF resource, and the live value is a
-  # blueprint-minted credential: it is READ from the oidc-client-id
-  # file the ProviderConfig materializes from the SAME 1Password-backed
-  # Secret key the HelmRelease consumes (valuesFrom ->
-  # immich-secrets/oidc-client-id -> immich.configuration.oauth.clientId)
-  #: the value NEVER appears in git, and tofu and the app stay in
+  # client_id is REQUIRED by the TF resource: it is READ from the
+  # oidc-client-id file the ProviderConfig materializes from the SAME
+  # 1Password-backed Secret key the HelmRelease consumes (valuesFrom ->
+  # immich-secrets/oidc-client-id -> immich.configuration.oauth.clientId),
+  # so the value NEVER appears in git and tofu and the app stay in
   # lockstep on it. client_secret is never set here (Sensitive,
-  # generated): authentik mints it server-side and the operator copy
-  # lives in the vault.
+  # generated): authentik mints it server-side and the vault holds the
+  # copy.
   client_id = trimspace(file("oidc-client-id"))
 
   client_type                = "confidential"
@@ -179,15 +167,15 @@ resource "authentik_provider_oauth2" "app" {
   issuer_mode                = "per_provider"
   signing_key                = data.authentik_certificate_key_pair.signing.id
 
-  # Standard scopes (openid/email/profile lookups): blueprint parity.
+  # Standard scopes (openid/email/profile lookups).
   property_mappings = [
     data.authentik_property_mapping_provider_scope.openid.id,
     data.authentik_property_mapping_provider_scope.email.id,
     data.authentik_property_mapping_provider_scope.profile.id,
   ]
 
-  # Blueprint parity: the web login callback, the user-settings OAuth
-  # link, and the mobile app's custom scheme: all strict.
+  # The web login callback, the user-settings OAuth link, and the
+  # mobile app's custom scheme: all strict.
   allowed_redirect_uris = [
     {
       url           = "https://immich.gateway.services.apocrathia.com/auth/login"
@@ -204,15 +192,12 @@ resource "authentik_provider_oauth2" "app" {
   ]
 
   access_code_validity   = "minutes=1"
-  # minutes=5: blueprint parity, live matches. Always sent
-  # explicitly: the TF schema default is minutes=10.
+  # Always sent explicitly: the TF schema default is minutes=10.
   access_token_validity  = "minutes=5"
   refresh_token_validity = "days=30"
 
-  # grant_types REPRODUCES LIVE (witness sheet, live-attrs block): the
-  # blueprint did NOT declare grant_types, so authentik kept its FULL
-  # default set: the live row carries all seven, verbatim here. The value
-  # is pinned so no first apply can ever PATCH the row.
+  # The full authentik default set, pinned so no apply can ever PATCH
+  # the row.
   grant_types = [
     "authorization_code",
     "hybrid",
@@ -224,13 +209,8 @@ resource "authentik_provider_oauth2" "app" {
   ]
 }
 
-# Application: blueprint parity. protocol_provider replaces the
-# blueprint's provider FK.
-#
 # sub_mode user_username: Immich keys user folders on the OIDC
-# username (storage label claim preferred_username; live matches).
-# token_validity (blueprint days=30) is dead in authentik 2026.8 (no
-# column, not expressible in provider 2026.8.0): omitted.
+# username (storage label claim preferred_username).
 resource "authentik_application" "app" {
   name            = "Immich"
   slug            = "immich"
@@ -238,9 +218,7 @@ resource "authentik_application" "app" {
   meta_launch_url = "https://immich.gateway.services.apocrathia.com"
   open_in_new_tab = true
 
-  # Optional metadata: null = attribute omitted: the config must not
-  # invent values (live rows verified field-by-field in the witness
-  # sheet).
+  # Optional metadata: null = attribute omitted; no invented values.
   meta_icon        = "https://cdn.gateway.services.apocrathia.com/homelab/flux/manifests/04-apps/media/management/immich/icon.svg"
   meta_description = "Self-hosted photo and video backup solution"
   meta_publisher   = "Immich"
@@ -249,9 +227,8 @@ resource "authentik_application" "app" {
 }
 
 # IMMEDIATELY after the application: an application without policies is
-# open to ALL authenticated users until this binding lands. Order-10
-# parity with the retired blueprint. No count: the binding always
-# exists, so its state address carries no [0] index.
+# open to ALL authenticated users until this binding lands. No count:
+# the binding always exists, so its state address carries no [0] index.
 resource "authentik_policy_binding" "admins" {
   target = authentik_application.app.uuid
   group  = data.authentik_group.admins.id
@@ -263,9 +240,8 @@ resource "authentik_policy_binding" "admins" {
 # static literal (authentik_application imports by slug). The provider
 # and binding ids are GENERATED (pk/uuid), so they ride the adoption
 # variables above: default off, inert while the resources are in state
-# (tofu skips import blocks for in-state resources), armed once at the
-# merge gate by the witness varmap and back off after. The witness ids
-# NEVER appear in git: the varmap payload lives in the MR recipe only.
+# (tofu skips import blocks for in-state resources). The ids NEVER
+# appear in git.
 # ---------------------------------------------------------------------------
 import {
   to = authentik_application.app

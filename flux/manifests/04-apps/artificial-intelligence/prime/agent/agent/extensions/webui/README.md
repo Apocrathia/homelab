@@ -81,7 +81,7 @@ limiter), `PRIME_WEBUI_MODELS` (context-window cache source).
   the config key stay unset; the env pins that are set
   (`PRIME_WEBUI_HOST`, `PRIME_WEBUI_PORT`, `PRIME_WEBUI_SESSIONS_DIR`,
   `PRIME_WEBUI_FILE_REPO_ROOT`) outrank the config file, same
-  precedent as the a2a `A2A_WEBHOOK_TOKEN` mount. The GitOps
+  pattern as the a2a `A2A_WEBHOOK_TOKEN` mount. The GitOps
   `config.json` copy stays token-free. Cluster semantics (doors,
   replica pinning, secrets): see
   [`../../../README.md`](../../../README.md).

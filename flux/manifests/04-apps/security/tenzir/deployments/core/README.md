@@ -6,8 +6,8 @@ ServiceAccount; the chart's `core` Service exposes 4317 otlp-grpc,
 4318 otlp-http, and 8080 http-ingest. `replicas: 1` is a
 contract: one live instance per S3 store prefix. Runs non-root without
 a service-account token. The envelope carries the detection plane plus
-the enrichment, intel, and introspection factory pipelines (requests
-500m / 2.5 Gi, limits 4 CPU / 10 Gi).
+the enrichment, intel, and introspection factory pipelines (resources
+in [`helmrelease.yaml`](./helmrelease.yaml)).
 
 ## Bootstrap (operator, once)
 

@@ -11,7 +11,7 @@ description: |
   + ocsf_cast after this operator, then the sibling attest operator
   ([`attest.tql`](./attest.tql)) stamps the record_integrity attestation
   over the stored shape, and the to_clickhouse leg INSERTs into the
-  investigations.records table — append-only; nothing ever updates or
+  investigations.records table, which is append-only; nothing ever updates or
   deletes a row. Envelope contract and flow: the investigations node
   README.
 ---
@@ -19,7 +19,7 @@ description: |
 // ---- envelope validation ---------------------------------------------------
 // assert (not where) so a malformed POST drops with a WARNING diagnostic:
 // pollution stays visible in the node's diagnostics stream. The request
-// still completes (accept_http's default 200) — write confirmation is the
+// still completes (accept_http's default 200); write confirmation is the
 // query-path read-back, not the POST response.
 assert kind? == "case" or kind? == "evidence", message="envelope must name kind: case | evidence"
 
@@ -55,7 +55,7 @@ match kind? {
     // incident_finding implicitly includes the incident profile; the class
     // doc says to add it to metadata.profiles.
     metadata.profiles = ["incident"]
-    // Class constraint: at least one of assignee/assignee_group — every
+    // Class constraint: at least one of assignee/assignee_group; every
     // record carries an assignee, so lazy envelopes cannot mint
     // constraint-violating records.
     assignee = {name: assignee? if assignee? != null else "unassigned"}
@@ -80,8 +80,8 @@ match kind? {
         // (uid is required on finding_info) keeps the record class-valid;
         // server-side carry of the unchanged required attrs is the
         // upgrade path. An envelope-carried list keeps its created_time
-        // as a string on v7.0.0 GA (read_json no longer infers), so
-        // time() re-types it — a no-op on typed values. The conditional
+        // as a string on v7.0.0 GA (read_json does not infer types), so
+        // time() re-types it, a no-op on typed values. The conditional
         // assignment (not a pipeline if) keeps the stream unsplitt.
         finding_info_list = finding_info_list?.map(f => ({
           ...f,
@@ -92,7 +92,7 @@ match kind? {
         assert verdict_id? != null, message="case close envelope must name verdict_id"
         activity_id = 3 // Close
         status_id = 5 // Closed
-        // verdict is the caption sibling of verdict_id — ocsf_derive stamps
+        // verdict is the caption sibling of verdict_id; ocsf_derive stamps
         // it. Free-text disposition rides desc (the envelope's verdict
         // field moves there when desc is absent).
         desc = desc? if desc? != null else verdict?
@@ -123,13 +123,13 @@ match kind? {
       data: data? if data? != null else [],
       // TODO: metadata.is_truncated + untruncated_size when the agent caps
       // the snapshot (truncation disclosure); bytes/query_time/uid ride when
-      // the envelope names them — not invented here.
+      // the envelope names them; not invented here.
     }
     // Required class attr: the writer endpoint is the write path.
     src_endpoint = {hostname: "investigations"}
     actor = {application: {name: "homelab-investigations"}}
     // ai_operation stamping (anthropic/openai library idiom): the envelope's
-    // agent object carries the agent identity natively on this class — the
+    // agent object carries the agent identity natively on this class; the
     // node API token is per-caller-blind, so attribution is record-level.
     // A pin without the agent object stays valid: it keeps the actor and
     // correlation spine, just without ai attribution.
@@ -147,13 +147,13 @@ match kind? {
       }
       message_context = {
         name: f"{case_uid} pin",
-        ai_role_id: 3, // Tool — the write path is the invoked tool
+        ai_role_id: 3, // Tool: the write path is the invoked tool
         prompt_text: agent?.prompt?,
       }
     }
     // observables ride through with one normalization: read_json infers
     // an `ip` type for IP-looking strings, and the OCSF observable value
-    // is string_t — stringify so cast keeps the value instead of nulling
+    // is string_t, so stringify so cast keeps the value instead of nulling
     // it. event_uid links the raw lake event rows the snapshot came from
     // (the pinned-evidence-to-lake pivot).
     if observables? != null {
@@ -175,14 +175,14 @@ type_uid = (class_uid * 100) + activity_id
 // as stored, so the verification pass
 // ([`verify.tql`](./verify.tql)) can recompute it from
 // investigations.records read-backs. The canonical serialization is
-// print_json over this.sort() — the record-shape work is done; the
+// print_json over this.sort(); the record-shape work is done, and the
 // chain (prev_event per case), the serialization comments, and the
 // restart semantics live in attest.tql. Tracked in
 // docs/issues/tenzir-record-integrity-attestations.md.
 
 // ---- cleanup: consume the envelope, keep the record OCSF-clean -------------
 // Envelope-only fields left in place would ride the record until ocsf_cast
-// warns about them and removes them — noise. The consumed OCSF-named
+// warns about them and removes them (noise). The consumed OCSF-named
 // envelope fields (desc, severity_id, status_id, verdict_id, notes,
 // observables, assignee, finding_info_list, ...) stay.
 drop kind, action?, title?, case_uid?, related_events?, query_string?,

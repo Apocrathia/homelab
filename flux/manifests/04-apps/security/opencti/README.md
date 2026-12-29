@@ -31,9 +31,9 @@ Stack layout (all in the `opencti` namespace):
 
 - **Platform**: `NODE_OPTIONS --max-old-space-size` tuned below the platform
   default; live values in `helmrelease.yaml`.
-- **OpenSearch**: single-node subchart, 3g heap, `vm.max_map_count=262144` set
-  by the chart's privileged busybox initContainer (operator decision, no
-  Talos patch).
+- **OpenSearch**: single-node subchart, 3g heap; `vm.max_map_count` is set
+  node-level via `talos/patches/unified-patch.yaml` (the chart's privileged
+  sysctl initContainer is disabled).
 - **RabbitMQ**: limits per the OpenCTI docker stack's `rabbitmq.conf` (values
   in the manifests).
 - **Dragonfly** (redis): password-gated. The chart's default
@@ -42,22 +42,22 @@ Stack layout (all in the `opencti` namespace):
   via `REDIS__TRIMMING` (`helmrelease.yaml`); the cap must stay below
   Dragonfly's maxmemory or the platform hard-crashes in a `LOCK_ERROR`
   CrashLoopBackOff at boot.
-- **S3**: NAS rustfs bucket `opencti-files` . No in-cluster
+- **S3**: NAS rustfs bucket `opencti-files`. No in-cluster
   S3 subchart.
-- **MISP connector** : `opencti-misp-connector` Deployment (chart
+- **MISP connector**: `opencti-misp-connector` Deployment (chart
   `connectors:` values) polls MISP every 5 minutes over its gateway URL and
   imports events as reports/indicators/observables, one-way MISP → OpenCTI.
 - **MITRE ATT&CK connector**: `opencti-mitre-connector` Deployment (chart
   `connectors:` values) pulls the ATT&CK Enterprise/Mobile/ICS STIX bundles
   plus CAPEC from upstream (`mitre-attack/attack-stix-data`, `mitre/cti`) on
-  a 7-day interval.
+  a 7-day interval. The connector seeds ATT&CK into the graph: the platform
+  has no built-in dataset-import UI, so the connector is the seeding
+  mechanism.
 - **AlienVault OTX connector**: `opencti-alienvault-connector` Deployment
   (chart `connectors:` values) pulls OTX Pulses on the default PT30M
   cadence; pulse start is pinned back from the 2020 default to avoid the
   historical backlog (value in `helmrelease.yaml`); API key from
   `opencti-secrets`/`otx-api-key`.
-  connector seeds ATT&CK into the graph: the platform has no built-in
-  dataset-import UI, so the connector is the seeding mechanism.
 - **TAXII2 connector**: `opencti-taxii2-connector` Deployment (chart
   `connectors:` values) polls the OpenTAXII staging hub in-cluster, TAXII
   2.1 discovery at
@@ -120,9 +120,9 @@ Wiring notes (chart templates):
   (rendered module byte-identical to the file, never render this
   directory outside kustomize). It creates the `opencti-oidc-provider`
   (OIDC, confidential) and the OpenCTI application tile in the `Security`
-  dashboard category. Fresh create: no import blocks, no adoption ids; the
-  first plan after merge must read as a clean create-set (a read-only plan
-  against live authentik is the authorized post-merge check); the scoped
+  dashboard category. No import blocks or adoption ids: every Authentik
+  object is owned by this stack (a read-only plan against live authentik
+  is the authorized post-merge check); the scoped
   authentik API token rides the
   `authentik-terraform-token` Secret (1Password item
   `crossplane-terraform-secrets` via a namespace-local OnePasswordItem),
@@ -163,7 +163,7 @@ local creation. Two consequences:
 That stranding is why the connector bootstraps from a floor date:
 `MISP_IMPORT_FROM_DATE` (epoch in `helmrelease.yaml`) becomes the initial
 cursor when the connector state resets (UI: Data → Ingestion → Connectors →
-MISP → state reset). Under the 90-day intel window (operator doctrine) the
+MISP → state reset). Under the 90-day intel window the
 epoch floor just means "import whatever MISP holds". MISP prunes events
 older than 90 days at source (the misp `misp-event-prune` CronJob; see
 [Intel retention](#intel-retention-90-day-window)), so a state reset
@@ -191,8 +191,8 @@ Wiring (chart connector template + connector source):
   `https://misp.gateway.services.apocrathia.com` with
   `MISP_SSL_VERIFY=true` (public Let's Encrypt wildcard on the gateway
   listener, so chain verification works). Poll interval
-  `CONNECTOR_DURATION_PERIOD=PT5M` per the research doc (also the connector
-  default; pinned because the slice acceptance is worded on it).
+  `CONNECTOR_DURATION_PERIOD=PT5M` (also the connector default; pinned
+  explicitly).
   `CONNECTOR_LOG_LEVEL=info` (default `error`, imports stay visible).
   Reports/indicators/observables creation is pinned `true` (also defaults).
   Everything else trusts connector defaults (connector source):
@@ -202,9 +202,8 @@ Wiring (chart connector template + connector source):
   the OnePasswordItem in `secret.yaml`; `OPENCTI_TOKEN` from
   `opencti-secrets`/`APP__ADMIN__TOKEN` (the chart only auto-derives the
   token from plaintext values, same explicit ref as the worker). Until the
-  operator creates the vault item post-merge, the connector pod waits on the
-  missing Secret, intended step-0 ordering (same pattern as the OIDC
-  client secret).
+  vault item exists, the connector pod waits on the missing Secret;
+  intended step-0 ordering (same pattern as the OIDC client secret).
 - **Container hardening**: `allowPrivilegeEscalation=false` + drop all
   capabilities (the image runs as root by upstream Dockerfile; the platform
   and worker ride chart defaults without securityContext).
@@ -214,13 +213,9 @@ Wiring (chart connector template + connector source):
   chart values.
 - **Network path**: no NetworkPolicy change is needed. The connector reaches
   MISP through the shared `main-gateway` HTTPRoute (same hairpin as any
-  external client). The repo tree ships a handful of policies (the kopia UI
-  ingress NetworkPolicy, CiliumNetworkPolicies under tak/, prime/agent/,
-  jupyterhub/, whose egress-gateway policy is the in-tree precedent for
-  this reserved-ingress gateway hairpin, and copyparty/, plus the mcp-servers
-  CiliumClusterwideNetworkPolicy), but none of them select the opencti or
-  misp namespaces or constrain this connector's egress; this release adds no
-  policies of its own. MISP's namespace has no ingress restrictions.
+  external client); no policy in the repo tree selects the opencti or
+  misp namespaces or constrains this connector's egress. MISP's namespace
+  has no ingress restrictions.
 - **MISP auth-key scope**: the key belongs to a MISP user; mint it on a
   dedicated read-only user in the `Apocrathia` org. MISP events with
   org-only distribution (level 0) are visible only to same-org users, so a
@@ -232,9 +227,8 @@ OpenCTI releases near-daily with date-based versions; the chart tracks
 upstream same-day. The chart version here is the single deliberate knob:
 platform/worker images ride the chart's `appVersion` (digest-pinning split
 `repository`/`tag` fields is not supported by the repo's renovate config).
-Merge chart-bump MRs on purpose; the LTS-vs-rolling cadence call was
-tracked in the "Deploy OpenCTI threat-intelligence platform" issue
-(delete-on-ship'd; git history).
+Merge chart-bump MRs on purpose; the LTS-vs-rolling cadence call lives in
+git history.
 
 ## Backups
 
@@ -260,7 +254,7 @@ backups); analyst-created work beyond the last kopia snapshot is not.
 
 ## Intel retention (90-day window)
 
-Doctrine (operator call): only ~90 days of threat intel lives
+Doctrine: only ~90 days of threat intel lives
 anywhere. MISP is the retention authority and prunes at source. OpenCTI
 keeps only active intel via its native retention policy plus a bounded Redis
 stream.
@@ -286,11 +280,10 @@ stream.
   the settings menu or the GraphQL mutations). The EE license stays wired
   from the vault as `APP__ENTERPRISE_EDITION_LICENSE` (see the secrets
   table) for the SSO provider, independent of this rule. Creating the rule is
-  the only operator step left.
+  the one manual step.
 - **Bounded Redis stream.** `REDIS__TRIMMING` in `helmrelease.yaml` caps
-  `stream.opencti` at 50k entries. The Dragonfly incident note in Overview
-  explains why the platform default (2M entries) was too fat for this
-  Dragonfly's maxmemory.
+  `stream.opencti` at 50k entries: the platform default (2M entries) is
+  too fat for Dragonfly's maxmemory (see the Dragonfly note in Overview).
 
 ### Why the window is safe (decision defense)
 
@@ -310,7 +303,7 @@ argument.
 - **Stale IOCs rot into harm.** Cloud providers reassign IPs, and expired
   domains get re-registered by innocent parties. An old malicious-IP entry
   carries real false-positive risk and near-zero hit value. The 2022-era
-  revoked indicators the abandoned abuse.ch drain kept re-importing were
+  revoked indicators from the abuse.ch backfill were
   exactly this class.
 - **The durable layer is not pruned.** The retention rule excludes MITRE
   ATT&CK entities. TTPs do not rot the way observables do, so the detection
@@ -349,17 +342,16 @@ Recorded intake rows for the sibling SIEM funnel (Tenzir):
    connector output) into a bucket the sibling node watches (`from_s3` /
    file-drop row).
 
-The sibling lane owns the intake row + the OCSF mapping package
+The tenzir lane owns the intake row and the OCSF mapping package
 (`MISP → OpenCTI → TAXII/stream/export file → Tenzir funnel`). The current
 platform has no native TAXII connector (the old threatbus distribution layer
-is archived); the sibling lane confirms the row on their side.
+is archived).
 
 Stream/collection tokens are minted in the OpenCTI UI **post-merge** when
 creating the collection/stream (shown on creation; nothing to pre-provision
 in Git). Operator step when the SIEM lane asks: create a dedicated
 **read-only OpenCTI user**, then a TAXII collection or stream scoped with
-filters, and hand over the URL + token, see the handoff checklist in the
-"Deploy OpenCTI threat-intelligence platform" issue (delete-on-ship'd; git history).
+filters, and hand over the URL + token.
 
 ## Post-merge live acceptance (deploy)
 
@@ -424,8 +416,9 @@ kubectl logs -n opencti deployment/opencti-server -f
 # Health from inside the cluster
 kubectl exec -n opencti deploy/opencti-server --   node -e "require('http').get({host:'127.0.0.1',port:4000,path:'/health?health_access_key='+process.env.APP__HEALTH_ACCESS_KEY},r=>process.exit(r.statusCode===200?0:1))"
 
-# OpenSearch bootstrap failures: check vm.max_map_count initContainer ran
-kubectl logs -n opencti sts/opensearch-cluster-master -c sysctl
+# OpenSearch bootstrap failures: vm.max_map_count is set node-level
+# (talos/patches/unified-patch.yaml); check the ES logs
+kubectl logs -n opencti sts/opensearch-cluster-master
 
 # RabbitMQ limits applied (max_message_size / consumer_timeout)
 kubectl exec -n opencti sts/opencti-rabbitmq -- rabbitmqctl environment | grep -E "max_message_size|consumer_timeout"
@@ -436,14 +429,6 @@ kubectl logs -n opencti deployment/opencti-misp-connector -f
 # Restart the connector once the MISP_KEY Secret has synced
 kubectl -n opencti rollout restart deployment/opencti-misp-connector
 ```
-
-## Area wiring note
-
-The `04-apps/security/` area dir (kustomization, flux-kustomization, README)
-is created by the parallel MISP slice. When this app dir landed the area
-registries were not yet present, this app must be registered in the area
-`kustomization.yaml` (add `- opencti` to `resources`) and listed in the area
-README for Flux to pick it up.
 
 ## References
 

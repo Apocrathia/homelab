@@ -21,9 +21,9 @@ varmap; witness ids never appear in git.
   they stay blueprint-orphaned (live, unmanaged); the tiles only link
   the apps to them by name (`authentik_provider_oauth2_config`)
 - The `AMP_Super Admins` group (AMP role mapping): same orphan class
-- The `meta_icon` URLs are live-verbatim (they still point at the old
-  `blueprints/icons/` path); repointing them to the new `tiles/<app>/icon.*`
-  paths is a separate deliberate follow-up
+
+Each tile's `meta_icon` URL points at its own `icon.*` file here through
+the CDN.
 
 ## Remaining blueprints
 

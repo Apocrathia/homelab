@@ -42,7 +42,7 @@ match $event.policy_name? {
   "monitor-network-activity-outside-cluster-cidr-range" => {
     $ocsf.category_uid = ocsf_category_uid("Network Activity")
     $ocsf.class_uid = ocsf_class_uid("Network Activity")
-    $ocsf.activity_id = 1 // Open — outbound connect attempt
+    $ocsf.activity_id = 1 // Open: outbound connect attempt
     $ocsf.src_endpoint = {
       ip: ip($event.args?[0]?.sock_arg?.saddr?),
       port: $event.args?[0]?.sock_arg?.sport?,

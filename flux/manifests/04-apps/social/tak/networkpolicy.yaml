@@ -1,10 +1,9 @@
 ---
 # LDAP outpost ingress: ports 3389 (LDAP) and 6636 (LDAPS) are reachable
-# ONLY from tak-namespace pods (operator requirement). The outpost serves a
-# self-signed LDAPS certificate by default; OTS's ldap3 client does not
-# verify it, and the NetworkPolicy keeps both ports inside the namespace.
-# The host entity stays allowed for kubectl port-forward and node-local
-# tooling (the outpost deployment ships no liveness/readiness probes).
+# ONLY from tak-namespace pods. The outpost serves a self-signed LDAPS
+# certificate by default; OTS's ldap3 client does not verify it, and the
+# NetworkPolicy keeps both ports inside the namespace. The host entity
+# stays allowed for kubectl port-forward and node-local tooling.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -31,8 +30,7 @@ spec:
               protocol: TCP
             - port: "6636"
               protocol: TCP
-    # kubectl port-forward + node-local tooling (the outpost ships no
-    # liveness/readiness probes)
+    # kubectl port-forward + node-local tooling
     - fromEntities:
         - host
       toPorts:
@@ -109,10 +107,7 @@ spec:
     # CoT streaming (8088/8089) and the mTLS Marti API (8443): TCP
     # passthrough TCPRoutes, dual-parented on main-gateway (LAN) and
     # tailnet-gateway (tailnet). The EG proxy pods dial the pod directly
-    # with their own identity - the old world/tailscale-system rules never
-    # matched it. Verified live: hubble shows the proxies' SYN to tak:8088
-    # INGRESS DENIED for both gateway identities after the TCP connect to
-    # 10.100.1.99:8088 succeeded at the proxy listener.
+    # with their own identity, so both gateway identities are allowed.
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: envoy
@@ -135,9 +130,7 @@ spec:
     # Certificate enrollment: the tak-8446 listeners TLS-terminate at both
     # gateways and the HTTPRoute forwards plain HTTP to the webui nginx
     # vhost on :80, so the enrollment backend also arrives as the EG proxy
-    # pod identity. Verified live: the TLS handshake to 10.100.1.99:8446
-    # accepts then read-times-out - hubble shows the proxy SYN to tak:80
-    # INGRESS DENIED while gatus -> tak:80 stays FORWARDED.
+    # pod identity.
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: envoy
@@ -219,11 +212,10 @@ spec:
 ---
 # LDAP outpost egress: the outpost pod talks to the authentik host
 # (https://auth.gateway.services.apocrathia.com), which resolves in-cluster
-# to the gateway LB IP (10.100.1.99). Since main-gateway moved to Envoy
-# Gateway (envoy-system, 2026-11-18), those dials are service-translated to
-# the EG proxy pods and egress policy is evaluated against the proxy pod
-# identity on listener port 10443; the proxy reaches authentik upstream
-# with its own identity, so no direct authentik allow is needed.
+# to the gateway LB IP (10.100.1.99). Those dials are service-translated to
+# the Envoy Gateway proxy pods and egress policy is evaluated against the
+# proxy pod identity on listener port 10443; the proxy reaches authentik
+# upstream with its own identity, so no direct authentik allow is needed.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -253,13 +245,9 @@ spec:
             - port: "53"
               protocol: TCP
     # authentik host via the gateway LB (hairpin): allow the Envoy Gateway
-    # proxy pods, not the reserved:ingress entity of the old Cilium Gateway
-    # shape (svc 443 -> proxy listener 10443; the proxy reaches authentik
-    # with its own identity, so no direct authentik allow is needed).
-    # Verified live: the outpost's config fetch to 10.100.1.99:443 loops on
-    # "connection timed out" (ak-api-controller); hubble shows the SYN
-    # EGRESS DENIED as tak/ak-outpost-... ->
-    # envoy-system/...-main-gateway-...:10443.
+    # proxy pods (svc 443 -> proxy listener 10443; the proxy reaches
+    # authentik with its own identity, so no direct authentik allow is
+    # needed).
     - toEndpoints:
         - matchLabels:
             app.kubernetes.io/name: envoy

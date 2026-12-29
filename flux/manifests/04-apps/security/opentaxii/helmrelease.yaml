@@ -42,12 +42,11 @@ spec:
           # persistence parameters map 1:1 to API constructor kwargs, and
           # BaseSQLDatabaseAPI.__init__(**engine_parameters) passes unknown
           # kwargs straight to sqlalchemy.create_engine. Do NOT nest an extra
-          # ENGINE_PARAMETERS__ level - that arrives as a literal constructor
-          # kwarg and crashes create_engine (verified the hard way, 2026-10-18).
+          # ENGINE_PARAMETERS__ level: that arrives as a literal constructor
+          # kwarg and crashes create_engine.
           # Heals stale pooled SSL connections after a CNPG pod restart without
-          # a rollout: every TAXII surface 500ed (psycopg2 SSL SYSCALL error /
-          # bad record mac) until the app was restarted. See README
-          # troubleshooting.
+          # a rollout (failure mode: psycopg2 SSL SYSCALL error / bad record
+          # mac on every TAXII surface). See README troubleshooting.
           - name: OPENTAXII_PERSISTENCE_API__PARAMETERS__POOL_PRE_PING
             value: "true"
           - name: OPENTAXII_TAXII2__PERSISTENCE_API__PARAMETERS__POOL_PRE_PING

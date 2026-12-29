@@ -5,12 +5,11 @@ v1 HTTP API and asserts the bulk-retag contracts:
 
 - after the LAST rename of the loop, the pass submits ONE RetagArtist
   command carrying every artist ID - no per-artist /retag previews (the
-  preview re-reads every file's tags over SMB and blew the 30s HTTP
-  timeout on the biggest catalogs), no per-artist RetagFiles commands
+  preview re-reads every file's tags over SMB and can exceed the 30s
+  HTTP timeout on large catalogs), no per-artist RetagFiles commands
 - a RetagArtist that outlives the client-side budget is DELETEd from the
   queue and the pass degrades loudly via retag_status="incomplete" - it
-  is NOT an item failure, so it can no longer trip the failure-threshold
-  abort that once left half the library untouched
+  is NOT an item failure and does not trip the failure-threshold abort
 - an aborted rename loop still fires the bulk retag (artist IDs are
   stable, so the one command covers the skipped tail)
 - dry-run posts nothing and reports retag_status="dry-run"

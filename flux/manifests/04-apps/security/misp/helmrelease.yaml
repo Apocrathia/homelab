@@ -88,8 +88,8 @@ spec:
           # ADMIN_KEY must not reach the container: the chart feeds it from
           # its generated `misp-misp-secrets` (random-stable), and
           # configure_misp.sh would then run `cake User change_authkey 1
-          # <random>` on boot, silently rotating the admin authkey the
-          # operator minted into the opencti-misp-connector 1Password item.
+          # <random>` on boot, silently rotating the admin authkey stored
+          # in the opencti-misp-connector 1Password item.
           # Without the env the image takes its AUTOGEN_ADMIN_KEY path,
           # which only regenerates when user 1 has no valid key. env/2 is
           # the rendered index of ADMIN_KEY on containers/1.
@@ -126,8 +126,7 @@ spec:
           # root. app/tmp is NOT excluded: a fresh volume needs the
           # baked cache/sessions/logs tree or Cake's FileEngine dies
           # ("cache/persistent is not writable"); runtime state in tmp is
-          # disposable (same as the old chart's container overlay). Verified against the pinned image (see the README update
-          # runbook). The four ephemeral
+          # disposable. See the README update runbook. The four ephemeral
           # volumes keep the chart's own rsync. Both `test` ops pin the
           # rendered command; on a chart bump that shifts it, re-render
           # and update both strings (README update runbook).
@@ -192,10 +191,9 @@ spec:
         # downtime instead of deadlocking in ContainerCreating.
         type: Recreate
       image:
-        # Pairing: core v2.5.54 + nginx v2.5.54 (nginx is tagged with
-        # CORE_TAG upstream, always the core version) + modules v3.1.7
-        # (misp-modules.yaml). Bump core+nginx in one MR (renovate group
-        # "misp core images"); modules rides its own line.
+        # Pairing: nginx is tagged with CORE_TAG upstream (always the
+        # core version); modules rides its own line (misp-modules.yaml).
+        # Bump core+nginx in one MR (renovate group "misp core images").
         # renovate: datasource=docker depName=ghcr.io/misp/misp-docker/misp-core
         repository: ghcr.io/misp/misp-docker/misp-core
         tag: v2.5.54@sha256:9b03c586f77447a9df5ed05d27824d80480689d2e83a11cc4b06e023d0a7acfd
@@ -240,8 +238,7 @@ spec:
         sidecar.istio.io/inject: null
       podSecurityContext:
         # The chart leaves this empty (OpenShift injects UIDs/groups there).
-        # On vanilla k8s both keys are boot prerequisites, verified locally
-        # against the pinned image:
+        # On vanilla k8s both keys are boot prerequisites:
         # - runAsUser: the chart hardcodes runAsNonRoot on the two busybox
         #   containers (wait-for-db-and-valkey, misp-logs), and busybox
         #   declares no user (root); kubelet rejects those containers with
@@ -313,12 +310,12 @@ spec:
       extraEnvVars:
         # OIDC surface the chart does not render (entrypoint defaults are
         # mixedAuth=false, allow_email_linking=false,
-        # require_email_verified=true; same values the old deployment ran):
+        # require_email_verified=true):
         OIDC_MIXEDAUTH: "true"
         OIDC_ALLOW_EMAIL_LINKING: "true"
         OIDC_REQUIRE_EMAIL_VERIFIED: "false"
         # Inert on this image (plugin config the entrypoint never writes);
-        # kept for intent, same as the old deployment.
+        # kept for intent.
         OIDC_CHECK_USER_VALIDITY: "300"
         # The image reads OIDC_LOGOUT_URL; the chart's custom_logout_url
         # renders a CUSTOM_LOGOUT_URL env the image ignores.
@@ -371,13 +368,12 @@ spec:
       startup:
         # Chart default 40x5s=200s; a migration boot runs DB migrations
         # before serving (image allows 300s start_period). 120x5s=600s
-        # headroom; tighten after the first successful boot.
+        # headroom for migration boots.
         failure: 120
       resources:
         requests:
-          # Right-sized from 500m: observed 2m pod-wide, so the request
-          # only covers steady state; burst headroom rides the unchanged
-          # 2-CPU limit.
+          # Observed usage is ~2m pod-wide, so the request only covers
+          # steady state; burst headroom rides the unchanged 2-CPU limit.
           cpu: 100m
           memory: 2Gi
         limits:
@@ -422,8 +418,8 @@ spec:
       # orphan the existing volume).
       fullnameOverride: mariadb
       image:
-        # Chart default is 11.4.7; the live datadir runs 11.8.2: never
-        # downgrade a datadir. Same digest as the dump/prune CronJobs use.
+        # Chart default lags this pin; never downgrade a datadir. Same
+        # digest as the dump/prune CronJobs use.
         # renovate: datasource=docker depName=docker.io/bitnamilegacy/mariadb
         tag: 11.8.2-debian-12-r3@sha256:2cd074dbfcdcfb3ad99955d1c35c7be51fdadc8c6bfa2d997b66251b271c1e7c
       auth:
@@ -466,7 +462,7 @@ spec:
         podLabels:
           sidecar.istio.io/inject: null
         persistence:
-          # Feed/job cache only, same as today.
+          # Feed/job cache only.
           enabled: false
       podLabels:
         sidecar.istio.io/inject: null

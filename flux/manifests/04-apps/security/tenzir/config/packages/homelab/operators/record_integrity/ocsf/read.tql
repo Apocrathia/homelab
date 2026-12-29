@@ -3,17 +3,17 @@ description: |
   The bounded, round-trip-inverting read-back for the ocsf.events
   table: the leg every attest-verify walk reads its window through.
 
-  WHY THIS OPERATOR EXISTS: the walks'
-  old shape — `from_clickhouse table=...` plus a TQL-side
-  `where time > now() - 90m` — never reached the server. The
+  WHY THIS OPERATOR EXISTS: a
+  `from_clickhouse table=...` read with a TQL-side
+  `where time > now() - 90m` never reaches the server. The
   from_clickhouse pushdown only forwards filters ClickHouse can
   evaluate exactly like Tenzir, and time bounds qualify only as
   comparisons against foldable literals (the vendored optimization
   reference: "Expressions that consist of literals only ... are
-  computed ahead of time"; now() is not one) — so every walk's every
+  computed ahead of time"; now() is not one), so every walk's every
   retry ran `SELECT * FROM ocsf.<class> WHERE
   event.attestation_list IS NOT NULL ...` as an UNBOUNDED full-table
-  scan — enough concurrent scans to saturate the replica and
+  scan: enough concurrent scans to saturate the replica and
   30s-timeout the write pipelines. Reading through `sql` mode instead
   pins the
   window into the executed query itself (the sql mode contract:
@@ -24,19 +24,19 @@ description: |
   deployment, so an unscoped read would pull every deployment's rows into
   every walk (the tetragon flood alone dwarfs the core walk's whole
   class set). Each walk pins its deployment's class set into the executed
-  query — the same server-side discipline as the window bound. Chain
+  query, the same server-side discipline as the window bound. Chain
   scoping stays TQL-side (the netflow walk's
   `where attestation_list[0].chain_uid == ...`): chain_uid lives in
   the catch-all JSON, and the class set already bounds the scan.
 
-  WHY THE RECONSTRUCTION: sql mode returns the raw columns — the
+  WHY THE RECONSTRUCTION: sql mode returns the raw columns; the
   catch-all reconstruction is table mode's ("The sql mode and tables
   without a catch-all column return the columns as they are"), and
   verify needs records, not rows. The single arm below rebuilds the
   event exactly as table mode would: the catch-all parsed back (the
   reference: "Tenzir infers the types of JSON values like parse_json
   does"), every typed column re-merged at its path (the column wins
-  over the catch-all, shallow per parent — TQL merge is a shallow
+  over the catch-all, shallow per parent (TQL merge is a shallow
   second-wins spread), null nullable columns as null fields, JSON
   columns as records. The arm covers the events table's full common
   column set (the DDL in config/../../clickhouse/config/
@@ -44,13 +44,13 @@ description: |
   or the read-back silently drops the field from verify's hash
   input. Null fields and the parents they empty are
   fingerprint-invisible (the canonical form strips them), so a
-  nullable column needs no strip arm — only a DEFAULT-bearing
+  nullable column needs no strip arm; only a DEFAULT-bearing
   non-nullable column can inject an artifact, and strip.tql carries
   the one that exists (severity_id on class 6003). The ONE deliberate
   exception is raw_data: that column is never merged back on purpose.
   Its 30-day column TTL resets it to NULL while the fingerprint must
   verify for the row's full horizon, so attest and verify both null it
-  in their hash inputs — a walk record carrying the column's value,
+  in their hash inputs, so a walk record carrying the column's value,
   its expired NULL, or nothing at all hashes identically, and merging
   it back would only burn walk memory on a field no check reads.
 
@@ -58,12 +58,12 @@ description: |
   homelab::record_integrity::ocsf::strip, which inverts the column
   artifacts the catch-all reconstruction injects for fields the
   pre-INSERT record lacked. That inversion is a separate operator so
-  the package test harness can drive it with fixtures — this operator
+  the package test harness can drive it with fixtures; this operator
   needs a live ClickHouse instead.
 
   The json_type_escape_dots_in_keys setting is required in sql mode:
   the catch-all write escapes literal dotted keys, and table mode
-  re-enables the setting on read — "With sql, add SETTINGS
+  re-enables the setting on read: "With sql, add SETTINGS
   json_type_escape_dots_in_keys=1 to your query. Otherwise,
   ClickHouse returns escaped keys such as 'a%2Eb'" (from_clickhouse
   reference). k8s-audit annotations and similar residue keys keep
@@ -79,7 +79,7 @@ args:
       default: ""
       description: |
         A raw SQL AND-clause fragment pinned into the WHERE clause,
-        e.g. " AND class_uid IN (6003, 3002, 3001, 2004, 2002, 0)" —
+        e.g. " AND class_uid IN (6003, 3002, 3001, 2004, 2002, 0)",
         the caller's deployment class set, server-side. Must start with
         " AND" (a space included) when set; empty reads every class.
     - name: window
@@ -115,7 +115,7 @@ from_clickhouse sql=f"SELECT * FROM {$table} WHERE event.attestation_list IS NOT
 
 // The raw row: typed columns at top level (dotted names as literal
 // fields), event/unmapped as one-line JSON text. One reconstruction
-// arm over the common column set — every class shares it, and the
+// arm over the common column set; every class shares it, and the
 // fields a class's record lacked come back as nulls the canonical
 // form strips.
 _ev = parse_json(event)

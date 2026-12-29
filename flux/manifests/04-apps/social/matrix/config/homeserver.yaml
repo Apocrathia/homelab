@@ -6,9 +6,9 @@
 # reads it from matrix_authentication_service.secret_path at startup, so
 # the kopia-backed /data PVC never stores secret bytes.
 #
-# Auth is fully delegated to MAS (the stable post-1.136 integration).
-# enable_registration and password_config stay off; Synapse enforces the
-# rest of the SSO-only lockdown at startup when mas.enabled is true
+# Auth is fully delegated to MAS. enable_registration and
+# password_config stay off; Synapse enforces the rest of the SSO-only
+# lockdown at startup when mas.enabled is true
 # (synapse/config/mas.py check_config_conflicts).
 server_name: "matrix.apocrathia.com"
 public_baseurl: "https://matrix.apocrathia.com/"
@@ -20,8 +20,6 @@ public_baseurl: "https://matrix.apocrathia.com/"
 # issuer block (OIDC discovery for Element X et al.)
 serve_server_wellknown: true
 # Deny-by-default: only the peer below may federate, both directions.
-# Peer server_name verified live 2026-11-01: well-known self-delegates
-# to :443, Synapse 1.164.1, public A 136.53.195.27.
 federation_domain_whitelist:
   - matrix.ninefoot3.com
 pid_file: /data/homeserver.pid
@@ -63,9 +61,8 @@ matrix_authentication_service:
 # MatrixRTC (voice/video): the lk-jwt application service mints LiveKit
 # participant tokens and proxies the /rtc/livekit C-S/S-S subpaths, and
 # delegated delayed leave (MSC4140) drops ghost participants after a
-# dead client. Key spellings verified against the Synapse 1.166 config
-# docs; advertise_msc4195_stable is deliberately absent (1.167+, and
-# appservice mode does not use it).
+# dead client. advertise_msc4195_stable is deliberately absent
+# (appservice mode does not use it).
 max_event_delay_duration: 24h
 
 experimental_features:

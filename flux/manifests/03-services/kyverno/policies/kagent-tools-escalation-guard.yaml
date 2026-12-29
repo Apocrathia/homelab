@@ -23,7 +23,7 @@ spec:
     - Deny
   # Identity-scoped guard: only meaningful at admission. Background scans
   # synthesize a sentinel requester, so the identity match below can never
-  # reproduce there — scans are disabled rather than left to no-op.
+  # reproduce there, so scans are disabled rather than left to no-op.
   evaluation:
     background:
       enabled: false

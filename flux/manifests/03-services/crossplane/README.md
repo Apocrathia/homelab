@@ -38,7 +38,7 @@ APIs through OpenTofu workspaces. Adding another provider is still a single
 ## Adding a provider
 
 1. Create a `Provider` manifest in this directory naming the OCI package
-   (e.g. `xpkg.upbound.io/upbound/provider-opentofu:v1.1.8`).
+   (e.g. `xpkg.upbound.io/upbound/provider-opentofu:v1.2.0`).
 2. Create a `ProviderConfig` referencing a 1Password-backed secret
    (`OnePasswordItem`, never a bare Secret).
 3. Scope the managed resource activation policy to only the MRs actually
@@ -53,7 +53,7 @@ stale.
 ## provider-opentofu
 
 [`upbound/provider-opentofu`](https://github.com/upbound/provider-opentofu)
-v1.1.8 (`provider-opentofu.yaml`) runs OpenTofu modules against external
+(pinned in `provider-opentofu.yaml`) runs OpenTofu modules against external
 systems through `Workspace` managed resources: Pattern B from
 [`docs/research/crossplane-connector-pattern.md`](../../../../docs/research/crossplane-connector-pattern.md).
 First consumers: headlamp's Authentik entry

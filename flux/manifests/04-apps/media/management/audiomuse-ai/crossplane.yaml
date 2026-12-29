@@ -5,13 +5,13 @@ metadata:
   name: authentik-terraform-token
   namespace: audiomuse
 spec:
-  # Scoped Authentik service-account token. Never a bare managed Secret,
-  # the operator creates the 1Password item crossplane-terraform-secrets
-  # (vault "Secrets", field authentik-terraform-token), and the OnePassword
-  # Connect operator syncs it as the authentik-terraform-token Secret
-  # consumed by the ProviderConfig in this file. Same item as every other
-  # authentik-consumer copy (headlamp, chaos-mesh, misp, opencti, matrix,
-  # openhands, tracearr); the namespace differs.
+  # Scoped Authentik service-account token. Never a bare managed Secret:
+  # the 1Password item crossplane-terraform-secrets (vault "Secrets",
+  # field authentik-terraform-token) is created manually in 1Password,
+  # and the OnePassword Connect operator syncs it as the
+  # authentik-terraform-token Secret consumed by the ProviderConfig in
+  # this file. Same item as every other authentik-consumer copy; only
+  # the namespace differs.
   itemPath: "vaults/Secrets/items/crossplane-terraform-secrets"
 ---
 apiVersion: opentofu.m.upbound.io/v1beta1
@@ -69,7 +69,7 @@ spec:
     # copies its bytes into this module field: crossplane.yaml +
     # authentik.tf are the canonical file pair, and the HCL file is the
     # single source of truth (never render this directory outside
-    # kustomize). FRESH CREATE: no varmap and no adoption ids ever exist
-    # for this app; the first sync creates the authentik objects.
+    # kustomize). No varmap and no adoption ids for this app: tofu owns
+    # every authentik object from creation.
     source: Inline
     module: ""

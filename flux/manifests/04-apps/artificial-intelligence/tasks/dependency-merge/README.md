@@ -4,9 +4,9 @@
 
 ## Overview
 
-Second stage of the dependency-review pipeline. Runs shortly after the dependency-review sweep (schedule in the CronJob manifest). 24 minutes
-behind the [:23 review sweep](../dependency-review) (`git-agent`), and acts
-on its output:
+Second stage of the dependency-review pipeline, 24 minutes behind the
+[:23 review sweep](../dependency-review) (`git-agent`) and acting on its
+output (schedules live in each CronJob manifest):
 
 ```text
 :23  dependency-review-sweep  (git-agent)     verdicts, labels, approvals
@@ -24,8 +24,8 @@ Mechanical gates (runner, no LLM), in order:
    reaches the merge list even if mislabeled.
 2. `agent-review:pass` label present (the sweep recomputes the whole
    `agent-review:*` set every run, stale flags come off automatically)
-3. **no** `agent-review:major` / `agent-review:infra` flag, those are the
-   operator's, always
+3. **no** `agent-review:major` / `agent-review:infra` flag; those merges
+   stay with the operator, always
 4. review note's `reviewed-sha` matches the current MR head, retargeted MRs
    go back to the review sweep, never merged stale
 5. update type in `MERGE_UPDATE_TYPES` (default `digest,patch,minor`)
@@ -49,11 +49,13 @@ the confirmation JSON says so.
 
 ## Configuration
 
-| env                  | default              | notes                                                          |
-| -------------------- | -------------------- | -------------------------------------------------------------- |
-| `MERGE_UPDATE_TYPES` | `digest,patch,minor` | the auto-merge line; majors/infra are hard-excluded regardless |
-| `DRY_RUN`            | `false`              | log actions, mutate nothing                                    |
-| `A2A_URL`            | homelab-agent        | empty = no merges (review-only)                                |
+Values live in `cronjob.yaml` (or `invoke.py` defaults); notes here:
+
+| env                  | notes                                                          |
+| -------------------- | -------------------------------------------------------------- |
+| `MERGE_UPDATE_TYPES` | the auto-merge line; majors/infra are hard-excluded regardless |
+| `DRY_RUN`            | log actions, mutate nothing                                    |
+| `A2A_URL`            | empty = no merges (review-only)                                |
 
 ## Secrets
 

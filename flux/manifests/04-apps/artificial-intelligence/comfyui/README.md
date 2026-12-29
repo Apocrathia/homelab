@@ -6,7 +6,7 @@
 
 ## Overview
 
-This deployment bootstraps ComfyUI from the official GitHub release tarball onto a stock Python image (same pattern as [Promptfoo](../promptfoo/README.md)). An init container installs CPU PyTorch and ComfyUI dependencies into a Longhorn-backed venv at `/data/app`. Runtime data (output, input, user settings, custom nodes) lives under `/data/comfyui` on Longhorn. Models mount from SMB at `/models` (`Library/AI Models/ComfyUI`) via `extra_model_paths.yaml`, not nested under the Longhorn base path, because a nested SMB mount makes `/data/comfyui` root-owned and breaks init.
+This deployment bootstraps ComfyUI from the official GitHub release tarball onto a stock Python image (same pattern as [Promptfoo](../promptfoo/README.md)). An init container installs CPU PyTorch and ComfyUI dependencies into a Longhorn-backed venv at `/data/app`. Runtime data (output, input, user settings, custom nodes) lives under `/data/comfyui` on Longhorn. Models mount from SMB at `/models` (`Library/AI Models/ComfyUI`) via `extra_model_paths.yml`, not nested under the Longhorn base path, because a nested SMB mount makes `/data/comfyui` root-owned and breaks init.
 
 CPU-only, inference is slow. Useful for workflow editing, API integration testing, and light generation. Add a GPU node and swap the bootstrap to a CUDA/ROCm wheel index when you want real throughput.
 
@@ -26,7 +26,7 @@ Workflow and model configuration happens through the web UI after deployment. Mo
 1. **UI download**, workflow templates can fetch missing models from external hosts (HuggingFace, etc.). Requires `--enable-assets` and no `--disable-api-nodes` (the latter blocks frontend internet access via CSP).
 2. **Manual**, copy files to the NAS under `Library/AI Models/ComfyUI/` in the standard subdirectories (`checkpoints/`, `loras/`, `vae/`, etc.). The init container creates those folders on the share.
 
-Downloaded models land on the SMB share via `extra_model_paths.yaml`. The asset seeder indexes `/models`, `/data/comfyui/input`, and `/data/comfyui/output` when `--enable-assets` is set.
+Downloaded models land on the SMB share via `extra_model_paths.yml`. The asset seeder indexes `/models`, `/data/comfyui/input`, and `/data/comfyui/output` when `--enable-assets` is set.
 
 The SQLite database is stored at `/data/comfyui/user/comfyui.db` on Longhorn via `--database-url`. ComfyUI's default path points at the read-only app tree under `/data/app/ComfyUI/user/`, which does not exist after bootstrap. The asset system requires both `--database-url` and `--enable-assets`.
 
@@ -34,12 +34,12 @@ The init container pins a ComfyUI release tag via Renovate. Bumping the tag trig
 
 ## Storage layout
 
-| Mount                | Volume                            | Purpose                                               |
-| -------------------- | --------------------------------- | ----------------------------------------------------- |
-| `/data`              | Longhorn                          | App venv, output, input, custom nodes                 |
-| `/data/comfyui/user` | Longhorn                          | Workflows, settings, SQLite database (`comfyui.db`)   |
-| `/models`            | SMB (`Library/AI Models/ComfyUI`) | Checkpoints, LoRAs, VAEs, embeddings                  |
-| `/config`            | ConfigMap                         | `extra_model_paths.yaml`, maps `/models` into ComfyUI |
+| Mount                | Volume                            | Purpose                                              |
+| -------------------- | --------------------------------- | ---------------------------------------------------- |
+| `/data`              | Longhorn                          | App venv, output, input, custom nodes                |
+| `/data/comfyui/user` | Longhorn                          | Workflows, settings, SQLite database (`comfyui.db`)  |
+| `/models`            | SMB (`Library/AI Models/ComfyUI`) | Checkpoints, LoRAs, VAEs, embeddings                 |
+| `/config`            | ConfigMap                         | `extra_model_paths.yml`, maps `/models` into ComfyUI |
 
 ## Bootstrap (init container)
 

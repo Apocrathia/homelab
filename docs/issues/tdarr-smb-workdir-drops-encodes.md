@@ -15,8 +15,8 @@ slice: afk
 ## Problem / desired state
 
 tdarr runs its transcode workdirs AND its library on SMB CSI mounts
-(`//storage.services.apocrathia.com/Random`, `/Video`). Full encodes —
-hours of CPU — die at the final file close with `EAGAIN` / `Host is down`.
+(`//storage.services.apocrathia.com/Random`, `/Video`). Full encodes
+(hours of CPU) die at the final file close with `EAGAIN` / `Host is down`.
 The 2026-11-21 re-triage of tdarr's residual failures counted ~12 such
 losses in the fresh sample (see
 [tdarr-flows-residual-failures](./tdarr-flows-residual-failures.md) notes).

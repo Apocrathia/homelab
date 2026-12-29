@@ -529,14 +529,13 @@ class ArrClient(ABC):
         # Rewrite the metadata stored inside the files themselves, library-wide,
         # as ONE command after the rename loop (Lidarr only - Sonarr/Radarr have
         # no command that writes metadata into media files). Bulk, not per
-        # artist: the per-artist /retag preview re-reads every file's tags over
-        # SMB just to count diffs (2026-11-25 run: the ten biggest catalogs alone
-        # blew the 30s HTTP read timeout, and those item failures tripped the
-        # threshold abort at artist 93, leaving half the library untouched),
-        # while RetagArtist diffs server-side and writes only files whose tags
-        # changed. Fired after the renames so tag writes hit settled paths, and
-        # also when the loop aborted early: artist IDs are stable, so the one
-        # command covers the skipped tail too.
+        # artist: the per-artist /retag preview re-reads every file's tags
+        # over SMB just to count diffs and can exceed the 30s HTTP read
+        # timeout on large catalogs, while RetagArtist diffs server-side and
+        # writes only files whose tags changed. Fired after the renames so
+        # tag writes hit settled paths, and also when the loop aborted early:
+        # artist IDs are stable, so the one command covers the skipped tail
+        # too.
         retag_status = self._retag_library([item["id"] for item in items])
         if retag_status is not None:
             result.retag_status = retag_status
@@ -717,8 +716,7 @@ class LidarrClient(ArrClient):
     # and the single /music root sits on SMB (~25-35 min per scan under load).
     # Lidarr's CommandQueue blocks every RequiresDiskAccess command while any disk
     # command runs, so a per-artist refresh starves all renames behind a growing
-    # rescan backlog (2026-11-22 run: 0 renames executed, 10/10 starved
-    # (needed=64, renamed=0)). Instead, _bulk_refresh_library() runs ONE bulk
+    # rescan backlog. Instead, _bulk_refresh_library() runs ONE bulk
     # RefreshArtist (no artistId = every artist, one full-root scan) ahead of the
     # loop and waits it out; renames then run per artist with no refresh of their own.
     refresh_before_rename = False
@@ -816,12 +814,12 @@ class LidarrClient(ArrClient):
         return self._submit_files_command("RenameFiles", item_id, previews)
 
     # Budget for the one library-wide RetagArtist after the rename loop: the
-    # 2026-11-26 manual remediation retagged 89 artists over the SMB root in
-    # double-digit minutes (read + write per file); a cold full-library run is
-    # slower, so 60 min covers it with headroom. Env-tunable for calibration
-    # without a code change. On timeout the command is cancelled and the pass
-    # degrades loudly (no item failures); the next run retries, since RetagArtist
-    # only writes files whose tags differ.
+    # retag reads and writes every file's tags over the SMB root, so a cold
+    # full-library run takes tens of minutes; 60 min covers it with headroom.
+    # Env-tunable for calibration without a code change. On timeout the
+    # command is cancelled and the pass degrades loudly (no item failures);
+    # the next run retries, since RetagArtist only writes files whose tags
+    # differ.
     RETAG_TIMEOUT = int(os.environ.get("ARRSYNC_RETAG_TIMEOUT", "3600"))
 
     def _retag_library(self, item_ids: list[int]) -> str | None:
@@ -832,7 +830,7 @@ class LidarrClient(ArrClient):
         tags against its metadata server-side and writes only files that
         changed, so the command is idempotent across runs and needs no preview
         round-trip: the /retag preview re-reads every file's tags over SMB just
-        to count diffs, which blew the 30s HTTP timeout on the biggest
+        to count diffs and can exceed the 30s HTTP timeout on large
         catalogs.
 
         Returns:

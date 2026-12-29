@@ -19,11 +19,9 @@ metadata:
   name: pentagi-postgres
   namespace: pentagi
 spec:
-  # PostgreSQL version
   # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/postgresql
   imageName: ghcr.io/cloudnative-pg/postgresql:17@sha256:70664ebcfa1100361b5bdc28bbf06fdbe08db2dc4ad7bd14de33c5e05fe8ea8e
 
-  # Number of instances
   instances: 1
 
   # Barman backups: rustfs S3 (bucket `cnpg`, policy scoped to bucket+objects).
@@ -31,12 +29,10 @@ spec:
   # (flux/manifests/components/cnpg-backup); app-specific names and
   # destinationPath are patched in kustomization.yaml.
 
-  # Storage configuration
   storage:
     storageClass: longhorn
     size: 12Gi
 
-  # Resource limits to prevent OOM kills
   resources:
     requests:
       memory: 256Mi
@@ -45,7 +41,6 @@ spec:
       memory: 1Gi
       cpu: 500m
 
-  # PostgreSQL-specific configuration
   postgresql:
     parameters:
       max_connections: "100"
@@ -55,13 +50,11 @@ spec:
       log_min_duration_statement: "1000ms"
       log_min_messages: "INFO"
 
-  # Affinity settings for better performance (CloudNativePG-specific)
   affinity:
     enablePodAntiAffinity: true
     podAntiAffinityType: "preferred"
     topologyKey: "kubernetes.io/hostname"
 
-  # Bootstrap configuration
   bootstrap:
     initdb:
       database: pentagi
@@ -73,6 +66,5 @@ spec:
         - CREATE EXTENSION IF NOT EXISTS vector;
         - CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
-  # Monitoring
   monitoring:
     enablePodMonitor: true

@@ -3,7 +3,7 @@ name: a2a
 description: >-
   Invoke homelab kagent agents through the LiteLLM A2A broker (list agents,
   send messages, stream, poll tasks). Use when delegating to git-agent,
-  homelab-agent, hermes-agent, or other registered A2A peers — not via MCP.
+  homelab-agent, hermes-agent, or other registered A2A peers; not via MCP.
 ---
 
 # A2A: LiteLLM-brokered agents

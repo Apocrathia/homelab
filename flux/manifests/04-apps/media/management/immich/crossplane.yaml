@@ -5,13 +5,13 @@ metadata:
   name: authentik-terraform-token
   namespace: immich
 spec:
-  # Scoped Authentik service-account token. Never a bare managed Secret,
-  # the operator creates the 1Password item crossplane-terraform-secrets
-  # (vault "Secrets", field authentik-terraform-token), and the OnePassword
-  # Connect operator syncs it as the authentik-terraform-token Secret
-  # consumed by the ProviderConfig in this file. Same item as every other
-  # authentik-consumer copy (headlamp, chaos-mesh, misp, opencti, matrix,
-  # openhands); the namespace differs.
+  # Scoped Authentik service-account token. Never a bare managed Secret:
+  # the 1Password item crossplane-terraform-secrets (vault "Secrets",
+  # field authentik-terraform-token) is created manually in 1Password,
+  # and the OnePassword Connect operator syncs it as the
+  # authentik-terraform-token Secret consumed by the ProviderConfig in
+  # this file. Same item as every other authentik-consumer copy; only
+  # the namespace differs.
   itemPath: "vaults/Secrets/items/crossplane-terraform-secrets"
 ---
 apiVersion: opentofu.m.upbound.io/v1beta1
@@ -32,11 +32,11 @@ spec:
         key: authentik-terraform-token
     # client_id lane: the SAME 1Password-backed Secret key the HelmRelease
     # consumes (valuesFrom -> immich-secrets/oidc-client-id ->
-    # immich.configuration.oauth.clientId) materializes as the oidc-client-id
-    # file in the tofu workdir, so authentik.tf's
-    # client_id = trimspace(file("oidc-client-id")) reads the live
-    # blueprint-minted client_id: the value NEVER appears in git, and tofu
-    # and the app stay in lockstep on it.
+    # immich.configuration.oauth.clientId) materializes as the
+    # oidc-client-id file in the tofu workdir, so authentik.tf's
+    # client_id = trimspace(file("oidc-client-id")) reads the live value:
+    # it NEVER appears in git, and tofu and the app stay in lockstep on
+    # it.
     - filename: oidc-client-id
       source: Secret
       secretRef:
@@ -80,12 +80,8 @@ spec:
     # authentik.tf are the canonical file pair, and the HCL file is the
     # single source of truth (never render this directory outside
     # kustomize). No varmap in git: the app values live in the HCL, and
-    # the ADOPTION witness ids (provider pk, binding uuid) ride GATED
-    # import blocks in authentik.tf that stay inert while their variables
-    # hold the defaults: plan reads No changes forever. The merge gate injects the witness varmap once at merge, then clears it.
-    # Steady state resumes with no varmap and no provider restart (fresh workspaces
-    # born Inline). NO cleanup companion: every live object ADOPTS: the
-    # retired blueprint ConfigMap prunes away and the live objects
-    # survive for this workspace to take over.
+    # the adoption ids ride GATED import blocks in authentik.tf that
+    # stay inert while their variables hold the defaults: plan reads No
+    # changes. If the state Secret is lost, re-arm per authentik.tf.
     source: Inline
     module: ""

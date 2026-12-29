@@ -8,15 +8,13 @@
 # module: "" placeholder), so the rendered module stays byte-identical to
 # this file. Never render this directory outside kustomize.
 #
-# ADOPTION (blueprint-created objects, live and NOT in tofu state): the
-# provider + application + admins binding + users binding + outpost are
-# LIVE, minted by the retired authentik-blueprint-* ConfigMap: never in
-# tofu state. This workspace ADOPTS them, no cleanup companion (every
-# object adopts; the blueprint CM prunes away and the live objects
-# survive for tofu to take over):
+# ADOPTION (pre-existing objects, live and NOT in tofu state): the
+# provider + application + admins binding + users binding + outpost
+# predate this workspace and were never in tofu state. This workspace
+# ADOPTS them, no cleanup companion (every object adopts, the live
+# objects survive for tofu to take over):
 #   - the application import is UNGATED: authentik_application imports
-#     by slug (a static literal, verified against provider 2026.8.0
-#     source: CoreApplicationsRetrieve + d.SetId(res.Slug));
+#     by slug (a static literal);
 #   - every GENERATED id rides GATED import blocks on adoption variables,
 #     default off: var.adoption (bool) + var.import_provider_pk (number)
 #     + var.import_binding_admins_pk (string) +
@@ -80,7 +78,7 @@ data "authentik_flow" "authentication" {
   slug = "default-authentication-flow"
 }
 
-# Admins-group binding source, order-10 parity with the retired blueprint.
+# Admins-group binding source, order-10.
 # include_users=false keeps the group's member list out of the state
 # Secret.
 data "authentik_group" "admins" {
@@ -101,8 +99,8 @@ data "authentik_service_connection_kubernetes" "local" {
   name = "Local Kubernetes Cluster"
 }
 
-# Proxy provider: retired-blueprint parity; every value matches the live
-# row (verified in the authentik DB), so the gate import plans zero drift.
+# Proxy provider: every value matches the live row, so the gate import
+# plans zero drift.
 resource "authentik_provider_proxy" "app" {
   name                = "openwebui-proxy-provider"
   mode                = "proxy"
@@ -126,8 +124,7 @@ resource "authentik_provider_proxy" "app" {
   access_token_validity = "hours=1"
 }
 
-# Application: retired-blueprint parity; protocol_provider replaces the
-# blueprint's provider FK.
+# Application: protocol_provider replaces the provider FK.
 resource "authentik_application" "app" {
   name            = "Open WebUI"
   slug            = "openwebui"
@@ -144,8 +141,7 @@ resource "authentik_application" "app" {
 
 # IMMEDIATELY after the application: a proxy app without policies is open
 # to ALL authenticated users until these bindings land. The window is
-# intra-apply (seconds, single apply): chaos-mesh precedent. Order-10
-# parity with the retired blueprint. No count: the binding always
+# intra-apply (seconds, single apply). No count: the binding always
 # exists, so its state address carries no [0] index.
 resource "authentik_policy_binding" "admins" {
   target = authentik_application.app.uuid
@@ -163,8 +159,8 @@ resource "authentik_policy_binding" "users" {
   order  = 20
 }
 
-# The outpost itself: retired-blueprint config parity, every key the
-# blueprint set; the parentRef list is the SHARED shape (BOTH gateways)
+# The outpost itself: every key set explicitly; the parentRef list is
+# the SHARED shape (BOTH gateways)
 # and jsonencode key order is tofu-canonical (sorted). The outpost
 # provisions its own HTTPRoute from kubernetes_httproute_parent_refs,
 # openwebui has no hand-written route on purpose.

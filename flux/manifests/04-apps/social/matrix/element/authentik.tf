@@ -33,7 +33,6 @@ provider "authentik" {
   token = file("authentik-token")
 }
 
-# Blueprint !Find lookups become data sources.
 data "authentik_flow" "provider-authorization" {
   slug = "default-provider-authorization-implicit-consent"
 }
@@ -68,21 +67,17 @@ data "authentik_property_mapping_provider_scope" "profile" {
   scope_name = "profile"
 }
 
-# OIDC provider for Element Web. client_id is omitted so authentik
-# generates it server-side; the operator copies both client_id and
-# client_secret from the Authentik UI into the 1Password item after
-# the first sync. issuer_mode = per_provider: the issuer is
-# .../application/o/element/, and MAS's upstream_oauth2 entry points
+# OIDC provider for Element Web. issuer_mode = per_provider: the issuer
+# is .../application/o/element/, and MAS's upstream_oauth2 entry points
 # the matching ULID (see mas-config.yaml).
 resource "authentik_provider_oauth2" "app" {
   name = "element-oidc-provider"
 
-  # client_id is required by the TF resource (the blueprint
-  # auto-generated it when unset); fresh create uses the deterministic
-  # house convention (the app name). client_secret is never set here
-  # (Sensitive): authentik generates it server-side; the operator pulls
-  # it from the Authentik API/UI into the matrix-secrets 1Password item
-  # (element-oidc-client-secret) after the first sync.
+  # client_id is required by the TF resource; fresh create uses the
+  # deterministic house convention (the app name). client_secret is
+  # never set here (Sensitive): authentik generates it server-side, and
+  # it is pulled from the Authentik API/UI into the matrix-secrets
+  # 1Password item (element-oidc-client-secret) after the first sync.
   client_id = "element"
 
   authorization_flow = data.authentik_flow.provider-authorization.id
@@ -112,9 +107,8 @@ resource "authentik_provider_oauth2" "app" {
   refresh_token_validity = "days=30"
 
   # Authentik 2026.11 enforces grant-type membership at the authorize
-  # endpoint. This row was created with an empty list (pre-enforcement),
-  # which 400'd every login with invalid_request. MAS runs the code flow;
-  # authentik issues refresh tokens on it by default.
+  # endpoint. MAS runs the code flow; authentik issues refresh tokens on
+  # it by default.
   grant_types = [
     "authorization_code",
     "refresh_token",

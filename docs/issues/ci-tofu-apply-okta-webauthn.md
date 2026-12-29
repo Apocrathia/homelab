@@ -53,7 +53,7 @@ Read the full failure context in any of the four job traces above (e.g. job
 18253834701). Likely angles: provider version drift against the Okta API,
 a field the API now rejects on update, or drift between tofu state and the
 live authenticator. The purge-damage audit (2026-11-20) also queued tofu
-follow-ups around gatus-authentik / kopia-authentik workspace Synced state —
+follow-ups around gatus-authentik / kopia-authentik workspace Synced state;
 check whether the same lap should confirm those.
 
 ## Notes
@@ -61,5 +61,5 @@ check whether the same lap should confirm those.
 The hourly scheduled-pipeline reds are a different failure
 (`tenzir-config-sync`, apk denied under the non-root runner) already owned by
 open MR !6159 (pure-Python rewrite, blocked by its own semgrep finding).
-Evidence paths are GitLab pipeline/job ids above — durable. Scratch reports
+Evidence paths are GitLab pipeline/job ids above: durable. Scratch reports
 are Mac-local and not durable.

@@ -4,9 +4,9 @@
 # attacker alerts (logtype >= 2000) from the last 20 min, build one STIX 2.1
 # indicator per alert, and POST it to the public-write stix-feed collection;
 # OpenCTI's taxii2 connector polls that collection hourly, so an alert lands
-# in OpenCTI within one polling cycle (the issue's canary-lane acceptance).
-# Stateless and idempotent by design: no PVC, no secrets (the push is
-# anonymous - the collection has is_public_write), and re-POSTed alerts are
+# in OpenCTI within one polling cycle. Stateless and idempotent by design:
+# no PVC, no secrets (the push is anonymous: the collection has
+# is_public_write), and re-POSTed alerts are
 # storage no-ops because indicator ids are deterministic uuid5 derivations
 # that OpenTAXII treats as already-stored versions. Mechanism and inline
 # citations in stix_push.py.
@@ -59,7 +59,7 @@ spec:
                 - name: LOKI_URL
                   value: http://loki-read.loki-system.svc.cluster.local:3100
                 # OpenTAXII Service, direct-to-Service like the misp prune
-                # cronjobs - no gateway hairpin, no TLS on the pod network.
+                # cronjobs: no gateway hairpin, no TLS on the pod network.
                 - name: TAXII_URL
                   value: http://opentaxii.opentaxii.svc.cluster.local:9000
                 # Live-bootstrapped TAXII 2.1 ids (opentaxii README, "TAXII
@@ -85,7 +85,7 @@ spec:
                   memory: 64Mi
                 # The Loki response (<= 5000 alert lines) plus the indicators
                 # built from it are held in-memory; 128Mi covers a flooded
-                # window with margin. Steady-state runs are tiny - the
+                # window with margin. Steady-state runs are tiny: the
                 # honeypot sees near-zero attacker traffic.
                 limits:
                   memory: 128Mi

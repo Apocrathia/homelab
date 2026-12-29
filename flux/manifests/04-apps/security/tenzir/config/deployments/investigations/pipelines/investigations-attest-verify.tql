@@ -55,7 +55,7 @@ every 1h {
   fork {
     // The skipped-orphan metric leg: verify passes previous-scheme
     // rows (fingerprint.serialization "tenzir-sorted-json") through
-    // marked — their
+    // marked; their
     // fingerprints were hashed over the null-carrying pre-INSERT shape
     // the ClickHouse round trip drops irrecoverably, so they can never
     // verify from the row (verify.tql's self-describing skip). Count
@@ -71,7 +71,7 @@ every 1h {
       value=skipped_orphans,
       labels={pipeline_name: "investigations-attest-verify", node: "investigations"}
   }
-  // Findings leg: marked orphans are not breaks — they never reach the
+  // Findings leg: marked orphans are not breaks; they never reach the
   // finding rails.
   where _skipped_orphan? != true
   fork {

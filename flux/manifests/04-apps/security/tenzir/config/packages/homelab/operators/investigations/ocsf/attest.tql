@@ -1,10 +1,10 @@
 ---
 description: |
-  Investigations-plane scope of the record_integrity stamp — the thin
+  Investigations-plane scope of the record_integrity stamp: the thin
   binding over the shared operator
   ([`../../record_integrity/attest.tql`](../../record_integrity/attest.tql)),
   which owns the stamping mechanics and the OCSF rule quotes. Scope: one
-  chain per case — chain_uid = metadata.correlation_uid, the case spine;
+  chain per case (chain_uid = metadata.correlation_uid, the case spine);
   genesis is the case open (class 2005, activity 1), so a new case
   legitimately starts its chain; the attesting identity is
   investigations, the chart-rendered deployment name (the same

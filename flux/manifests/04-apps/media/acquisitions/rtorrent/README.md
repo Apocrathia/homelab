@@ -22,8 +22,8 @@ This deployment includes:
 ### 1Password Secrets
 
 The app's own **rtorrent-secrets** item
-(`vaults/Secrets/items/rtorrent-secrets`) — PIA VPN credentials copied from
-qbittorrent-secrets via op (same shared PIA account). The chart renders a
+(`vaults/Secrets/items/rtorrent-secrets`): PIA VPN credentials, the same
+shared PIA account as qbittorrent-secrets. The chart renders a
 per-namespace `rtorrent-secrets` OnePasswordItem from it:
 
 - `vpn-provider`: VPN service provider name
@@ -34,14 +34,12 @@ per-namespace `rtorrent-secrets` OnePasswordItem from it:
 
 ### rTorrent
 
-Vanilla (rakshasa) rTorrent, installed by the
-`rtorrent-install` init container from Alpine's community repo into a
-shared emptyDir (no official image exists; the previous
-`jesec/rtorrent` fork proved unstable). The package version and base
-image are pinned in the HelmRelease (source of truth); apk
-signature-verifies the fetch. Tradeoffs: pod
-starts fetch from the Alpine CDN, and rtorrent version bumps are manual
-manifest edits.
+Vanilla (rakshasa) rTorrent, installed by the `rtorrent-install` init
+container from Alpine's community repo into a shared emptyDir (no
+official image exists, and the `jesec/rtorrent` fork is unstable). The
+package version and base image are pinned in the HelmRelease; apk
+signature-verifies the fetch. Tradeoffs: pod starts fetch from the
+Alpine CDN, and rtorrent version bumps are manual manifest edits.
 
 ### Storage
 
@@ -65,7 +63,7 @@ are created automatically.
 
 ## Security Considerations
 
-- **No Local Auth**: Flood has no authentication of its own — never expose
+- **No Local Auth**: Flood has no authentication of its own; never expose
   the service outside the Authentik proxy path
 - **SCGI Loopback Only**: rTorrent's SCGI interface binds 127.0.0.1:5000
   inside the pod; Gluetun's firewall does not filter loopback
@@ -113,7 +111,7 @@ are created automatically.
    # Port-forward and check the UI directly
    kubectl -n rtorrent port-forward deployment/rtorrent 3000:3000
 
-   # then open http://localhost:3000 — flood should list rtorrent
+   # then open http://localhost:3000: flood should list rtorrent
    # torrents without a local login (auth=none)
    ```
 

@@ -4,20 +4,20 @@ description: |
   records: attestation_list[0] with a SHA-256 fingerprint over the
   canonical serialization of the stored shape, chained via prev_event.
   Runs AFTER ocsf_derive + ocsf_cast so the fingerprint covers the
-  record exactly as stored — the verification pass (verify.tql) then
+  record exactly as stored; the verification pass (verify.tql) then
   recomputes it from stored read-backs. The canonical form is
   round-trip stable: sorted-key
   strict JSON with null fields, null list elements, and emptied
-  records/lists stripped (print_json's strip=true — exactly what
+  records/lists stripped (print_json's strip=true, exactly what
   Tenzir's ClickHouse serializer keeps in the row), versioned in the
   fingerprint's serialization string ("tenzir-sorted-json-snn"). The
   previous scheme ("tenzir-sorted-json") hashed the null-carrying
-  shape, which the write path drops irrecoverably — those rows can
+  shape, which the write path drops irrecoverably; those rows can
   never verify from the row alone and verify skips them as orphans
   (the skip is self-describing off the serialization string; see
   verify.tql).
   The chain scope is the caller's: `chain_uid` names the chain this
-  record joins, evaluated per record (OCSF objects/attestation.md —
+  record joins, evaluated per record (OCSF objects/attestation.md:
   chain_uid is "Stable for the lifetime of the chain. For example, every
   attestation produced during a single agent session shares one
   chain_uid"). The investigations wrapper pins it per case
@@ -27,23 +27,23 @@ description: |
   docs/issues/tenzir-record-integrity-attestations.md.
   The chain linkage mode is the caller's too, and the split is
   load-bearing:
-  `chain="caller"` — the caller supplies EVERY record's tail in
+  `chain="caller"`: the caller supplies EVERY record's tail in
   `prev_tail` (uid, type_uid, fingerprint of the chain's previous
   record). Works when the caller paces records one at a time (the
   investigations HTTP ingest: the context write lands inside the
   inter-request gap). Against a fast batch the context reads run
-  engine-batches ahead of the writes and every link goes stale — so the
+  engine-batches ahead of the writes and every link goes stale, so the
   batch pipelines use `chain="stream"`: the operator chains the stream
   itself in (time, uid) order via its internal lag, the OCSF-specified
-  two-attestation shape — attestation_list[0] is the record fingerprint
+  two-attestation shape: attestation_list[0] is the record fingerprint
   (no prev_event: computable per record with no cross-record state, so
   the lag can carry it forward), attestation_list[1] is the chain link
   (prev_event referencing the previous record's record fingerprint;
   carried un-hashed, fingerprint being a recommended-not-required
-  attribute — the engine offers no channel to hash it at the link's
+  attribute; the engine offers no channel to hash it at the link's
   position without reintroducing the ordering wall, so its integrity is
   enforced by the verify pass's adjacency check instead; link deletion
-  masquerades as a chain restart — the documented limit). The caller's
+  masquerades as a chain restart; the documented limit). The caller's
   `prev_tail` in stream mode is the batch SEAM: the first record of the
   pass links to the previous pass's last record through it (the
   per-record context read is stale intra-batch, but the first read of a
@@ -58,16 +58,16 @@ args:
     - name: authority_uid
       type: string
       description: The attesting deployment identity (OCSF
-        authority_uid; the chart-rendered deployment name —
-        investigations, core).
+        authority_uid; the chart-rendered deployment name,
+        investigations or core).
     - name: chain_uid
       type: string
-      description: The chain this record joins, evaluated per record —
+      description: The chain this record joins, evaluated per record;
         the case spine for the investigations plane, a per-node identity
         constant for the detection plane.
     - name: genesis
       type: bool
-      description: Per-record expression — true when a missing chain
+      description: Per-record expression; true when a missing chain
         tail legitimately STARTS a new chain (the investigations case
         open, class_uid? == 2005 and activity_id? == 1); false when
         every no-tail record is a chain (re)start (the detection plane,
@@ -75,9 +75,9 @@ args:
     - name: chain
       type: string
       default: caller
-      description: caller — the caller supplies every record's tail in
+      description: caller, the caller supplies every record's tail in
         prev_tail (paced pipelines, the investigations
-        ingest). stream — the
+        ingest); stream, the
         operator chains the batch in (time, uid) order itself; prev_tail
         is only the batch seam, the first record of the pass linking to
         the previous pass's last record (fast batch pipelines).
@@ -93,14 +93,14 @@ if attestation_list? == null {
   if $chain == "stream" {
     // ---- stream mode: the record fingerprint first --------------------------
     // attestation_list[0] carries NO prev_event, so its fingerprint is a
-    // pure function of the record — no cross-record state, nothing for the
+    // pure function of the record: no cross-record state, nothing for the
     // batch-async context to get stale about. That is what makes the chain
     // buildable inside one fast pass at all: the lag below can carry this
     // fingerprint to the next record because it exists BEFORE the lag's
-    // position (the OCSF hash rule — objects/attestation.md, "the entire
+    // position (the OCSF hash rule, objects/attestation.md, "the entire
     // event, including the attestation's own authority_uid, chain_uid, and
     // prev_event attributes, and excluding only the attestation's
-    // fingerprint and signatures" — is what forbids the simpler
+    // fingerprint and signatures", is what forbids the simpler
     // single-attestation shape here: prev_event rides INSIDE the hash, so
     // a chained single attestation is strictly sequential and the engine
     // has no cross-position state channel for that; the context
@@ -109,19 +109,19 @@ if attestation_list? == null {
     // The claim that the record carries this profile rides BEFORE the hash
     // input is captured, so the claim itself is covered by the fingerprint.
     metadata.profiles = append(metadata?.profiles?, "record_integrity")
-    // The caller's prev_tail (the batch seam — the previous pass's last
+    // The caller's prev_tail (the batch seam, the previous pass's last
     // record) rides the record into the operator, so the hash input NULLS
     // it out explicitly: the verify recompute nulls the same field the
-    // same way (the stored record carries no prev_tail — attest drops it
+    // same way (the stored record carries no prev_tail; attest drops it
     // below), and the stripped canonical form below drops the null on
     // both sides identically. Hashing the seam in mismatches every
-    // fingerprint on read-back — the null-out is load-bearing, not
+    // fingerprint on read-back: the null-out is load-bearing, not
     // cosmetic.
     //
     // raw_data is nulled the same way (both sides, see the hash input
     // below): the ocsf.events column carries the original source
     // document on a 30-DAY column TTL while the fingerprint must verify
-    // for the row's full class horizon (90/400 days) — after day 30 the
+    // for the row's full class horizon (90/400 days); after day 30 the
     // column reads back NULL, so a fingerprint that hashed raw_data in
     // would flag fingerprint_mismatch on every expired row any
     // full-store walk reads. The normalized event is the attested
@@ -137,11 +137,11 @@ if attestation_list? == null {
     // fields (k8s-audit: unmapped.request_object on every
     // Request-level event), and Tenzir's serializer omits null object
     // fields and null list elements recursively when writing the JSON
-    // columns — irrecoverably, the row keeps no trace of them, so
+    // columns irrecoverably; the row keeps no trace of them, so
     // hashing the null-carrying shape orphans every such row.
     // strip=true removes
     // exactly what the write path removes (null fields, null list
-    // elements, emptied records/lists, recursively — the serializer's
+    // elements, emptied records/lists, recursively (the serializer's
     // row-side semantics), so the verify recompute over the read-back
     // reproduces this input byte-for-byte. The OCSF hash rule ("the
     // entire event, excluding only the attestation's fingerprint and
@@ -157,7 +157,7 @@ if attestation_list? == null {
       ...a,
       // The fingerprint object (vendored objects/fingerprint.md): the
       // algorithm (3 = SHA-256), the value encoding (1 = Hex), and the
-      // serialization scheme (99 = Other, source-defined — NOT JCS:
+      // serialization scheme (99 = Other, source-defined; NOT JCS:
       // print_json pretty-prints with two-space indents, not the RFC 8785
       // minimal form; "In the case of Other, it is defined by the event
       // source").
@@ -167,7 +167,7 @@ if attestation_list? == null {
         serialization_id: 99,
         // The versioned scheme name: "-snn" = strip-nulls normalized, the
         // strip=true canonical form above. The string is the version
-        // carrier (serialization_id stays 99 = Other, source-defined —
+        // carrier (serialization_id stays 99 = Other, source-defined;
         // the enum has no slot for a v2 of a source-defined scheme), and
         // it is what makes the skip self-describing: verify reads it per
         // row and excludes the previous scheme ("tenzir-sorted-json",
@@ -180,8 +180,8 @@ if attestation_list? == null {
 
     // ---- stream mode: the lag, then the chain-link attestation --------------
     // lag follows input order within its pipeline (reference/operators/
-    // lag.md), and the caller sorts the batch on (time, metadata.uid) —
-    // the same order the verify walk re-sorts on — so the injected tail is
+    // lag.md), and the caller sorts the batch on (time, metadata.uid),
+    // the same order the verify walk re-sorts on, so the injected tail is
     // the immediately preceding record of this batch. The value expression
     // reads the record fingerprint, which the stage above already
     // attached: born before the lag's position, the one ordering the
@@ -193,7 +193,7 @@ if attestation_list? == null {
     }, into=_prev
 
     // The effective tail: the lag tail (records 2+), the seam (record 1
-    // of the pass), or neither — chain genesis, or the documented
+    // of the pass), or neither: chain genesis, or the documented
     // restart case, warned below: the fork keeps the record flowing on
     // the main branch; the assert drops only the branch copy with a
     // WARNING diagnostic, and the discard sinks the branch (a fork
@@ -205,17 +205,17 @@ if attestation_list? == null {
     }
     if _prev? != null or prev_tail? != null {
       // The chain-link attestation (attestation_list[1]): prev_event
-      // binds this record to its predecessor — prev_event rides absent
+      // binds this record to its predecessor; prev_event rides absent
       // on genesis per objects/prev_event.md ("Absent on the first, or
       // genesis, event of a chain"). It carries no fingerprint of its
-      // own (recommended, not required — objects/attestation.md): the
+      // own (recommended, not required, objects/attestation.md): the
       // engine's only cross-position state channel is the lag above,
       // which delivers the predecessor's fingerprint AFTER this
       // record's record-fingerprint was hashed; hashing the link would
       // need the link's own fingerprint in the NEXT record's input, the
       // same ordering wall one level down. The verify pass enforces the
       // link by adjacency instead; a deleted link attestation
-      // masquerades as a chain restart — the documented limit.
+      // masquerades as a chain restart; the documented limit.
       attestation_list = append(attestation_list, {
         authority_uid: $authority_uid,
         chain_uid: $chain_uid,
@@ -239,14 +239,14 @@ if attestation_list? == null {
     }
 
     // The attestation, pre-fingerprint: OCSF rule (vendored
-    // tenzir-ocsf/v1.9.0, objects/attestation.md) — "The attestation is
+    // tenzir-ocsf/v1.9.0, objects/attestation.md): "The attestation is
     // computed over a canonical serialization of the event: the entire
     // event, including the attestation's own authority_uid, chain_uid,
     // and prev_event attributes, and excluding only the attestation's
     // fingerprint and signatures." So: assemble the attestation WITHOUT
     // the fingerprint, hash that serialization, attach the fingerprint
     // last. prev_event rides absent on genesis per objects/prev_event.md
-    // ("Absent on the first, or genesis, event of a chain") — a null
+    // ("Absent on the first, or genesis, event of a chain"); a null
     // field would serialize differently from a missing one and break
     // read-back recomputation. chain_uid is the caller's chain scope.
     if prev_tail? != null {
@@ -268,7 +268,7 @@ if attestation_list? == null {
 
     // The claim that the record carries this profile rides BEFORE the hash
     // input is captured, so the claim itself is covered by the fingerprint.
-    // Same round-trip-stable canonical form as stream mode (strip=true —
+    // Same round-trip-stable canonical form as stream mode (strip=true,
     // see the stream-mode comment): the investigations ingest's maps write
     // nulls for absent envelope fields the same way, and the store's JSON
     // write drops them the same way.

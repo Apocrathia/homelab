@@ -18,7 +18,7 @@ slice: afk
 > HelmReleases pinned to `v7.0.0-slim`, and the vendored stix/tenzir/netflow
 > packages refreshed from tenzir/library @ `fa198af0` (the netflow refresh
 > was required: the old map does not compile on GA). Verified against the GA
-> engine: no `context_erase`, no `context_update create_timeout` — upstream
+> engine: no `context_erase`, no `context_update create_timeout`; upstream
 > retracts by expiry, and this MR ships that shape. The rc.8 breaks are the
 > documented coordinated flip (MR body lists all 14 suite breaks + the live
 > breaks resolved by the image pins landing in the same change).
@@ -38,7 +38,7 @@ except two documented `raw=` sites. Two things block the bump:
    both-compatible spelling exists; the config stays rc.8-valid until
    the bump. Two pre-existing sites (reviewer-found):
    - `config/packages/stix/operators/ocsf/map.tql`:
-     `parse_grok($comparison, raw=true)` — VENDORED package file; final
+     `parse_grok($comparison, raw=true)`: VENDORED package file; final
      engine-errors on it (`named argument 'raw' does not exist`); the
      fix comes from an upstream tenzir/library refresh at bump time,
      never a hand-edit.

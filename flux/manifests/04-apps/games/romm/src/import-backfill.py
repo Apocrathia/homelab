@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Host-side driver for one-shot RomM ES-DE media backfills.
 
-Runs on an operator host with kubectl access. Plans segments from live DB
+Runs on a host with kubectl access. Plans segments from live DB
 counts (import-segments.py, exec'd into the romm container), then runs each
 segment bounded-parallel with retries. Segments are idempotent (fill-missing
 only), so interrupted runs just resume.
@@ -10,10 +10,10 @@ Usage:
     python3 flux/manifests/04-apps/games/romm/src/import-backfill.py \
         [--platforms nes,nds] [--cap 1200] [--lanes 2] [--dry-run]
 
-Lane cap note: 3 concurrent lanes OOM-killed the romm pod (2Gi) through CIFS
+Lane cap note: 3 concurrent lanes OOM the romm pod (2Gi) through CIFS
 dirty-page accumulation; 2 lanes with the importer's flush hygiene hold at
 ~1.4Gi. Long exec streams (~20 min) also suffer transport resets from some
-client networks — hence per-segment retries.
+client networks, hence per-segment retries.
 """
 
 from __future__ import annotations

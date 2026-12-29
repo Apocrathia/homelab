@@ -10,8 +10,8 @@ spec:
   dependsOn:
     - name: kagent-crds
       namespace: kagent
-    # MCPServer CRD + controller live in the kmcp release now (kagent-crds
-    # 1.0.1 dropped them).
+    # MCPServer CRD + controller live in the kmcp release (kagent-crds
+    # does not carry them).
     - name: kmcp-crds
       namespace: kagent
   chart:
@@ -42,7 +42,7 @@ spec:
 
     # Both logins reuse the bootstrap `kagent` user via the existing
     # kagent-secrets/postgres-url field (same URL, zero new 1Password items).
-    # Both assumed roles are also `kagent` — the role split the chart defaults
+    # Both assumed roles are also `kagent`: the role split the chart defaults
     # imply (kagent_owner/kagent_readwrite) requires DB role membership that
     # CNPG cannot grant post-init on the existing cluster.
     database:
@@ -56,7 +56,7 @@ spec:
 
     # ControllerConfig (protobuf-shaped YAML): substrate endpoints, database
     # roles, logging, telemetry. The substrate values are the chart defaults
-    # (release `substrate` in ate-system) — set explicitly for GitOps
+    # (release `substrate` in ate-system), set explicitly for GitOps
     # visibility.
     config:
       substrate:
@@ -87,8 +87,9 @@ spec:
       # Talos kube-apiserver gates from talos/patches/unified-patch.yaml.
       substrateClientCertificate:
         enabled: true
-      # 512Mi OOMKilled the 1.0.1 controller under long-task volume (task-store
-      # gRPC updates + log buffering during fleet-wide reconciles)
+      # 1Gi limit: 512Mi OOMKilled the controller under long-task volume
+      # (task-store gRPC updates + log buffering during fleet-wide
+      # reconciles)
       resources:
         requests:
           cpu: 100m
@@ -143,7 +144,7 @@ spec:
           baseUrl: "http://litellm.litellm.svc.cluster.local:4000/v1"
 
     # Built-in tool server (bash/files/etc. for Go ADK agents). RBAC shape:
-    # the chart's read-only base plus one near-wildcard additional rule —
+    # the chart's read-only base plus one near-wildcard additional rule,
     # every standard verb on every resource, deliberately excluding
     # impersonate, bind, and escalate (verbs on users/groups/serviceaccounts
     # and RBAC objects that admission cannot fence; see the Kyverno
@@ -151,10 +152,8 @@ spec:
     # docs/issues/kagent-tools-escalation-tightening.md) and excluding
     # nonResourceURLs (the read-only branch renders none). Chart default
     # without these knobs is a full *,*,* ClusterRole plus nonResourceURLs *.
-    # The role renames kagent-tools-cluster-admin-role ->
-    # kagent-tools-read-role; Helm prunes the old role on upgrade. The
-    # --read-only CLI flag stays off: agents keep write tools, only the RBAC
-    # shape changes.
+    # The --read-only CLI flag stays off: agents keep write tools, only the
+    # RBAC shape changes.
     kagent-tools:
       enabled: true
       rbac:

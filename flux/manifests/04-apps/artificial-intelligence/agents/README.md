@@ -8,9 +8,9 @@ Declarative AI agents orchestrated by kagent.
 
 Every agent runs in the `kagent` namespace on the chart Harness + the
 `kagent-default` WorkerPool (substrate actors, no per-agent Deployments).
-The fleet consolidated into one namespace because kagent 1.0's
+The fleet runs in one namespace because kagent 1.0's
 `tools[].subAgent` is same-namespace-only (AgentTemplate references carry no
-namespace) — delegation without duplicating prompt text requires one
+namespace): delegation without duplicating prompt text requires one
 namespace. The seven chart subchart agents the 0.10.x line shipped
 (`k8s-agent`, `promql-agent`, `observability-agent`, `helm-agent`, the three
 cilium agents) are vendored at
@@ -83,7 +83,7 @@ available by calling search-agent directly over A2A.
 1. Create a new directory under `agents/`
 2. Add the `AgentTemplate` (behavior: description, modelConfig, tools,
    systemPrompt), a thin `Agent` (`harnessRef: kagent-default` +
-   `template.ref`), `ModelConfig`, and 1Password-backed secrets — all in the
+   `template.ref`), `ModelConfig`, and 1Password-backed secrets, all in the
    `kagent` namespace; wire them into the dir's `kustomization.yaml`
 3. Register the agent in LiteLLM `agents:` (`agent_card_params.url`) with A2A
    URL `/agents/kagent/<agent-name>`. Clients call LiteLLM native

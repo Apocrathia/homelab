@@ -98,7 +98,7 @@ spec:
               # same pod, so a partial install from a previous failed attempt
               # would otherwise collide with this run (e.g. mv into existing
               # node/ dir creates nested node/node-vX.Y.Z/ on the second try).
-              # Wipe and start fresh — re-downloading is cheap relative to
+              # Wipe and start fresh; re-downloading is cheap relative to
               # debugging half-finished bootstrap state.
               echo "==> Cleaning previous bootstrap state at $OPT..."
               rm -rf "$OPT"/* "$OPT"/.[!.]* 2>/dev/null || true

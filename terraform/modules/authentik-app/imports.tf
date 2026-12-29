@@ -8,11 +8,11 @@
 #   - count on an import block is REJECTED ("Unsupported argument").
 #   - an ungated import targeting a count=0 resource FAILS plan
 #     ("Configuration for import target does not exist") even with an
-#     empty id — so count-gated resources below use for_each as a pure
+#     empty id; so count-gated resources below use for_each as a pure
 #     on/off gate with a STATIC to (a keyed each.key against a count
 #     resource is an address mismatch: ["g"] vs [0]).
 #   - an ungated import with an EMPTY id against an always-present target
-#     is silently skipped by tofu and a fresh create is planned — that IS
+#     is silently skipped by tofu and a fresh create is planned: that IS
 #     the blip tier behavior. (adoption=true + empty ids is a loud
 #     variable-validation failure instead; see variables.tf.)
 # ---------------------------------------------------------------------------

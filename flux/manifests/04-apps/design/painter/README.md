@@ -18,7 +18,7 @@ SQLite database on a Longhorn volume (`data`, mounted at `/data`). Back up via L
 
 ## Authentication
 
-Authentik proxy. The app itself is unauthenticated by design — single user behind the outpost, same as the rest of the design apps.
+Authentik proxy. The app itself is unauthenticated by design: single user behind the outpost, same as the rest of the design apps.
 
 ## Troubleshooting
 

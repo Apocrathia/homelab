@@ -42,7 +42,7 @@ Authentication is handled through Authentik proxy provider:
 2. **No Built-in Auth**: SearXNG doesn't support OIDC or other authentication methods natively
 3. **Header-Based**: Authentik handles authentication and forwards requests to the internal service
 
-See `authentik-blueprint.yaml` for complete Authentik configuration.
+See the `authentik` block in `helmrelease.yaml` for the Authentik configuration.
 
 ## Security Considerations
 
@@ -94,8 +94,8 @@ kubectl get pods,svc,pvc -n searxng
 # Service endpoints
 kubectl get endpoints -n searxng searxng
 
-# Authentik blueprint status
-kubectl get configmap -n searxng authentik-blueprint-searxng
+# Chart-rendered authentik workspace status
+kubectl get workspace -n searxng searxng-authentik
 ```
 
 ## References

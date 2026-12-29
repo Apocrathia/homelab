@@ -717,7 +717,7 @@ def _fence_closer_ok(raw_line, fence, ctx):
     # A deeper ``>`` run than the opener's quote depth interrupts the list
     # item: CommonMark starts a nested blockquote there, and the item (and
     # the fence inside it) ends. That holds only while the marker sits at
-    # the opener's own quote level — indented to the item's content column
+    # the opener's own quote level; indented to the item's content column,
     # it opens a quote inside the item, where the fence reads it as
     # content. This is the reverse of the quote-fence case above: a quote
     # fence closes on a list marker that ends its blockquote, and a list
@@ -1141,7 +1141,7 @@ def tracked_markdown_lookup(path, exact, folded):
 
 
 def within_root(path):
-    # commonpath raises ValueError when the paths share no base — e.g. they sit
+    # commonpath raises ValueError when the paths share no base; e.g. they sit
     # on different Windows drives. That target is outside the repo, so treat the
     # error the same as any other escape rather than letting it crash the hook.
     try:
@@ -1328,7 +1328,7 @@ def drop_internal_symlinks(surface_files, md_files):
     .claude/agents/ -> .agents/agents/). safe_markdown_path refuses to read
     through any symlink, so scanning these reports the file as broken against
     itself. The target is tracked and scanned on its own, so skipping the link
-    is lossless — provided the target is also on the surface.  When a symlink
+    is lossless, provided the target is also on the surface.  When a symlink
     target is tracked but NOT on the surface (e.g. a `.agents/` alias pointing
     at a `docs/` file in default mode), the alias is kept so the link is still
     validated.  A broken symlink (realpath resolves to a nonexistent target) is
@@ -1354,11 +1354,11 @@ def drop_internal_symlinks(surface_files, md_files):
         real = os.path.realpath(f)
         if is_link and within_root(real) and real in tracked and os.path.exists(real):
             if real not in surface_real:
-                # Target is tracked but not on this surface — keep the alias
+                # Target is tracked but not on this surface; keep the alias
                 # so it gets validated on its own terms.
                 kept.append(f)
                 continue
-            continue  # drop the alias — the target is on the surface and will be scanned
+            continue  # drop the alias; the target is on the surface and will be scanned
         kept.append(f)
     return kept
 

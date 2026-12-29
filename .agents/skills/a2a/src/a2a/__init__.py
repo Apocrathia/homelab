@@ -1,4 +1,4 @@
-"""a2a — A2A client for LiteLLM-brokered homelab kagent agents.
+"""a2a: A2A client for LiteLLM-brokered homelab kagent agents.
 
 Broker base URL + auth headers: ~/.prime/agent/mcp-secrets.json (`a2a` key),
 overridable via MCP_SECRETS_FILE.

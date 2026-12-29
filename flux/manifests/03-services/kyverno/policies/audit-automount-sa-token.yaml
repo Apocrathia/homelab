@@ -14,7 +14,7 @@ metadata:
       Pods that have automountServiceAccountToken enabled or not explicitly set.
 spec:
   # Audit: report violations (admission + background policy reports) without
-  # denying the request — the CEL equivalent of the legacy
+  # denying the request: the CEL equivalent of the legacy
   # validationFailureAction: Audit.
   validationActions:
     - Audit

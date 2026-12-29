@@ -37,16 +37,16 @@ except ValueError:
 
 # First-push dedup gate (docs/issues/opentaxii-feed-sources.md): the direct
 # MISP -> OpenCTI connector already imports everything MISP holds every 5
-# min, so how much this lane drops into stix-feed stays an operator
-# decision. The scope knob, in widening order:
+# min, so how much this lane drops into stix-feed stays a deliberate
+# choice. The scope knob, in widening order:
 #   latest - default; ONE event, the most recently modified published one,
 #            window-less so the first manual run always pushes exactly one
 #            event for the double-import verdict.
 #   window - published events modified within MISP_STIX_WINDOW (default
 #            2h, i.e. 2x the hourly cadence for overlap like the canary
 #            lane's 20 min / 15 min); the steady-state posture.
-#   all    - every published event; the one-time backfill (live corpus:
-#            94 events / 245k attributes - see the chunking notes below).
+#   all    - every published event; the one-time backfill (see the
+#            chunking notes below).
 #   tag:X  - published events carrying tag X; the curated-subset fallback
 #            if the verdict says the two import routes do not merge.
 parser = argparse.ArgumentParser()
@@ -66,13 +66,13 @@ if scope not in ("latest", "window", "all") and not (
 # (the STIX conversion of one event runs inside the restSearch request),
 # and gunicorn (the opentaxii image CMD) kills a worker at --timeout=300,
 # so 330 lets each server's own verdict arrive instead of a client-side
-# abort mid-transfer - the same discipline as prune_events.py's 600 above
+# abort mid-transfer; the same discipline as prune_events.py's 600 above
 # nginx's 300. Env-overridable only so the behavior tests can exercise the
 # timeout paths quickly; the manifest leaves both at the default.
 fetch_timeout = float(os.environ.get("MISP_STIX_FETCH_TIMEOUT", "330"))
 push_timeout = float(os.environ.get("TAXII_PUSH_TIMEOUT", "330"))
 # One TAXII envelope per POST, byte-capped well under the api root's
-# max_content_length of 200 MB (live-verified): the budget bounds every
+# max_content_length of 200 MB: the budget bounds every
 # request the job emits (a future mega-event cannot produce a POST the
 # server rejects) and keeps push failures granular per chunk.
 envelope_budget = 16 * 1024 * 1024
@@ -81,11 +81,11 @@ envelope_budget = 16 * 1024 * 1024
 # {id, timestamp, ...} rows (the endpoint and response shape the prune
 # script already consumes). The scope filters ride the same call. window
 # uses the `timestamp` filter on Event.timestamp: the automation guide's
-# `last` filter maps to Event.publish_timestamp in the 2.5.44 source
-# (Event::set_filter_timestamp), and content changes (feed pulls,
-# attribute edits) bump Event.timestamp while publish_timestamp only moves
-# on (re)publish - so `timestamp` is the net that catches every content
-# change an `Event.timestamp >= now - window` window should catch.
+# `last` filter maps to Event.publish_timestamp (Event::set_filter_timestamp),
+# and content changes (feed pulls, attribute edits) bump Event.timestamp
+# while publish_timestamp only moves on (re)publish, so `timestamp` is
+# the net that catches every content change an `Event.timestamp >= now -
+# window` window should catch.
 index_body = {"published": 1, "minimal": True}
 if scope == "window":
     index_body["timestamp"] = window
@@ -132,7 +132,7 @@ del rows
 
 def post_envelope(payload, event_id):
     # The stix-feed collection has is_public_write, so the request is
-    # anonymous - no Authorization header, no OpenTAXII account, and the
+    # anonymous: no Authorization header, no OpenTAXII account, and the
     # MISP key never leaves the MISP-facing requests above.
     post_req = urllib.request.Request(
         objects_url,
@@ -149,9 +149,9 @@ def post_envelope(payload, event_id):
         ) as resp:
             job = json.load(resp)
         # The 202 body is the TAXII 2.1 status resource. OpenTAXII's sqldb
-        # add_objects completes the job before responding (verified in the
-        # 0.10.0b1 source), so "complete" with failure_count 0 is the
-        # success contract; anything else means objects may not be stored.
+        # add_objects completes the job before responding, so "complete"
+        # with failure_count 0 is the success contract; anything else
+        # means objects may not be stored.
         if job.get("status") != "complete" or job.get("failure_count"):
             print(f"push job not clean for event {event_id}: {job}", file=sys.stderr)
             return False
@@ -173,9 +173,8 @@ for event_id in selected:
     # is a single STIX 2.1 bundle ({"type": "bundle", "objects": [...]}
     # assembled server-side by Stix2Export + misp2stix2.py) holding every
     # STIX object of that event, so per-event fetches bound the parsed
-    # response at the biggest single event (live: 12,126 attributes)
-    # instead of the whole 94-event / 245k-attribute corpus, and a failed
-    # event costs one event, not the backfill.
+    # response at the biggest single event instead of the whole corpus,
+    # and a failed event costs one event, not the backfill.
     fetch_req = urllib.request.Request(
         f"{misp_url}/events/restSearch",
         data=json.dumps({"returnFormat": "stix2", "eventid": event_id}).encode(),
@@ -202,7 +201,7 @@ for event_id in selected:
         # urllib raises socket timeouts (TimeoutError) and dropped
         # connections as bare OSErrors, not HTTPError. Count-and-continue
         # like prune_events.py: the event stays unpushed and the next run
-        # (window overlap, or the operator's re-trigger) retries it.
+        # (window overlap, or a manual re-trigger) retries it.
         failed += 1
         print(f"fetch failed for event {event_id}: {err!r}", file=sys.stderr)
         continue
@@ -218,7 +217,7 @@ for event_id in selected:
     # so an unchanged event re-POSTs the same ids: OpenTAXII's add_objects
     # skips the insert when (stix id, collection, version) already exists,
     # and OpenCTI's taxii2 connector dedups by stix id on import as the
-    # second net - the canary lane's idempotency, for free, because the
+    # second net; the canary lane's idempotency, for free, because the
     # ids are MISP-derived rather than script-derived.
     #
     # Envelope building under the byte budget: serialize each object once,

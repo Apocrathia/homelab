@@ -44,9 +44,7 @@ spec:
   description: "GitLab - projects, merge requests, issues, pipelines (via LiteLLM MCP gateway)"
   # Full Authorization header value (Bearer + LiteLLM master key) in
   # kagent-secrets litellm-mcp-authorization: headersFrom injects the value
-  # verbatim and LiteLLM's MCP endpoint requires the Bearer scheme, so the
-  # bare litellm-api-key the ModelConfigs use (their OpenAI client adds
-  # Bearer itself) gets 401 authentication_required here.
+  # verbatim and LiteLLM's MCP endpoint requires the Bearer scheme.
   headersFrom:
     - name: Authorization
       valueFrom:

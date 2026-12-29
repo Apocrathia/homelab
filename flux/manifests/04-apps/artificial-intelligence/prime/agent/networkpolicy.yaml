@@ -9,9 +9,8 @@
 # from the LiteLLM broker (litellm.yml's agents: entry targets
 # prime-agent.prime-agent.svc.cluster.local:8080). Everything else is denied by
 # Cilium's default-deny-on-select. trustedCidrs trusts the cluster pod CIDR
-# (10.42.0.0/16: the outpost's dynamic pod IPs; the operator's gate decision on
-# !4929 supersedes 23-analysis-sec F1): the outpost serves tokenless behind
-# SSO, the cluster is the perimeter, and the webui token stays as the
+# (10.42.0.0/16: the outpost's dynamic pod IPs): the outpost serves tokenless
+# behind SSO, the cluster is the perimeter, and the webui token stays as the
 # break-glass layer for anything the CIDR does not cover (node-local access).
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy

@@ -2,8 +2,7 @@
 # Egress visibility: outbound TCP connects that leave the pod CIDR
 # (10.42.0.0/16), service CIDR (10.69.0.0/16), or loopback. Upstream
 # policylibrary egress.yaml with this cluster's documented CIDRs
-# (talos/cilium-install.md); adding LAN CIDRs the operator counts as
-# "internal" is a values-only follow-up. Detection-only by nature: no
+# (talos/cilium-install.md). Detection-only by nature: no
 # matchActions, so there is nothing to graduate and no policy-mode option
 # applies (the other policies carry policy-mode because they author Sigkill
 # actions). Emits process_kprobe events with the sock argument the SIEM

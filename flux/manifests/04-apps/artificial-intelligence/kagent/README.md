@@ -17,7 +17,7 @@ substrate 1.0.1: all Agents run on Substrate via namespace-local Harnesses
 - **A2A Gateway**: Routes Agent-to-Agent protocol communication
 - **kmcp** (../kmcp/): MCPServer CRD + controller, split out of kagent-crds
 - **WorkerPool**: `kagent-default` (replicas 4) serves the whole consolidated
-  agent fleet — every Agent, custom and vendored, runs in this namespace
+  agent fleet: every Agent, custom and vendored, runs in this namespace
 - **builtin-agents** (./builtin-agents/): the seven 0.10.x chart subchart
   agents vendored as AgentTemplate + thin Agent pairs
 
@@ -26,7 +26,7 @@ substrate 1.0.1: all Agents run on Substrate via namespace-local Harnesses
 - **LLM Provider**: LiteLLM proxy (OpenAI-compatible), via `providers.openAI`
 - **Database**: existing CNPG `kagent-postgres`; both the owner and
   read/write logins reuse the bootstrap `kagent` user through
-  `kagent-secrets/postgres-url` (roles set to `kagent` — no DB role split)
+  `kagent-secrets/postgres-url` (roles set to `kagent`, no DB role split)
 - **Substrate**: `config.substrate` endpoints (chart defaults, explicit for
   visibility) + `controller.substrateClientCertificate.enabled` (pod-identity
   mTLS)
@@ -36,7 +36,7 @@ substrate 1.0.1: all Agents run on Substrate via namespace-local Harnesses
 ## Caveats
 
 The whole agent fleet runs in this namespace (v1alpha3 agent-tools are
-namespace-local, so delegation requires same-namespace AgentTemplates — the
+namespace-local, so delegation requires same-namespace AgentTemplates: the
 `agent-*` namespaces are gone except the two bridge hosts). Delegation and
 A2A use `/agents/{namespace}/{agent-name}`. The namespace carries PSA
 privileged labels because substrate worker pods run here.
@@ -49,7 +49,7 @@ the CR-named Service (`http://{name}.mcp-{name}.svc.cluster.local:8080/mcp`).
 
 kagent 1.0 renamed its API group (`kagent.dev` -> `api.kagent.dev`): the
 kagent-crds upgrade deletes the old CRDs (garbage-collecting the v1alpha2
-fleet with them) and this repo re-creates every CR at v1alpha3 — a bounded
+fleet with them) and this repo re-creates every CR at v1alpha3: a bounded
 fleet outage between the CRD swap and substrate convergence. The
 substrate-side `storedVersions` unblock and the full merge-time sequence
 live in
@@ -61,14 +61,14 @@ UI available at: `https://kagent.gateway.services.apocrathia.com`
 
 ## 1Password Secret
 
-`kagent-secrets` in the Secrets vault (unchanged from 0.10.x):
+`kagent-secrets` in the Secrets vault:
 
-| Field             | Description                                                                     |
-| ----------------- | ------------------------------------------------------------------------------- |
-| `username`        | PostgreSQL username (`kagent`)                                                  |
-| `password`        | PostgreSQL password                                                             |
-| `postgres-url`    | Full PostgreSQL URL — serves BOTH the owner and read/write chart secretRefs now |
-| `litellm-api-key` | API key for LiteLLM access                                                      |
+| Field             | Description                                                                |
+| ----------------- | -------------------------------------------------------------------------- |
+| `username`        | PostgreSQL username (`kagent`)                                             |
+| `password`        | PostgreSQL password                                                        |
+| `postgres-url`    | Full PostgreSQL URL: serves BOTH the owner and read/write chart secretRefs |
+| `litellm-api-key` | API key for LiteLLM access                                                 |
 
 ## Adding Agents
 

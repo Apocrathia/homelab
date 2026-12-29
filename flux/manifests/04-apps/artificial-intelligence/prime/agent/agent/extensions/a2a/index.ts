@@ -53,7 +53,7 @@ type BrokerConfig = { baseUrl: string; headers: Record<string, string> };
 function brokerConfig(): BrokerConfig {
   // Env-first for container deployments (cluster prime-agent box):
   // A2A_BASE_URL is the broker root WITHOUT /v1; A2A_API_KEY is the raw
-  // virtual key. Falls back to the operator-style mcp-secrets.json entry.
+  // virtual key. Falls back to the matching mcp-secrets.json entry.
   const envUrl = (process.env.A2A_BASE_URL ?? "").replace(/\/+$/, "");
   if (envUrl) {
     const key = process.env.A2A_API_KEY;

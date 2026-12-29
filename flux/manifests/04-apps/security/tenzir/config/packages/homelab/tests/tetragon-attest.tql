@@ -11,7 +11,7 @@ this = ocsf_derive(this)
 this = ocsf_cast(this)
 // The compaction rule's type scoping, verbatim: the archive rule fires
 // over the stored ocsf types it declares (process_activity,
-// file_system_activity, network_activity — nodes/tetragon/
+// file_system_activity, network_activity; nodes/tetragon/
 // helmrelease.yaml), so the Base Event fallback for unknown export
 // kinds never reaches the attest leg (it expires with the window on
 // the weighted-age backstop). The same pass carries every archivable
@@ -21,7 +21,7 @@ where class_uid in [ocsf_class_uid("Process Activity"), ocsf_class_uid("File Sys
 // Pin the uids the archive leg mints with uuid() when absent: pinned
 // fixtures keep the baseline deterministic (the investigations-test
 // precedent). The file-kprobe record arrives THIRD but stamps LATER
-// in time than the process-kprobe record that arrives FOURTH — the
+// in time than the process-kprobe record that arrives FOURTH; the
 // sort below reorders them, proving the (time, metadata.uid) order
 // the chain links follow is the stamped order, not the arrival order.
 if type_uid == 100701 {

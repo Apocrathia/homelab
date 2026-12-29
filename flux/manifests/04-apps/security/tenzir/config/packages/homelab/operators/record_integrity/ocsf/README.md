@@ -1,4 +1,4 @@
-# ocsf — record_integrity read-back and strip
+# ocsf: record_integrity read-back and strip
 
 `read.tql` and `strip.tql`, the OCSF leg of the record_integrity pair. `read` is
 the bounded, round-trip-inverting read-back from the `ocsf` class tables;

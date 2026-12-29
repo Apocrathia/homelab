@@ -1,6 +1,5 @@
 ---
-# Rootless podman service for strix's sandbox containers (replaces the
-# privileged docker:dind Daemon this directory shipped first). Strix
+# Rootless podman service for strix's sandbox containers. Strix
 # spawns one sandbox container per scan (ghcr.io/usestrix/strix-sandbox,
 # upstream's official image) through the Docker-compatible API that
 # `podman system service` exposes on 2375.
@@ -12,20 +11,20 @@
 # fine here: containerd's default takes its CAP_SYS_ADMIN branch (which
 # allows clone/clone3/unshare/setns/mount) from the bounding set, so
 # SYS_ADMIN in the (unheld) bounding set unlocks the nested user
-# namespace while keeping RuntimeDefault filtering — the shape the
-# pentagi podman hotfix (!6162) converged on. The pod stays otherwise
+# namespace while keeping RuntimeDefault filtering; the same shape as
+# the pentagi podman deployment. The pod stays otherwise
 # unprivileged: non-root uid 1000, no privileged flag, capabilities
 # dropped except SYS_ADMIN (unheld, seccomp-profile key only) and the
 # two the uid-map helpers need.
 #
-# Rootless mechanics (grounded against the v5.4 image layers):
+# Rootless mechanics (v5.4 image):
 # - the image's `podman` user is uid/gid 1000 with /etc/subuid + /etc/subgid
-#   ranges 1:999 and 1001:64535 — the pod MUST run as that exact uid
+#   ranges 1:999 and 1001:64535: the pod MUST run as that exact uid
 # - newuidmap/newgidmap are 0755 with cap_setuid/cap_setgid file
 #   capabilities (restored by the image build via `rpm --setcaps
 #   shadow-utils`). File caps only take effect on exec when
 #   allowPrivilegeEscalation is true (no NO_NEW_PRIVS) and the caps are
-#   in the container's bounding set — hence SETGID/SETUID below
+#   in the container's bounding set; hence SETGID/SETUID below
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -40,12 +39,11 @@ spec:
   storageClassName: longhorn
   resources:
     requests:
-      # Podman store layout is incompatible with the old docker:dind
-      # cache, so this is a fresh claim (the dockerd claim is pruned with
-      # its manifest); the sandbox image re-pulls on first scan. Distinct
-      # from the app claims (runtime 5Gi, data 20Gi) so no claim can bind
-      # another subsystem's Available PV. Image cache only: outside the
-      # kopia backup set.
+      # Fresh claim (the podman store layout is docker:dind-incompatible);
+      # the sandbox image pulls on first scan. Distinct from the app
+      # claims (runtime 5Gi, data 20Gi) so no claim can bind another
+      # subsystem's Available PV. Image cache only: outside the kopia
+      # backup set.
       storage: 30Gi
 ---
 apiVersion: apps/v1
@@ -112,14 +110,14 @@ spec:
                 - ALL
               # SYS_ADMIN: unheld by the uid 1000 process (a non-root
               # process cannot gain bounding-set caps it has no file-caps
-              # or setuid path to) — it exists only so containerd's
+              # or setuid path to); it exists only so containerd's
               # RuntimeDefault seccomp profile takes its CAP_SYS_ADMIN
               # branch, which is what allows clone/clone3/unshare/setns/
               # mount for the nested user namespace (contrib/seccomp/
               # seccomp_default.go keys the branch off the bounding set).
               # SETGID/SETUID: the bounding set the file-capped
               # newuidmap/newgidmap helpers need. Same shape as the
-              # pentagi podman hotfix (!6162); the repo-wide AVD-KSV-0005
+              # pentagi podman deployment; the repo-wide AVD-KSV-0005
               # "podman.yaml" trivy waiver covers the caps.
               add:
                 - SETGID
@@ -166,8 +164,8 @@ spec:
               mountPath: /home/podman/.config/containers
               readOnly: true
             # Writable tmpfs (fsGroup-owned, uid 1000 can mkdir): the
-            # rootfs is read-only, so the rootless session runtime state —
-            # XDG_RUNTIME_DIR=/run/user/1000, crun state, events log —
+            # rootfs is read-only, so the rootless session runtime state
+            # (XDG_RUNTIME_DIR=/run/user/1000, crun state, events log)
             # lives here
             - name: run
               mountPath: /run

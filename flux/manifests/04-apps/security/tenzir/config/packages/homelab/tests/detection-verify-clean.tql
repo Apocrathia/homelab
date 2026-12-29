@@ -5,7 +5,7 @@ from_file env("TENZIR_INPUT") {
   read_json
 }
 // The stored-shape records exactly as the live pipeline reads them back:
-// the attest test's output as strict JSON — what the per-class ocsf
+// the attest test's output as strict JSON, what the per-class ocsf
 // catch-all columns hold, minus the schema-unification null paddings
 // (att[0].prev_event / att[1].fingerprint), which the ClickHouse
 // JSON-column write drops anyway. The chain: API Activity a1 ->
@@ -13,7 +13,7 @@ from_file env("TENZIR_INPUT") {
 // API Activity -> Detection Finding, one chain per node
 // (chain_uid = core), links riding attestation_list[1]
 // (the un-hashed chain-link attestation; attestation_list[0] is the
-// record fingerprint). Expected: the summary line alone — every
+// record fingerprint). Expected: the summary line alone: every
 // record walks silently, zero findings.
 fork {
   summarize records_checked = count()

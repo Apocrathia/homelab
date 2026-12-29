@@ -7,15 +7,11 @@ metadata:
 spec:
   # Scoped Authentik service-account token: the substrate every
   # provider-opentofu unit in ns authentik authenticates with (the
-  # system/ units, federation/, and the tiles that run workspaces). Never
-  # a bare managed Secret: the operator creates the 1Password item
-  # crossplane-terraform-secrets (vault "Secrets", field
-  # authentik-terraform-token), and the OnePassword Connect operator
-  # syncs it as the authentik-terraform-token Secret. Same item as every
-  # other authentik-consumer copy (jetkvm, gatus, misp, opencti,
-  # matrix, …); the namespace differs; and unlike those apps, the
-  # workspace-bearing folders share ONE namespace (authentik) and
-  # therefore ONE item/Secret copy, referenced by every ProviderConfig.
-  # That Secret must outlive any single unit; it is the tier's shared
-  # substrate.
+  # system/ units, federation/, and the tiles that run workspaces). The
+  # 1Password item crossplane-terraform-secrets (vault "Secrets", field
+  # authentik-terraform-token) is the same item every other
+  # authentik-consumer pair copies; the workspace-bearing folders here
+  # share ONE namespace (authentik) and therefore ONE item/Secret copy,
+  # referenced by every ProviderConfig. That Secret must outlive any
+  # single unit; it is the tier's shared substrate.
   itemPath: "vaults/Secrets/items/crossplane-terraform-secrets"

@@ -1,36 +1,19 @@
 # Home Assistant's Authentik tile. HCL half of the canonical file pair.
 #
-# Pair contract: crossplane.yaml carries the Crossplane objects
-# (ProviderConfig + Workspace); authentik.tf is the single source of
-# truth for the HCL. kustomization.yaml stitches them at build time:
-# configMapGenerator packages this file and the replacements rule
-# copies its bytes into spec.forProvider.module (source: Inline,
-# module: "" placeholder), so the rendered module stays byte-identical
-# to this file. Never render this directory outside kustomize.
+# Pair contract: crossplane.yaml carries the Crossplane objects and this
+# file is the single source of truth for the HCL; kustomization.yaml
+# stitches them at build time, so never render this directory outside
+# kustomize.
 #
-# Tile mode (the jetkvm shape): the Authentik footprint is the dashboard
-# launchpad tile + the admins binding ONLY: no provider, no outpost, no
-# flows or scope lookups.
+# Tile mode: the Authentik footprint is the dashboard launchpad tile +
+# the admins binding ONLY: no provider, no outpost, no flows or scope
+# lookups.
 #
-# ADOPTION (blueprint-created objects, live and NOT in tofu state): the
-# application + binding(s) are LIVE, adopt-only:
-# never in tofu state. This
-# workspace ADOPTS them: the application import is UNGATED (imports by
-# slug, a static literal); every GENERATED binding uuid rides the GATED
-# for_each import on the adoption variables below (default off: tofu
-# skips import blocks for in-state resources, while an ungated import
-# with an empty id is silently skipped and a duplicate create planned:
-# the two-way validations turn either miswire into a loud failure).
-# The gate varmap is merge-time only: inject adoption +
-# witness ids once, confirm "N to import, 0 to add", clear. Witness ids
-# NEVER appear in git; if the state Secret is ever lost, re-run the gate
-# with fresh ids from the live DB.
-#
-# ICON URL: live-verbatim on purpose: the value matches the live
-# authentik_core_application row byte-for-byte, which still points at
-# the old blueprints/icons/ path. The icon FILE now lives here as
-# icon.svg; repointing the URL is a separate deliberate follow-up
-# (tofu plan first, apply after).
+# ADOPTION: the live application + binding(s) are adopt-only (never
+# create, never delete): the application imports ungated by slug (a
+# static literal) and every generated binding uuid rides the gated import
+# below. Witness ids ride the merge-gate varmap only, never git; steady
+# state reads No changes.
 
 terraform {
   required_providers {
@@ -40,13 +23,10 @@ terraform {
     }
   }
 
-  # PARTIAL backend (the module's versions.tf shape): the per-app args
-  # (secret_suffix/namespace/in_cluster_config) come from the ProviderConfig
-  # spec.backendFile: the provider writes them to crossplane.remote.tfbackend
-  # and passes them via -backend-config at tofu init. The empty block MUST
-  # stay: -backend-config without a backend block falls back to the LOCAL
-  # backend (warning only), which reads an EMPTY state and plans a full
-  # duplicate create set.
+  # Partial backend: per-app args come from the ProviderConfig
+  # spec.backendFile at tofu init. The empty block must stay: without it
+  # tofu falls back to a local backend, reads an empty state, and plans a
+  # full duplicate create set.
   backend "kubernetes" {}
 }
 
@@ -69,10 +49,9 @@ data "authentik_group" "admins" {
 
 # ---------------------------------------------------------------------------
 # ADOPTION VARIABLES: the generated-id import gate. Defaults (adoption
-# false, ids empty) validate clean and leave the import blocks below
-# inert. The ONLY setter is the merge-gate varmap:
-# injected into the Workspace once, cleared after the adoption apply.
-# The ids themselves NEVER appear in git.
+# false, ids empty) leave the gated imports below inert; the only setter
+# is the merge-gate varmap, injected once and cleared after the adoption
+# apply. Witness ids never appear in git.
 # ---------------------------------------------------------------------------
 variable "adoption" {
   description = "Merge-gate switch: adopt the live blueprint-created binding(s) into tofu state (default off)."
@@ -99,9 +78,7 @@ variable "import_binding_admins_pk" {
   default     = ""
 }
 
-# Application: every attribute matches the
-# live authentik_core_application row (field-by-field in the witness
-# sheet).
+# Application.
 resource "authentik_application" "app" {
   name            = "Home Assistant"
   slug            = "home-assistant"
@@ -109,20 +86,16 @@ resource "authentik_application" "app" {
   meta_launch_url = "https://home.services.apocrathia.com"
   open_in_new_tab = true
 
-  # Optional metadata: null = attribute omitted: the config must not
-  # invent values (live rows verified field-by-field in the witness
-  # sheet). meta_icon diverges from the live row ON PURPOSE: the tofu-
-  # tiles migration deleted blueprints/icons/, so the live value 404s;
-  # the tile's own icon at tiles/<name>/icon.<ext> replaces it.
+  # Optional metadata: null = attribute omitted; the config must not
+  # invent values. meta_icon points at the tile's own icon file.
   meta_icon        = "https://cdn.gateway.services.apocrathia.com/homelab/flux/manifests/03-services/authentik/tiles/home-assistant/icon.svg"
   meta_description = "Home automation platform"
   meta_publisher   = "Home Assistant"
 }
 
 # IMMEDIATELY after the application: an application without policies is
-# open to ALL authenticated users until this binding lands. Order-10
-# No count: the binding always
-# exists, so its state address carries no [0] index.
+# open to ALL authenticated users until this binding lands. No count:
+# the binding always exists, so its state address carries no [0] index.
 resource "authentik_policy_binding" "admins" {
   target = authentik_application.app.uuid
   group  = data.authentik_group.admins.id
@@ -130,13 +103,10 @@ resource "authentik_policy_binding" "admins" {
 }
 
 # ---------------------------------------------------------------------------
-# ADOPTION IMPORTS. The application import is UNGATED: the slug is a
-# static literal (authentik_application imports by slug). Binding uuids
-# are GENERATED, so they ride the adoption variables above: default
-# off, inert while the resources are in state (tofu skips import blocks
-# for in-state resources), armed once at the merge gate by the witness
-# varmap and back off after. for_each is the on/off gate (toset(["home-assistant"])
-# on, toset([]) off); tofu rejects count on import blocks.
+# ADOPTION IMPORTS: static-literal ids import ungated; generated ids
+# ride the for_each gate above (tofu rejects count on import blocks, and
+# an empty-id import is silently skipped and a duplicate create
+# planned). Imports targeting in-state resources are no-ops.
 # ---------------------------------------------------------------------------
 import {
   to = authentik_application.app

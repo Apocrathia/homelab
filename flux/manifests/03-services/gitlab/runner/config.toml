@@ -15,8 +15,7 @@
   cpu_request = "100m"
   memory_request = "128Mi"
   # Bare keys must precede the first subtable header (TOML scoping):
-  # dns_policy and image_pull_secrets previously sat after subtable
-  # headers and were silently absorbed into other tables.
+  # keys after a subtable header are silently absorbed into that table.
   dns_policy = "cluster-first"
   # Docker Hub image pull secret to avoid rate limits (pod image pulls)
   image_pull_secrets = ["docker-io-imagepullsecret"]

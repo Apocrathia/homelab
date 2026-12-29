@@ -101,34 +101,34 @@ generate + persist to config) remains the REGISTER credential on both
 sides, the bootstrap that lets the bot trust a register, but it no
 longer authenticates session
 traffic. Result: a process that scraped the machine token (env readers,
-file readers, any process as the operator user) can no longer inject
+file readers, any process as the operator user) cannot inject
 turns into any beacon. Honest ceiling: same-user processes can still read
 the bot's in-memory state; macOS loopback has no `SO_PEERCRED`, so
 kernel-level caller identity is unavailable. The boundary drawn is
-"token readers can no longer inject".
+"token readers cannot inject".
 
 **Compat, and the restart window.** A beacon that registered WITHOUT a
-session token (a pre-hardening instance still running) makes the bot fall
+session token (an older instance still running) makes the bot fall
 back to the machine token for its `/send`/`/stop`, those old beacons run
-the old gate and accept it, so live conversations survive the lap. The
+the old gate and accept it, so live conversations survive the upgrade. The
 reverse window is real but self-healing: a NEW beacon registering with an
-OLD (pre-hardening) bot gets its `/send` 401-rejected until the bot
+OLD bot gets its `/send` 401-rejected until the bot
 restarts, each rejection audits (`auth=fail outcome=401`) and the
-beacon warns once ("machine-token caller was rejected"); after the bot
+beacon warns once ("machine-token caller was
+rejected"); after the bot
 restarts, the next ~15s heartbeat re-registers with the session token and
-traffic resumes. So: **restart `server.mjs` when this lap lands.**
+traffic resumes. So: **restart `server.mjs` after upgrading it.**
 
 **No token rotation on bot restart.** Deliberate: beacons read the machine
 token once at startup and it persists in `config.json ext_token` across
 restarts; rotating would leave live beacons on a stale token and buy false
 confidence. Documented instead of implemented.
 
-**Token chain order + the one-time file migration** (2026-09-28, aligned
-with the webui beacon pair). The chain resolves `DISCORD_EXT_TOKEN` env →
+**Token chain order + the one-time file migration.** The chain resolves `DISCORD_EXT_TOKEN` env →
 `config.json ext_token` → `discord-token` file → generate-and-persist-to-
 config; both the bot and the beacon log the resolved branch at startup as
 `token source: <env|config|file|generated>` (the beacon's line carries the
-`[discord-beacon]` prefix). A pre-reorder install that still holds the
+`[discord-beacon]` prefix). An older install that still holds the
 machine token in the `discord-token` file migrates on first resolve: the
 file's value lands in `config.json ext_token` (atomic read-modify-write,
 every other key, the 2-space indent, and the file's 0600 mode preserved),
@@ -157,8 +157,8 @@ into `config.json`, never into the example. Legacy scaffold keys
 | ------------------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `bot_token`              | `""`      | Discord bot token (required). Purely numeric values are rejected, that's the application ID, not the token.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `application_id`         | `""`      | Discord application ID (required; slash-command registration).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `public_key`             | `""`      | Reserved, interaction signature verification (HTTP interactions lap). Unused in MVP.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `client_secret`          | `""`      | Reserved, OAuth (later lap). Unused in MVP.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `public_key`             | `""`      | Reserved, interaction signature verification (HTTP interactions). Unused in MVP.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `client_secret`          | `""`      | Reserved, OAuth (not yet wired). Unused in MVP.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `allowed_guild_ids`      | `[]`      | Guild (server) IDs the bot may operate in. Empty = deny all.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `allowed_users`          | `[]`      | User IDs that may talk to the bot (`"*"` allowed). Empty = deny all.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `allow_all_users`        | `false`   | Dev shortcut: admit any user.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
@@ -172,7 +172,7 @@ into `config.json`, never into the example. Legacy scaffold keys
 | `thread_rename`          | `true`    | Thread renames ([below](#thread-renames)): a routed session's registered name mirrors onto its thread, so the thread sidebar becomes the session index. `false` = zero rename PATCHes.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `home_channel`           | `""`      | Optional channel ID for a one-time "bot online" notice on first connect.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `allow_bots`             | `"none"`  | `none` / `mentions` (inline `<@bot>` token required, reply-pings don't count) / `all`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `reply_to_mode`          | `"first"` | `off` / `first`, whether a response block's FIRST chunk references the triggering message. Chunks 2..N always post plain (2026-09-24 operator rule: only reply when the last message in the conversation was not from the agent, adjacency associates the rest, the reply header never repeats between chunks). `all` is not implemented and fails config load.                                                                                                                                                                                                                                                                                                                                                                             |
+| `reply_to_mode`          | `"first"` | `off` / `first`, whether a response block's FIRST chunk references the triggering message. Chunks 2..N always post plain (only reply when the last message in the conversation was not from the agent, adjacency associates the rest, the reply header never repeats between chunks). `all` is not implemented and fails config load.                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `max_splits`             | `8`       | Max Discord messages per finalized reply; beyond that a truncation notice replaces the tail.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `default_cwd`            | `"~"`     | Working directory for spawned conversation sessions (absolute path or `~`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `text_batch_ms`          | `600`     | Rapid successive messages coalesce into one turn (trailing debounce).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
@@ -182,8 +182,8 @@ into `config.json`, never into the example. Legacy scaffold keys
 | `guidelines`             | `true`    | Beacon prompt injection: append Discord context + `discord-guidelines.md` to bot-spawned conversation sessions' system prompts ([below](#discord-context-injection)).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `guidelines_file`        | `""`      | Path to the guidelines markdown the beacon injects. `""` = this directory's `discord-guidelines.md`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `webui_base_url`         | `""`      | Webui conversation deeplinks. `""` = feature off. When set (must be `http(s)://…`; trailing slash normalized), `/status` rows, `discord_thread` tool results, and session-death notices carry a `<base>#/s/<sessionId>` link that opens the conversation in the webui.                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `first_response_link`    | `true`    | Delivery-UX round 2: the FIRST finalized reply of a conversation appends one `view this conversation: <webui link>` line; subsequent replies never repeat it, and `/status` keeps its own links row. Needs `webui_base_url` set; a full last chunk sends the line as one extra message instead of truncating anything.                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `preview_min_edit_ms`    | `2500`    | Delivery-UX round 2: minimum interval between streaming-preview EDITS. Intermediate edits collapse inside the window (less REST spam, no flicker); the final edit always lands (finalize edits the preview into the reply's chunk 1).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `first_response_link`    | `true`    | The FIRST finalized reply of a conversation appends one `view this conversation: <webui link>` line; subsequent replies never repeat it, and `/status` keeps its own links row. Needs `webui_base_url` set; a full last chunk sends the line as one extra message instead of truncating anything.                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `preview_min_edit_ms`    | `2500`    | Minimum interval between streaming-preview EDITS. Intermediate edits collapse inside the window (less REST spam, no flicker); the final edit always lands (finalize edits the preview into the reply's chunk 1).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `recovery`               | `true`    | Durable recovery ledgers ([below](#durable-recovery)): missed-message replay across crashes + at-least-once redelivery of terminally failed replies. `false` = zero ledger writes, no boot replay.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `attachments`            | `true`    | Inbound text-doc injection ([below](#inbound-attachments)): text-compatible attachments inline into the dispatched message text, the agent simply sees the content. `false` = zero fetches, the message text alone.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `attachment_max_bytes`   | `102400`  | Per-attachment inline cap (100KB) for [inbound attachments](#inbound-attachments). Over-cap files never fetch, a one-line `[attachment … skipped: N bytes > 100KB cap]` placeholder rides instead.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -211,7 +211,7 @@ state stays machine-wide: any registered session (untagged operator sessions
 included) still drives the `state` text (click-to-see).
 
 Internal (not operator-facing): `ext_token` (config.json key for the
-beacon↔bot token, the canonical store since the 2026-09-28 chain reorder;
+beacon↔bot token, the canonical store;
 see the migration note [above](#audit-logging--inbound-hardening)).
 
 ### Env overrides
@@ -249,7 +249,7 @@ production).
   shape and stays token-free.
 - **Cluster:** the values mount from the `prime-agent-secrets` 1Password
   item as env vars (`DISCORD_BOT_TOKEN`, …), which outrank the config
-  file, same precedent as the webui `webui-token` and a2a
+  file, same pattern as the webui `webui-token` and a2a
   `A2A_WEBHOOK_TOKEN` mounts. The GitOps `config.json` copy stays
   token-free.
 
@@ -316,8 +316,8 @@ webui `POST /abort` twin).
 A conversation session is shared: the operator can talk to it from
 the TUI (or any non-Discord client) while the conversation is also
 live on Discord. The reply to such a turn already lands on the
-surface, but the question itself used to be invisible there, the
-surface saw an answer to an unseen question.
+surface; without the relay the question itself would be invisible
+there, the surface would see an answer to an unseen question.
 
 The beacon's `input` handler is the extraction point: every turn's
 raw user text and its source (`interactive` / `rpc` / `extension`)
@@ -402,8 +402,7 @@ Without one, presence falls back to the configured product name
   re-asserts and self-heals. A session that **has** a name (any name,
   including an agent topic-rename) is never touched by the assert.
 - **`session_topic` tool:** the spawn-time name is accurate at spawn and
-  goes stale as the work evolves ("always initially just 'discord
-  something'"). The beacon registers a `session_topic` tool in
+  goes stale as the work evolves. The beacon registers a `session_topic` tool in
   discord-tagged sessions; the agent calls it with a short topic slug
   (2-3 lowercase words, ≤26 chars) when the conversation clearly moves
   onto a new subject. Propagation chain: guarded `setSessionName` (the
@@ -416,15 +415,14 @@ Without one, presence falls back to the configured product name
   suffix) | `unavailable`.
 - **The native `name_session` block:** the harness's own `name_session`
   tool stays BLOCKED in discord-tagged sessions, its unguarded
-  `setSessionName` is the witnessed worker-kill vector (an unhandled
-  rejection on a name-collision rejection kills the session worker;
-  production 2026-09-27). The beacon's assert and the `session_topic`
+  `setSessionName` kills the session worker (an unhandled
+  rejection on a name-collision rejection). The beacon's assert and the `session_topic`
   tool are the only sanctioned naming paths, both guarded. Untagged
   sessions (the operator's interactive work) keep the native tool.
 
 ## Thread renames
 
-`thread_rename: true` (hermes-catalog #10) makes the thread sidebar a
+`thread_rename: true` makes the thread sidebar a
 session index for free: whenever a session ROUTED to a
 `thread:<id>` conversation registers (or heartbeats, the beacon
 re-registers every ~15s) with a name, the bot PATCHes the thread's
@@ -499,21 +497,18 @@ Boundary (unchanged): messages sent while the bot is **fully down**
 are still lost, there is no Discord history backfill; the ledgers
 cover the admit→dispatch and finalize→delivery crash windows.
 
-## Dispatch exactly-once (delivery-UX round 2)
+## Dispatch exactly-once
 
-The 2026-09-24 dm incident (operator live feedback: the same message
-delivered as TWO turns, three pairs, gaps 4-51s) was the dispatch path
-double-sending, not a dying session:
+One user message must never deliver as two turns:
 
 1. **The `/send` 200 is the ack.** A dispatch that reaches a live
    beacon ends there, the turn runs on that session, the streamer
-   anchor arms the trigger's ✅/⚠️ verdict, and NO parked copy exists.
-   Before round 2 every acked dispatch ALSO fell through to the
-   spawn path, parking the same text; the resume wrapper's register
-   flush then `/send`-ed it again, every follow-up in a live
-   conversation ran as two turns (and every dispatch booted a
-   throwaway resume wrapper). A `/send` timeout on a REACHABLE
-   beacon counts as acked too (the 2026-09-26 lesson, the turn is
+   anchor arms the trigger's ✅/⚠️ verdict, and NO parked copy exists:
+   parking the same text for the spawn path would make the resume
+   wrapper's register flush `/send` it again, every follow-up in a
+   live conversation would run as two turns (and every dispatch would
+   boot a throwaway resume wrapper). A `/send` timeout on a REACHABLE
+   beacon counts as acked too (the turn is
    queued there; never respawn). Only a genuinely unreachable port
    self-heals: SIGTERM the stale wrapper, drop the route, respawn
    with `--resume`, re-dispatch the parked text.
@@ -588,7 +583,7 @@ words plus its id (`thread:<id>` → "a Discord thread",
 Details:
 
 - **Merge semantics:** append to the base system prompt, never replace
-  (the `name-sessions` extension precedent for `before_agent_start`).
+  (the `name-sessions` extension pattern for `before_agent_start`).
 - **Scope:** only sessions carrying the `DISCORD_CONV_KEY` spawn tag,
   the operator's interactive sessions and untagged sessions are never
   touched.

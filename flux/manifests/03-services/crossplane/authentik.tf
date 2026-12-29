@@ -1,12 +1,9 @@
 # Crossplane's Authentik stack. HCL half of the canonical file pair.
 #
-# Pair contract: crossplane.yaml carries the Crossplane objects
-# (OnePasswordItem + ProviderConfig + Workspace); authentik.tf is the
-# single source of truth for the HCL. kustomization.yaml stitches them at
-# build time: configMapGenerator packages this file and the replacements
-# rule copies its bytes into spec.forProvider.module (source: Inline,
-# module: "" placeholder), so the rendered module stays byte-identical to
-# this file. Never render this directory outside kustomize.
+# Pair contract: crossplane.yaml carries the Crossplane objects and this
+# file is the single source of truth for the HCL; kustomization.yaml
+# stitches them at build time, so never render this directory outside
+# kustomize.
 #
 # ADOPTION (blueprint-created objects, live and NOT in tofu state): the
 # provider + application + admins binding are LIVE, adopt-only:
@@ -14,8 +11,7 @@
 # ADOPTS them, no cleanup companion (every object adopts; the blueprint
 # CM prunes away and the live objects survive for tofu to take over):
 # - the application import is UNGATED: authentik_application imports
-#     by slug (a static literal, verified against provider 2026.8.0
-#     source: CoreApplicationsRetrieve + d.SetId(res.Slug));
+#     by slug (a static literal);
 #   - every GENERATED id rides GATED import blocks on adoption variables,
 #     default off: var.adoption (bool) + var.import_provider_pk (number)
 #     + var.import_binding_admins_pk (string).
@@ -41,19 +37,15 @@ terraform {
     }
   }
 
-  # PARTIAL backend (the module's versions.tf shape): the per-app args
-  # (secret_suffix/namespace/in_cluster_config) come from the ProviderConfig
-  # spec.backendFile: the provider writes them to crossplane.remote.tfbackend
-  # and passes them via -backend-config at tofu init. The empty block MUST
-  # stay: -backend-config without a backend block falls back to the LOCAL
-  # backend (warning only), which reads an EMPTY state and plans a full
-  # duplicate create set.
+  # Partial backend: per-app args come from the ProviderConfig
+  # spec.backendFile at tofu init. The empty block must stay: without it
+  # tofu falls back to a local backend, reads an empty state, and plans a
+  # full duplicate create set.
   backend "kubernetes" {}
 }
 
 provider "authentik" {
-  # House convention for in-cluster Authentik consumers (kagent, the
-  # tak LDAP outpost, the kube-apiserver OIDC issuer): the public
+  # House convention for in-cluster Authentik consumers: the public
   # gateway hostname. The provider appends /api/v3 itself.
   url = "https://auth.gateway.services.apocrathia.com"
 
@@ -117,10 +109,9 @@ data "authentik_property_mapping_provider_scope" "profile" {
 
 # ---------------------------------------------------------------------------
 # ADOPTION VARIABLES: the generated-id import gate. Defaults (adoption
-# false, ids empty) validate clean and leave the import blocks below
-# inert. The ONLY setter is the merge-gate varmap:
-# injected into the Workspace once, cleared after the adoption apply.
-# The ids themselves NEVER appear in git.
+# false, ids empty) leave the gated imports below inert; the only setter
+# is the merge-gate varmap, injected once and cleared after the adoption
+# apply. Witness ids never appear in git.
 # ---------------------------------------------------------------------------
 variable "adoption" {
   description = "Merge-gate switch: adopt the live blueprint-created provider + binding into tofu state (default off)."
@@ -171,7 +162,7 @@ resource "authentik_provider_oauth2" "app" {
   # crossview-secrets/oidc-client-id): the value NEVER appears in git, and tofu
   # and the app stay in lockstep on it. client_secret is never set here
   # (Sensitive, generated): authentik mints it server-side and the
-  # operator copy lives in the vault.
+  # vault holds the copy.
   client_id = trimspace(file("oidc-client-id"))
 
   client_type                = "confidential"
@@ -200,9 +191,8 @@ resource "authentik_provider_oauth2" "app" {
   access_token_validity  = "minutes=5"
   refresh_token_validity = "days=30"
 
-  # grant_types REPRODUCES LIVE (witness sheet, live-attrs block): the
-  # blueprint declared the two-value set and live matches: no drift. The
-  # value is pinned so no first apply can ever PATCH the row.
+  # grant_types is pinned (the two-value set) so no apply can ever PATCH
+  # the row.
   grant_types = ["authorization_code", "refresh_token"]
 }
 
@@ -242,13 +232,10 @@ resource "authentik_policy_binding" "admins" {
 }
 
 # ---------------------------------------------------------------------------
-# ADOPTION IMPORTS. The application import is UNGATED: the slug is a
-# static literal (authentik_application imports by slug). The provider
-# and binding ids are GENERATED (pk/uuid), so they ride the adoption
-# variables above: default off, inert while the resources are in state
-# (tofu skips import blocks for in-state resources), armed once at the
-# merge gate by the witness varmap and back off after. The witness ids
-# NEVER appear in git: the varmap payload is merge-time only.
+# ADOPTION IMPORTS: static-literal ids import ungated; generated ids
+# ride the for_each gate above (tofu rejects count on import blocks, and
+# an empty-id import is silently skipped and a duplicate create
+# planned). Imports targeting in-state resources are no-ops.
 # ---------------------------------------------------------------------------
 import {
   to = authentik_application.app

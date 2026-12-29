@@ -5,7 +5,7 @@ from {i: 1}, {i: 2}
 // The print_json DETERMINISM question, pinned head-on instead of assumed:
 // two records with the same content in opposite key insertion order at
 // every nesting level, built by conditional assignment because a read_json
-// batch unifies same-shaped records into one schema layout — the
+// batch unifies same-shaped records into one schema layout; the
 // divergence this test exists for would never reach the operator through a
 // shared fixture file. The read-back path cannot reproduce field order
 // anyway (ClickHouse sorts the keys of stored JSON values;

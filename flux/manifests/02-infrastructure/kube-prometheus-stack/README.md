@@ -106,7 +106,7 @@ Resource limits and requests are configured in `helmrelease.yaml`.
 ### Authentik Integration
 
 - Single sign-on for Grafana access via the proxy provider
-- Ownership: the `crossplane.yaml` + `authentik.tf` file pair in this directory owns the app's whole Authentik stack (proxy provider, application, admins binding, outpost) through a provider-opentofu Workspace stitched at kustomize build time; the retired blueprint's objects, adopted in place
+- Ownership: the `crossplane.yaml` + `authentik.tf` file pair in this directory owns the app's whole Authentik stack (proxy provider, application, admins binding, outpost) through a provider-opentofu Workspace stitched at kustomize build time; the live objects are adopted in place
 - `skip_path_regex` keeps `/api/`, `/mcp`, and `/sse` unauthenticated (the MCP server needs bearer access)
 - Authentication and access logging
 

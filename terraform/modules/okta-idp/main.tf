@@ -26,7 +26,7 @@ data "okta_policy" "idp_discovery" {
 
 # Apps a rule keeps on native auth, looked up by LABEL so no Okta
 # instance ids ride git. The admin console is the break-glass surface:
-# an authentik outage must never lock the operator out of Okta admin.
+# an authentik outage must never lock admins out of the Okta console.
 data "okta_app" "rule_excluded" {
   for_each = toset(distinct(flatten([for k, v in var.routing_rules : v.exclude_apps])))
   label    = each.value

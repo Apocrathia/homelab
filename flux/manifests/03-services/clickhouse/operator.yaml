@@ -30,9 +30,8 @@ spec:
     # watch the operator's own namespace, but the explicit list documents
     # the blast radius. tenzir: the CHI/CKI store lives there. clickhouse
     # stays: it is the operator's own namespace and the finalizer path for
-    # old CRs pruned out of it - the operator only finalizes
-    # deletions in namespaces it watches (verified against chart 0.27.4:
-    # namespaced include-list watch, cluster-wide RBAC by default).
+    # old CRs pruned out of it (the operator only finalizes deletions in
+    # namespaces it watches).
     watchNamespaces:
       - clickhouse
       - tenzir
@@ -53,10 +52,9 @@ spec:
 
     # Operator self-metrics (op-metrics 9999) + per-instance ClickHouse
     # metrics scraped through the operator's metrics-exporter (ch-metrics
-    # 8888). Keeper metrics are NOT in MR-1: the operator-managed keeper
+    # 8888). Keeper metrics are not scraped: the operator-managed keeper
     # services publish only zk/raft ports by default (the chart documents
-    # the CHK-side opt-in); revisit as a follow-up if keeper visibility is
-    # wanted.
+    # the CHK-side opt-in).
     serviceMonitor:
       enabled: true
       additionalLabels:

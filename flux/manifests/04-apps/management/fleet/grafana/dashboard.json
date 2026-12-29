@@ -2,7 +2,7 @@
   "annotations": {
     "list": []
   },
-  "description": "Fleet server logs via Alloy → Loki ({namespace=\"fleet\",container=\"fleet\"}). Do not filter on logfmt component= — Alloy already sets stream label component=alloy, so Loki renames the line field to component_extracted.",
+  "description": "Fleet server logs via Alloy → Loki ({namespace=\"fleet\",container=\"fleet\"}). Do not filter on logfmt component=: Alloy already sets stream label component=alloy, so Loki renames the line field to component_extracted.",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,

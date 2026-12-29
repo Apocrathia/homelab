@@ -9,7 +9,7 @@ class_uid = 6003
 category_uid = 6
 activity_id = 1 if verb in ["create"] else 2 if verb in ["get", "list", "watch"] else 3 if verb in ["update", "patch"] else 4 if verb in ["delete", "deletecollection"] else 0
 type_uid = 600300 + activity_id
-// v7.0.0 GA: parse_json no longer infers types (rc.8 inferred), so the
+// v7.0.0 GA: parse_json does not infer types (rc.8 inferred), so the
 // audit event's fields arrive as strings; the explicit casts are no-ops
 // on the rc.8-inferred input and parse on the GA string input.
 time = time(stageTimestamp)
@@ -17,8 +17,8 @@ metadata.version = "1.9.0"
 metadata.product.name = "audit"
 metadata.product.vendor_name = "kubernetes"
 metadata.product.version = apiVersion
-// objectRef is absent on non-resource requests (e.g. /healthz); the
-// bare access below killed the pipeline on live data (2026-12-10).
+// objectRef is absent on non-resource requests (e.g. /healthz); a
+// bare access below would kill the pipeline on such events.
 if objectRef? != null {
   api.operation = f"{verb} {objectRef?.resource?}" if objectRef?.subresource? == null else f"{verb} {objectRef?.resource?}/{objectRef?.subresource?}"
 }

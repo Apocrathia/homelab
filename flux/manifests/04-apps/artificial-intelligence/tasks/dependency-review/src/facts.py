@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Deterministic upstream fact collection for the dependency-review sweep.
 
-Every lookup here is a plain HTTP call with a fallback chain — no LLM in the
+Every lookup here is a plain HTTP call with a fallback chain; no LLM in the
 collection path. Judgment on top of these facts happens in the A2A agent turn.
 """
 

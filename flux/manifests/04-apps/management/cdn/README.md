@@ -2,14 +2,13 @@
 
 A `git clone` behind nginx, cosplaying as a CDN. Two pods re-clone this repo
 every 180 seconds and serve the whole damn tree over HTTP with a straight
-face. Is it a real CDN? No. Does it technically count? The operator has
-ruled that it does: "this is such a makeshift shitty cdn, but it
+face. Is it a real CDN? No. Does it technically count? The standing
+verdict says yes: "this is such a makeshift shitty cdn, but it
 technically counts."
 
-It exists for a real reason: GitLab's raw endpoint rate-limits unauth per-IP requests
-straight off GitLab's raw endpoint, whose unauth-per-IP rate limiter 429s
-icon fetches at scale. Now no browser touches raw GitLab URLs - problem
-closed by construction.
+It exists for a real reason: GitLab's raw endpoint 429s unauth per-IP
+requests, which kills icon fetches at scale. No browser touches raw
+GitLab URLs here: problem closed by construction.
 
 > **Navigation**: [← Back to Management README](../README.md)
 
@@ -25,7 +24,7 @@ https://cdn.gateway.services.apocrathia.com/homelab/<repo-relative-path>
 - App icons: `flux/manifests/.../<app-dir>/icon.svg|icon.png` serves at its
   repo path - e.g.
   `https://cdn.gateway.services.apocrathia.com/homelab/flux/manifests/04-apps/home/mealie/icon.svg`.
-- Tofu-lane tiles (the former blueprint apps) live at
+- Tofu-lane tiles live at
   `/homelab/flux/manifests/03-services/authentik/tiles/<name>/icon.svg` -
   e.g. `.../tiles/gitlab/icon.svg`.
 - Any other tracked repo file is also right there. No flattening, no
@@ -41,8 +40,8 @@ repo in the URL space, so a future second repo gets its own slot
 Namespaced jank scales.
 
 **New app recipe:** drop `icon.svg`/`icon.png` in the app dir, set the
-lane's `meta_icon` (tofu lane, chart `authentik.icon` value, or blueprint
-`icon:`) to the URL above, commit. No registration step, nothing to
+lane's `meta_icon` (tofu lane or chart `authentik.icon` value) to the URL
+above, commit. No registration step, nothing to
 restart - the next clone cycle serves it.
 
 ## How it serves

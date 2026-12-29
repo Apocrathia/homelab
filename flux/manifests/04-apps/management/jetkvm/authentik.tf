@@ -8,14 +8,10 @@
 # module: "" placeholder), so the rendered module stays byte-identical to
 # this file. Never render this directory outside kustomize.
 #
-# ADOPTION (blueprint-created objects, live and NOT in tofu state): the
-# application + admins binding are LIVE, minted by the retired
-# authentik-blueprint-* ConfigMap: never in tofu state. This workspace
-# ADOPTS them, no cleanup companion (every object adopts; the blueprint
-# CM prunes away and the live objects survive for tofu to take over):
+# ADOPTION: the application + admins binding are LIVE objects adopted by
+# this workspace:
 #   - the application import is UNGATED: authentik_application imports
-#     by slug (a static literal, verified against provider 2026.8.0
-#     source: CoreApplicationsRetrieve + d.SetId(res.Slug));
+#     by slug (a static literal);
 #   - every GENERATED id rides GATED import blocks on adoption variables,
 #     default off: var.adoption (bool) + var.import_binding_admins_pk
 #     (string).
@@ -23,7 +19,7 @@
 # ids set with adoption=false FAILS loudly; defaults validate clean.
 # Steady state (varmap absent): imports inert (resources already in
 # state: tofu skips import blocks for in-state resources), plan reads No
-# changes forever. The merge gate injects the witness varmap once at merge; steady state: varmap absent, gated imports inert.
+# changes forever.
 #
 # Library/tile mode (the headlamp shape): JetKVM authenticates via
 # Google OAuth against its OWN backend: the Authentik footprint is the
@@ -60,9 +56,8 @@ provider "authentik" {
   token = file("authentik-token")
 }
 
-# Admins-group binding source, order-10 parity with the retired blueprint.
-# include_users=false keeps the group's member list out of the state
-# Secret.
+# Admins-group binding source. include_users=false keeps the group's
+# member list out of the state Secret.
 data "authentik_group" "admins" {
   name          = "admins"
   include_users = false
@@ -99,9 +94,9 @@ variable "import_binding_admins_pk" {
   default     = ""
 }
 
-# Application: retired-blueprint parity. NO protocol_provider: this is
-# the dashboard launchpad tile only (JetKVM Cloud authenticates against
-# Google OAuth); the provider-less application stays provider-less.
+# Application: NO protocol_provider: this is the dashboard launchpad tile
+# only (JetKVM Cloud authenticates against Google OAuth); the
+# provider-less application stays provider-less.
 resource "authentik_application" "app" {
   name            = "JetKVM"
   slug            = "jetkvm"
@@ -110,17 +105,15 @@ resource "authentik_application" "app" {
   open_in_new_tab = true
 
   # Optional metadata: null = attribute omitted: the config must not
-  # invent values (live rows verified field-by-field in the witness
-  # sheet).
+  # invent values.
   meta_icon        = "https://cdn.gateway.services.apocrathia.com/homelab/flux/manifests/04-apps/management/jetkvm/icon.png"
   meta_description = "JetKVM Cloud Dashboard - KVM-over-IP management"
   meta_publisher   = "JetKVM"
 }
 
 # IMMEDIATELY after the application: an application without policies is
-# open to ALL authenticated users until this binding lands. Order-10
-# parity with the retired blueprint. No count: the binding always
-# exists, so its state address carries no [0] index.
+# open to ALL authenticated users until this binding lands. No count:
+# the binding always exists, so its state address carries no [0] index.
 resource "authentik_policy_binding" "admins" {
   target = authentik_application.app.uuid
   group  = data.authentik_group.admins.id
@@ -133,8 +126,7 @@ resource "authentik_policy_binding" "admins" {
 # is GENERATED (uuid), so it rides the adoption variables above: default
 # off, inert while the resource is in state (tofu skips import blocks
 # for in-state resources), armed once at the merge gate by the witness
-# varmap and back off after. The witness ids NEVER appear in git: the
-# varmap payload lives in the MR recipe only.
+# varmap and back off after. The witness ids NEVER appear in git.
 # ---------------------------------------------------------------------------
 import {
   to = authentik_application.app

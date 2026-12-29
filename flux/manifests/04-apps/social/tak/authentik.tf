@@ -8,39 +8,34 @@
 # placeholder), so the rendered module stays byte-identical to this file.
 # Never render this directory outside kustomize.
 #
-# UNIT (retired authentik-blueprint.yaml, ConfigMap authentik-blueprint-tak-ldap):
-# the LDAP auth path OTS's WebUI logins and ATAK enrollment bind against,
-# the authentik objects the generic-app chart cannot render. The chart's
-# own tofu workspace (tak-authentik, chart-rendered) owns the WebUI proxy
-# stack; this pair owns the LDAP provider, the dedicated LDAP outpost
-# pinned to ns tak (operator decision: the tak CNPs lock 3389/6636 to
-# tak-namespace pods), the tak_admin group, and the group bindings that
-# gate LDAP bind/search access (the LDAP provider has no search_group
-# field in authentik 2026.8; the outpost checks application access
-# against the tak-ldap slug, so the app's group bindings ARE the
-# friends-tier restriction).
+# UNIT: the LDAP auth path OTS's WebUI logins and ATAK enrollment bind
+# against, the authentik objects the generic-app chart cannot render. The
+# chart's own tofu workspace (tak-authentik, chart-rendered) owns the
+# WebUI proxy stack; this pair owns the LDAP provider, the dedicated LDAP
+# outpost pinned to ns tak (the tak CNPs lock 3389/6636 to tak-namespace
+# pods), the tak_admin group, and the group bindings that gate LDAP
+# bind/search access (the outpost checks application access against the
+# tak-ldap slug, so the app's group bindings ARE the friends-tier
+# restriction).
 #
-# ADOPTION (blueprint-created objects, live and NOT in tofu state): every
-# object here is LIVE: this workspace ADOPTS the full set via gated
-# imports, no cleanup companion (the retired authentik-blueprint-tak-ldap
-# ConfigMap prunes away and the live objects survive for this workspace to
-# take over). Adopt-only, never fresh-create: deleting/recreating the
-# provider breaks OTS binds mid-flight, and recreating the outpost would
-# try to re-render its k8s objects into the wrong namespace pattern.
+# ADOPTION: every object here is LIVE: this workspace adopts the full set
+# via gated imports. Adopt-only, never fresh-create: deleting/recreating
+# the provider breaks OTS binds mid-flight, and recreating the outpost
+# would try to re-render its k8s objects into the wrong namespace
+# pattern.
 #
-# LIVE-VERBATIM CONTRACT: tofu models FULL attribute sets (blueprint
-# updates were partial). Every field the provider's Read writes into state
-# is either declared here live-verbatim (flow background/compatibility
-# mode, stage case_insensitive_matching, binding evaluate_on_plan /
-# re_evaluate_policies, outpost config) or provably equal to the provider
-# default (omitted, commented inline). The bind flow must stay MFA-less:
-# mfa_support=false + no MFA stage in the flow: the outpost's flow
-# executor cannot answer interactive MFA, and would submit the bind
-# secret as a TOTP code.
+# LIVE-VERBATIM CONTRACT: every field the provider's Read writes into
+# state is either declared here live-verbatim (flow
+# background/compatibility mode, stage case_insensitive_matching, binding
+# evaluate_on_plan / re_evaluate_policies, outpost config) or provably
+# equal to the provider default (omitted, commented inline). The bind flow
+# must stay MFA-less: mfa_support=false + no MFA stage in the flow: the
+# outpost's flow executor cannot answer interactive MFA, and would submit
+# the bind secret as a TOTP code.
 #
-# GATE: the merge-gate varmap carries adoption:true + the generated ids ONCE. Witness ids are GATE-TIME ONLY, never in git.
-# Ungated imports are static literals only: the flow imports by
-# slug, the application by slug.
+# GATE: witness ids are gate-time only, never in git. Ungated imports
+# are static literals only: the flow imports by slug, the application by
+# slug.
 
 terraform {
   required_providers {
@@ -70,10 +65,9 @@ provider "authentik" {
   token = file("authentik-token")
 }
 
-# Blueprint !Find lookups become data sources. Authentik ships these
-# stages with every install, so they pre-exist any apply: the stock
-# password stage the bind identification stage reuses, and the stock
-# login stage the order-100 binding reuses.
+# Authentik ships these stages with every install, so they pre-exist any
+# apply: the stock password stage the bind identification stage reuses,
+# and the stock login stage the order-100 binding reuses.
 data "authentik_stage" "password" {
   name = "default-authentication-password"
 }
@@ -171,12 +165,12 @@ resource "authentik_flow_stage_binding" "login" {
 }
 
 # LDAP provider for OpenTAKServer. Cached modes: each bind/search
-# otherwise re-executes the full authentik flow (the outpost flow executor
-# measures ~600ms per round trip on this install, so a direct-mode login
-# costs 2-4s). mfa_support=false: friends may not have TOTP devices, and
-# the outpost would misparse semicolons in credentials as TOTP codes.
-# Omitted fields match live == TF defaults: certificate/tls_server_name
-# (live NULL), uid_start_number (2000), gid_start_number (4000).
+# otherwise re-executes the full authentik flow (a direct-mode login
+# costs multiple seconds per round trip). mfa_support=false: friends may
+# not have TOTP devices, and the outpost would misparse semicolons in
+# credentials as TOTP codes. Omitted fields match live == TF defaults:
+# certificate/tls_server_name (live NULL), uid_start_number (2000),
+# gid_start_number (4000).
 resource "authentik_provider_ldap" "provider" {
   name    = "tak-ldap-provider"
   base_dn = "OU=tak,DC=ldap,DC=apocrathia,DC=com"
@@ -190,9 +184,8 @@ resource "authentik_provider_ldap" "provider" {
 }
 
 # Hidden application: LDAP bind/search access is checked against this
-# slug (internal/outpost/ldap/bind/direct/bind.go, verified against
-# 2026.8.2 source), so it must exist and carry the group bindings below.
-# Omitted fields match live == TF defaults: open_in_new_tab (f),
+# slug, so it must exist and carry the group bindings below. Omitted
+# fields match live == TF defaults: open_in_new_tab (f),
 # meta_launch_url/meta_icon (live NULL), policy_engine_mode (any).
 resource "authentik_application" "app" {
   name      = "OpenTAKServer LDAP"
@@ -206,9 +199,9 @@ resource "authentik_application" "app" {
   protocol_provider = authentik_provider_ldap.provider.id
 }
 
-# Dedicated LDAP outpost, pinned to the tak namespace (operator decision:
-# the tak CiliumNetworkPolicies lock 3389/6636 to tak-namespace pods,
-# never re-render this into the authentik-ns outpost pattern). config is
+# Dedicated LDAP outpost, pinned to the tak namespace (the tak
+# CiliumNetworkPolicies lock 3389/6636 to tak-namespace pods; never
+# re-render this into the authentik-ns outpost pattern). config is
 # live-verbatim: the JSON matches the live _config column key-for-key
 # (jsonencode + the provider's JSON diff-suppressor compare parsed
 # values, so key order does not matter: keys and values do).
@@ -254,8 +247,9 @@ resource "authentik_rbac_role" "search" {
 # get_user_groups() opens its own connection bound with these
 # credentials: direct bind covers only login). Member of `users` so the
 # outpost's app access check passes; carries the search role above. The
-# password never rides tofu (operator sets it in the UI from the 1P
-# ldap-bind value; the provider only sends a password on create).
+# password never rides tofu: it is set in the authentik UI from the
+# 1Password ldap-bind value, and the provider only sends a password on
+# create.
 # Omitted fields match live == TF defaults: path (users), attributes ({}),
 # email (live "").
 resource "authentik_user" "bind" {
@@ -278,9 +272,9 @@ resource "authentik_group" "tak_admin" {
 }
 
 # Group bindings on the application: the friends-tier LDAP bind/search
-# restriction (the provider has no search_group field in 2026.8; the
-# outpost checks application access). Omitted fields match live == TF
-# defaults: enabled (t), negate (f), failure_result (f), timeout (30).
+# restriction (the outpost checks application access). Omitted fields
+# match live == TF defaults: enabled (t), negate (f), failure_result (f),
+# timeout (30).
 resource "authentik_policy_binding" "admins" {
   target = authentik_application.app.uuid
   group  = data.authentik_group.admins.id
@@ -306,7 +300,7 @@ variable "adoption" {
 
   # Gate 1: adoption=true with any id empty is a miswire: abort loudly.
   # An empty id means tofu silently skips that import and plans a
-  # duplicate create: the jetkvm blink.
+  # duplicate create.
   validation {
     condition = !var.adoption || (
       var.import_stage_bind_id_uuid != "" &&
@@ -406,12 +400,12 @@ variable "import_binding_users_uuid" {
 # ADOPTION IMPORTS. The flow imports UNGATED by slug and the application
 # UNGATED by slug: both static literals (authentik_flow imports by slug,
 # authentik_application imports by slug). Every GENERATED id rides the
-# adoption variables above: for_each-gated (the jetkvm rule: plain
-# variable-id imports blink: tofu silently skips an empty-id import and
-# plans a duplicate create; count is rejected on import blocks). Default
-# off (toset([])), armed once at the merge gate by the witness varmap and
-# inert again while the resources are in state (tofu skips import blocks
-# for in-state resources). Witness ids NEVER appear in git.
+# adoption variables above: for_each-gated (plain variable-id imports
+# blink: tofu silently skips an empty-id import and plans a duplicate
+# create; count is rejected on import blocks). Default off (toset([])),
+# armed once at the merge gate by the witness varmap and inert again
+# while the resources are in state (tofu skips import blocks for
+# in-state resources). Witness ids NEVER appear in git.
 # ---------------------------------------------------------------------------
 import {
   to = authentik_flow.bind

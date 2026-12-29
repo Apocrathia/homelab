@@ -6,11 +6,11 @@ metadata:
   namespace: tenzir
 spec:
   # Scoped Authentik service-account token. Never a bare managed Secret;
-  # the operator creates the 1Password item crossplane-terraform-secrets
-  # (vault "Secrets", field authentik-terraform-token), and the OnePassword
-  # Connect operator syncs it as the authentik-terraform-token Secret
-  # consumed by the ProviderConfig in this file. Same item as the other
-  # tofu consumers; the namespace differs.
+  # the 1Password item crossplane-terraform-secrets
+  # (vault "Secrets", field authentik-terraform-token) backs it, and the
+  # OnePassword Connect operator syncs it as the authentik-terraform-token
+  # Secret consumed by the ProviderConfig in this file. Same item as the
+  # other tofu consumers; the namespace differs.
   itemPath: "vaults/Secrets/items/crossplane-terraform-secrets"
 ---
 apiVersion: opentofu.m.upbound.io/v1beta1

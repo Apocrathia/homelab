@@ -39,9 +39,7 @@ field names and verification commands.
 - A Kubernetes cluster with Cilium CNI.
 - Read access to this Git repository.
 - A 1Password account and Connect deployment (Connect credentials are created
-  manually; `op`-driven bootstrap is tracked in the
-  "Bootstrap 1Password Connect credentials via op CLI" issue
-  (delete-on-ship'd; git history is the archive)).
+  manually; see [1password/](./1password/README.md)).
 - Outbound access to configured Helm and container registries.
 
 ## Security

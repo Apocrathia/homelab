@@ -38,7 +38,7 @@ sonarr:
         reset_unmatched_scores:
           enabled: true
 
-    # Additional custom formats using trash_ids with comprehensive scoring
+    # Additional custom formats using trash_ids with scores
     custom_formats:
       # Anime-specific formats
       - trash_ids: [026d5aadd1a6b4e550b134cb6c72b3ca] # Uncensored

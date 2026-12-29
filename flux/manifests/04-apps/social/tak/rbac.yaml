@@ -1,5 +1,5 @@
 ---
-# The tak-ldap-outpost (authentik LDAP outpost, see authentik-blueprint.yaml)
+# The tak-ldap-outpost (authentik LDAP outpost, see authentik.tf)
 # deploys into this namespace; the outpost controller runs in the authentik
 # namespace as this service account and needs to manage its objects here.
 # Scope mirrors the authentik chart's own Role, reduced to what the outpost

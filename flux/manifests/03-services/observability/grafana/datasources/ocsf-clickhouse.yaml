@@ -1,13 +1,10 @@
 ---
-# ClickHouse OCSF query store datasource (rollout plan MR-2,
-# docs/plans/clickhouse-rollout.md). Talks to the Altinity operator
+# ClickHouse OCSF query store datasource. Talks to the Altinity operator
 # service `clickhouse-tenzir` (CR-level Service, load-balanced across the
 # 1x3 replica cluster in tenzir) through the
-# grafana-clickhouse-datasource plugin's default native protocol.
-# Provisioning schema verified against the pinned plugin tag v4.20.0
-# (docs/sources/configure.md + pkg/plugin/settings.go): jsonData
-# host/port/protocol/username + secureJsonData password - the plugin
-# dials host:port itself, there is no `url` field. The plugin is NOT
+# grafana-clickhouse-datasource plugin's default native protocol:
+# jsonData host/port/protocol/username + secureJsonData password - the
+# plugin dials host:port itself, there is no `url` field. The plugin is NOT
 # bundled with the grafana image; it is installed pinned via the
 # kube-prometheus-stack `grafana.plugins:` value in
 # flux/manifests/02-infrastructure/kube-prometheus-stack/helmrelease.yaml.

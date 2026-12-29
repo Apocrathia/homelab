@@ -3,7 +3,7 @@ mr-change-summary:
   stage: verify
   # Serialized: mr-summary-agent processes one conversation at a time, and a
   # concurrent job's first turn wedges in WORKING for its whole budget waiting
-  # for the agent slot (observed 2026-12-01, jobs 18541797280/18541804549).
+  # for the agent slot.
   resource_group: mr-change-summary
   # renovate: datasource=docker registryUrl=https://public.ecr.aws depName=docker/library/python
   image: public.ecr.aws/docker/library/python:3.15@sha256:53c23e1694e2079144ccbbf3906a1a0738c9ee86afbd16cf82196aa4275f2a5e

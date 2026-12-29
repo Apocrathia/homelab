@@ -75,7 +75,7 @@ Browser-based markdown notes on a folder of plain files, including nested paths.
 
 ### [tldraw](./tldraw/README.md)
 
-Multiplayer diagramming whiteboard — realtime collaboration, room-based scenes.
+Multiplayer diagramming whiteboard: realtime collaboration, room-based scenes.
 
 ### [Wakapi](./wakapi/README.md)
 

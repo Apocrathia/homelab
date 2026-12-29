@@ -10,11 +10,8 @@
 #    loopback, NET_ADMIN scoped to the sandbox netns), so this file
 #    resets them to podman's defaults. It also drops the image's
 #    /proc:/proc container volume (leaks pod process info into
-#    sandboxes). Two of those resets were wrong at first and are now
-#    grounded against live behavior (see the userns and default_sysctls
-#    comments below): "private" is not the rootless default for userns,
-#    and the vendor default_sysctls cannot be written on a read-only
-#    /proc/sys.
+#    sandboxes). The userns and default_sysctls resets differ from a
+#    naive copy of the image tuning; see the comments inline below.
 # 2. The image's /etc/containers/storage.conf sets
 #    mount_program=/usr/bin/fuse-overlayfs and mountopt "nodev,fsync=0"
 #    (fuse-only options). /dev/fuse cannot be passed to unprivileged

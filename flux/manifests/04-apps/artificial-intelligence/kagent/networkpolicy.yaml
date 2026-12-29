@@ -5,7 +5,7 @@
 # (kagent-tools-read-role: every standard verb on every resource, chart
 # shaped via the kagent HelmRelease), which makes the tools API a live
 # escalation surface any pod in the cluster could otherwise reach.
-# Verified callers of :8084 are exactly two workloads in this namespace:
+# Callers of :8084 are exactly two workloads in this namespace:
 # the controller deployment (app.kubernetes.io/component: controller) and
 # the worker-pool harness pods (ate.dev/worker-pool: kagent-default);
 # NetworkPolicy podSelector peers match same-namespace pods, which is why

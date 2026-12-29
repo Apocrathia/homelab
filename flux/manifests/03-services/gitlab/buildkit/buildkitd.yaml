@@ -123,7 +123,7 @@ spec:
               # process cannot gain bounding-set caps it has no file-caps
               # or setuid path to) and inert under this pod's Unconfined
               # seccomp: nothing filters, so the CAP_SYS_ADMIN branch
-              # never applies. Kept for recipe uniformity with the
+              # never applies. Kept for uniformity with the
               # strix/pentagi rootless daemons and a future filtering
               # profile (Localhost), where containerd keys the
               # user-namespace syscalls (clone/clone3/unshare/setns/

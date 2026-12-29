@@ -58,9 +58,9 @@ spec:
     # copies its bytes into this module field: crossplane.yaml +
     # authentik.tf are the canonical file pair, and the HCL file is the
     # single source of truth (never render this directory outside
-    # kustomize). No varmap in git: ever: the LDAP values live in the
-    # HCL, and the ADOPTION varmap exists only as a gate-time patch on the applied Workspace.
-    # The live objects are blueprint-created and ride in tofu state; the tree's reconcile plans No
-    # changes.
+    # kustomize). No varmap in git: the LDAP values live in the HCL, and
+    # the ADOPTION varmap exists only as a gate-time patch on the applied
+    # Workspace. The live objects ride in tofu state; the tree's reconcile
+    # plans No changes.
     source: Inline
     module: ""

@@ -1,23 +1,15 @@
 # Kopia's Authentik stack. HCL half of the canonical file pair.
 #
-# Pair contract: crossplane.yaml carries the Crossplane objects
-# (OnePasswordItem + ProviderConfig + Workspace); authentik.tf is the
-# single source of truth for the HCL. kustomization.yaml stitches them at
-# build time: configMapGenerator packages this file and the replacements
-# rule copies its bytes into spec.forProvider.module (source: Inline,
-# module: "" placeholder), so the rendered module stays byte-identical to
-# this file. Never render this directory outside kustomize.
+# Pair contract: crossplane.yaml carries the Crossplane objects and this
+# file is the single source of truth for the HCL; kustomization.yaml
+# stitches them at build time, so never render this directory outside
+# kustomize.
 #
-# ADOPTION (not fresh create, not state parity): the live provider,
-# application, admins binding, and outpost are BLUEPRINT-CREATED and
-# NOT in tofu state. The first tofu run must IMPORT them in place: uuids
-# intact, no recreate, nobody re-logs in: via the import blocks at the
-# bottom of this file. The witness ids (provider pk, binding uuid, outpost
-# uuid) ride the GATE-TIME varmap only and never appear in git: suspend
-# the tree pre-merge, apply the patched render ONCE with the adoption
-# varmap, confirm "N to import, 0 to add",
-# clear the varmap, resume. Steady state: varmap absent -> gated imports
-# inert -> plan reads No changes forever.
+# ADOPTION: the live objects are adopt-only (never create, never
+# delete); the gated import blocks at the bottom of this file take them
+# over with uuids intact. Witness ids ride the merge-gate varmap only,
+# never git; steady state (varmap absent) leaves the gated imports
+# inert and the plan reads No changes.
 #
 # Proxy mode: provider + application + admins binding + outpost. NOT
 # shared: live carries only the admins binding (no users binding, no
@@ -32,19 +24,15 @@ terraform {
     }
   }
 
-  # PARTIAL backend (the module's versions.tf shape): the per-app args
-  # (secret_suffix/namespace/in_cluster_config) come from the ProviderConfig
-  # spec.backendFile: the provider writes them to crossplane.remote.tfbackend
-  # and passes them via -backend-config at tofu init. The empty block MUST
-  # stay: -backend-config without a backend block falls back to the LOCAL
-  # backend (warning only), which reads an EMPTY state and plans a full
-  # duplicate create set: the adoption bar dies right there.
+  # Partial backend: per-app args come from the ProviderConfig
+  # spec.backendFile at tofu init. The empty block must stay: without it
+  # tofu falls back to a local backend, reads an empty state, and plans a
+  # full duplicate create set.
   backend "kubernetes" {}
 }
 
 provider "authentik" {
-  # House convention for in-cluster Authentik consumers (kagent, the
-  # tak LDAP outpost, the kube-apiserver OIDC issuer): the public
+  # House convention for in-cluster Authentik consumers: the public
   # gateway hostname. The provider appends /api/v3 itself.
   url = "https://auth.gateway.services.apocrathia.com"
 
@@ -80,8 +68,7 @@ data "authentik_service_connection_kubernetes" "local" {
   name = "Local Kubernetes Cluster"
 }
 
-# Proxy provider: every value matches the live
-# row (verified in the authentik DB), so the gate import plans zero drift.
+# Proxy provider.
 resource "authentik_provider_proxy" "app" {
   name                = "kopia-proxy-provider"
   mode                = "proxy"
@@ -215,12 +202,11 @@ variable "import_outpost_uuid" {
   default     = ""
 }
 
-# Application import: UNGATED by design: applications import BY SLUG and
-# the slug is a static literal here, so no gate variable exists. At
+# Application import: UNGATED by design: applications import BY SLUG
+# and the slug is a static literal here, so no gate variable exists. At
 # steady state the target is already in tofu state and the block is a
-# no-op (tofu ignores import blocks for resources already in state); if
-# the state Secret is ever lost, this block re-adopts the application
-# row automatically on the next plan.
+# no-op; if the state Secret is ever lost, this block re-adopts the
+# application row automatically on the next plan.
 import {
   to = authentik_application.app
   id = "kopia"

@@ -55,8 +55,7 @@ spec:
             - --ref=main
             - --depth=1
             - --root=/git
-            # v4.8.0 dropped the blanket safe.directory=* (PR #993); the
-            # kubelet-made emptyDir mount root is uid 0 while git-sync
+            # The kubelet-made emptyDir mount root is uid 0 while git-sync
             # runs uid 1000, so explicitly trust only our clone root.
             - --git-config=safe.directory:/git
             - --link=homelab
@@ -100,9 +99,8 @@ spec:
         readinessProbe:
           enabled: true
           # Probe a repo-root file, never a path a lane can restructure
-          # away: the tofu-tiles migration deleted blueprints/icons/ and
-          # 404'd the old probe file, unready-ing both pods -> gateway
-          # 503 -> every dashboard icon dead (2026-10-19 incident).
+          # away: a 404 here turns the pods unready and 503s the gateway
+          # for every dashboard consumer.
           httpGet:
             path: /homelab/README.md
             port: 80

@@ -28,8 +28,8 @@ This deployment includes:
 
 ## Authentication
 
-Authentik SSO via a proxy provider from the Authentik blueprint; the
-HTTPRoute and outpost are created automatically.
+Authentik SSO via a proxy provider rendered by the generic-app chart's
+authentik block; the HTTPRoute and outpost are created automatically.
 
 ## Security Considerations
 

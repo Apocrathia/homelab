@@ -19,7 +19,7 @@ Current CryptPad splits the server into http/front/core/storage node processes u
 
 ## Authentication
 
-Native OIDC SSO via the official [cryptpad/sso](https://github.com/cryptpad/sso) plugin (pinned release, fetched by an initContainer into `/cryptpad/lib/plugins/sso`) with Authentik as the IdP. The chart's blueprint creates the OAuth2 provider and application; access is bound to the `admins` and `users` Authentik groups. The dashboard tile deep-links to `/login`, which auto-redirects to Authentik (single provider + enforced SSO; the legacy password form lives at `/login#standard-login`).
+Native OIDC SSO via the official [cryptpad/sso](https://github.com/cryptpad/sso) plugin (pinned release, fetched by an initContainer into `/cryptpad/lib/plugins/sso`) with Authentik as the IdP. The generic-app chart renders the OAuth2 provider and application; access is bound to the `admins` and `users` Authentik groups. The dashboard tile deep-links to `/login`, which auto-redirects to Authentik (single provider + enforced SSO; the legacy password form lives at `/login#standard-login`).
 
 Registration is SSO-only (`enforced: true` in `sso.js`); existing pre-SSO local accounts can still log in until deleted. First SSO login creates a new CryptPad account (SSO identity is separate; there is no account linking). Account names come from the IdP `name` claim (full display name); identity is keyed on `sub`, so claim tweaks never orphan accounts. Config edits in `config.js`/`infra.js`/`sso.js` need a pod restart (no checksum rollouts in the chart).
 
@@ -33,7 +33,7 @@ All data stored on NAS via SMB at `Library/CryptPad`. CryptPad uses file-based s
 
 ## Initial Setup
 
-1. The `cryptpad-secrets` 1Password item (`vaults/Secrets/items/cryptpad-secrets`) provides `oidc-client-id` / `oidc-client-secret`; the same values feed the Authentik provider blueprint via `valuesFrom` and the pod env via `secretKeyRef`. The HelmRelease waits for the synced Secret on first apply.
+1. The `cryptpad-secrets` 1Password item (`vaults/Secrets/items/cryptpad-secrets`) provides `oidc-client-id` / `oidc-client-secret`; the same values feed the Authentik provider via `valuesFrom` and the pod env via `secretKeyRef`. The HelmRelease waits for the synced Secret on first apply.
 2. Log in via the Authentik button on the CryptPad login page.
 3. For admin access, copy your public signing key from Settings and add it to the ConfigMap's `adminKeys` array, then restart the deployment (config changes do not roll pods automatically).
 

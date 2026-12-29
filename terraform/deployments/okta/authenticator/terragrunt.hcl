@@ -9,9 +9,8 @@
 # return the field, so the provider fails apply with "Provider produced
 # inconsistent result" (wrote true, read back null). Org default applies.
 #
-# show_sign_in_with_a_passkey_button is intentionally omitted: on 2026-11-18
-# the org API stopped returning the field and now rejects writes with
-# "400 Bad Request" (apply has failed on every tofu-apply since). Org default
+# show_sign_in_with_a_passkey_button is intentionally omitted: this org's
+# API rejects writes of the field with "400 Bad Request". Org default
 # applies.
 #
 # Auth (1Password Connect, no OKTA_API_TOKEN in env):

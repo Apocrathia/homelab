@@ -39,7 +39,7 @@ This deployment includes:
 The `projectsend-secrets` 1Password item must exist with fields
 `database-password` and `database-root-password` (referenced by the app and
 MySQL releases). First visit shows the setup screen for the administrator
-account, operator handles that on deploy.
+account; complete it on first deploy.
 
 ## Configuration
 

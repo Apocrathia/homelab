@@ -14,11 +14,11 @@ default).
 
 Same shape as `roles/ollama`: each apply probes the installed version
 (`dpkg-query`) and only downloads and `apt`-installs the `.deb` when it
-differs from the pin. Unlike ollama there is no `"latest"` — dashboard
+differs from the pin. Unlike ollama there is no `"latest"`: dashboard
 stability prefers a concrete pin Renovate can bump. `allow_downgrade`
 keeps a pin rollback working. The gate compares dpkg's `Version` field
 verbatim against `touchkio_version`, so the pin uses the bare form
-(`"1.6.0"`, no `v` prefix — the release URL adds it).
+(`"1.6.0"`, no `v` prefix; the release URL adds it).
 
 Only `arm64` and `x64` builds exist; any other architecture fails the run
 before touching the host.
@@ -29,7 +29,7 @@ The unit is a systemd USER unit, so the user manager must exist without a
 login: `loginctl enable-linger` (idempotent via its sentinel file). The
 pis autologin the kiosk user into a labwc Wayland session anyway; linger
 keeps the unit independent of that session. All `systemctl --user` calls
-run as the kiosk user with `XDG_RUNTIME_DIR=/run/user/<uid>` — become from
+run as the kiosk user with `XDG_RUNTIME_DIR=/run/user/<uid>`; become from
 root does not set it, and without it `systemctl --user` cannot find the
 user bus.
 
@@ -44,12 +44,12 @@ Upstream's `install.sh` exports the same pair for interactive launches.
 `Arguments.json` carries `ozone_platform: wayland`
 (`touchkio_ozone_platform`, default `wayland`): Electron's X11/XWayland GL
 path fails on trixie Pis (ANGLE reports no backing OpenGL context); the
-native Wayland ozone platform is the verified path under labwc.
+native Wayland ozone platform is the working path under labwc.
 
 ## First-run HA login is manual
 
-The first HA login happens once, in the kiosk's on-screen browser, by the
-operator. The app stores the session credentials elsewhere under
+The first HA login happens once, by hand, in the kiosk's on-screen
+browser. The app stores the session credentials elsewhere under
 `~/.config/touchkio/`; that step is not automatable. The role only
 templates `Arguments.json` and never touches the rest of the directory, so
 applies never wipe the session.
@@ -62,7 +62,7 @@ purpose. `playbooks/dashboards.yml` delivers them from 1Password
 `mqtt-password`); never in git. With MQTT enabled and credentials
 undefined the role fails fast; the guard is skipped in check mode so
 wiring can be validated without secrets. The `Arguments.json` task is
-`no_log` — the file carries the MQTT password and `--diff` would print it;
+`no_log`: the file carries the MQTT password and `--diff` would print it;
 inspect the rendered file on the host instead.
 
 TouchKio stores `mqtt_password` in `Arguments.json` AES-256-CBC-encrypted

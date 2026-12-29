@@ -25,10 +25,8 @@ re-copy the whole directory from a pinned-or-newer upstream commit
 when refreshing, then prune back to the runtime subset. The `.tql`
 operators land byte-for-byte; `package.yaml` gets the repo's hook
 treatment (`---` document start, prettier layout) because pre-commit
-enforces it — same conformance the original vendoring applied.
+enforces it.
 
-The 2026-12 refresh (the v7.0.0 GA engine bump) also retires the old
-sync adaptation: upstream removed the package-level `contexts:`
-declaration (lookup tables are declared in the deployment
-configuration), so `package.yaml` now lands upstream-clean with no
-strip-on-re-vendor step.
+Upstream carries no package-level `contexts:` declaration (lookup
+tables are declared in the deployment configuration), so `package.yaml`
+lands upstream-clean with no strip-on-re-vendor step.

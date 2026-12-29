@@ -68,7 +68,7 @@ Confirm from Git:
 
 # Render command (reference)
 
-> **Version guard:** `helm template … helm/generic-app` renders the chart at HEAD. The deployed release is the pinned OCI tag — before trusting a render during a restore, confirm the HelmRelease `spec.chart.spec.version` matches `helm/generic-app/Chart.yaml` (post-divergence, render from the `generic-app-<version>` git tag instead).
+> **Version guard:** `helm template … helm/generic-app` renders the chart at HEAD. The deployed release is the pinned OCI tag. Before trusting a render during a restore, confirm the HelmRelease `spec.chart.spec.version` matches `helm/generic-app/Chart.yaml` (post-divergence, render from the `generic-app-<version>` git tag instead).
 
 From the repo root, using the **Git** HelmRelease file as the source of values (adjust paths):
 

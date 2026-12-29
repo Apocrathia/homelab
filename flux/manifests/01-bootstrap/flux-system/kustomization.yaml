@@ -20,14 +20,7 @@ configMapGenerator:
   # Crossplane stitch: packages authentik.tf (the Workspace's HCL module)
   # so the replacements rule below can copy it into the Workspace at
   # build time. Data key is the literal filename (authentik.tf); the
-  # replacements fieldPath bracket-escapes it: data.[authentik.tf]. The
-  # The authentik-blueprint-flux-operator generator entry is retired: the
-  # blueprint CM stops rendering from git, but Flux does NOT prune it (the
-  # root flux-system Kustomization runs prune: false), so it lingers
-  # labeled authentik_blueprint=true and authentik co-manages the adopted
-  # objects (reverting tofu changes at re-discovery) until the merge gate
-  # deletes it explicitly (delete step in the authentik.tf header gate
-  # note). The live authentik objects survive for tofu to adopt, and no
+  # replacements fieldPath bracket-escapes it: data.[authentik.tf]. No
   # authentik_blueprint label lands on this ConfigMap, so authentik's
   # blueprint sidecar ignores it.
   - name: flux-operator-authentik-module

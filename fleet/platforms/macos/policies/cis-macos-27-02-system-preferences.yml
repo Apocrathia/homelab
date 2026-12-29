@@ -1,4 +1,4 @@
-# macOS 27 (Golden Gate) CIS — System Preferences
+# macOS 27 (Golden Gate) CIS: System Preferences
 # Authored in-house, modeled on the ee/cis/macos-26 policy queries
 # Cross-checked against NIST mSCP (CIS Apple macOS 27 Golden Gate Benchmark v1.0.0, published;
 # aligned to mSCP main's post-release CIS mapping, October 2026)
@@ -102,8 +102,8 @@
     -- with no non-local Listen or Port directive), which is the state the
     -- remediation's cupsctl --no-share-printers writes.
     -- Directive names and values in cupsd.conf are case-insensitive and
-    -- whitespace-separated (space or tab), so every line is normalized —
-    -- lowercased, tabs folded to spaces, leading whitespace trimmed —
+    -- whitespace-separated (space or tab), so every line is normalized
+    -- (lowercased, tabs folded to spaces, leading whitespace trimmed)
     -- and classified with anchored regexes whose loopback forms match
     -- the complete address (localhost, 127.0.0.1, [::1], ::1, each
     -- followed by a port, a path, or end of line), so a remote hostname
@@ -117,8 +117,8 @@
       AND (
         -- A scheduler positively disabled through launchd shares
         -- nothing regardless of its configuration file: persistent
-        -- disablement — the daemon plist's Disabled key, the legacy
-        -- launchd_overrides row, or the modern disabled DB — is not
+        -- disablement (the daemon plist's Disabled key, the legacy
+        -- launchd_overrides row, or the modern disabled DB) is not
         -- a merely stopped or unreachable scheduler, so it replaces
         -- the local-listener evidence and the scheduler's inert
         -- remote directives cannot veto. An explicit enable override
@@ -250,7 +250,7 @@
     -- RemoteManagement.launchd marker), not whether the ARDAgent
     -- process happens to be running at collection time. This mirrors
     -- mSCP 27, which audits mdmclient QuerySecurityInfo for
-    -- RemoteDesktopEnabled = 0 — the configured setting, not the
+    -- RemoteDesktopEnabled = 0: the configured setting, not the
     -- transient process.
     SELECT 1 WHERE NOT EXISTS (
       SELECT 1 FROM sharing_preferences WHERE remote_management = 1
@@ -631,7 +631,7 @@
 
     Note: In previous versions of the benchmark, the plist could be set in Terminal. In macOS 15 Sequoia that plist is now protected and cannot be written to, so the command-line remediation has been removed. Both the profile method and graphical method still configure Time Machine to the required state.
 
-    Note: the osquery time_machine_destinations table requires Full Disk Access and returns no rows both when Time Machine is unused and when the data is unreadable — the two states are not distinguishable in SQL. The query fails closed when a device-wide AutoBackup profile proves backups are policy-disabled while the destinations table is empty; an unmanaged Time Machine whose data cannot be read is the documented residual (grant fleetd Full Disk Access to close it operationally).
+    Note: the osquery time_machine_destinations table requires Full Disk Access and returns no rows both when Time Machine is unused and when the data is unreadable: the two states are not distinguishable in SQL. The query fails closed when a device-wide AutoBackup profile proves backups are policy-disabled while the destinations table is empty; an unmanaged Time Machine whose data cannot be read is the documented residual (grant fleetd Full Disk Access to close it operationally).
   resolution: |
     Graphical Method:
       1. Open System Settings
@@ -647,7 +647,7 @@
   query: |
     SELECT 1 WHERE
       -- No configured destination means Time Machine is not in use.
-      -- AutoBackup 0/false is the normal state then and passes — unless a
+      -- AutoBackup 0/false is the normal state then and passes, unless a
       -- device-wide profile disables AutoBackup, which is readable without
       -- Full Disk Access and proves backups are off regardless of the
       -- (possibly unreadable) destination table.
@@ -667,7 +667,7 @@
         -- With a destination configured, positive evidence that
         -- automatic backups are on is required: the system plist's
         -- AutoBackup set true, or the device-wide profile arm below.
-        -- A missing key is not evidence — it fails closed.
+        -- A missing key is not evidence: it fails closed.
         EXISTS (
           SELECT 1 FROM plist
           WHERE path = '/Library/Preferences/com.apple.TimeMachine.plist'
@@ -716,7 +716,7 @@
 
     Note: Remediation is GUI-only — encrypted backup must be configured when setting up the Time Machine destination drive.
 
-    Note: The osquery time_machine_destinations table requires Full Disk Access to list backup destinations and their encryption state. With fleetd missing Full Disk Access the table is silently empty; the query fails closed when a device-wide AutoBackup profile proves Time Machine is in use, but an unmanaged Time Machine whose destination data cannot be read is not distinguishable from "no destination" in SQL — grant fleetd Full Disk Access to close that gap operationally.
+    Note: The osquery time_machine_destinations table requires Full Disk Access to list backup destinations and their encryption state. With fleetd missing Full Disk Access the table is silently empty; the query fails closed when a device-wide AutoBackup profile proves Time Machine is in use, but an unmanaged Time Machine whose destination data cannot be read is not distinguishable from "no destination" in SQL; grant fleetd Full Disk Access to close that gap operationally.
   resolution: |
     Graphical Method:
       1. Open System Settings
@@ -740,8 +740,8 @@
       -- forcing AutoBackup on means Time Machine is in use, so an empty
       -- destinations table is unreadable data (fleetd missing Full Disk
       -- Access), not "no destination", and must not pass. The residual
-      -- gap — an unmanaged, FDA-enabled Time Machine with the table
-      -- unreadable — is not distinguishable in SQL; see the description.
+      -- gap (an unmanaged, FDA-enabled Time Machine with the table
+      -- unreadable) is not distinguishable in SQL; see the description.
       AND NOT (
         EXISTS (
           SELECT 1 FROM managed_policies
@@ -758,8 +758,8 @@
   # tags: compliance, CIS, CIS_Level1
 
 - name: "[macOS 27] CIS - Ensure Allow Installing Configuration Profiles Is Disabled (MDM Required)"
-  # Manual, level 2 in the published v1.0.0 benchmark — kept here because
-  # the forced preference is automatable through Fleet; see the description.
+  # Manual, level 2 in the published v1.0.0 benchmark; kept here because
+  # the forced preference is automatable through Fleet (see the description).
   # cis_id: "2.3.5.1 (manual in v1.0.0)"
   # platforms: macOS
   platform: darwin
@@ -858,7 +858,7 @@
     Note on verification: this policy audits the forced preference that the
     configuration-profile method installs (matching mSCP 27's audit, which
     requires allowWritingTools to be false and managed). No osquery or Fleet
-    table exposes DDM declaration status on the device — Fleet verifies
+    table exposes DDM declaration status on the device; Fleet verifies
     declarations server-side through the DDM status report, not through
     policy SQL. If this setting is delivered by DDM instead of a profile,
     verify it in Fleet's configuration-profile status view rather than here.
@@ -908,7 +908,7 @@
     summary generation; the DDM declaration covers automatic summaries.
     This policy audits the forced profile preference (matching mSCP 27's
     audit, which requires allowMailSummary to be false and managed). No
-    osquery or Fleet table exposes DDM declaration status on the device —
+    osquery or Fleet table exposes DDM declaration status on the device;
     Fleet verifies declarations server-side through the DDM status report,
     not through policy SQL. If automatic Mail summaries must be blocked,
     deliver the DDM declaration and verify it in Fleet's
@@ -998,7 +998,7 @@
 
     Note: this policy audits the forced profile preference (matching mSCP
     27's audit, which requires allowSafariSummary to be false and managed).
-    No osquery or Fleet table exposes DDM declaration status on the device —
+    No osquery or Fleet table exposes DDM declaration status on the device;
     Fleet verifies declarations server-side through the DDM status report.
     If this setting is delivered by DDM instead of a profile, verify it in
     Fleet's configuration-profile status view rather than here.
@@ -1041,7 +1041,7 @@
     Note: this policy audits the forced profile preference (matching mSCP
     27's audit, which requires allowMailSmartReplies to be false and
     managed). No osquery or Fleet table exposes DDM declaration status on
-    the device — Fleet verifies declarations server-side through the DDM
+    the device; Fleet verifies declarations server-side through the DDM
     status report. If this setting is delivered by DDM instead of a
     profile, verify it in Fleet's configuration-profile status view rather
     than here.
@@ -2149,8 +2149,8 @@
     Terminal Method:
       /usr/bin/sudo /usr/bin/pmset -a womp 0
   query: |
-    -- Every power profile pmset reports is evaluated — AC, Battery, and
-    -- UPS on machines with one — so a womp value of 1 in any profile
+    -- Every power profile pmset reports is evaluated (AC, Battery, and
+    -- UPS on machines with one), so a womp value of 1 in any profile
     -- fails the control. Profiles without a womp key pass (a missing
     -- value is not enabled). pmset reports womp as a JSON number; any
     -- nonzero value means enabled, matching the mSCP audit's requirement
@@ -2283,12 +2283,12 @@
     -- the plist table returns no user rows and a NOT EXISTS alone would
     -- pass vacuously even with a corner set to 6. The quoted '6' matches
     -- the plist table's TEXT value column. Dock plists are enumerated
-    -- from the users table through exact paths — a /Users/% glob omits
+    -- from the users table through exact paths: a /Users/% glob omits
     -- hidden homes like /Users/.contractor.
     -- Interactive accounts only (uid_signed >= 500): system accounts
     -- share homes like /var/empty and are not this control's users.
-    -- Every account's configured home is enumerated — /Users and
-    -- custom homes alike — and a managed safe value is correlated to
+    -- Every account's configured home is enumerated (/Users and
+    -- custom homes alike) and a managed safe value is correlated to
     -- the same user (or the device-wide row) before it overrides the
     -- stored 6.
     SELECT 1 WHERE

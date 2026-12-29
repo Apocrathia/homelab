@@ -10,7 +10,6 @@ uses, pointed at `tailnet-gateway` instead of `main-gateway`. LAN-only zones
 
 ## Overview
 
-Part of the "Tailnet split DNS for friends" plan (delete-on-ship'd; git history).
 Friends are invited tailnet users, not device-shares, and Tailscale split DNS
 (restricted nameserver for the homelab zones) sends their
 queries here. App records point at `tailnet-gateway`'s
@@ -71,10 +70,8 @@ address from this record.
 etcd leg, not a static record: external-dns-tailnet writes it from the
 `matrix-apocrathia-com` HTTPRoute (dual parentRef, the tailnet-gateway
 leg), so the record always follows the gateway's status address and
-survives gateway device recreation. The Cilium-to-Envoy gateway swap
-on 2026-11-18 recreated the device and orphaned the then-static record,
-black-holing every tailnet client - the outage that motivated making
-this dynamic. The record is the federation/client door for the
+survives gateway device recreation (a static record would orphan on
+gateway device recreation). The record is the federation/client door for the
 `server_name` host: remote Synapse peers on the tailnet fetch
 `https://matrix.apocrathia.com/.well-known/matrix/server` and send
 federation to `:443` on `tailnet-gateway`, riding the existing
@@ -120,7 +117,7 @@ kubectl -n tailnet-dns run -it --rm dig --image=busybox --restart=Never --   nsl
 - **Friends cannot resolve app names**: check the split-DNS nameserver matches
   the current device IP, and that the tailnet policy grants their group
   TCP/UDP 53 to `tag:k8s` (admins: grant already present; friends:
-  `group:friends` + grant land with the first invite, slice 3).
+  `group:friends` + grant land with the first invite).
 - **`nslookup` fails for non-split zones**: intended. Only
   the split-DNS zones (`access.apocrathia.com`, `services.apocrathia.com`,
   `game.apocrathia.com`, `matrix.apocrathia.com`) are served; everything
@@ -130,7 +127,6 @@ kubectl -n tailnet-dns run -it --rm dig --image=busybox --restart=Never --   nsl
 
 ## References
 
-- Tailnet split DNS plan (delete-on-ship'd; git history is the archive)
 - [ExternalDNS CoreDNS + etcd tutorial](https://kubernetes-sigs.github.io/external-dns/latest/tutorials/coredns-etcd/)
 - [CoreDNS etcd plugin](https://coredns.io/plugins/etcd/)
 - [Tailscale operator L3 service exposure](https://tailscale.com/docs/kubernetes-operator/ingress)

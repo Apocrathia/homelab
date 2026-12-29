@@ -1,43 +1,35 @@
 # The kube-apiserver's OIDC issuer. HCL half of the canonical file pair.
 #
-# Pair contract: crossplane.yaml carries the Crossplane objects
-# (ProviderConfig + Workspace); authentik.tf is the single source of truth
-# for the HCL. kustomization.yaml stitches them at build time:
-# configMapGenerator packages this file and the replacements rule copies
-# its bytes into spec.forProvider.module (source: Inline, module: ""
-# placeholder), so the rendered module stays byte-identical to this file.
-# Never render this directory outside kustomize.
+# Pair contract: crossplane.yaml carries the Crossplane objects and this
+# file is the single source of truth for the HCL; kustomization.yaml
+# stitches them at build time, so never render this directory outside
+# kustomize.
 #
-# UNIT: provider (pk in the gate varmap): the
-# public OIDC client "kubernetes" whose per-provider issuer
+# UNIT: the public OIDC client "kubernetes" whose per-provider issuer
 # (https://auth.gateway.services.apocrathia.com/application/o/kubernetes/)
 # the Talos kube-apiserver trusts (audience kubernetes, username claim
 # email, groups claim groups, both oidc:-prefixed), plus its three tier
 # groups, the two custom scope mappings, the hidden application, and the
-# admins binding. kubectl oidc-login, headlamp, and every short-lived
-# token ride it; the ClusterRoleBindings in kube-auth/rbac.yaml match the
-# group names (never rename them). ADOPT-ONLY, NEVER CREATE, NEVER DELETE:
-# fresh-create is a cluster-auth outage: a delete/recreate window breaks
-# token validation until restored, and the issuer URL derives from the
-# application SLUG, so any rename breaks cluster auth for every new token.
+# admins binding. The ClusterRoleBindings in kube-auth/rbac.yaml match
+# the group names (never rename them). ADOPT-ONLY, NEVER CREATE, NEVER
+# DELETE: fresh-create is a cluster-auth outage, a delete/recreate window
+# breaks token validation until restored, and the issuer URL derives from
+# the application SLUG, so any rename breaks cluster auth for every new
+# token.
 #
-# MOST DANGEROUS FLIP IN THE TIER: the HCL below is byte-parity with the
-# live provider row: every attr either
-# declared live-verbatim or provably equal to the TF default (omitted,
-# commented inline). The plan staying at No changes is the correctness
-# contract: any diff triggers the provider's UPDATE, which re-sends the
-# full OAuth2ProviderRequest.
+# BYTE-PARITY: every attr is either declared live-verbatim or provably
+# equal to the TF default (omitted, commented inline). The plan staying
+# at No changes is the correctness contract: any diff triggers the
+# provider's UPDATE, which re-sends the full OAuth2ProviderRequest.
 #
 # The k8s side stays in kube-auth/: rbac.yaml (the ClusterRoleBindings)
-# and icon.svg (the application's meta_icon URL points at that repo path
-# through the CDN) are not authentik state and do not move.
+# and icon.svg (the meta_icon URL target) are not authentik state and do
+# not move.
 #
-# GATE: the merge-gate varmap carries adoption:true + the
-# three group uuids + the two scope-mapping uuids + the provider pk + the
-# binding uuid ONCE (born-with-varmap). The application imports UNGATED
-# by slug (see the import block). Witness ids are GATE-TIME ONLY; NEVER
-# in git; if the state Secret is ever lost, re-run the gate with fresh
-# ids from the live DB.
+# GATE: the merge-gate varmap sets adoption:true + the witness ids once;
+# ids are gate-time only and never in git. If the state Secret is ever
+# lost, re-run the gate with fresh ids from the live DB. The application
+# imports ungated by slug.
 
 terraform {
   required_providers {
@@ -47,19 +39,15 @@ terraform {
     }
   }
 
-  # PARTIAL backend (the module's versions.tf shape): the per-app args
-  # (secret_suffix/namespace/in_cluster_config) come from the ProviderConfig
-  # spec.backendFile: the provider writes them to crossplane.remote.tfbackend
-  # and passes them via -backend-config at tofu init. The empty block MUST
-  # stay: -backend-config without a backend block falls back to the LOCAL
-  # backend (warning only), which reads an EMPTY state and plans a full
-  # duplicate create set: the adopt-only bar dies right there.
+  # Partial backend: per-app args come from the ProviderConfig
+  # spec.backendFile at tofu init. The empty block must stay: without it
+  # tofu falls back to a local backend, reads an empty state, and plans a
+  # full duplicate create set.
   backend "kubernetes" {}
 }
 
 provider "authentik" {
-  # House convention for in-cluster Authentik consumers (kagent, the
-  # tak LDAP outpost, the kube-apiserver OIDC issuer): the public
+  # House convention for in-cluster Authentik consumers: the public
   # gateway hostname. The provider appends /api/v3 itself.
   url = "https://auth.gateway.services.apocrathia.com"
 
@@ -67,8 +55,8 @@ provider "authentik" {
   token = file("authentik-token")
 }
 
-# Blueprint !Find lookups become data sources. authentik ships these
-# flows with every install, so they pre-exist any apply.
+# authentik ships these flows with every install, so they pre-exist any
+# apply.
 data "authentik_flow" "provider-authorization" {
   slug = "default-provider-authorization-implicit-consent"
 }
@@ -85,17 +73,16 @@ data "authentik_group" "admins" {
   include_users = false
 }
 
-# Signing key lookup: the house self-signed certificate (the live signing
-# key row, by NAME: the uuid rides the data source, never git).
+# Signing key lookup: the house self-signed certificate, by NAME (the
+# uuid rides the data source, never git).
 data "authentik_certificate_key_pair" "signing" {
   name = "authentik Self-signed Certificate"
 }
 
-# The two MANAGED mappings the provider's property_mappings list must
-# carry (upstream-shipped openid + profile). Looked up by MANAGED
-# identifier: a stable upstream string, unambiguous (scope_name lookups
-# are NOT: two live rows carry scope_name email). Their uuids ride the
-# data sources, never git.
+# The two managed mappings the provider's property_mappings list must
+# carry (upstream-shipped openid + profile), looked up by managed
+# identifier (scope_name lookups are ambiguous: two live rows carry
+# scope_name email).
 data "authentik_property_mapping_provider_scope" "openid" {
   managed = "goauthentik.io/providers/oauth2/scope-openid"
 }
@@ -105,12 +92,11 @@ data "authentik_property_mapping_provider_scope" "profile" {
 }
 
 # The three tier groups the ClusterRoleBindings match by name. Name-only
-# resources: the system/app-access contract: the provider's group Read
-# never pulls members (IncludeUsers(false)) and an UPDATE re-sends the
-# whole GroupRequest with users=[], so the plan MUST stay at No changes:
-# membership stays UI-managed
-# and intact. Never edit another field on these resources without first
-# deciding member handling.
+# resources: the provider's group Read never pulls members
+# (IncludeUsers(false)) and an UPDATE re-sends the whole GroupRequest
+# with users=[], so the plan MUST stay at No changes: membership stays
+# UI-managed and intact. Never edit another field on these resources
+# without first deciding member handling.
 resource "authentik_group" "kubernetes_admins" {
   name = "kubernetes-admins"
 }
@@ -125,8 +111,7 @@ resource "authentik_group" "kubernetes_viewers" {
 
 # Custom email scope mapping: email_verified is hard-True because the
 # kube-apiserver rejects unverified emails and authentik never verifies
-# email. Name + scope_name + description + expression live-verbatim;
-# the upstream managed mappings stay untouched.
+# email.
 resource "authentik_property_mapping_provider_scope" "kubernetes_email" {
   name        = "Kubernetes Email"
   scope_name  = "email"
@@ -141,7 +126,7 @@ EOT
 }
 
 # Groups claim scope mapping: the oidc:-prefixed group names the
-# ClusterRoleBindings match (rbac.yaml). Live-verbatim.
+# ClusterRoleBindings match (rbac.yaml).
 resource "authentik_property_mapping_provider_scope" "kubernetes_groups" {
   name        = "Kubernetes Groups"
   scope_name  = "groups"
@@ -154,7 +139,7 @@ return {
 EOT
 }
 
-# Provider (pk in the gate varmap). THE cluster OIDC issuer. Byte-parity with the live row.
+# Provider: THE cluster OIDC issuer.
 # Declared: client_type public (TF default
 # confidential), sub_mode user_email (default hashed_user_id),
 # access_token_validity hours=1 (default minutes=10), signing_key (live
@@ -180,9 +165,9 @@ resource "authentik_provider_oauth2" "kubernetes" {
   access_token_validity = "hours=1"
   signing_key           = data.authentik_certificate_key_pair.signing.id
 
-  # Live order (through-table witness): managed openid, Kubernetes
-  # Groups, managed profile, Kubernetes Email: declare in this exact
-  # order so no future UPDATE reshuffles the live rows.
+  # Exact through-table order: managed openid, Kubernetes Groups,
+  # managed profile, Kubernetes Email: declare in this order so no
+  # UPDATE reshuffles the live rows.
   property_mappings = [
     data.authentik_property_mapping_provider_scope.openid.id,
     authentik_property_mapping_provider_scope.kubernetes_groups.id,
@@ -210,11 +195,10 @@ resource "authentik_provider_oauth2" "kubernetes" {
     },
   ]
 
-# Pinned to the live default set (device_code carries the full URN
-# in the API enum, exactly as the live row stores it). Declared so
-  # no apply ever re-derives them; an empty list would break
-  # authorization_code (the 2026.5+ trap) and the provider only sends
-  # the field when explicitly set.
+  # Pinned set (device_code carries the full URN in the API enum).
+  # Declared so no apply ever re-derives them; an empty list would break
+  # authorization_code and the provider only sends the field when
+  # explicitly set.
   grant_types = [
     "authorization_code",
     "hybrid",
@@ -230,9 +214,7 @@ resource "authentik_provider_oauth2" "kubernetes" {
 # https://auth.gateway.services.apocrathia.com/application/o/kubernetes/);
 # NEVER rename it or cluster auth breaks for every new token. Hidden from
 # the library (meta_hide; headlamp is the user-facing entry), blank launch
-# URL. Live-verbatim optionals; policy_engine_mode any and
-# open_in_new_tab false == TF defaults (omitted). The icon URL points at
-# kube-auth/icon.svg through the CDN: the file stays in kube-auth/.
+# URL. The icon URL points at kube-auth/icon.svg through the CDN.
 resource "authentik_application" "kubernetes" {
   name            = "Kubernetes Cluster"
   slug            = "kubernetes"
@@ -249,9 +231,7 @@ resource "authentik_application" "kubernetes" {
 }
 
 # IMMEDIATELY after the application: an application without policies is
-# open to ALL authenticated users until this binding lands. The one
-# binding on the app (exactly one row). enabled/negate/failure_result/timeout == TF defaults
-# (omitted).
+# open to ALL authenticated users until this binding lands.
 resource "authentik_policy_binding" "admins" {
   target = authentik_application.kubernetes.uuid
   group  = data.authentik_group.admins.id
@@ -260,10 +240,9 @@ resource "authentik_policy_binding" "admins" {
 
 # ---------------------------------------------------------------------------
 # ADOPTION VARIABLES: the generated-id import gate. Defaults (adoption
-# false, ids empty) validate clean and leave the gated import blocks below
-# inert. The ONLY setter is the merge-gate varmap:
-# injected into the Workspace once, cleared after the adoption apply.
-# The ids themselves NEVER appear in git.
+# false, ids empty) leave the gated imports below inert; the only setter
+# is the merge-gate varmap, injected once and cleared after the adoption
+# apply. Witness ids never appear in git.
 # ---------------------------------------------------------------------------
 variable "adoption" {
   description = "Merge-gate switch: adopt the live blueprint-created OIDC stack into tofu state (default off)."
@@ -272,7 +251,7 @@ variable "adoption" {
 
   # Gate 1: adoption=true with any id empty is a miswire: abort loudly.
   # An empty id means tofu silently skips that import and plans a
-  # duplicate create: the jetkvm blink.
+  # duplicate create.
   validation {
     condition = !var.adoption || (
       var.import_group_admins_uuid != "" &&
@@ -345,17 +324,10 @@ variable "import_binding_admins_uuid" {
 }
 
 # ---------------------------------------------------------------------------
-# ADOPTION IMPORTS. The seven generated ids ride for_each-gated blocks
-# (the jetkvm rule: plain variable-id imports blink: tofu silently
-# skips an empty-id import and plans a duplicate create; count is rejected
-# on import blocks). Default off (toset([])), armed once at the merge gate
-# by the witness varmap and inert again while the resources are in state
-# (tofu skips import blocks for in-state resources). The APPLICATION
-# imports UNGATED by design: applications import BY SLUG and the slug
-# is a static literal here, so no gate variable exists: at steady state
-# the target is already in tofu state and the block is a no-op; if the
-# state Secret is ever lost, this block re-adopts the application row
-# automatically on the next plan. Witness ids NEVER appear in git.
+# ADOPTION IMPORTS: static-literal ids import ungated; generated ids
+# ride the for_each gate above (tofu rejects count on import blocks, and
+# an empty-id import is silently skipped and a duplicate create
+# planned). Imports targeting in-state resources are no-ops.
 # ---------------------------------------------------------------------------
 import {
   to = authentik_application.kubernetes

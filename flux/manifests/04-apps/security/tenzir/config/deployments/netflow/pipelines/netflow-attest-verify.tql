@@ -65,7 +65,7 @@ every 1h {
     link="stream"
   fork {
     // The skipped-orphan metric leg: verify passes previous-scheme
-    // rows through marked — their
+    // rows through marked; their
     // fingerprints were hashed over the null-carrying pre-INSERT shape
     // the ClickHouse round trip drops irrecoverably, so they can never
     // verify from the row (verify.tql's self-describing skip). Count
@@ -78,18 +78,18 @@ every 1h {
       value=skipped_orphans,
       labels={pipeline_name: "netflow-attest-verify", node: "netflow"}
   }
-  // Findings leg: marked orphans are not breaks — they never reach the
+  // Findings leg: marked orphans are not breaks; they never reach the
   // finding rails.
   where _skipped_orphan? != true
   fork {
     to_stdout { write_json }
   }
-  // Findings rail suppressed 2026-12-13: the netflow chain has a
-  // stamp-vs-row divergence on ~9% of export datagrams (fingerprint_
-  // mismatch, links intact); every hourly walk re-flags the same
-  // records (~19.4k findings/walk). Keep the count on a metric until
-  // the ingest-side race is fixed; the stdout fork above keeps
-  // per-record evidence in the pod log.
+  // Findings rail suppressed: the netflow chain has a stamp-vs-row
+  // divergence on a fraction of export datagrams (fingerprint_mismatch,
+  // links intact) and every hourly walk re-flags the same records, so
+  // the count rides a metric instead of the alert rails and the stdout
+  // fork above keeps per-record evidence in the pod log. Root cause is
+  // an ingest-side race; re-enable the findings rail when it is fixed.
   summarize mismatches = count()
   to_prometheus "http://mimir-gateway.mimir-system.svc:80/api/v1/push",
     name="tenzir_attest_fingerprint_mismatch",

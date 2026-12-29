@@ -6,11 +6,11 @@ metadata:
   namespace: misp
 spec:
   # Scoped Authentik service-account token. Never a bare managed Secret;
-  # the operator creates the 1Password item crossplane-terraform-secrets
-  # (vault "Secrets", field authentik-terraform-token), and the OnePassword
-  # Connect operator syncs it as the authentik-terraform-token Secret
-  # consumed by the ProviderConfig in this file. Same item as headlamp's
-  # and chaos-mesh's copies; the namespace differs.
+  # the 1Password item crossplane-terraform-secrets (vault "Secrets",
+  # field authentik-terraform-token) is synced by the OnePassword Connect
+  # operator as the authentik-terraform-token Secret consumed by the
+  # ProviderConfig in this file. Same item as headlamp's and chaos-mesh's
+  # copies; the namespace differs.
   itemPath: "vaults/Secrets/items/crossplane-terraform-secrets"
 ---
 apiVersion: opentofu.m.upbound.io/v1beta1
@@ -66,10 +66,8 @@ spec:
     # authentik.tf are the canonical file pair, and the HCL file is the
     # single source of truth (never render this directory outside
     # kustomize). No varmap: the app values live in the HCL.
-    # FRESH CREATE: the first apply creates every Authentik object fresh,
-    # so there are no import blocks and no adoption ids; the first plan
-    # must read as a clean create-set. If the tfstate Secret is ever lost
-    # after that, re-adopt via manual tofu import (ids from the live DB),
-    # never a blip.
+    # No import blocks or adoption ids: every Authentik object is owned
+    # by this stack. If the tfstate Secret is ever lost, re-adopt via
+    # manual tofu import (ids from the live DB), never a blip.
     source: Inline
     module: ""

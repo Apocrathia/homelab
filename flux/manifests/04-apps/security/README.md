@@ -10,7 +10,7 @@ Threat-intelligence and detection platforms for the homelab.
 
 Self-hosted autonomous penetration testing: an LLM-driven planner/worker loop
 runs real recon and attack tools against authorized targets and binds every
-finding to captured traffic evidence. No image is built or pulled — the
+finding to captured traffic evidence. No image is built or pulled; the
 runtime is assembled in-pod from checksummed upstream releases onto a
 Longhorn volume (jetkvm pattern), with Renovate-tracked version pins.
 CloudNativePG backend, Authentik proxy, local accounts via a one-time setup
@@ -69,7 +69,7 @@ taxii2 connector imports; producers stay decoupled from OpenCTI's API and
 token. Why a separate hub: OpenCTI's embedded TAXII server is outbound-only
 (it serves the graph; it does not accept pushes), so inbound STIX otherwise
 means OpenCTI API scripts; there is no off-the-shelf OpenCanary connector in
-the OpenCTI catalog (180 external-import connectors checked); and OpenTAXII
+the OpenCTI catalog; and OpenTAXII
 keeps TAXII 1.x and 2.1 storage disjoint, so the hub role is specifically the
 TAXII 2.1 side.
 
@@ -169,7 +169,7 @@ attacker alerts every 15 minutes into STIX 2.1 indicators and pushes them to
 the `stix-feed` collection, which the taxii2 connector imports into OpenCTI
 within one hourly polling cycle. The `misp-stix-push` CronJob
 ([misp README](./misp/README.md)) feeds it MISP's published events hourly as
-STIX 2.1; its first push is scope-gated to one event pending the operator's
+STIX 2.1; its first push is scope-gated to one event pending the
 double-import verdict against the direct MISP connector
 ([issue](../../../../docs/issues/opentaxii-feed-sources.md)).
 

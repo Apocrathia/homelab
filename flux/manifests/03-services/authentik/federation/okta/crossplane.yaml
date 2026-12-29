@@ -43,12 +43,9 @@ spec:
         name: okta-authentik-secrets
         namespace: authentik
         key: okta-saml-key
-  # Per-unit state args for the PARTIAL kubernetes backend in authentik.tf:
-  # the provider writes this as crossplane.remote.tfbackend and passes it
-  # via -backend-config at tofu init. The state Secret is
-  # tfstate-okta-federation-authentik-okta-federation in ns authentik:
-  # unique suffix per unit, deliberately separate from the CI tofu stack
-  # (terraform/, GitLab HTTP backend). Two stacks, two states.
+  # Per-unit args for the partial kubernetes backend; the state Secret is
+  # tfstate-okta-federation-authentik-okta-federation in this namespace, deliberately separate from the CI tofu
+  # stack (terraform/, GitLab HTTP backend).
   backendFile: |
     secret_suffix     = "okta-federation"
     namespace         = "authentik"
@@ -60,12 +57,11 @@ metadata:
   name: okta-federation-authentik
   namespace: authentik
 spec:
-  # Prune guard: crossplane v2 removed deletionPolicy; without the Delete
-  # action the provider releases the finalizer WITHOUT running tofu
-  # destroy, so a GitOps prune of this object can NEVER destroy the live
-  # authentik objects (v2-native Orphan). Deliberate decommission
-  # therefore requires temporarily restoring ["*"] (or a manual tofu
-  # destroy): the guard is intentional.
+  # Prune guard (v2-native Orphan): without the Delete action the provider
+  # releases the finalizer without running tofu destroy, so a GitOps prune
+  # of this object can never destroy the live stack. Deliberate
+  # decommission requires temporarily restoring ["*"] or a manual tofu
+  # destroy.
   managementPolicies:
     - Observe
     - Create
@@ -74,13 +70,9 @@ spec:
     kind: ProviderConfig
     name: okta-federation-authentik
   forProvider:
-    # Inline module, stitched at kustomize build time: kustomization.yaml's
-    # configMapGenerator packages authentik.tf and the replacements rule
-    # copies its bytes into this module field. crossplane.yaml +
-    # authentik.tf are the canonical file pair, and the HCL file is the
-    # single source of truth; never render this directory outside
-    # kustomize. No varmap in git: the okta source's one-time adoption
-    # varmap is retired along with the import machinery in authentik.tf
-    # (git history holds both); the source rides in state.
+    # Inline module: kustomization.yaml's configMapGenerator + replacements
+    # rule copy authentik.tf's bytes here (never render outside kustomize).
+    # No varmap in git, ever: app values live in the HCL; the ADOPTION
+    # varmap exists only as a gate-time patch on the applied Workspace.
     source: Inline
     module: ""

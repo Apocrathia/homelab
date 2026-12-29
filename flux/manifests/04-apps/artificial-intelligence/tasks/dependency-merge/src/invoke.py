@@ -3,8 +3,8 @@
 
 Phase A (merge): open renovate MRs labeled agent-review:pass by the review
 sweep, gated hard (reviewed sha match, green pipeline, mergeable, no
-major/infra flags, update type allowed) — judgment turn with homelab-agent
-(cluster context) — then merge via the GitLab API.
+major/infra flags, update type allowed), then a judgment turn with
+homelab-agent (cluster context), then merge via the GitLab API.
 
 Phase B (triage): everything not merged gets a daily digest note on the
 Renovate Dependency Dashboard issue, grouped and prioritized by the
@@ -120,7 +120,7 @@ class GitLab:
     async def approved(self, iid: int) -> bool | None:
         r = await self.http.get(f"/projects/{self.project}/merge_requests/{iid}/approvals")
         if r.status_code >= 300:
-            return None  # approvals feature unavailable — merge API is the authority
+            return None  # approvals feature unavailable; merge API is the authority
         return bool(r.json().get("approved"))
 
     async def merge(self, iid: int, sha: str) -> bool:
@@ -213,7 +213,7 @@ def parse_agent_json(text: str) -> list[dict]:
 
 
 def update_type_of(note: dict | None) -> str:
-    """digest | patch | minor | major — captured from the review note's package row."""
+    """digest | patch | minor | major: captured from the review note's package row."""
     return (note or {}).get("utype") or ""
 
 

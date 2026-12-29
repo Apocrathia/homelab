@@ -18,7 +18,7 @@ Non-negotiables for every harness.
 
 - **Default: opening an MR is pre-authorized.** When work is review-clean
   and local gates pass, commit the feature branch, push, and open the MR
-  ([`ship-work`](../skills/ship-work/SKILL.md)) — no permission round-trip.
+  ([`ship-work`](../skills/ship-work/SKILL.md)); no permission round-trip.
   Use [`draft-commit`](../skills/draft-commit/SKILL.md) for propose-only
   handoff the operator asks for, or when gates are not clean.
 - **Authorization scope:** MR opening needs no authorization. Soft ship

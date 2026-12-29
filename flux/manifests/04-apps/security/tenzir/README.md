@@ -28,10 +28,8 @@ pod walls ([deployments/](./deployments/README.md)):
 Pipeline content lives in [`config/`](./config/README.md), the source
 of truth: four deployment dirs, one platform branch each, assembled by
 the `tenzir-config-sync` CI job on merge to main; every deployment
-auto-deploys from its branch. The retired `nodes/`, `packages/`, and
-`detections/` trees are deleted (upstream ships no in-place v6-to-v7
-migration, so the fleet runs fresh v7 deployments; git history is the
-archive); the live operators ride `config/packages/`.
+auto-deploys from its branch. The live operators ride
+`config/packages/`.
 
 ## Architecture
 
@@ -56,7 +54,7 @@ rule](../../../03-services/observability/grafana/alerting/tenzir-findings.yaml))
 reach it via the bridge to homelab-agent delegation, and it works
 cases against `investigations.records` + `ocsf.events`. Its read path
 is Grafana (the ocsf-clickhouse datasource; v7 has no node REST query
-API, operator decision 2026-11-26).
+API).
 
 ```mermaid
 flowchart LR
@@ -107,20 +105,20 @@ and the rendered Secret keys match them. Fields the manifests consume:
 - `authentik-events-token`: the ak-tenzir token for the core
   deployment's `authentik-pull` pipeline, minted by the tofu pair
   ([`crossplane.yaml`](./crossplane.yaml) +
-  [`authentik.tf`](./authentik.tf)); the operator copies the key into
+  [`authentik.tf`](./authentik.tf)); the key is copied by hand into
   the vault after the first apply.
 - `discord-webhook-url`: unused by the manifests; the vault field stays
-  for the operator's off-repo use.
+  for off-repo use.
 
 The pipeline-facing secrets are platform-managed instead of
-env-rendered: the operator sets `clickhouse-password`,
+env-rendered: `clickhouse-password`,
 `authentik-events-token`, `opencti-taxii-token`, `fleetdm-token`,
 `investigations-writer-password`, and `investigations-reader-password`
-as workspace secrets (`tenzir secret set`, values staged from the same
+are workspace secrets (`tenzir secret set`, values staged from the same
 vault item), and pipelines resolve them with `secret(...)`
 platform-side. The retired node tokens and the `investigations-api-token`
-field stay on the vault item unrendered by anything live (operator
-state; prune them when convenient).
+field stay on the vault item unrendered by anything live (prune them
+when convenient).
 
 ## Content
 
@@ -164,11 +162,6 @@ reach ClickHouse: the source pipelines drop them at the class gate.
 Retention lives in ClickHouse: `ocsf.events` partitions by
 `(class_uid, month)` with DELETE horizons of 400 days (90 for Network
 Activity, class 4001); `investigations.records` has no TTL by design.
-
-The retired `s3://tenzir/ocsf/` parquet archive and the old 1x3
-replicated ClickHouse cluster are gone (dropped at the operator-gated
-cutover, fresh slate, data forfeit by plan; runbook:
-[`clickhouse/README.md`](./clickhouse/README.md)).
 
 Detail lives in the deployment READMEs
 ([`config/deployments/*/README.md`](./config/deployments/)) and the store README.

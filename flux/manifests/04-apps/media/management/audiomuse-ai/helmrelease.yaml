@@ -22,11 +22,10 @@ spec:
     remediation:
       retries: 3
 
-  # Two chart gaps ride post-render patches (authentik HelmRelease
-  # precedent): the gatus uptime probe (Service template has no annotations
-  # support) and automountServiceAccountToken (no knob in values; the pods
-  # never touch the Kubernetes API, so the kyverno audit policy wants it
-  # off).
+  # Two chart gaps ride post-render patches: the gatus uptime probe
+  # (Service template has no annotations support) and
+  # automountServiceAccountToken (no knob in values; the pods never touch
+  # the Kubernetes API, so the kyverno audit policy wants it off).
   postRenderers:
     - kustomize:
         patches:
@@ -92,11 +91,8 @@ spec:
 
     worker:
       # Sonic analysis is the heavy half (upstream minimum for the whole
-      # stack: 4 cores / 8 GB). Request stays low because the cluster runs
-      # ~99% CPU-request-packed while real usage sits at 40-60%: the 250m
-      # request just needs to schedule, the 4-CPU limit lets analysis burst
-      # into the idle headroom. Right-size the cluster's over-requested
-      # deployments before raising this.
+      # stack: 4 cores / 8 GB). The 250m request just needs to schedule;
+      # the 4-CPU limit lets analysis burst into idle cluster headroom.
       resources:
         requests:
           cpu: 250m
@@ -107,8 +103,8 @@ spec:
 
     redis:
       # Chart default kept: the task queue is Postgres-backed (LISTEN/NOTIFY)
-      # and no app code reads REDIS_URL as of v3.8.3, but upstream ships
-      # Redis in its supported topology, so it stays.
+      # and no app code reads REDIS_URL, but upstream ships Redis in its
+      # supported topology, so it stays.
       resources:
         requests:
           cpu: 50m

@@ -48,7 +48,7 @@ OnePasswordItem there supplies SMB credentials to the CSI driver.
 Create this 1Password item **before merging** (operator action): the vault
 item must exist when Flux reconciles, or the server pod cannot mount its
 secret volume, litellm's `valuesFrom` is blocked, and kagent's
-`headersFrom` has no source — openzim stays down until it exists.
+`headersFrom` has no source; openzim stays down until it exists.
 
 The MCPServer mounts the Secret read-only and exports the `auth-token` file to `OPENZIM_MCP_AUTH_TOKEN` at startup. Consumers read the same vault item: kagent's `openzim-mcp-client-secrets` (`RemoteMCPServer` `headersFrom`) and litellm's `openzim-mcp-secrets` (`static_headers` via `OPENZIM_AUTHORIZATION`).
 

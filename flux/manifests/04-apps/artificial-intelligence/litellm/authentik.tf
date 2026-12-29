@@ -8,14 +8,12 @@
 # module: "" placeholder), so the rendered module stays byte-identical to
 # this file. Never render this directory outside kustomize.
 #
-# ADOPTION (blueprint-created objects, live and NOT in tofu state): the
-# provider + application + admins binding are LIVE, minted by the retired
-# authentik-blueprint-* ConfigMap: never in tofu state. This workspace
-# ADOPTS them, no cleanup companion (every object adopts; the blueprint
-# CM prunes away and the live objects survive for tofu to take over):
+# ADOPTION (pre-existing objects, live and NOT in tofu state): the
+# provider + application + admins binding predate this workspace and were
+# never in tofu state. This workspace ADOPTS them, no cleanup companion
+# (every object adopts, the live objects survive for tofu to take over):
 #   - the application import is UNGATED: authentik_application imports
-#     by slug (a static literal, verified against provider 2026.8.0
-#     source: CoreApplicationsRetrieve + d.SetId(res.Slug));
+#     by slug (a static literal);
 #   - every GENERATED id rides GATED import blocks on adoption variables,
 #     default off: var.adoption (bool) + var.import_provider_pk (number)
 #     + var.import_binding_admins_pk (string).
@@ -33,9 +31,7 @@
 # reach the app over the tailnet door (the litellm HTTPRoute already
 # carries both gateway parentRefs). Standard openid/email/profile scopes
 # only: no custom mappings. NO outpost (oidc apps run none). The
-# litellm-config ConfigMap (litellm.yml) is unrelated to Authentik and
-# stays untouched by this migration (witness sheet, litellm anomaly
-# note).
+# litellm-config ConfigMap (litellm.yml) is unrelated to Authentik.
 
 terraform {
   required_providers {
@@ -82,7 +78,7 @@ data "authentik_flow" "authentication" {
   slug = "default-authentication-flow"
 }
 
-# Admins-group binding source, order-10 parity with the retired blueprint.
+# Admins-group binding source, order-10.
 # include_users=false keeps the group's member list out of the state
 # Secret.
 data "authentik_group" "admins" {
@@ -184,8 +180,7 @@ resource "authentik_provider_oauth2" "app" {
   # litellm-secrets/oidc-client-id -> envVars.GENERIC_CLIENT_ID): the
   # value NEVER appears in git, and tofu and the app stay in lockstep on
   # it. client_secret is never set here (Sensitive, generated),
-  # authentik mints it server-side and the operator copy lives in the
-  # vault.
+  # authentik mints it server-side; the copy lives in 1Password.
   client_id = trimspace(file("oidc-client-id"))
 
   client_type                = "confidential"
@@ -214,10 +209,9 @@ resource "authentik_provider_oauth2" "app" {
   access_token_validity  = "minutes=5"
   refresh_token_validity = "days=30"
 
-  # grant_types REPRODUCES LIVE (witness sheet, live-attrs block): the
-  # blueprint did NOT declare grant_types, so authentik kept its FULL
-  # default set: the live row carries all seven, verbatim here. The value
-  # is pinned so no first apply can ever PATCH the row.
+  # grant_types pins authentik's FULL default set (all seven) verbatim:
+  # the attribute must stay declared so no apply can ever PATCH the live
+  # row.
   grant_types = [
     "authorization_code",
     "hybrid",
@@ -276,8 +270,7 @@ resource "authentik_application" "app" {
   open_in_new_tab = true
 
   # Optional metadata: null = attribute omitted: the config must not
-  # invent values (live rows verified field-by-field in the witness
-  # sheet).
+  # invent values.
   meta_icon        = "https://cdn.gateway.services.apocrathia.com/homelab/flux/manifests/04-apps/artificial-intelligence/litellm/icon.png"
   meta_description = "LiteLLM Proxy Admin UI - Unified LLM API Gateway Management"
   meta_publisher   = "BerriAI"
@@ -290,9 +283,8 @@ resource "authentik_application" "app" {
 }
 
 # IMMEDIATELY after the application: an application without policies is
-# open to ALL authenticated users until this binding lands. Order-10
-# parity with the retired blueprint. No count: the binding always
-# exists, so its state address carries no [0] index.
+# open to ALL authenticated users until this binding lands. No count:
+# the binding always exists, so its state address carries no [0] index.
 resource "authentik_policy_binding" "admins" {
   target = authentik_application.app.uuid
   group  = data.authentik_group.admins.id

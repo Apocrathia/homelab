@@ -54,7 +54,7 @@ spec:
 
     # Postgres is the new state store (valkey is gone). External CNPG cluster
     # (postgres.yaml). Both logins and both assumed roles are the bootstrap
-    # `substrate` user — single-login posture, same as kagent's database.
+    # `substrate` user: single-login posture, same as kagent's database.
     # Connection strings live in OnePasswordItem/substrate-postgres.
     postgres:
       ownerRole: substrate
@@ -67,7 +67,7 @@ spec:
         key: readWriteConnectionString
 
     # Snapshots live in ate-cache (cache-helmrelease.yaml), not the bundled
-    # RustFS. Component images come from the chart appVersion (v1.0.1) — no
+    # RustFS. Component images come from the chart appVersion (v1.0.1); no
     # registry/tag overrides, the chart version is the single Renovate knob.
     rustfs:
       enabled: false

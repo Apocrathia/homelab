@@ -10,7 +10,7 @@
 # (1Password item opentakserver-secrets, `password` field):
 #   __OTS_DB_PASSWORD__
 OTS_ENABLE_LDAP: true
-# Dedicated LDAP outpost deployed with this app (see authentik-blueprint.yaml);
+# Dedicated LDAP outpost deployed with this app (see authentik.tf);
 # LDAPS on 636. The outpost presents a self-signed certificate - the ldap3
 # client does not verify it, and the connection never leaves the namespace.
 # authentik serves the tree lowercased; match it so member-DN filters compare
@@ -37,8 +37,8 @@ LDAP_USER_LOGIN_ATTR: cn
 LDAP_GROUP_MEMBERS_ATTR: member
 # Service account for OTS's runtime group lookups (get_user_groups opens
 # its own connection and binds with these; direct bind covers only
-# authentication). Created by the blueprint without a password - the
-# operator sets it to the 1Password ldap-bind-password value.
+# authentication). Password comes from the 1Password ldap-bind-password
+# value, set in the authentik UI; tofu never carries it.
 LDAP_BIND_USER_DN: cn=tak-ldap-bind,ou=users,ou=tak,dc=ldap,dc=apocrathia,dc=com
 LDAP_BIND_USER_PASSWORD: __OTS_LDAP_BIND_PASSWORD__
 # Groups named tak_<channel> become ATAK channels; tak_admin grants the

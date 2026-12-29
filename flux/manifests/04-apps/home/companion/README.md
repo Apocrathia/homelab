@@ -122,11 +122,11 @@ the `/tmp` emptyDir volume is missing.
 3. **Authentication Issues**
 
    ```bash
-   # Check Authentik outpost status
-   kubectl get pods -n bitfocus -l app=outpost
+   # Check Authentik outpost status (outposts run in ns authentik)
+   kubectl get pods -n authentik -l goauthentik.io/outpost-type=proxy
 
-   # Verify Authentik blueprint
-   kubectl get configmap -n bitfocus authentik-blueprint-companion
+   # Verify the chart-rendered authentik workspace
+   kubectl get workspace -n bitfocus companion-authentik
    ```
 
 ### Logs and Debugging
@@ -135,8 +135,8 @@ the `/tmp` emptyDir volume is missing.
 # View application logs
 kubectl logs -n bitfocus deployment/companion --tail=100
 
-# View outpost logs
-kubectl logs -n bitfocus -l app=outpost --tail=50
+# View outpost logs (outposts run in ns authentik)
+kubectl logs -n authentik -l goauthentik.io/outpost-type=proxy --tail=50
 
 # Check events
 kubectl get events -n bitfocus --sort-by=.metadata.creationTimestamp

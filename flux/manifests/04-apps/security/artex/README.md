@@ -10,7 +10,7 @@ evidence.
 
 - One Go binary with the Next.js UI embedded, backed by CloudNativePG
   (generic-app `postgres.enabled`)
-- No image is built or pulled for the app — upstream publishes none (their
+- No image is built or pulled for the app; upstream publishes none (their
   Dockerfile is a local-build path, and third-party `artex` tags on Docker
   Hub are a namespace-hijack risk upstream explicitly warns about), so four
   init containers assemble the runtime onto a Longhorn volume (jetkvm
@@ -19,7 +19,7 @@ evidence.
   `data/` (traffic index, task files, transcripts, executor home), and
   `keys/` (JWT signing key + AES-256-GCM secret key)
 - Authentik proxy provider fronts the UI; ARTEX keeps its own local accounts
-- The traffic-recording MITM proxy binds pod loopback only — agent tools use
+- The traffic-recording MITM proxy binds pod loopback only: agent tools use
   it in-pod, the browser extension ingests via the main app URL
   (`/api/traffic/ingest` with a bearer token), so no extra port is exposed
 
@@ -60,7 +60,7 @@ The whole stack runs on Debian trixie (upstream's image is bookworm):
 newer glibc, and python 3.14 is the newest release bbot 3.0.2 supports
 (`Requires-Python <3.15`); a `renovate.json` packageRule caps the python
 image at `<=3.14` for this file so Renovate cannot drift it past that
-ceiling — lift the cap when a bbot bump raises it.
+ceiling; lift the cap when a bbot bump raises it.
 
 Hand-maintained bits (no upstream source of truth): the Debian tool +
 Chromium library list in `system-tools`, and bbot's module dependencies,
@@ -76,15 +76,15 @@ images; cluster egress is open).
 1Password item `vaults/Secrets/items/artex-secrets` (see `helmrelease.yaml`)
 with three fields that must stay in sync:
 
-- `username` / `password` — bootstrap the CNPG cluster (database owner)
-- `dsn` — full `ARTEX_PG_DSN`:
+- `username` / `password`: bootstrap the CNPG cluster (database owner)
+- `dsn`: full `ARTEX_PG_DSN`:
   `postgres://artex:<password>@artex-postgres-rw.artex.svc.cluster.local:5432/artex?sslmode=disable`
 
 ## Configuration
 
 - **Web UI only**: LLM providers (System → LLM; Anthropic, OpenAI-compatible
   gateways, or Ollama), worker concurrency, noise/budget policies, users,
-  notification settings — all runtime settings live in the database
+  notification settings; all runtime settings live in the database
 - **Env**: only the DSN, key directory, trusted-proxy CIDR, and toolbox
   paths are set in the manifest; no LLM keys are baked in
 
@@ -109,12 +109,12 @@ with three fields that must stay in sync:
   `no-new-privileges`
 - Integrity: the ARTEX release is sha256-verified, Go/npm/pip/apt installs
   are verified by their own registries
-- Egress from this namespace is deliberately unrestricted — scanning
+- Egress from this namespace is deliberately unrestricted: scanning
   arbitrary in-scope targets is the application's function
 - **Authorized targets only.** The upstream license permits use against
   systems you own or have written permission to test
 - `keys/` loss = all sessions and sealed secrets unrecoverable; the volume is
-  in the kopia backup set alongside `data/` (runtime is not — it rebuilds)
+  in the kopia backup set alongside `data/` (runtime is not; it rebuilds)
 
 ## Troubleshooting
 
@@ -145,7 +145,7 @@ streaming with long read timeouts.
 ## References
 
 - [Upstream repository](https://github.com/BaaRai/ARTEX) (English
-  continuation of Autumn-27/ARTEX, AGPL-3.0) — source, README,
+  continuation of Autumn-27/ARTEX, AGPL-3.0) - source, README,
   `docs/OPS.md` (operations), SECURITY.md
-- [CHANGELOG](https://github.com/BaaRai/ARTEX/blob/main/CHANGELOG.md) —
+- [CHANGELOG](https://github.com/BaaRai/ARTEX/blob/main/CHANGELOG.md) -
   release notes

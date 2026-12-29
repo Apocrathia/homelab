@@ -3,9 +3,9 @@
 ## Context
 
 Loop ship paths (`implement-change`, `autoresearch`, `development-loop`) hand
-off to [`draft-commit`](../skills/draft-commit/SKILL.md). Early wording said
-"stage docs only" / "stage + commit draft", which reads like agents should
-`git add` without asking.
+off to [`draft-commit`](../skills/draft-commit/SKILL.md). Handoff wording like
+`"stage docs only" / "stage + commit draft"` once read like agents should `git add`
+without asking.
 
 ## Lesson
 

@@ -36,7 +36,7 @@ spec:
         enabled: false # Single replica, no need for anti-affinity
 
       # The wrapper shells out to sudo when not root, which breaks in a
-      # container - so the pod starts as root. twistd then drops to
+      # container, so the pod starts as root. twistd then drops to
       # nobody:nogroup itself, and SETUID/SETGID are the only caps that
       # drop needs.
       securityContext:

@@ -94,7 +94,7 @@ must be the five-label FQDN:
 build:
   stage: build
   # any image carrying buildctl works; the daemon does the building
-  image: moby/buildkit:v0.35.1-rootless
+  image: moby/buildkit:v0.35.2-rootless
   variables:
     BUILDKIT_HOST: tcp://buildkitd.buildkit.svc.cluster.local:1234
   before_script:

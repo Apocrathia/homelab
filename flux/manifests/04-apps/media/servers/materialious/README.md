@@ -42,8 +42,8 @@ Materialious runs its own account system (no Authentik SSO gate on this route):
 
 - `PUBLIC_INTERNAL_AUTH: "true"` - built-in users, subscriptions, history, settings
 - `PUBLIC_REQUIRE_AUTH: "true"` - data/proxy endpoints require a login
-- `PUBLIC_REGISTRATION_ALLOWED: "true"` - **bootstrap value**. Register the operator account, then flip this to `"false"` in `helmrelease.yaml` so only existing users can log in
-- Admin: set `PUBLIC_ADMIN_USERNAMES` to the operator's username after registering, if user administration is needed
+- `PUBLIC_REGISTRATION_ALLOWED: "true"` - **bootstrap value**. Register the first account, then flip this to `"false"` in `helmrelease.yaml` so only existing users can log in
+- Admin: set `PUBLIC_ADMIN_USERNAMES` to the admin username after registering, if user administration is needed
 
 The app shell serves without a login redirect; only data endpoints are gated.
 

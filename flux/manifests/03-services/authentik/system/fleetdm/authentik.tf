@@ -1,62 +1,47 @@
 # Fleet DM's SAML + SCIM stack. HCL half of the canonical file pair.
 #
-# Pair contract: crossplane.yaml carries the Crossplane objects
-# (ProviderConfig + Workspace); authentik.tf is the single source of truth
-# for the HCL. kustomization.yaml stitches them at build time:
-# configMapGenerator packages this file and the replacements rule copies
-# its bytes into spec.forProvider.module (source: Inline, module: ""
-# placeholder), so the rendered module stays byte-identical to this file.
-# Never render this directory outside kustomize.
+# Pair contract: crossplane.yaml carries the Crossplane objects and this
+# file is the single source of truth for the HCL; kustomization.yaml
+# stitches them at build time, so never render this directory outside
+# kustomize.
 #
-# UNIT: Fleet's console SSO + device-user MDM auth + the SCIM
-# backchannel: the staff SAML provider (Fleet's login path; JIT role sync
-# via the Console Role mapping, Fleet Premium. ACS/audience/issuer must
-# match Fleet's sso_settings), the MDM end-user provider (macOS Setup
-# Assistant via ADE, Windows MDM, Linux Orbit enrollment; audience must
-# equal fleet/default.yml org_settings.mdm.end_user_authentication
-# .entity_id or device-setup auth breaks), the SCIM provider
-# (backchannel on the fleetdm app; IdP vitals on hosts), the custom SCIM
-# user mapping (Fleet's SCIM schema 400s on authentik's default mapping),
-# both applications (slugs ARE the SAML metadata URLs; never rename), and
-# the admins bindings. ADOPT-ONLY, NEVER CREATE, NEVER DELETE: a
-# delete/recreate window kills staff SSO, device enrollment, and the
-# SCIM mapping mid-flight. The Fleet-side config (fleet/default.yml
-# sso_settings + entity_id, icon.svg through the CDN) is not authentik
+# UNIT: the staff SAML provider (console SSO; JIT role sync via the
+# Console Role mapping, Fleet Premium; ACS/audience/issuer must match
+# Fleet's sso_settings), the MDM end-user provider (macOS Setup Assistant
+# via ADE, Windows MDM, Linux Orbit enrollment; audience must equal
+# fleet/default.yml org_settings.mdm.end_user_authentication.entity_id
+# or device-setup auth breaks), the SCIM provider (backchannel on the
+# fleetdm app), the custom SCIM user mapping (Fleet's SCIM schema 400s
+# on authentik's default mapping), both applications (slugs are the SAML
+# metadata URLs; never rename), and the admins bindings. ADOPT-ONLY,
+# NEVER CREATE, NEVER DELETE: a delete/recreate window kills staff SSO,
+# device enrollment, and the SCIM mapping mid-flight. The Fleet-side
+# config (fleet/default.yml sso_settings + entity_id) is not authentik
 # state and does not move.
 #
-# BYTE-PARITY WITH THE LIVE ROWS: every attr
-# either declared live-verbatim or provably equal to the TF default
-# (omitted, commented inline). The plan staying at No changes is the
-# correctness contract: any diff triggers the provider's UPDATE, which
-# re-sends the full SAML/SCIMProviderRequest.
+# BYTE-PARITY: every attr is either declared live-verbatim or provably
+# equal to the TF default (omitted, commented inline). The plan staying
+# at No changes is the correctness contract: any diff triggers the
+# provider's UPDATE, which re-sends the full SAML/SCIMProviderRequest.
 #
-# THREE LIVE-HELD COLUMNS (TF 2026.8.0 gap, source-verified against
-# .scratch/import-verify): the SAML providers' default_name_id_policy
-# (live urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified: authentik's
-# own default) and the SCIM provider's discovery_enabled (live true) +
-# verify_certificates (live true) are API-exposed in authentik 2026.8.4
-# but absent from the provider 2026.8.0 schema. Tofu UPDATEs send only
-# schema fields and DRF sets only provided fields, so all three persist
-# untouched on every apply; model them when a provider release grows the
-# schema. The scout sheet folded these into "the SAML providers carry
-# discovery_enabled": wrong table: discovery_enabled is a SCIM-provider
-# column, default_name_id_policy the SAML one.
+# LIVE-HELD COLUMNS: the SAML providers' default_name_id_policy and the
+# SCIM provider's discovery_enabled + verify_certificates are API-exposed
+# but absent from the provider schema, so tofu never sends them and they
+# persist untouched on every apply; model them when the provider schema
+# grows the fields.
 #
-# SCIM TOKEN. UI-HELD, OMITTED BY DESIGN: authentik's SCIM serializer
-# keeps token write_only (extra_kwargs, authentik/providers/scim/api/
-# providers.py, 2026.8.4): the API never returns it, so it can never
-# enter the tofu state Secret, and an omitted token is never sent on
-# UPDATE, so the Fleet API-only-user token pasted in the UI
+# SCIM TOKEN: UI-held, omitted by design. authentik's SCIM serializer
+# keeps token write_only, so it never enters the tofu state Secret and an
+# omitted token is never sent on UPDATE: the token pasted in the UI
 # (fleet/README.md SCIM steps 1-2) survives every apply.
 #
-# HEALTH NOTE: if Fleet SCIM sync throws ResultTimeout, debug the
-# Fleet SCIM endpoint, not this file.
+# If Fleet SCIM sync throws ResultTimeout, debug the Fleet SCIM
+# endpoint, not this file.
 #
-# GATE: the merge-gate varmap carries adoption:true + the
-# seven generated ids ONCE (born-with-varmap). The two applications import
-# UNGATED by slug (see the import blocks). Witness ids are GATE-TIME
-# ONLY; NEVER in git; if the state Secret is ever lost, re-run the gate
-# with fresh ids from the live DB.
+# GATE: the merge-gate varmap sets adoption:true + the witness ids once;
+# ids are gate-time only and never in git. If the state Secret is ever
+# lost, re-run the gate with fresh ids from the live DB. The two applications
+# import ungated by slug.
 
 terraform {
   required_providers {
@@ -66,13 +51,10 @@ terraform {
     }
   }
 
-  # PARTIAL backend (the module's versions.tf shape): the per-app args
-  # (secret_suffix/namespace/in_cluster_config) come from the ProviderConfig
-  # spec.backendFile: the provider writes them to crossplane.remote.tfbackend
-  # and passes them via -backend-config at tofu init. The empty block MUST
-  # stay: -backend-config without a backend block falls back to the LOCAL
-  # backend (warning only), which reads an EMPTY state and plans a full
-  # duplicate create set: the adopt-only bar dies right there.
+  # Partial backend: per-app args come from the ProviderConfig
+  # spec.backendFile at tofu init. The empty block must stay: without it
+  # tofu falls back to a local backend, reads an empty state, and plans a
+  # full duplicate create set.
   backend "kubernetes" {}
 }
 
@@ -85,8 +67,8 @@ provider "authentik" {
   token = file("authentik-token")
 }
 
-# Blueprint !Find lookups become data sources. authentik ships these
-# flows with every install, so they pre-exist any apply.
+# authentik ships these flows with every install, so they pre-exist any
+# apply.
 data "authentik_flow" "provider-authorization" {
   slug = "default-provider-authorization-implicit-consent"
 }
@@ -97,24 +79,22 @@ data "authentik_flow" "invalidation" {
 
 # Admins-group binding source (both apps carry an admins@10 binding).
 # include_users=false keeps the group's member list out of the state
-# Secret (membership stays UI-managed, system/app-access contract).
+# Secret (membership stays UI-managed).
 data "authentik_group" "admins" {
   name          = "admins"
   include_users = false
 }
 
-# Signing key lookup: the house self-signed certificate (the live
-# signing_kp on both SAML providers, by NAME: the uuid rides the data
-# source, never git).
+# Signing key lookup: the house self-signed certificate, by NAME (the
+# uuid rides the data source, never git).
 data "authentik_certificate_key_pair" "signing" {
   name = "authentik Self-signed Certificate"
 }
 
-# The three MANAGED SAML mappings both providers' property_mappings lists
-# carry (upstream-shipped email/username/name). Looked up by MANAGED
-# identifier: a stable upstream string, unambiguous (name lookups would
-# also match the friendly names upstream ships). Their uuids ride the
-# data sources, never git.
+# The three managed SAML mappings both providers' property_mappings lists
+# carry (upstream-shipped email/username/name), looked up by managed
+# identifier (a stable upstream string; name lookups would also match the
+# friendly names upstream ships).
 data "authentik_property_mapping_provider_saml" "email" {
   managed = "goauthentik.io/providers/saml/email"
 }
@@ -127,9 +107,8 @@ data "authentik_property_mapping_provider_saml" "name" {
   managed = "goauthentik.io/providers/saml/name"
 }
 
-# The MANAGED SCIM group mapping the SCIM provider syncs groups through
-# (the user side is the custom mapping below). Managed identifier, same
-# contract as the SAML pair above.
+# The managed SCIM group mapping the SCIM provider syncs groups through
+# (the user side is the custom mapping below).
 data "authentik_property_mapping_provider_scim" "group" {
   managed = "goauthentik.io/providers/scim/group"
 }
@@ -137,8 +116,7 @@ data "authentik_property_mapping_provider_scim" "group" {
 # Custom SCIM user mapping. Fleet's SCIM schema rejects authentik's
 # default mapping (displayName/photos/locale/name.formatted 400s);
 # userName=email matches the SAML NameID so MDM enrollment maps to the
-# SCIM user; familyName non-empty is a Fleet hard requirement. Expression
-# live-verbatim.
+# SCIM user; familyName non-empty is a Fleet hard requirement.
 resource "authentik_property_mapping_provider_scim" "fleetdm_user" {
   name = "Fleet DM SCIM User"
 
@@ -169,18 +147,15 @@ return {
 EOT
 }
 
-# SCIM backchannel provider. Live-verbatim: url, the
-# custom user mapping, the managed group mapping, and
-# exclude_users_service_account: the last DECLARED because the TF schema
-# has no default for it (omit = the provider sends false on UPDATE and
-# wipes the live true; the token resource's expiring precedent, inverted).
-# Omitted == TF defaults: auth_mode token, compatibility_mode default,
-# dry_run false, sync_page_size 100, sync_page_timeout minutes=30,
-# service_provider_config_cache_timeout hours=1, auth_oauth_params {},
-# group_filters [] (live empty); live NULL: auth_oauth.
-# Token: OMITTED (header note: write_only serializer, UI-held, never
-# state, never wiped). discovery_enabled + verify_certificates: live-held
-# API-only columns (header note).
+# SCIM backchannel provider. Declared: url, the custom user mapping,
+# the managed group mapping, and exclude_users_service_account (the TF
+# schema has no default for it: omitting sends false on UPDATE and wipes
+# the live true). Omitted == TF defaults: auth_mode token,
+# compatibility_mode default, dry_run false, sync_page_size 100,
+# sync_page_timeout minutes=30, service_provider_config_cache_timeout
+# hours=1, auth_oauth_params {}, group_filters []. Token: omitted (header
+# note). discovery_enabled + verify_certificates: live-held (header
+# note).
 resource "authentik_provider_scim" "fleetdm" {
   name = "fleetdm-scim-provider"
   url  = "https://fleet.gateway.services.apocrathia.com/api/v1/fleet/scim"
@@ -201,8 +176,7 @@ resource "authentik_provider_scim" "fleetdm" {
 # admin, maintainer, observer, observer_plus, technician). admins →
 # admin; everyone else gets no attribute (expression returns None,
 # authentik omits it: existing roles stay, new JIT accounts default to
-# observer). Staff provider only. Expression live-verbatim; friendly_name
-# live NULL (omitted; the blueprint's "" normalized to NULL live).
+# observer). Staff provider only.
 resource "authentik_property_mapping_provider_saml" "console_role" {
   name       = "Fleet DM Console Role"
   saml_name  = "FLEET_JIT_USER_ROLE_GLOBAL"
@@ -213,14 +187,13 @@ return None
 EOT
 }
 
-# Staff SAML provider. Fleet's console login path (pk in the gate
-# varmap). Byte-parity with the live row.
+# Staff SAML provider (Fleet's console login path).
 # Declared: acs_url/audience (Fleet's SSO config), issuer_override
 # "authentik" (the Fleet Authentik-guide EntityID), sp_binding post (TF
 # default redirect), sign_response true (TF default false), signing_kp
-# (live set; blank would wipe it), name_id_mapping (the managed email
-# mapping. NameID=email so SCIM userName matches), property_mappings
-# (live through-table order: email, username, name, Console Role).
+# (blank would wipe it), name_id_mapping (the managed email mapping:
+# NameID=email so SCIM userName matches), property_mappings
+# (through-table order: email, username, name, Console Role).
 # Omitted == TF defaults: sign_assertion true, assertion_valid_not_before
 # minutes=-5, assertion_valid_not_on_or_after minutes=5,
 # session_valid_not_on_or_after minutes=86400, digest_algorithm
@@ -256,17 +229,15 @@ resource "authentik_provider_saml" "fleetdm_staff" {
   ]
 }
 
-# MDM end-user SAML provider: device-user auth (pk in the gate
-# varmap): macOS Setup Assistant (ADE), Windows MDM, Linux Orbit
-# enrollment. Fleet treats staff SSO and end-user auth as two SAML
-# connections (one ACS URL per provider, hence the second provider);
-# audience must equal org_settings.mdm.end_user_authentication.entity_id
-# in fleet/default.yml or device-setup auth breaks. NameID=email so
-# setup maps to SCIM users; the name mapping feeds the local account's
-# full name (AccountConfiguration). Same omit-set as the staff provider
-# (see its header); no Console Role (device users are not console
-# users). Property mappings live through-table order: email, username,
-# name.
+# MDM end-user SAML provider (device-user auth): macOS Setup Assistant
+# (ADE), Windows MDM, Linux Orbit enrollment. Fleet treats staff SSO and
+# end-user auth as two SAML connections (one ACS URL per provider, hence
+# the second provider); audience must equal
+# org_settings.mdm.end_user_authentication.entity_id in fleet/default.yml
+# or device-setup auth breaks. NameID=email so setup maps to SCIM users;
+# the name mapping feeds the local account's full name
+# (AccountConfiguration). Same omit-set as the staff provider (see its
+# comment); no Console Role (device users are not console users).
 resource "authentik_provider_saml" "fleetdm_mdm" {
   name = "fleetdm-mdm-saml-provider"
 
@@ -291,12 +262,7 @@ resource "authentik_provider_saml" "fleetdm_mdm" {
 }
 
 # The staff application. IdP-initiated SSO launch URL, admins-bound.
-# Live-verbatim: name, slug, group, launch URL, icon (CDN-backed
-# fleet/icon.svg: the file stays in fleet/), description, publisher,
-# open_in_new_tab true (TF default false. DECLARED), protocol_provider
-# (staff SAML), backchannel_providers (the SCIM provider: the ONE row).
-# Omitted == TF defaults: meta_hide false, policy_engine_mode any,
-# open_in_new_tab false default overridden above. The slug IS the
+# open_in_new_tab true is DECLARED (TF default false). The slug IS the
 # metadata URL path (/application/saml/fleetdm/); never rename it.
 resource "authentik_application" "fleetdm" {
   name  = "Fleet DM"
@@ -317,9 +283,7 @@ resource "authentik_application" "fleetdm" {
 # The MDM end-user application: separate app so the device-setup
 # connection has its own metadata URL (/application/saml/fleetdm-mdm/
 # metadata/) and access surface; hidden from the library, SP-initiated
-# only (no launch URL). Live-verbatim; meta_hide true DECLARED (TF
-# default false), meta_launch_url live NULL (omitted),
-# open_in_new_tab omitted (live false == TF default).
+# only (no launch URL). meta_hide true is DECLARED (TF default false).
 resource "authentik_application" "fleetdm_mdm" {
   name  = "Fleet DM Setup"
   slug  = "fleetdm-mdm"
@@ -334,9 +298,7 @@ resource "authentik_application" "fleetdm_mdm" {
   protocol_provider = authentik_provider_saml.fleetdm_mdm.id
 }
 
-# Admins-group bindings on both apps (exactly one binding on each
-# app). enabled/
-# negate/failure_result/timeout == TF defaults (omitted).
+# Admins-group bindings on both apps (exactly one binding on each app).
 resource "authentik_policy_binding" "admins_staff" {
   target = authentik_application.fleetdm.uuid
   group  = data.authentik_group.admins.id
@@ -351,10 +313,9 @@ resource "authentik_policy_binding" "admins_mdm" {
 
 # ---------------------------------------------------------------------------
 # ADOPTION VARIABLES: the generated-id import gate. Defaults (adoption
-# false, ids empty) validate clean and leave the gated import blocks below
-# inert. The ONLY setter is the merge-gate varmap:
-# injected into the Workspace once, cleared after the adoption apply.
-# The ids themselves NEVER appear in git.
+# false, ids empty) leave the gated imports below inert; the only setter
+# is the merge-gate varmap, injected once and cleared after the adoption
+# apply. Witness ids never appear in git.
 # ---------------------------------------------------------------------------
 variable "adoption" {
   description = "Merge-gate switch: adopt the live blueprint-created Fleet DM SAML + SCIM stack into tofu state (default off)."
@@ -363,7 +324,7 @@ variable "adoption" {
 
   # Gate 1: adoption=true with any id empty is a miswire: abort loudly.
   # An empty id means tofu silently skips that import and plans a
-  # duplicate create: the jetkvm blink.
+  # duplicate create.
   validation {
     condition = !var.adoption || (
       var.import_scim_mapping_uuid != "" &&
@@ -436,17 +397,10 @@ variable "import_binding_mdm_uuid" {
 }
 
 # ---------------------------------------------------------------------------
-# ADOPTION IMPORTS. The seven generated ids ride for_each-gated blocks
-# (plain variable-id imports blink: tofu silently
-# skips an empty-id import and plans a duplicate create; count is rejected
-# on import blocks). Default off (toset([])), armed once at the merge gate
-# by the witness varmap and inert again while the resources are in state
-# (tofu skips import blocks for in-state resources). The APPLICATIONS
-# import UNGATED by design: applications import BY SLUG and the slugs
-# are static literals here, so no gate variables exist: at steady state
-# the targets are already in tofu state and the blocks are no-ops; if the
-# state Secret is ever lost, they re-adopt the application rows
-# automatically on the next plan. Witness ids NEVER appear in git.
+# ADOPTION IMPORTS: static-literal ids import ungated; generated ids
+# ride the for_each gate above (tofu rejects count on import blocks, and
+# an empty-id import is silently skipped and a duplicate create
+# planned). Imports targeting in-state resources are no-ops.
 # ---------------------------------------------------------------------------
 import {
   to = authentik_application.fleetdm

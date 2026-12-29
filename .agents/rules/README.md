@@ -17,6 +17,7 @@ Source of truth for **all** agent rules (Markdown). Frontmatter (`alwaysApply`,
 | `question-format.md`               | AskQuestion-first; points at `context/questions.md`            |
 | `response-shape.md`                | Short replies; half-screen rule                                |
 | `i-have-adhd.md`                   | ADHD-shaped output: action-first, numbered steps, no walls     |
+| `humanizer.md`                     | Strip AI writing patterns in docs                              |
 | `context-management.md`            | Meter-first compact; fork/delegate/write; file handoffs        |
 | `merge-authorization.md`           | Never merge/approve/push to main without explicit operator ask |
 | `ontology-framework.md`            | Harness entry classes + validation rules R1–R6                 |
@@ -29,17 +30,16 @@ Source of truth for **all** agent rules (Markdown). Frontmatter (`alwaysApply`,
 
 ## Glob-scoped
 
-| File           | Glob                                  | Summary                                                                       |
-| -------------- | ------------------------------------- | ----------------------------------------------------------------------------- |
-| `flux.md`      | `flux/*`                              | Flux/Kustomize directory structure, deployment process, Authentik integration |
-| `gitops.md`    | `flux/**`                             | GitOps workflow principles (fromValues, explicit config, iterative testing)   |
-| `helm.md`      | `helm/*`                              | Template logic, volume management, values structure, validation, icons        |
-| `talos.md`     | `talos/*`                             | Talos Linux configuration, networking, security baseline, maintenance         |
-| `renovate.md`  | `renovate.json`                       | Renovate bot configuration, regex manager format                              |
-| `python.md`    | `**/*.py`                             | Toolchain (uv/ruff), style, type hints, async patterns, security              |
-| `docs.md`      | `**/*.md`                             | Documentation style, prettier workflow, no duplicated tunables                |
-| `humanizer.md` | `**/*.md`                             | Strip AI writing patterns in docs                                             |
-| `secrets.md`   | `**/*.{yaml,yml,tf,env,json,sh,conf}` | Secret patterns to flag, file types to check, 1Password best practices        |
+| File          | Glob                                  | Summary                                                                       |
+| ------------- | ------------------------------------- | ----------------------------------------------------------------------------- |
+| `flux.md`     | `flux/*`                              | Flux/Kustomize directory structure, deployment process, Authentik integration |
+| `gitops.md`   | `flux/**`                             | GitOps workflow principles (fromValues, explicit config, iterative testing)   |
+| `helm.md`     | `helm/*`                              | Template logic, volume management, values structure, validation, icons        |
+| `talos.md`    | `talos/*`                             | Talos Linux configuration, networking, security baseline, maintenance         |
+| `renovate.md` | `renovate.json`                       | Renovate bot configuration, regex manager format                              |
+| `python.md`   | `**/*.py`                             | Toolchain (uv/ruff), style, type hints, async patterns, security              |
+| `docs.md`     | `**/*.md`                             | Documentation style, prettier workflow, no duplicated tunables                |
+| `secrets.md`  | `**/*.{yaml,yml,tf,env,json,sh,conf}` | Secret patterns to flag, file types to check, 1Password best practices        |
 
 ## Agent-requestable (load on demand)
 

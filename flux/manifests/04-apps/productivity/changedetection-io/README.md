@@ -30,7 +30,7 @@ This deployment includes:
 
 Authentication is handled through Authentik SSO:
 
-1. **Proxy Provider**: Authentik blueprint creates a proxy provider
+1. **Proxy Provider**: the generic-app chart renders a proxy provider
 2. **Automatic Setup**: HTTPRoute and outpost created automatically
 3. **Clean Deployment**: Works with Authentik from day one
 

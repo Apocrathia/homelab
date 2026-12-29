@@ -198,7 +198,7 @@ def _rewrite_one_url(url: str, source_dir: str, dest_dir: str) -> str:
         return url
     if raw.startswith(("#", "/")):
         return url
-    # Any absolute URI scheme (http, https, ftp, mailto, custom) — leave as-is.
+    # Any absolute URI scheme (http, https, ftp, mailto, custom); leave as-is.
     if re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", raw):
         return url
     # Optional link title: path "title" or path 'title'
@@ -248,7 +248,7 @@ _APPEND_SYSTEM_DIR = ".prime/agent/"
 def _validate_append_system_path(path: str) -> str:
     """Return the normalised path or fail if it escapes the allowed directory.
 
-    Only top-level files under ``.prime/agent/`` are accepted — no nested
+    Only top-level files under ``.prime/agent/`` are accepted; no nested
     subdirectories and no ``.generated`` suffix (reserved for marker files).
     """
     norm = os.path.normpath(path.replace("\\", "/")).replace(os.sep, "/")
@@ -638,7 +638,7 @@ def write_expected(root: str, expected: dict[str, str | object]) -> None:
         _check_symlink_parents(path, rel, root)
         # Refuse to overwrite a hand-authored file without a valid on-disk
         # marker. Require the marker to already exist even when this pass also
-        # plans to write it — otherwise first-time generation can claim user
+        # plans to write it; otherwise first-time generation can claim user
         # content by creating the marker after the overwrite.
         if not rel.endswith(".generated") and os.path.isfile(path):
             marker_path = path + ".generated"

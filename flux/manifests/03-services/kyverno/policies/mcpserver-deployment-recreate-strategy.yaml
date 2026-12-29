@@ -24,7 +24,7 @@ spec:
   # tests' shape for this pattern.
   failurePolicy: Fail
   # Only Deployments owned by a kagent MCPServer CR. ownerReferences is the
-  # stable signal — names/labels vary across MCPServer instances.
+  # stable signal: names/labels vary across MCPServer instances.
   # Nil-safe: most Deployments carry no ownerReferences; without the
   # `?...orValue([])` fallback, exists() errors, and with failurePolicy Fail
   # that would deny every Deployment write cluster-wide.
@@ -47,7 +47,7 @@ spec:
     # The legacy patchStrategicMerge set strategy.type=Recreate and nulled
     # rollingUpdate in one shot. ApplyConfiguration can only set fields, it
     # cannot remove them, so this is a JSONPatch: add type, plus a remove of
-    # rollingUpdate guarded by has() — a JSONPatch remove on a missing path
+    # rollingUpdate guarded by has(): a JSONPatch remove on a missing path
     # fails, and with type=Recreate the API rejects a spec that still carries
     # rollingUpdate params. The strategy-absent branch covers Deployment
     # submissions that reach the webhook without spec.strategy set.

@@ -4,7 +4,7 @@ The homelab's security investigator: a kagent agent that triages alerts and
 detection findings against the Tenzir OCSF lake, works cases in the
 investigations platform, and reports in Discord-ready markdown. Persona:
 the [security-analyst](../../../../../../.agents/agents/security-analyst/agent.md)
-mold — adversarial, evidence-first, homelab-calibrated.
+mold: adversarial, evidence-first, homelab-calibrated.
 
 > **Navigation**: [← Back to Agents README](../README.md)
 
@@ -14,18 +14,18 @@ Investigations are a workflow over two surfaces:
 
 - **Write lane** (`:8080` on the Service of the v7 [investigations
   deployment](../../../security/tenzir/deployments/investigations/README.md),
-  in-cluster only) — case open/update/close and evidence-pin envelopes into
+  in-cluster only): case open/update/close and evidence-pin envelopes into
   ClickHouse `investigations.records` (append-only; the map operator
   validates and stamps the OCSF spine).
 - **Query lane** (Grafana HTTP API, `/api/ds/query` over the
-  `ocsf-clickhouse` datasource) — SQL over `ocsf.events` and
+  `ocsf-clickhouse` datasource): SQL over `ocsf.events` and
   `investigations.records` as the SELECT-only `grafana` ClickHouse user.
   ClickHouse credentials never reach the agent: Grafana holds them, and the
   service-account token is gateway-injected.
 
 The full playbook (endpoints, envelope contract, query examples, the
 single-JSON read shape, verdict/status IDs, report format) lives in the Agent CR
-system prompt — the prompt is the skill.
+system prompt: the prompt is the skill.
 
 ## Configuration
 
@@ -63,9 +63,8 @@ sequenceDiagram
 
 The investigations deployment's NetworkPolicy allows ingress from the `kagent`
 and `hermes-agent` namespaces only (the investigations design's in-cluster
-callers) — the investigator was designed to land in one of those, so it deploys
-next to homelab-agent rather than in a dedicated `agent-*` namespace. No
-cluster manifest change was needed on the tenzir side.
+callers); the investigator deploys next to homelab-agent in `kagent` rather
+than in a dedicated `agent-*` namespace.
 
 ## How the token reaches Grafana
 
@@ -120,7 +119,7 @@ failures in the bridge logs (`alert-agent-invoke`, namespace `agent-tasks`).
 
 ## Known limitations
 
-- **Static Grafana service-account token, no per-caller identity** — the
+- **Static Grafana service-account token, no per-caller identity**: the
   token is Viewer-scoped (query-only), and attribution is record-level via the
   envelope `agent` object.
 - **High-severity case re-trigger**: case opens with `severity_id >= 4` match
@@ -129,7 +128,7 @@ failures in the bridge logs (`alert-agent-invoke`, namespace `agent-tasks`).
 
 ## References
 
-- **[Investigations deployment README](../../../security/tenzir/deployments/investigations/README.md)** — write-lane workload, Service, NetworkPolicy, bootstrap
-- **[Investigations OCSF map](../../../security/tenzir/config/packages/homelab/operators/investigations/ocsf/README.md)** — envelope → OCSF contract
-- **[grafana-homelab skill](../../../../03-services/observability/grafana/.agents/skills/grafana-homelab/SKILL.md)** — service accounts and token-to-1Password sync
-- **[kagent Agent CRD](https://kagent.dev/docs/kagent/crds)** — Declarative agent schema
+- **[Investigations deployment README](../../../security/tenzir/deployments/investigations/README.md)** - write-lane workload, Service, NetworkPolicy, bootstrap
+- **[Investigations OCSF map](../../../security/tenzir/config/packages/homelab/operators/investigations/ocsf/README.md)** - envelope → OCSF contract
+- **[grafana-homelab skill](../../../../03-services/observability/grafana/.agents/skills/grafana-homelab/SKILL.md)** - service accounts and token-to-1Password sync
+- **[kagent Agent CRD](https://kagent.dev/docs/kagent/crds)** - Declarative agent schema

@@ -1,5 +1,5 @@
 ---
-# Kopia coverage for the MISP Longhorn PVCs (slice 8): nightly snapshot into
+# Kopia coverage for the MISP Longhorn PVCs: nightly snapshot into
 # the shared kopiur repository on the NAS rustfs instance. The namespace
 # carries the tenancy-gate label (namespace.yaml); the ClusterRepository and
 # its credentials live in 03-services/backup/.
@@ -8,10 +8,10 @@ kind: SnapshotPolicy
 metadata:
   name: misp-backup
   namespace: misp
-  # The migration (MR !6549) swaps the snapshotted PVC from the empty
-  # misp-attachments to the new misp-data-misp: a deliberate kopia
-  # identity change. The kopiur admission webhook requires this
-  # annotation to allow it (separate snapshot history per identity).
+  # The kopiur admission webhook requires this annotation when the
+  # snapshotted PVC changes kopia identity (separate snapshot history
+  # per identity); the policy's PVC moved from misp-attachments to
+  # misp-data-misp.
   annotations:
     kopiur.home-operations.com/allow-identity-change: "true"
 spec:
@@ -21,12 +21,11 @@ spec:
   sources:
     # Chart PVC (misp.mispConfig.persistence in helmrelease.yaml):
     # /var/www/MISP incl. app/files (attachments + feed cache), seeded from
-    # the image at boot. Its consumer (the misp core pod) now runs non-root
+    # the image at boot. Its consumer (the misp core pod) runs non-root
     # with no fixed UID in the pod spec (chart securityContext: the image
     # supports arbitrary UIDs), so pvcConsumer inheritance may not resolve
-    # to a UID that can read the volume; verify the first nightly snapshot
-    # succeeds and adjust mover.podSecurityContext if it errors on
-    # unreadable files.
+    # to a UID that can read the volume; adjust mover.podSecurityContext
+    # if snapshots error on unreadable files.
     - pvc:
         name: misp-data-misp
     # Bitnami StatefulSet claim (<claim>-<sts>-<ordinal>): volumeClaimTemplate

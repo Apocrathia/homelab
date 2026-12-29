@@ -15,7 +15,7 @@ from_file env("TENZIR_INPUT") {
 // skips their fingerprint check and passes them through MARKED
 // (_skipped_orphan: true) for the caller's metric leg. a1 is such a
 // row: its stored fingerprint is not any contract's hash of its content
-// and must NOT flag. The skipped row still walks the chain — a2
+// and must NOT flag. The skipped row still walks the chain; a2
 // verifies clean with a1 as its adjacency predecessor, and b's
 // prev_event mismatch fires with computed_fingerprint: null. Expected:
 // the summary line, the marked a1 pass-through, and the
@@ -31,5 +31,5 @@ homelab::record_integrity::verify product="homelab-detection",
   windowed=true,
   link="stream"
 // Findings and marked orphans reach here (intact records die); pin the
-// finding time for the baseline — the operator stamps now() live.
+// finding time for the baseline; the operator stamps now() live.
 time = 2026-10-17T11:40:00Z

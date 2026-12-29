@@ -23,7 +23,7 @@ spec:
   # Coraza WAF body inspection buffers request bodies; EG's default 32Ki
   # buffer limit 413s any larger POST (agent/LLM conversations, Fleet
   # osquery batches). LimitOnly raises the ceiling for filters that buffer
-  # (the WAF) without the gateway itself buffering — streaming/WebSocket
+  # (the WAF) without the gateway itself buffering: streaming/WebSocket
   # routes keep working.
   requestBuffer:
     limit: 32Mi

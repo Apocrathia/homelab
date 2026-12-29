@@ -14,7 +14,7 @@ ROM_LETTERS.
 Env:
     PLATFORMS  restrict to these fs_slugs (default: every platform that has
                an ES-DE media folder)
-    CAP        max roms per segment (default: 1200 — keeps a lane at
+    CAP        max roms per segment (default: 1200: keeps a lane at
                ~15 min, under the 2-lane OOM stack-up and the ~20 min exec
                stream reset zone)
     DEPTH      max shard prefix length (default: 2)

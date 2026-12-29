@@ -8,7 +8,7 @@
 
 This deployment runs `promptfoo` from the official npm package on top of the official `python` debian image (tag in `helmrelease.yaml`), behind Authentik,
 
-The deployment uses our `helm/generic-app` chart rather than the upstream Helm chart at `promptfoo/promptfoo:helm/chart/promptfoo`, that chart pins `image.tag: v1.0.0` (the real latest is two orders of magnitude ahead), bakes in a Traefik Ingress with cert-manager annotations, requires a placeholder `imagePullSecrets`, and undersizes resources at 100m/128Mi.
+The deployment uses our `helm/generic-app` chart rather than the upstream Helm chart at `promptfoo/promptfoo:helm/chart/promptfoo`, that chart pins a stale `image.tag`, bakes in a Traefik Ingress with cert-manager annotations, requires a placeholder `imagePullSecrets`, and undersizes resources at 100m/128Mi.
 
 ### Why not the upstream `ghcr.io/promptfoo/promptfoo` image
 

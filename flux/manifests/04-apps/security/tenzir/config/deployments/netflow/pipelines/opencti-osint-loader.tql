@@ -7,7 +7,7 @@
 // indicator's STIX modified time, ORDER BY server-side): per key, the
 // newest version lands last, and a revoked row (status Removed; STIX
 // versioning bumps modified on revoke) replaces the key's entry with
-// one that expires immediately — contexts cannot erase entries, so
+// one that expires immediately; contexts cannot erase entries, so
 // tenzir::osint::update_context retracts by expiry and
 // tenzir::osint::enrich ignores expired entries. Indicators whose own
 // expiration_time has passed ride the table the same way; enrich

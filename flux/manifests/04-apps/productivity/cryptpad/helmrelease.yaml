@@ -18,7 +18,7 @@ spec:
       interval: 5m
   # OIDC client credentials (Secret cryptpad-secrets, synced by the
   # OnePasswordItem in this kustomization) feed the Authentik provider
-  # blueprint so the app and IdP share one credential source.
+  # so the app and IdP share one credential source.
   values:
     app:
       name: cryptpad
@@ -173,8 +173,8 @@ spec:
     secrets:
       enabled: false
 
-    # Native OIDC via the SSO plugin; Authentik provider + app come from the
-    # chart blueprint, access from the admins + users group bindings.
+    # Native OIDC via the SSO plugin; Authentik provider + app are
+    # chart-rendered, access from the admins + users group bindings.
     authentik:
       managedBy: terraform
       enabled: true

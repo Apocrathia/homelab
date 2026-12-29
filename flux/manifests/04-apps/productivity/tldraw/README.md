@@ -9,7 +9,7 @@
 
 ## Overview
 
-Multiplayer tldraw whiteboard — rooms at `/<room-name>`, realtime collaboration via tldraw sync, scenes and uploads persisted to disk.
+Multiplayer tldraw whiteboard: rooms at `/<room-name>`, realtime collaboration via tldraw sync, scenes and uploads persisted to disk.
 
 **URL:** <https://tldraw.gateway.services.apocrathia.com>
 
@@ -19,11 +19,11 @@ Built from source on every deploy: an init container clones [FoxxMD/tldraw-selfh
 
 - `app` PVC: build output (rebuilt on each deploy)
 - `config` PVC: rooms and uploaded assets (persists across deploys)
-- Single replica — sync rooms are in-process state; horizontal scaling is not supported by the upstream design
+- Single replica: sync rooms are in-process state; horizontal scaling is not supported by the upstream design
 
 ## Updating
 
-The source commit is pinned in `helmrelease.yaml` (`TLDRAW_COMMIT`). Bump it manually — the upstream repo has no releases for Renovate to track.
+The source commit is pinned in `helmrelease.yaml` (`TLDRAW_COMMIT`). Bump it manually: the upstream repo has no releases for Renovate to track.
 
 The license key lives in 1Password (`tldraw-secrets`, field `license-key`). tldraw hobby licenses are domain-locked; if the hostname ever changes, the key must be reissued.
 

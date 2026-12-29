@@ -4,38 +4,38 @@ quiet: true
 // Round-trip parity proof for the detection pipeline: stamp the
 // fixture the attest test stamps, then apply the ClickHouse
 // round-trip transforms the ocsf.events store applies at write and
-// read-back, and verify — ZERO findings is the pass. This is the
+// read-back, and verify; ZERO findings is the pass. This is the
 // exact chain the core node's walk runs
 // (homelab::record_integrity::ocsf::read feeds verify the same shape
 // the transform + strip legs below produce):
 //
-//   write side — to_clickhouse lifts the typed columns out of the
+//   write side: to_clickhouse lifts the typed columns out of the
 //   catch-all and Tenzir's serializer omits null-valued keys
-//   (drop_null_fields below; the serializer omits them recursively — the
+//   (drop_null_fields below; the serializer omits them recursively; the
 //   operator cannot reach inside lists, which these fixture shapes do
 //   not need). An ABSENT field lifts into its column as NULL/default:
 //   the k8s-audit map never writes severity_id, so every API Activity
 //   row's Int8 DEFAULT 0 column reads back as severity_id: 0 (the
 //   artifact that breaks every core-chain recompute).
 //
-//   read side — from_clickhouse's catch-all reconstruction merges the
+//   read side: from_clickhouse's catch-all reconstruction merges the
 //   columns back (byte-identical through
 //   record_integrity::ocsf::read's sql-mode rebuild), and
 //   record_integrity::ocsf::strip inverts the artifact injections the
 //   reconstruction adds for fields the pre-INSERT record lacked.
 //
 // The finding literal carries evidences[0].data.unmapped.object_ref so
-// findings::stamp extracts a REAL subject (the sigma pipeline's live shape —
+// findings::stamp extracts a REAL subject (the sigma pipeline's live shape:
 // the stamp writes uid/rule_id/subject_* on every finding; uid lifts
 // into the events table's typed column and rule_id/subject_* ride the
-// catch-all, nulls dropped at write exactly like every other field —
+// catch-all, nulls dropped at write exactly like every other field.
 // the strip has no 2004 arm on purpose, and this test pins that: the
 // finding's fields ride the round trip as real values, not as
 // artifacts).
 //
 // det-0004 is the REAL-TRAFFIC shape: a Request-level event WITHOUT
-// the optional source fields — no requestObject, no userAgent, no
-// objectRef, no user.uid — so the map writes unmapped.request_object,
+// the optional source fields (no requestObject, no userAgent, no
+// objectRef, no user.uid), so the map writes unmapped.request_object,
 // unmapped.object_ref, http_request.user_agent, api.version, and
 // actor.user.uid as NULLS pre-INSERT. The round-trip-stable canonical
 // form (the strip=true hash, serialization "tenzir-sorted-json-snn")
@@ -151,13 +151,13 @@ homelab::record_integrity::attest authority_uid="core",
 // write side: Tenzir's serializer omits null-valued keys.
 drop_null_fields
 // write side: the k8s-audit records' absent severity_id lifts into the
-// events table's Int8 DEFAULT 0 column — the artifact
+// events table's Int8 DEFAULT 0 column, the artifact
 // record_integrity::ocsf::strip inverts.
 if class_uid? == 6003 {
   severity_id = 0
 }
 // read side: the single-arm reconstruction materializes every nullable
-// common column the pre-INSERT record lacked — null fields, nested
+// common column the pre-INSERT record lacked: null fields, nested
 // null leaves, the parents they empty, and the unmapped JSON column's
 // empty object. The canonical form must render all of it
 // fingerprint-invisible (a null field and a missing field hash to the
@@ -174,7 +174,7 @@ if dst_endpoint?.ip? == null { dst_endpoint.ip = null }
 if finding_info?.title? == null { finding_info.title = null }
 if unmapped? == null { unmapped = {} }
 // read side: raw_data lifted into its typed column at write and never
-// merged back by the walk's reconstruction (ocsf/read.tql) — its
+// merged back by the walk's reconstruction (ocsf/read.tql); its
 // 30-day column TTL resets it to NULL past a month anyway; attest and
 // verify null it on both sides, so the round trip is indifferent to
 // whether the read-back carried it. Dropping it here models the

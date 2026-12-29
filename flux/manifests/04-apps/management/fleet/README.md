@@ -130,7 +130,6 @@ tee: `resultPlugin: webhook` POSTs
 deployment's `http-ingest` listener (`FLEET_WEBHOOK_RESULT_URL`), where they are
 parsed, mapped to OCSF Base Events, and stored (see the
 [Tenzir README](../../security/tenzir/)). The webhook
-plugin only logs delivery errors, so Tenzir downtime never blocks Fleet
 plugin only logs delivery errors, so Tenzir downtime never blocks Fleet.
 
 ### Result rows: validate the tee with a live query (OPERATOR-LED)
@@ -140,9 +139,9 @@ rows, and no scheduled query has returned anything yet. Prove the result
 path end to end with one throwaway query:
 
 1. Add a snapshot scheduled query to the fleet GitOps YAML
-   (`fleet/fleets/home.yml`; the modern key is `reports:`, `queries:` is the
+   (`fleet/fleets/home.yml`; the current key is `reports:`, `queries:` is the
    deprecated alias; `interval` makes it scheduled and `logging` defaults to
-   snapshot — `QuerySpec` semantics):
+   snapshot: `QuerySpec` semantics):
    ```yaml
    reports:
      - name: siem result-path validation

@@ -18,7 +18,7 @@ JSON, all in the Grafana `Security` folder:
   evidence detail (acting user and matched k8s object).
 - **Tenzir Investigations Cases**
   ([`investigations-cases.json`](./investigations-cases.json)), the
-  operator's case list: one row per case with the latest state
+  case list: one row per case with the latest state
   (severity, status, verdict, assignee) aggregated from the append-only
   Incident Finding (2005) lifecycle records, last activity, and record
   count; each `case_uid` cell links to the case detail dashboard.

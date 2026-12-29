@@ -27,7 +27,7 @@ spec:
         env:
           - name: TZ
             value: "America/Denver"
-          # Default to the modern frontend (entrypoint rewrites config.json)
+          # Default to the newer frontend (entrypoint rewrites config.json)
           - name: USE_NEW_DESIGN
             value: "true"
       replicas: 1

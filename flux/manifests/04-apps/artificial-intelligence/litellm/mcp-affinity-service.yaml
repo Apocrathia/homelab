@@ -15,9 +15,8 @@
 # sessionAffinity: ClientIP pins each calling pod to one broker worker, so
 # every request of a session lands on the worker that holds it: the kagent
 # controller (RemoteMCPServer discovery, 5m refresh) and each WorkerPool
-# harness pod (agent-session MCP calls) each keep a stable worker. Same pin
-# the mcp-gitlab 1-replica fix delivered (25a797325) without collapsing the
-# shared 3-replica broker. Best-effort: if the pinned worker restarts, that
+# harness pod (agent-session MCP calls) each keep a stable worker, without
+# collapsing the shared 3-replica broker. Best-effort: if the pinned worker restarts, that
 # client's in-flight sessions break until its next discovery requeue re-pins.
 apiVersion: v1
 kind: Service

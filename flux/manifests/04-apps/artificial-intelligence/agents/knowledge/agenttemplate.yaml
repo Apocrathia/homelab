@@ -1,10 +1,7 @@
 ---
 # Portable behavior for knowledge-agent (bound as a same-namespace subAgent tool
-# by homelab-agent). Extracted from the per-namespace Agent CR when the fleet
-# consolidated into `kagent` (kagent 1.0 agent-tools are namespace-local: one
-# namespace, one template per behavior, no copies); the systemPrompt's
-# search-agent delegation instructions dropped with the subAgent binding (see
-# the note at the old binding site).
+# by homelab-agent). kagent agent-tools are namespace-local: one namespace, one
+# template per behavior, no copies.
 apiVersion: api.kagent.dev/v1alpha3
 kind: AgentTemplate
 metadata:

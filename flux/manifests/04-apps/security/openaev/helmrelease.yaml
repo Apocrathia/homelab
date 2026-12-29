@@ -82,7 +82,7 @@ spec:
                 name: openaev-secrets
                 key: password
           # S3-compatible object storage: NAS RustFS instance (bucket `openaev`,
-          # operator-created scoped keys); no in-cluster MinIO per house rule.
+          # scoped keys); no in-cluster MinIO per house rule.
           - name: MINIO_ENDPOINT
             value: "storage.services.apocrathia.com"
           - name: MINIO_PORT
@@ -188,7 +188,7 @@ spec:
         fsGroup: 1000
         runAsNonRoot: true
         allowPrivilegeEscalation: false
-        # Platform pod is stateless (research §8): durable state lives in
+        # Platform pod is stateless: durable state lives in
         # Postgres/RustFS/OpenSearch/RabbitMQ. Writable paths are the emptyDirs
         # below (workdir is /, so ./logs -> /logs in the standard image).
         readOnlyRootFilesystem: true

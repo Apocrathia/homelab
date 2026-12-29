@@ -1,6 +1,6 @@
 /**
  * Activity-recap writer, populates the agents-view "Activity" column without
- * Prime Inference (operator decision 2026-09-17: no prime-inference auth, ever).
+ * Prime Inference (operator decision: no prime-inference auth, ever).
  *
  * Why: the built-in daemon summarizer (daemon-session-summarizer.ts) is the
  * only native writer of `agent_status` session entries, and it hard-requires
@@ -135,7 +135,7 @@ export function deriveRecap(text: string | undefined): string | undefined {
     .replace(/\*\*?([^*]*)\*\*?/g, "$1");
   // Skip header lines (ending ":"), ack/short fillers, and one-word lines
   // BEFORE picking the recap source: a rhetorical header or an "ok" ack
-  // must not become the recap (S1, 2026-09-19, activity-recap review).
+  // must not become the recap.
   const ACK_RE =
     /^(recorded|understood|noted|applying|done|working|ok)[.!\s]*$/i;
   const lines = cleaned
@@ -241,9 +241,9 @@ export function shouldBackfill(
   }
   const latest = scan.latestStatus;
   if (!latest || !latest.summary) {
-    return true; // never summarized (native empty fallback) — fill it
+    return true; // never summarized (native empty fallback); fill it
   }
-  return latest.basedOnMessageCount !== scan.messageCount; // stale — refresh it
+  return latest.basedOnMessageCount !== scan.messageCount; // stale; refresh it
 }
 
 /** Build a native-shaped agent_status entry (same field order as appendAgentStatus). */

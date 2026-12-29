@@ -5,7 +5,7 @@ Use this when an app needs **new object storage** on the NAS RustFS instance
 recreate one after an incident. This is the standard onboarding path for
 every RustFS consumer in the homelab.
 
-## Facts (verified 2026-09-10/11; re-verified 2026-10-10 on the `tenzir` onboarding: all four API calls 200, scoping battery green)
+## Facts
 
 - Endpoint: `http://storage.services.apocrathia.com:9009` (S3 API **and**
   admin API on the same port; no TLS on the LAN segment)
@@ -117,7 +117,7 @@ consumer name uppercased (`TENZIR…`) so access keys are self-identifying in
 logs; alnum-only secret (40 chars) avoids any signing edge cases.
 
 Agents can write the keypair directly into the vault item from the host
-session; no operator copy step needed (verified 2026-10-10):
+session; no operator copy step needed:
 
 ```bash
 op item edit <name>-secrets "AWS_ACCESS_KEY_ID=<access_key>" "AWS_SECRET_ACCESS_KEY=<secret>"

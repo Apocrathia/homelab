@@ -19,9 +19,9 @@ This deployment includes:
 ### 1Password Secrets
 
 The app's own **transmission-secrets** item
-(`vaults/Secrets/items/transmission-secrets`) — PIA VPN credentials copied
-from qbittorrent-secrets via op (same shared PIA account). The chart renders
-a per-namespace `transmission-secrets` OnePasswordItem from it:
+(`vaults/Secrets/items/transmission-secrets`): PIA VPN credentials, the
+same shared PIA account as qbittorrent-secrets. The chart renders a
+per-namespace `transmission-secrets` OnePasswordItem from it:
 
 - `vpn-provider`: VPN service provider name
 - `vpn-type`: VPN protocol type

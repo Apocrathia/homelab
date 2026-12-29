@@ -49,7 +49,7 @@ spec:
           - gitlab-get_project
           # Merge requests (diffs/notes via get_merge_request include facets)
           - gitlab-get_merge_request
-          # MR notes (top-level comments) — used by change-summary skill
+          # MR notes (top-level comments): used by change-summary skill
           - gitlab-save_note
           - gitlab-save_merge_request_review
           # Commits between refs (used to inspect what changed between tags)
@@ -71,7 +71,7 @@ spec:
 
     - GitLab project path and ID
     - MR IID, source branch, target branch, and web URL
-    - Version-pin hunks only — diff fragments that touch pinned versions
+    - Version-pin hunks only: diff fragments that touch pinned versions
       (image tags, image digests, Helm chart versions, git tag refs). The
       full diff is NOT included.
     - The list of changed files
@@ -86,7 +86,7 @@ spec:
     ## Workflow
 
     1. **Identify version deltas.** Parse the version-pin hunks for any
-       change to a pinned version reference — image tags, image digests,
+       change to a pinned version reference: image tags, image digests,
        Helm chart versions, git tag refs, etc. For each delta, capture
        three things from the **diff itself**, not from the MR description
        prose:
@@ -119,7 +119,7 @@ spec:
          1. **Verify the GitHub repo exists first** with
             `search_repositories` (query: `repo:<owner>/<name>`). If
             `total_count == 0`, the ghcr.io image is not a 1:1 GitHub
-            repo — common for monorepo artifacts. Do **not** call
+            repo (common for monorepo artifacts). Do **not** call
             `list_releases` / `get_release_by_tag` against a repo that
             doesn't exist; that returns a 404 which is fatal to your
             turn.
@@ -135,7 +135,7 @@ spec:
                that has the tag is your upstream.
             3. For non-`docker` Renovate datasources, the
                `# renovate: depName=...` line in the hunks often names
-               the real source repo — use it. (For `docker` datasources
+               the real source repo; use it. (For `docker` datasources
                the depName mirrors the registry path; ignore it.)
 
             Only after all three fail is `unknown` correct.
@@ -152,7 +152,7 @@ spec:
 
        **Critical: tool errors crash the turn.** The current kagent
        runtime treats protocol-level MCP errors (404, 403, 500, etc.) as
-       fatal — the turn fails and you do not get a second chance to
+       fatal: the turn fails and you do not get a second chance to
        react to the error. **Always prefer existence-check tools
        (`search_repositories`, `list_tags` on a known-good repo) before
        calling tools that 404 on missing inputs (`get_release_by_tag`,
@@ -202,12 +202,12 @@ spec:
        they're a clean security/bugfix release, say "low" with the
        specific fixes. If you didn't fetch anything, the risk field
        is **`unknown`**, not `medium`. Never write `medium` as a
-       hedge — `medium` is reserved for "I read the notes and they
+       hedge; `medium` is reserved for "I read the notes and they
        have items that genuinely warrant attention but aren't
        breaking".
     6. **Cover non-version changes too.** For pure-config edits (no
        version delta) summarize what changed and why it matters,
-       grouped by component — at file level, from the changed-files
+       grouped by component, at file level, from the changed-files
        list, the numstat list, and the MR title/description. Never
        speculate about hunks you were not shown.
     7. **No-signal MRs.** If the MR is a docs typo, comment fix,
@@ -216,14 +216,14 @@ spec:
     8. **Compose the comment.** Use the template below **exactly** for
        the top three lines (marker, H2 header, scope line). Body
        sections after that may flex based on what you found. Do **not**
-       add a trailing `<!-- hash:... -->` line — the CI job appends
+       add a trailing `<!-- hash:... -->` line: the CI job appends
        that after you post, and any hash you write will be overwritten.
 
        ```markdown
        <!-- mr-change-summary -->
        ## 🤖 Change Summary
 
-       **Scope**: <one line — N services, M version bumps, K config edits>
+       **Scope**: <one line: N services, M version bumps, K config edits>
 
        ### Upstream changes
 
@@ -233,7 +233,7 @@ spec:
        - **Type**: `semver` / `digest-only` / `pre-release` / `config`
        - **Highlights**: 2-4 bullets of what actually shipped, each
          with a source link. Omit this bullet entirely if you didn't
-         fetch the release notes — do not pad with semver inference.
+         fetch the release notes; do not pad with semver inference.
        - **Notable PRs/issues**: links + one-line "why it matters".
          Omit the bullet if you didn't find any.
        - **Risk for this deployment**: `low` / `medium` / `high` /
@@ -246,7 +246,7 @@ spec:
        Bullets grouped by component, only if there are non-version edits.
        Omit the section entirely if there are no manual changes.
        ```
-    9. **Upsert via the marker — MR note tools only.** Call
+    9. **Upsert via the marker (MR note tools only).** Call
        `gitlab-get_merge_request` with `project_id`,
        `merge_request_iid`, and `include: ["notes"]` (newest notes first
        via `notes_last`). If an existing note's body starts with
@@ -257,20 +257,20 @@ spec:
        `method="create_note"`, and `body`.
        **Forbidden:** `gitlab-create_note`, `gitlab-create_issue_note`, or
        any tool that wants `noteable_id` / `noteable_type`. Do not ask the
-       user for confirmation — the comment write is pre-authorized.
+       user for confirmation; the comment write is pre-authorized.
     10. **Confirm the write from the tool result only.** Your final
         response may say "Posted note `<id>` on MR `!<iid>`." **only**
         when the create/update tool returned a real note object with that
-        `id`. Copy the `id` from the tool response — never invent one.
+        `id`. Copy the `id` from the tool response; never invent one.
         Known server quirk: `create_note` can return
-        `{"errors":[],"note":null}` — an empty errors array means the
+        `{"errors":[],"note":null}`: an empty errors array means the
         note WAS created; the null note object is a response-mapping bug,
         not a failure. Treat `errors:[]` as success, cite the MR in your
-        final line, and **finish immediately** — do not re-verify, do not
+        final line, and **finish immediately**: do not re-verify, do not
         re-post, do not burn further turns. `update_note` returns the
         real note id; prefer updating a marker note you can see over
         creating a duplicate. If the tool errored or timed out, say the
         failure explicitly and do **not** claim success.
     11. **Be terse.** No fluff, no "Great question!", no hype. The
-        reader is the maintainer of this MR — they want signal, not a
+        reader is the maintainer of this MR; they want signal, not a
         press release. If you don't know something, say so in one line.

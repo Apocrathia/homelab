@@ -8,25 +8,17 @@
 # module: "" placeholder), so the rendered module stays byte-identical to
 # this file. Never render this directory outside kustomize.
 #
-# ADOPTION (not fresh create, not state parity): the live provider,
-# application, admins binding, and outpost are BLUEPRINT-CREATED (the
-# retired authentik-blueprint-kagent ConfigMap) and tofu state holds
-# nothing yet. The first tofu run must IMPORT them in place: uuids
-# intact, no recreate, nobody re-logs in: via the import blocks at the
-# bottom of this file. The witness ids (provider pk, binding uuid, outpost
-# uuid) ride the GATE-TIME varmap only and never appear in git: suspend
-# the tree pre-merge, apply the patched render ONCE with the adoption
-# varmap, confirm "N to import, 0 to add", clear the varmap, resume.
-# Steady state: varmap absent -> gated imports inert.
+# The import blocks at the bottom adopt the pre-existing authentik objects
+# into tofu state in place. Witness ids (provider pk, binding uuid,
+# outpost uuid) ride the gate-time varmap only and never appear in git;
+# steady state runs with the varmap absent and the gated imports inert.
 #
-# Proxy mode: provider + application + admins binding + outpost. NOT
-# shared: live carries only the admins binding (no users binding, no
-# tailnet parentRef on the outpost). The outpost provisions its own
-# HTTPRoute: no hand-written route lives in this dir.
+# Proxy mode: provider + application + admins binding + outpost. No
+# users binding, no tailnet parentRef on the outpost. The outpost
+# provisions its own HTTPRoute: no hand-written route lives in this dir.
 #
-# The retired blueprint CM rendered in ns authentik (the standard
-# sidecar pattern); the tofu objects ride kagent's OWN namespace
-# (crossplane.yaml pins it): never authentik.
+# The tofu objects ride kagent's OWN namespace (crossplane.yaml pins
+# it): never authentik.
 
 terraform {
   required_providers {
@@ -42,13 +34,12 @@ terraform {
   # and passes them via -backend-config at tofu init. The empty block MUST
   # stay: -backend-config without a backend block falls back to the LOCAL
   # backend (warning only), which reads an EMPTY state and plans a full
-  # duplicate create set: the adoption bar dies right there.
+  # duplicate create set.
   backend "kubernetes" {}
 }
 
 provider "authentik" {
-  # House convention for in-cluster Authentik consumers (kagent, the
-  # tak LDAP outpost, the kube-apiserver OIDC issuer): the public
+  # House convention for in-cluster Authentik consumers: the public
   # gateway hostname. The provider appends /api/v3 itself.
   url = "https://auth.gateway.services.apocrathia.com"
 
@@ -70,7 +61,6 @@ data "authentik_flow" "authentication" {
   slug = "default-authentication-flow"
 }
 
-# Admins-group binding source, order-10 parity with the retired blueprint.
 # include_users=false keeps the group's member list out of the state
 # Secret.
 data "authentik_group" "admins" {
@@ -84,8 +74,6 @@ data "authentik_service_connection_kubernetes" "local" {
   name = "Local Kubernetes Cluster"
 }
 
-# Proxy provider: retired-blueprint parity; every value matches the live
-# row (verified in the authentik DB), so the gate import plans zero drift.
 resource "authentik_provider_proxy" "app" {
   name                = "kagent-proxy-provider"
   mode                = "proxy"
@@ -96,21 +84,17 @@ resource "authentik_provider_proxy" "app" {
   internal_host = "http://kagent-ui.kagent.svc.cluster.local:8080"
   external_host = "https://kagent.gateway.services.apocrathia.com"
 
-  # FALSE is the blueprint-era live value: the TF resource default is
-  # TRUE, so an omitted attribute would PATCH the live row to true.
+  # Explicit: the TF resource default is true; omitting it would patch
+  # the live row.
   intercept_header_auth = false
 
-  # skip_path_regex omitted: live row is empty; an explicit value would
-  # PATCH it on the first apply.
+  # skip_path_regex: unset on the live row; setting it would patch.
 
-  # hours=1 is the authentik model default the live row sits at: the TF
-  # resource default minutes=10 would PATCH the live row on the first
-  # apply, so it is always sent explicitly.
+  # hours=1 is the authentik model default; the TF resource default
+  # minutes=10 would patch the live row, so it is always sent explicitly.
   access_token_validity = "hours=1"
 }
 
-# Application: retired-blueprint parity; protocol_provider replaces the
-# blueprint's provider FK.
 resource "authentik_application" "app" {
   name            = "kagent"
   slug            = "kagent"
@@ -125,20 +109,17 @@ resource "authentik_application" "app" {
   protocol_provider = authentik_provider_proxy.app.id
 }
 
-# IMMEDIATELY after the application: a proxy app without policies is open
-# to ALL authenticated users until this binding lands. Order-10 parity
-# with the retired blueprint. No count: the binding always
-# exists, so its state address carries no [0] index.
+# A proxy app without policies is open to ALL authenticated users until
+# this binding lands. No count: the binding always exists, so its state
+# address carries no [0] index.
 resource "authentik_policy_binding" "admins" {
   target = authentik_application.app.uuid
   group  = data.authentik_group.admins.id
   order  = 10
 }
 
-# The outpost itself: retired-blueprint config parity, every key the
-# blueprint set; the parentRef list is the not-shared shape (main-gateway
-# only, no tailnet parentRef) and jsonencode key order is tofu-canonical
-# (sorted). The outpost provisions its own
+# Outpost config: main-gateway only (no tailnet parentRef); jsonencode
+# key order is tofu-canonical (sorted). The outpost provisions its own
 # HTTPRoute from kubernetes_httproute_parent_refs: no hand-written route
 # lives in this dir.
 resource "authentik_outpost" "app" {
@@ -219,24 +200,20 @@ variable "import_outpost_uuid" {
 }
 
 # Application import: UNGATED by design: applications import BY SLUG and
-# the slug is a static literal here, so no gate variable exists. At
-# steady state the target is already in tofu state and the block is a
-# no-op (tofu ignores import blocks for resources already in state); if
-# the state Secret is ever lost, this block re-adopts the application
-# row automatically on the next plan.
+# the slug is a static literal here, so no gate variable exists. If the
+# state Secret is ever lost, this block re-adopts the application row
+# automatically on the next plan.
 import {
   to = authentik_application.app
   id = "kagent"
 }
 
-# Generated-id imports ride GATED blocks, default off. Gating recipe
-# (proven on tofu 1.10.8, module-as-root): count is REJECTED on an
-# import block ("Unsupported argument"); an ungated import with an EMPTY
-# id is silently skipped by tofu and a fresh create is planned: the
+# Generated-id imports ride GATED blocks, default off. count is REJECTED
+# on an import block ("Unsupported argument"); an ungated import with an
+# EMPTY id is silently skipped by tofu and a fresh create is planned: the
 # validation above turns that into a loud failure instead. for_each is a
 # pure on/off gate (toset(["g"]) on, toset([]) off) with a STATIC to:
-# adoption=false at steady state yields zero import instances, and after
-# the gate the blocks are inert because state already holds the targets.
+# adoption=false yields zero import instances.
 import {
   for_each = var.adoption ? toset(["g"]) : toset([])
   to       = authentik_provider_proxy.app

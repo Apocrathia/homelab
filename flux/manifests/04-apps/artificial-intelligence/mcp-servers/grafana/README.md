@@ -38,9 +38,9 @@ The server has a **default identity** and a **per-request override**:
   deprecated `X-Grafana-API-Key`, which LiteLLM forwards via `extra_headers`).
   A request header always wins over the default token.
 
-The operator CR stays in `prometheus-system` because grafana-operator only
-resolves `instanceName` within the CR's own namespace, hence the External
-Secrets mirror instead of a direct mount.
+The GrafanaServiceAccount CR stays in `prometheus-system` because
+grafana-operator only resolves `instanceName` within the CR's own
+namespace, hence the External Secrets mirror instead of a direct mount.
 
 ## kagent Grafana MCP inventory
 

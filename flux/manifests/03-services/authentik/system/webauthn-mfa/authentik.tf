@@ -1,24 +1,19 @@
 # WebAuthn MFA for the default authentication flow. HCL half of the
 # canonical file pair.
 #
-# Pair contract: crossplane.yaml carries the Crossplane objects
-# (ProviderConfig + Workspace); authentik.tf is the single source of truth
-# for the HCL. kustomization.yaml stitches them at build time:
-# configMapGenerator packages this file and the replacements rule copies
-# its bytes into spec.forProvider.module (source: Inline, module: ""
-# placeholder), so the rendered module stays byte-identical to this file.
-# Never render this directory outside kustomize.
+# Pair contract: crossplane.yaml carries the Crossplane objects and this
+# file is the single source of truth for the HCL; kustomization.yaml
+# stitches them at build time, so never render this directory outside
+# kustomize.
 #
-# UNIT: partial updates of the three
-# UPSTREAM-SHIPPED default stages that gate every login: the WebAuthn
-# setup stage (roaming + platform + passkey-manager authenticators), the
-# MFA validation stage (WebAuthn primary, static recovery codes fallback),
-# and the login identification stage (passkey autofill from the username
-# field). All three are LIVE upstream stages, never tofu-created: this
-# workspace ADOPTS them via gated imports, no cleanup companion (the
-# blueprint CM prunes away and the live stages survive for
-# this workspace to take over). Never fresh-create: a create would fork
-# the default login flow's stage set and break every login.
+# UNIT: partial updates of the three UPSTREAM-SHIPPED default stages that
+# gate every login: the WebAuthn setup stage (roaming + platform +
+# passkey-manager authenticators), the MFA validation stage (WebAuthn
+# primary, static recovery codes fallback), and the login identification
+# stage (passkey autofill from the username field). All three are LIVE
+# upstream stages, never tofu-created: this workspace ADOPTS them via
+# gated imports. Never fresh-create: a create would fork the default
+# login flow's stage set and break every login.
 #
 # The login stage also declares the Okta source button
 # (sources): the source object itself lives in federation/okta (its own
@@ -26,9 +21,8 @@
 # data.authentik_source because raw uuids never ride git and
 # cross-workspace references do not exist. One master per object.
 #
-# TF MODELS FULL ATTRIBUTES: blueprint updates were PARTIAL (unlisted
-# attributes kept their live values); tofu is not. Every field the
-# provider's Read writes into state is either declared here
+# TF MODELS FULL ATTRIBUTES: tofu updates are not partial. Every field
+# the provider's Read writes into state is either declared here
 # live-verbatim (friendly_name, configure_flow, case_insensitive_matching)
 # or provably equal to the provider default (omitted, commented inline).
 # Any field where live != TF default MUST stay declared: an omitted
@@ -40,11 +34,11 @@
 # not_configured_action stays "configure" (live-verbatim) until every
 # active human is enrolled.
 #
-# GATE: the merge-gate varmap carries adoption:true + the three
-# stage uuids ONCE. Witness ids are GATE-TIME ONLY; NEVER in git; if the
-# state Secret is ever lost, re-run the gate with fresh ids from the live
-# DB. Stages import by stage_uuid (authentik_flows_stage pk: the uuid
-# column IS the primary key; tofu provider 2026.8.0 SetId(res.Pk)).
+# GATE: the merge-gate varmap sets adoption:true + the witness ids once;
+# ids are gate-time only and never in git. If the state Secret is ever
+# lost, re-run the gate with fresh ids from the live DB. Stages
+# import by stage_uuid (the authentik_flows_stage pk: the uuid column IS
+# the primary key).
 
 terraform {
   required_providers {
@@ -54,13 +48,10 @@ terraform {
     }
   }
 
-  # PARTIAL backend (the module's versions.tf shape): the per-app args
-  # (secret_suffix/namespace/in_cluster_config) come from the ProviderConfig
-  # spec.backendFile: the provider writes them to crossplane.remote.tfbackend
-  # and passes them via -backend-config at tofu init. The empty block MUST
-  # stay: -backend-config without a backend block falls back to the LOCAL
-  # backend (warning only), which reads an EMPTY state and plans a full
-  # duplicate create set: the adopt-only bar dies right there.
+  # Partial backend: per-app args come from the ProviderConfig
+  # spec.backendFile at tofu init. The empty block must stay: without it
+  # tofu falls back to a local backend, reads an empty state, and plans a
+  # full duplicate create set.
   backend "kubernetes" {}
 }
 
@@ -73,9 +64,9 @@ provider "authentik" {
   token = file("authentik-token")
 }
 
-# The WebAuthn setup stage's configure flow (upstream-shipped,
-# live-verbatim): the flow the setup stage runs from user settings and
-# first-login enrollment. Authentik ships it with every install.
+# The WebAuthn setup stage's configure flow (upstream-shipped): the flow
+# the setup stage runs from user settings and first-login enrollment.
+# authentik ships it with every install.
 data "authentik_flow" "webauthn-setup-configure-flow" {
   slug = "default-authenticator-webauthn-setup"
 }
@@ -94,11 +85,10 @@ data "authentik_source" "okta" {
 
 # Upstream WebAuthn setup stage, tuned for discoverable credentials
 # (passkeys storable in 1Password, autofill-primary) and both roaming and
-# platform authenticators. friendly_name + configure_flow are
-# live-verbatim (live row values that differ from the TF schema defaults:
-# omitted they would plan a wipe). max_attempts (live 0),
-# authenticator_attachment (live NULL) and device_type_restrictions (live
-# []) are omitted: state matches the config zero values, live == omitted.
+# platform authenticators. friendly_name + configure_flow are declared:
+# live row values that differ from the TF schema defaults (omitted they
+# would plan a wipe). max_attempts, authenticator_attachment and
+# device_type_restrictions are omitted: live == omitted zero values.
 resource "authentik_stage_authenticator_webauthn" "setup" {
   name = "default-authenticator-webauthn-setup"
 
@@ -106,9 +96,9 @@ resource "authentik_stage_authenticator_webauthn" "setup" {
   # the TF schema default is "": omitting plans a wipe.
   friendly_name = "WebAuthn device"
 
-  # Live-verbatim: the live row points at the upstream setup flow; the TF
-  # field has no default and must ride explicitly or the first diff would
-  # clear it (enrollment from user settings would break).
+  # The live row points at the upstream setup flow; the TF field has no
+  # default and must ride explicitly or the first diff would clear it
+  # (enrollment from user settings would break).
   configure_flow = data.authentik_flow.webauthn-setup-configure-flow.id
 
   user_verification        = "preferred"
@@ -150,7 +140,7 @@ resource "authentik_stage_authenticator_validate" "mfa_validation" {
 # from the username field. user_fields restates the live value: the API
 # rejects partial updates that omit it ("at least one source must be
 # selected"), so the field is load-bearing in both worlds.
-# case_insensitive_matching is live-verbatim (live true, TF field has NO
+# case_insensitive_matching is declared (live true; the TF field has NO
 # default: omitting plans a wipe to false). Omitted fields match live ==
 # TF defaults: show_matched_user (t), pretend_user_exists (t),
 # show_source_labels (f), enable_remember_me (f); password_stage,
@@ -176,10 +166,9 @@ resource "authentik_stage_identification" "login" {
 
 # ---------------------------------------------------------------------------
 # ADOPTION VARIABLES: the generated-id import gate. Defaults (adoption
-# false, ids empty) validate clean and leave the import blocks below
-# inert. The ONLY setter is the merge-gate varmap:
-# injected into the Workspace once, cleared after the adoption apply.
-# The ids themselves NEVER appear in git.
+# false, ids empty) leave the gated imports below inert; the only setter
+# is the merge-gate varmap, injected once and cleared after the adoption
+# apply. Witness ids never appear in git.
 # ---------------------------------------------------------------------------
 variable "adoption" {
   description = "Merge-gate switch: adopt the live upstream default stages into tofu state (default off)."
@@ -188,7 +177,7 @@ variable "adoption" {
 
   # Gate 1: adoption=true with any id empty is a miswire: abort loudly.
   # An empty id means tofu silently skips that import and plans a
-  # duplicate create: the jetkvm blink.
+  # duplicate create.
   validation {
     condition = !var.adoption || (
       var.import_stage_webauthn_setup_uuid != "" &&
@@ -229,13 +218,10 @@ variable "import_stage_identification_uuid" {
 }
 
 # ---------------------------------------------------------------------------
-# ADOPTION IMPORTS. All three stage uuids are GENERATED, so they ride the
-# adoption variables above: for_each-gated (the jetkvm rule: plain
-# variable-id imports blink: tofu silently skips an empty-id import and
-# plans a duplicate create; count is rejected on import blocks). Default
-# off (toset([])), armed once at the merge gate by the witness varmap and
-# inert again while the resources are in state (tofu skips import blocks
-# for in-state resources). Witness ids NEVER appear in git.
+# ADOPTION IMPORTS: static-literal ids import ungated; generated ids
+# ride the for_each gate above (tofu rejects count on import blocks, and
+# an empty-id import is silently skipped and a duplicate create
+# planned). Imports targeting in-state resources are no-ops.
 # ---------------------------------------------------------------------------
 import {
   for_each = var.adoption ? toset(["setup"]) : toset([])

@@ -23,8 +23,7 @@ operators land byte-for-byte; `package.yaml` gets the repo's hook
 treatment (`---` document start, prettier layout) because pre-commit
 enforces it.
 
-The 2026-12 refresh (the v7.0.0 GA engine bump) was required for
-compilation: the previously-vendored map used `move` inside
-conditional expressions, which the GA parser rejects
-("`move` is not allowed in a conditional branch"); upstream replaced
-them with `if`-statement moves.
+The vendored copy must compile on the deployed engine: maps using
+`move` inside conditional expressions are rejected by the v7.0.0 GA
+parser ("`move` is not allowed in a conditional branch"); refresh
+from an upstream commit that uses `if`-statement moves instead.

@@ -1,7 +1,7 @@
 ---
 # Nightly prune of the MISP MariaDB `audit_logs` table and the legacy
 # `logs` table (rows older than 30 days), plus a weekly Sunday OPTIMIZE
-# TABLE pass to hand the freed pages back to the filesystem. MISP 2.5.44
+# TABLE pass to hand the freed pages back to the filesystem. MISP
 # has no built-in audit-log retention (only the MISP.log_new_audit master
 # switch), and the audit rows are ~99% feed-pull machine noise.
 apiVersion: batch/v1
@@ -40,7 +40,7 @@ spec:
           containers:
             - name: prune
               # Same digest pin as mariadb.image.tag in helmrelease.yaml
-              # (and the backup dump init container) - keep in sync so the
+              # (and the backup dump init container); keep in sync so the
               # prune client and server versions match.
               # renovate: datasource=docker depName=docker.io/bitnamilegacy/mariadb
               image: docker.io/bitnamilegacy/mariadb:11.8.2-debian-12-r3@sha256:2cd074dbfcdcfb3ad99955d1c35c7be51fdadc8c6bfa2d997b66251b271c1e7c

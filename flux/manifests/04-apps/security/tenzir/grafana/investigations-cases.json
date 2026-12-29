@@ -2,7 +2,7 @@
   "annotations": {
     "list": []
   },
-  "description": "The operator's case list over the investigations store: one row per case aggregated from the append-only Incident Finding (2005) lifecycle records in investigations.records through the ocsf-clickhouse datasource. Latest state (severity, status, verdict, assignee) comes from the newest case record per correlation_uid; the time window controls which cases appear. The case_uid cell links to the case detail dashboard. Panels are empty until agents open cases.",
+  "description": "The case list over the investigations store: one row per case aggregated from the append-only Incident Finding (2005) lifecycle records in investigations.records through the ocsf-clickhouse datasource. Latest state (severity, status, verdict, assignee) comes from the newest case record per correlation_uid; the time window controls which cases appear. The case_uid cell links to the case detail dashboard. Panels are empty until agents open cases.",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,

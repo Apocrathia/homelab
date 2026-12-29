@@ -11,9 +11,8 @@ metadata:
     policies.kyverno.io/description: >-
       The crossview chart ships app config in a ConfigMap but carries no
       checksum annotation on the Deployment pod template, so ConfigMap-only
-      changes never roll the pod — env vars from ConfigMaps resolve at pod
-      start (a CORS-origin fix once sat applied but inert until a manual
-      restart). When crossview-config is written, stamp a changing annotation
+      changes never roll the pod: env vars from ConfigMaps resolve at pod
+      start. When crossview-config is written, stamp a changing annotation
       on the crossview Deployment pod template to trigger a rolling restart.
       Copy this file for other apps with the same chart gap.
 spec:
@@ -40,13 +39,11 @@ spec:
     namespaceSelector:
       matchLabels:
         kubernetes.io/metadata.name: crossplane-system
-  # Resolve the target by API read instead of the legacy static
-  # mutate.targets entry: the CEL API can resolve targets from trigger
-  # variables, so the legacy "target must be static" caveat (kyverno#5546)
-  # no longer applies. Kept a fixed name/namespace anyway — there is exactly
-  # one crossview Deployment. A missing Deployment resolves to null (no
-  # targets), which skips the mutation instead of failing the ConfigMap
-  # write.
+  # Resolve the target by API read: the CEL API resolves targets from
+  # trigger variables, so no static mutate.targets entry is needed. Kept a
+  # fixed name/namespace anyway; there is exactly one crossview Deployment.
+  # A missing Deployment resolves to null (no targets), which skips the
+  # mutation instead of failing the ConfigMap write.
   targetMatchConstraints:
     expression: 'resource.Get("apps/v1", "deployments", "crossplane-system", "crossview")'
   # Trigger context reaches mutation expressions only through variables.

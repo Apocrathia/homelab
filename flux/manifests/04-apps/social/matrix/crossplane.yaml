@@ -5,8 +5,8 @@ metadata:
   name: authentik-terraform-token
   namespace: matrix
 spec:
-  # Scoped Authentik service-account token (operator-owned 1Password
-  # item); the OnePassword Connect operator syncs it as the Secret the
-  # ProviderConfigs below consume. Shared across all Authentik workspaces
-  # in this namespace (element + sable).
+  # Scoped Authentik service-account token (1Password item maintained
+  # in the vault); the OnePassword Connect operator syncs it as the
+  # Secret the ProviderConfigs below consume. Shared across all Authentik
+  # workspaces in this namespace (element + sable).
   itemPath: "vaults/Secrets/items/crossplane-terraform-secrets"

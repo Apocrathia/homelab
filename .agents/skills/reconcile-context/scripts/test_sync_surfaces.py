@@ -706,7 +706,7 @@ class BackslashEscapeTest(unittest.TestCase):
 class TopLevelOrphanScanTest(_ScriptMixin, unittest.TestCase):
     def test_nested_orphan_marker_not_detected(self):
         """A .generated marker in a subdirectory should NOT be treated as a rule
-        orphan — subdirectories may belong to other transforms."""
+        orphan; subdirectories may belong to other transforms."""
         with tempfile.TemporaryDirectory() as root:
             nested_dir = os.path.join(root, ".prime", "agent", "prompts")
             os.makedirs(nested_dir)
@@ -905,7 +905,7 @@ class AlwaysApplyCommentTest(unittest.TestCase):
         self.assertTrue(sync_surfaces._ALWAYS_APPLY_TRUE_RE.search(front))
 
     def test_always_apply_capitalized_key_not_detected(self):
-        """AlwaysApply (capitalized key) should NOT be detected — YAML keys are case-sensitive."""
+        """AlwaysApply (capitalized key) should NOT be detected; YAML keys are case-sensitive."""
         rule_text = "---\nAlwaysApply: true\ndescription: test\n---\n\nbody\n"
         front = rule_text[4 : rule_text.find("\n---\n", 4)]
         self.assertFalse(sync_surfaces._ALWAYS_APPLY_TRUE_RE.search(front))

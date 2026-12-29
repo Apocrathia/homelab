@@ -50,7 +50,7 @@ spec:
       region: us-east-1
       pathStyle: true
       # The chart renders these objectStore values into the objectstore-plugin
-      # sidecar's env via a secret lookup — the AWS_* keys must exist in the
+      # sidecar's env via a secret lookup; the AWS_* keys must exist in the
       # agent-substrate-secrets item BEFORE this release installs, or the env
       # entries are silently skipped and the plugin falls back to the SDK's
       # default credential chain.

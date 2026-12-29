@@ -11,7 +11,7 @@ This deployment includes:
 - **Single Sign-On**: SAML, OAuth2, OIDC, LDAP integration
 - **User Management**: Multi-tenant user directory with policy-based access control
 - **Application Integration**: Outpost-based application SSO
-- **Blueprints**: GitOps-driven configuration management via ConfigMaps
+- **Blueprints**: the error-and-secret config lane (`blueprints/`, ConfigMap-based)
 - **Tiles**: Tofu-managed dashboard tiles (`tiles/`), one workspace per
   tile, adopting the blueprint-created application rows
 - **System units**: Tofu-managed authentik-internal state (`system/`:
@@ -26,13 +26,17 @@ This deployment includes:
 
 ## Configuration
 
-Configuration is managed through Authentik's blueprint system for GitOps-driven setup:
+Two lanes:
 
-- **Blueprints**: ConfigMaps labeled with `authentik_blueprint: "true"` are automatically loaded
-- **Sidecar Container**: `kiwigrid/k8s-sidecar` monitors and syncs blueprints from ConfigMaps
-- **Auto-reload**: Configuration changes are automatically applied when blueprints are updated
+- **Tofu workspaces**: most authentik objects (providers, applications,
+  bindings, internal state) live in per-app `authentik.tf` +
+  `crossplane.yaml` pairs: `tiles/`, `system/`, `federation/`, and the
+  per-app pairs across the tree
+- **Blueprints**: `blueprints/` keeps the error-and-secret lane only;
+  ConfigMaps labeled `authentik_blueprint: "true"` are loaded by the
+  `kiwigrid/k8s-sidecar` sidecar and changes auto-apply
 
-See `helmrelease.yaml` for complete deployment configuration.
+See `helmrelease.yaml` for deployment configuration.
 
 ### Secrets
 
@@ -47,12 +51,13 @@ Okta OAuth source client id/secret live in the `okta-terraform-secrets` 1Passwor
 
 ### Application access
 
-Group-level only. Groups are tofu-managed in `system/app-access/`; every
-app's own blueprint carries its admins binding:
+Group-level only. Groups are tofu-managed in `system/app-access/`; each
+app's own config carries its admins binding:
 
-- **admins**: operator group; an admins binding in each application's own blueprint
+- **admins**: operator group; an admins binding in each application's own
+  config (tofu module or chart)
 - **users**: friends group; sharing = a users binding in the app's own
-  blueprint, or `authentik.shared: true` for chart-rendered apps (mirrors the
+  config, or `authentik.shared: true` for chart-rendered apps (mirrors the
   app's tailnet exposure)
 - Chart-rendered apps get their admins binding automatically
 - One-off user grants are made in the Authentik UI, not GitOps

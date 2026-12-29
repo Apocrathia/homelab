@@ -1,21 +1,19 @@
 ---
 # Rootless podman daemon for PentAGI agent sandboxes (Docker-API compatible).
 #
-# Replaces the first lap's privileged docker:dind: PentAGI hard-requires a
-# Docker-API daemon (it Fatals when the docker client cannot reach one) and
-# Talos/containerd has no host socket, but the whole point of this rework is
-# that the sandbox daemon no longer needs privileged mode. podman runs
-# rootless as the image's built-in `podman` user (uid/gid 1000, whose
-# /etc/subuid + /etc/subgid ranges form one contiguous 1..65536 block, so
-# the nested user namespace needs no setuid newuidmap - verified from the
-# image layers), serving the Docker-compat API on plain TCP 2375.
+# PentAGI hard-requires a Docker-API daemon (it Fatals when the docker
+# client cannot reach one) and Talos/containerd has no host socket. podman
+# runs rootless as the image's built-in `podman` user (uid/gid 1000; the
+# subuid/subgid mapping needs the file-capped newuidmap/newgidmap helpers,
+# see the securityContext comment below), serving the Docker-compat API
+# on plain TCP 2375.
 #
 # The one capability: containerd's RuntimeDefault seccomp profile only
 # allows clone/clone3/unshare/setns/mount for containers with CAP_SYS_ADMIN
 # in their bounding set (containerd contrib/seccomp/seccomp_default.go), so
 # without it rootless podman cannot create its user namespaces at all. The
 # pod keeps seccompProfile: RuntimeDefault and grants exactly SYS_ADMIN to
-# the unprivileged uid 1000 - no privileged mode, no host paths, no other
+# the unprivileged uid 1000; no privileged mode, no host paths, no other
 # capabilities; the CiliumNetworkPolicy in networkpolicy.yaml still pins
 # unauthenticated 2375 to the app pod and kubelet probes.
 #
@@ -41,10 +39,10 @@ spec:
   storageClassName: longhorn
   resources:
     requests:
-      # Distinct from every other claim in play (app data 10Gi, postgres
-      # 12Gi, strix claims 5/20/25Gi) so no claim can bind another
-      # subsystem's Available PV. Re-pullable image cache, deliberately
-      # outside the kopia backup set.
+      # Distinct capacity from every other claim in play (app data,
+      # postgres, strix) so no claim can bind another subsystem's
+      # Available PV. Re-pullable image cache, deliberately outside the
+      # kopia backup set.
       storage: 25Gi
 ---
 apiVersion: v1
@@ -114,10 +112,10 @@ spec:
         # The image's podman user (uid/gid 1000). Its subuid/subgid entry
         # is TWO ranges (1:999 and 1001:64535) around the uid, so the
         # nested userns mapping is three lines (0->1000, 1->1..999,
-        # 1000->1001..65535) - caught live after the first merge: podman
-        # must exec the file-capped newuidmap/newgidmap helpers for any
-        # multi-line mapping (an unprivileged process can only write a
-        # single-line uid_map itself).
+        # 1000->1001..65535): podman must exec the file-capped
+        # newuidmap/newgidmap helpers for any multi-line mapping (an
+        # unprivileged process can only write a single-line uid_map
+        # itself).
         runAsUser: 1000
         runAsGroup: 1000
         runAsNonRoot: true
@@ -144,15 +142,15 @@ spec:
           securityContext:
             # RuntimeDefault seccomp only allows clone/clone3/unshare/setns/
             # mount with CAP_SYS_ADMIN in the bounding set (containerd
-            # contrib/seccomp/seccomp_default.go) - rootless podman's nested
+            # contrib/seccomp/seccomp_default.go); rootless podman's nested
             # user namespace needs exactly those.
             #
             # allowPrivilegeEscalation must be true and SETUID/SETGID must
             # be in the bounding set (alongside SYS_ADMIN, everything else
             # dropped): the multi-line userns mapping above requires
             # newuidmap/newgidmap, which carry cap_setuid/cap_setgid FILE
-            # capabilities - NO_NEW_PRIVS neutralizes file caps (live
-            # crash-loop: "fork/exec /usr/bin/newuidmap: operation not
+            # capabilities: NO_NEW_PRIVS neutralizes file caps (failure
+            # mode: "fork/exec /usr/bin/newuidmap: operation not
             # permitted"), and file caps can only grant capabilities the
             # bounding set still contains. Still no privileged mode, no
             # host paths, no devices; uid 1000 in the pod's private

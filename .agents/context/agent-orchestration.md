@@ -31,7 +31,7 @@ Register kagent agents as `litellm_agent` resources in `litellm.tf`
 `flux/manifests/04-apps/artificial-intelligence/litellm/litellm.tf`)
 with `agent_card_params` (name, url, `protocolVersion`). Only
 static-header agents (hermes-agent, prime-agent) still live in
-`litellm.yml` under `agents:` — the TF provider has no write-only
+`litellm.yml` under `agents:`; the TF provider has no write-only
 static_headers surface. Clients call `POST /a2a/{agent_name}` or list
 via `GET /v1/agents`.
 

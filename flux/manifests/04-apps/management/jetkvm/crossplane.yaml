@@ -5,13 +5,13 @@ metadata:
   name: authentik-terraform-token
   namespace: jetkvm
 spec:
-  # Scoped Authentik service-account token. Never a bare managed Secret,
-  # the operator creates the 1Password item crossplane-terraform-secrets
-  # (vault "Secrets", field authentik-terraform-token), and the OnePassword
-  # Connect operator syncs it as the authentik-terraform-token Secret
-  # consumed by the ProviderConfig in this file. Same item as every other
-  # authentik-consumer copy (headlamp, chaos-mesh, misp, opencti, matrix,
-  # openhands); the namespace differs.
+  # Scoped Authentik service-account token. Never a bare managed Secret:
+  # the 1Password item crossplane-terraform-secrets (vault "Secrets", field
+  # authentik-terraform-token) is created once in 1Password, and the
+  # OnePassword Connect operator syncs it as the authentik-terraform-token
+  # Secret consumed by the ProviderConfig in this file. Same item as every
+  # other authentik-consumer copy (headlamp, chaos-mesh, misp, opencti,
+  # matrix, openhands); the namespace differs.
   itemPath: "vaults/Secrets/items/crossplane-terraform-secrets"
 ---
 apiVersion: opentofu.m.upbound.io/v1beta1
@@ -72,11 +72,8 @@ spec:
     # kustomize). No varmap in git: the app values live in the HCL, and
     # the ADOPTION witness id (binding uuid) rides GATED import blocks in
     # authentik.tf that stay inert while the variable holds the default,
-    # plan reads No changes forever. The merge gate injects the witness varmap once at merge, then clears it.
-    # Steady state resumes with no varmap and no
-    # provider restart (fresh workspaces born Inline). NO cleanup
-    # companion: every live object ADOPTS: the retired blueprint
-    # ConfigMap prunes away and the live objects survive for this
-    # workspace to take over.
+    # so plan reads No changes forever. The merge gate injects the
+    # witness varmap once at merge, then clears it; steady state resumes
+    # with no varmap and no provider restart.
     source: Inline
     module: ""

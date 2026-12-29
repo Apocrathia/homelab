@@ -40,19 +40,14 @@ spec:
           # Data/proxy endpoints require a logged-in session
           - name: PUBLIC_REQUIRE_AUTH
             value: "true"
-          # Bootstrap value: register the operator account, then flip to
+          # Bootstrap value: register the first account, then flip to
           # "false" so only existing users can log in
           - name: PUBLIC_REGISTRATION_ALLOWED
             value: "true"
-          # In-cluster Invidious service. Materialious fetches video data
-          # server-side through its built-in proxy; the public Invidious host
-          # is behind Authentik and would answer with a login page, not API
-          # JSON. Stream URLs inside the API responses stay absolute on the
-          # public Invidious domain (Invidious builds them from its domain
-          # config with local: true), so browser playback still transits
-          # https://invidious.gateway.services.apocrathia.com with the SSO
-          # session. Companion needs no public_url here: Invidious proxies
-          # video traffic itself (builtin_proxy).
+          # In-cluster service, not the public host: the backend would get
+          # Authentik's login page instead of API JSON. Full wiring story
+          # (stream URLs, builtin_proxy) in this README's "Wiring to
+          # Invidious" section.
           - name: PUBLIC_DEFAULT_INVIDIOUS_INSTANCE
             value: "http://invidious.invidious.svc.cluster.local"
 

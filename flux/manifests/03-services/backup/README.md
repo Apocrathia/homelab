@@ -53,7 +53,7 @@ each consumer opts in per policy, and `allowedNamespaces` limits tenants.
 in the kopia binary) as a read-only Deployment + ClusterIP Service in
 `kopiur-system`. Authentik fronts it: the `crossplane.yaml` + `authentik.tf` file pair
 in this directory manages the proxy provider, application, admins binding,
-and outpost (the retired blueprint's objects, adopted in place); the outpost
+and outpost (live objects adopted in place); the outpost
 provisions its own HTTPRoute on `https://kopia.gateway.services.apocrathia.com`
 (no hand-written route). Admins group only.
 

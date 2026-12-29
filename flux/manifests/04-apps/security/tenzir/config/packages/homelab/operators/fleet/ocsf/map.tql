@@ -1,7 +1,7 @@
 // Fleet osquery result row -> OCSF Base Event. One row's meaning comes
 // from the query it answers (row = {name, hostIdentifier, unixTime, and
 // either `snapshot: [...]` or `action` + `columns`}), and no scheduled
-// query exists yet to name a class per query — so every row maps to the
+// query exists yet to name a class per query, so every row maps to the
 // Base Event with the host, the event time, and the full row as residue.
 // When scheduled queries land, grow this into a `match name?` dispatch
 // (e.g. process queries -> Process Activity, listening_ports -> Network

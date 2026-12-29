@@ -59,10 +59,10 @@ Pairing facts:
   upstream (CORE_TAG), so the two images must move in one MR; Renovate
   groups them ("misp core images", `renovate.json`)
 - `ghcr.io/misp/misp-docker/misp-modules` (`misp-modules.yaml`): loose
-  pairing with core, reviewed per bump (upstream pairs v3.1.7 with core
-  v2.5.54)
-- `docker.io/bitnamilegacy/mariadb`: pinned to 11.8.2, the live datadir
-  version; never downgrade a datadir. volumePermissions
+  pairing with core, reviewed per bump (upstream's `template.env` is the
+  pairing reference)
+- `docker.io/bitnamilegacy/mariadb`: pinned to the live datadir version
+  (`helmrelease.yaml`); never downgrade a datadir. volumePermissions
   `bitnamilegacy/os-shell` and valkey ride their subchart defaults
   (deterministic per subchart version)
 
@@ -70,17 +70,8 @@ Renovate drafts; Trivy/gitleaks gate.
 
 ### Update runbook (distributed architecture)
 
-The 2026-10-19 outage was Renovate bumping misp-core past the
-monolith/distributed boundary on the old cmu-sei/misp-helm chart, which
-rendered no nginx container and probed `:80/users/heartbeat`; a
-distributed core boots cleanly there, binds nothing on :80, and the
-startup probe kill-loops it. The boundary is core **v2.5.46** (first
-distributed build, 2026-09-16; the nginx split merged upstream
-2026-09-10). That chart went upstream-dead (no release after v5.0.1,
-2026-08-26), so this deployment migrated to MISP's own in-tree chart,
-which deploys the distributed topology natively (core PHP-FPM :9002 +
-nginx sidecar :8080). The pin hold is lifted.
-
+This deployment runs MISP's own in-tree chart, which deploys the
+distributed topology natively (core PHP-FPM :9002 + nginx sidecar :8080).
 Updates from here:
 
 1. Renovate opens **core + nginx as one grouped MR** ("misp core images",
@@ -104,9 +95,7 @@ Updates from here:
    the image's own init_misp.sh version-syncs it from `app/files.dist`),
    `app/tmp`, `app/Config` (runtime-generated config/database/bootstrap;
    the image ships only `*.default.php` via `app/Config.dist`), `.gnupg`,
-   the `app/webroot/gpg.asc` symlink, and `lost+found`. Verified against
-   the pinned image locally (changed file → updated, upstream-removed
-   file → deleted, all excluded paths survive, second run is a no-op).
+   the `app/webroot/gpg.asc` symlink, and `lost+found`.
 6. **When the chart-commit pin moves**, re-render
    (`helm template misp <chart> -n misp -f <values>`) and check the
    init-copy-files command and the two env indexes the postRenderer
@@ -159,7 +148,7 @@ The MISP → OpenCTI connector authenticates with a regular MISP auth key
 container from its generated `misp-misp-secrets` Secret (random-stable
 value). On boot, `configure_misp.sh` runs `cake User change_authkey 1
 <value>` whenever that env does not match the stored hash, silently
-rotating the admin key the operator minted into the
+rotating the admin key stored in the
 `opencti-misp-connector` 1Password item and breaking that connector. The
 HelmRelease postRenderer removes the env (JSON6902 `test` + `remove`, so a
 chart bump that shifts the env list fails loudly instead of re-injecting
@@ -178,8 +167,8 @@ MISP keeps auto-generating its own admin authkey untouched.
 
 ### SSO (Authentik OIDC)
 
-Native MISP `OidcAuth` core plugin via the misp-docker env surface
-(research doc §1.6). Pieces:
+Native MISP `OidcAuth` core plugin via the misp-docker env surface.
+Pieces:
 
 - **Provider** (`crossplane.yaml` + `authentik.tf`): provider-opentofu
   Workspace `misp-authentik`, the house tofu path (headlamp / chaos-mesh
@@ -193,11 +182,10 @@ Native MISP `OidcAuth` core plugin via the misp-docker env surface
   redirect `https://misp.gateway.services.apocrathia.com/users/login` (the
   plugin hardcodes `MISP.baseurl + /users/login` as the callback, plugin
   source), dashboard tile in the "Security" group, `admins` binding order
-  10, no user binding. Fresh create: no import blocks, no adoption ids; the
-  first plan after merge must read as a clean create-set (a read-only plan
-  against live authentik is the authorized post-merge check); the scoped
-  check, not run now); the scoped authentik API token rides the
-  `authentik-terraform-token` Secret (1Password item
+  10, no user binding. No import blocks or adoption ids: every Authentik
+  object is owned by this stack (a read-only plan against live authentik
+  is the authorized post-merge check). The scoped authentik API token
+  rides the `authentik-terraform-token` Secret (1Password item
   `crossplane-terraform-secrets` via a namespace-local OnePasswordItem),
   and the tofu state lives in the `tfstate-misp-authentik-misp` Secret in
   this namespace, separate from the CI tofu stack. The Workspace is
@@ -234,11 +222,10 @@ Native MISP `OidcAuth` core plugin via the misp-docker env surface
 Blocking a user in authentik stops **new** logins but does not revoke an
 active MISP session or API keys on this image. The plugin's real hardening
 , `OidcAuth.offline_access` + `check_user_validity` (revalidate the user
-via refresh token every N seconds, research §1.6), is plugin config that
-the misp-docker v2.5.44 entrypoint never writes: the chart renders
+via refresh token every N seconds), is plugin config that
+the misp-docker entrypoint never writes: the chart renders
 `OIDC_OFFLINE_ACCESS` / `OIDC_CHECK_USER_VALIDITY` envs, but no part of the
-image consumes them (verified repo-wide against misp-docker @ 33ac4e6d,
-the v2.5.44 image-era tree). The values are pinned in the HelmRelease so
+image consumes them. The values are pinned in the HelmRelease so
 the intent is on record and a future image can pick them up. To fully cut
 off a blocked user today: disable the MISP user manually (`MISP →
 Administration → List Users`), sessions die at next request, and their
@@ -279,11 +266,11 @@ Two independent mechanisms:
    `data-mariadb-0` nightly (`H 2 * * *`, 30m jitter) into the shared
    `ClusterRepository/nas-rustfs` on the NAS rustfs instance, 7 daily / 4
    weekly (GFS). The mariadb mover inherits `runAsUser 1001` from the
-   StatefulSet (`pvcConsumer`); the misp-data consumer now runs non-root
+   StatefulSet (`pvcConsumer`); the misp-data consumer runs non-root
    with no fixed UID in the pod spec (chart securityContext, arbitrary-UID
    image), so pvcConsumer inheritance may not resolve to a readable UID;
-   verify the first nightly snapshot succeeds and adjust
-   `mover.podSecurityContext` if it errors on unreadable files. The
+   adjust `mover.podSecurityContext` if snapshots error on unreadable
+   files. The
    volume copy of MariaDB is crash-consistent only; the logical dump is the
    restore path that matters for the database.
 
@@ -324,8 +311,8 @@ web UI is read-only, restores go through kopiur `Restore` CRs.
 
 ## Data retention
 
-MISP is the retention authority of the 90-day threat-intel window
-(operator doctrine): only ~90 days of threat intel lives
+MISP is the retention authority of the 90-day threat-intel window:
+only ~90 days of threat intel lives
 anywhere, and MISP prunes at source. Two prunes keep it bounded:
 
 **Events (90 days, `misp-event-prune`)**: CronJob
@@ -342,22 +329,20 @@ filter returns the expired set, then one `DELETE /events/<id>` per event.
 The key (`prune-key` on `misp-secrets`) belongs to a dedicated
 delete-capable user, not the OpenCTI connector's read-only key.
 
-First-run expectations: the accumulated backfill-era events sweep out in
-one long job. Single-event DELETEs across the full backlog can take
-hours; nightly runs after that are a day's worth of events crossing the
-90-day line. The job logs matched/deleted/failed counts and exits
-non-zero if any event failed the delete (permission or not-found). Check
-the job logs if the CronJob shows failed jobs. Until the first sweep
-completes, MISP still holds events older than the window, and the OpenCTI
-MISP connector imports whatever MISP holds (the [OpenCTI README](../opencti/README.md)
+Single-event DELETEs across a large backlog can take hours; nightly runs
+after that are a day's worth of events crossing the 90-day line. The job
+logs matched/deleted/failed counts and exits non-zero if any event failed
+the delete (permission or not-found). Check the job logs if the CronJob
+shows failed jobs. The OpenCTI MISP connector imports whatever MISP holds
+(the [OpenCTI README](../opencti/README.md)
 retention runbook pairs with this).
 
 Operator post-merge steps (same vault-field pattern as `misp-key`: the
 field rides the existing `misp-secrets` item, no new 1PasswordItem CR):
 
 1. Create a dedicated MISP user (org `Apocrathia`) with a minimal role:
-   `perm_auth` + `perm_add` + `perm_modify_org`, no admin flags. Per the
-   MISP 2.5.44 source: `perm_auth` is the gate for any auth-key REST call
+   `perm_auth` + `perm_add` + `perm_modify_org`, no admin flags.
+   `perm_auth` is the gate for any auth-key REST call
    (AppController `_checkAuthUser`), the `events/delete`
    route requires `perm_add` (ACLComponent route map), and the event
    delete itself passes for `perm_modify_org` over a same-org event
@@ -372,7 +357,7 @@ field rides the existing `misp-secrets` item, no new 1PasswordItem CR):
 Until the field syncs, fired `misp-event-prune` pods wait on the missing
 key (`CreateContainerConfigError`). That is the intended step-0 ordering.
 
-**Audit logs (30 days, `misp-mariadb-prune`)**: MISP 2.5.44 has no
+**Audit logs (30 days, `misp-mariadb-prune`)**: MISP has no
 built-in audit-log retention, the only lever is the `MISP.log_new_audit`
 master switch, and switching it off would lose the audit trail entirely,
 so the table is pruned instead. CronJob `misp-mariadb-prune` fires
@@ -381,8 +366,7 @@ deletes `audit_logs` and legacy `logs` rows older than 30 days; the
 weekly Sunday run also OPTIMIZEs both tables so the freed pages return to
 the volume instead of lingering as InnoDB free space. The prune exists
 because the audit rows are overwhelmingly feed-pull machine noise
-(`add`/`tag` entries from scheduled pulls, ~99% of the table, 16.8M
-rows in 8 days).
+(`add`/`tag` entries from scheduled pulls, ~99% of the table).
 
 The 14-day rustfs backup bucket ([Backups](#backups)) stays the deeper
 archive for both prunes: pruned rows/events remain recoverable from the
@@ -405,8 +389,8 @@ event reaches OpenCTI within one polling cycle.
 
 - **Scope gate (the double-import question)**: the direct MISP connector
   already imports everything MISP holds into OpenCTI every 5 min, and
-  whether the taxii2 route lands the same entities cleanly is unverified -
-  so the first push is scope-gated and widening stays an operator decision.
+  whether the taxii2 route lands the same entities cleanly is unverified,
+  so the first push is scope-gated and widening is a deliberate decision.
   Default `MISP_STIX_SCOPE=latest` pushes exactly ONE event (the most
   recently modified published one, window-less so the first manual run is
   deterministic). After the verdict, widen the env in
@@ -421,7 +405,7 @@ event reaches OpenCTI within one polling cycle.
   (stix id, collection, version) already exists, and OpenCTI dedups by
   stix id on import as the second net. No PVC, no checkpoint, no state.
 - **Response chunking**: one `restSearch` per event bounds each parsed
-  response at the biggest single event (live: 12,126 attributes), and each
+  response at the biggest single event, and each
   TAXII envelope is byte-capped at 16 MiB, well under the api root's
   200 MB `max_content_length`.
 - **Auth split**: the read-only MISP key rides only the MISP requests; the
@@ -433,18 +417,18 @@ event reaches OpenCTI within one polling cycle.
   the event.
 
 Operator post-merge steps (the `stix-push-key` vault-field pattern, same
-as `prune-key` - one new field on the existing `misp-secrets` item, no new
+as `prune-key`: one new field on the existing `misp-secrets` item, no new
 1PasswordItem CR):
 
 1. Create a dedicated read-only MISP user (org `Apocrathia`; the default
    read-only role suffices: `perm_auth` gates the API and `restSearch` is
-   a read under the user's event ACL - unlike MISP's own native TAXII 2.1
-   push, whose REST trigger is site-admin-only in 2.5.44).
+   a read under the user's event ACL; unlike MISP's own native TAXII 2.1
+   push, whose REST trigger is site-admin-only upstream).
 2. Mint an auth key on that user and copy it into the
    `vaults/Secrets/items/misp-secrets` field `stix-push-key`.
 
 Until the field syncs, fired `misp-stix-push` pods wait on the missing key
-(`CreateContainerConfigError`) - the intended step-0 ordering. Then trigger
+(`CreateContainerConfigError`); the intended step-0 ordering. Then trigger
 the first push and settle the double-import verdict before widening:
 
 ```bash
@@ -519,10 +503,10 @@ python3 flux/manifests/04-apps/security/misp/tests/test_misp_stix_push.py
    creates the provider, open authentik → Applications → MISP → provider
    `misp-oidc-provider` and copy the generated client secret into the
    `OIDC_CLIENT_SECRET` field of `vaults/Secrets/items/misp-secrets`
-   (1Password). Until then the misp pods wait on the missing `username`/`password` fields in `misp-secrets` (the Connect Secret exists; the
-   stays not-Ready and the misp pod waits on the missing Secret, that
-   ordering is intended (client_id is pinned in `authentik.tf`, so the copy
-   is secret-only).
+   (1Password). Until then the misp pods wait on the missing
+   `username`/`password` fields in `misp-secrets`; that ordering is
+   intended (client_id is pinned in `authentik.tf`, so the copy is
+   secret-only).
 2. Pods healthy: `kubectl -n misp get pods` → misp (3/3: core, nginx,
    logs), misp-modules, mariadb, misp-valkey-master all Ready (first misp
    boot runs schema migrations, the startup probe allows 10 min).
@@ -595,7 +579,7 @@ kubectl -n misp describe helmrelease misp
 ## References
 
 - Deployment issue ("Deploy MISP threat-intelligence sharing platform",
-  delete-on-ship'd; git history): per-slice acceptance and operator checklist
+  deleted on ship; git history carries the acceptance checklist
 - [Research doc](../../../../../docs/research/misp-opencti-deployment.md):
   chart verdicts, sizing, risks (design source of truth)
 - **[MISP](https://www.misp-project.org/)** - project and docs

@@ -42,7 +42,7 @@ spec:
   # Bootstrap configuration. The bootstrap `substrate` user is the single login:
   # the substrate chart's owner/readWrite connection strings and assumed roles
   # all point at it (single-login posture, mirroring kagent's database). No
-  # managed roles — the upstream role split (substrate_owner_user /
+  # managed roles: the upstream role split (substrate_owner_user /
   # substrate_readwrite_user + schema grants) cannot be expressed through CNPG
   # and is deferred.
   bootstrap:

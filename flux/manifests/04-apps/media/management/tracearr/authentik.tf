@@ -8,20 +8,18 @@
 # module: "" placeholder), so the rendered module stays byte-identical to
 # this file. Never render this directory outside kustomize.
 #
-# ADOPTION (not fresh create, not state parity): the live provider,
-# application, admins binding, and outpost are BLUEPRINT-CREATED (the
-# retired authentik-blueprint-tracearr ConfigMap) and tofu state holds
-# nothing yet. The first tofu run must IMPORT them in place: uuids
-# intact, no recreate, nobody re-logs in: via the import blocks at the
-# bottom of this file. The witness ids (provider pk, binding uuid, outpost
-# uuid) ride the GATE-TIME varmap only and never appear in git: suspend
-# the tree pre-merge, apply the patched render ONCE with the adoption
-# varmap, confirm "N to import, 0 to add", clear the varmap, resume. Steady state: varmap absent -> gated imports inert.
+# The authentik objects predate this workspace and are held in tofu
+# state via the import blocks at the bottom of this file: the provider,
+# application, admins binding, and outpost are adopted in place (no
+# recreate, nobody re-logs in). The generated ids (provider pk, binding
+# uuid, outpost uuid) never appear in git; if the state Secret is ever
+# lost, re-arm the gated imports with the live ids (query the authentik
+# API), apply once, then return the vars to defaults.
 #
 # Proxy mode: provider + application + admins binding + outpost. NOT
-# shared: live carries only the admins binding (no users binding, no
-# tailnet parentRef on the outpost). The outpost provisions its own
-# HTTPRoute: no hand-written route lives in this dir.
+# shared: only the admins binding (no users binding, no tailnet
+# parentRef on the outpost). The outpost provisions its own HTTPRoute:
+# no hand-written route lives in this dir.
 
 terraform {
   required_providers {
@@ -31,13 +29,13 @@ terraform {
     }
   }
 
-  # PARTIAL backend (the module's versions.tf shape): the per-app args
-  # (secret_suffix/namespace/in_cluster_config) come from the ProviderConfig
-  # spec.backendFile: the provider writes them to crossplane.remote.tfbackend
-  # and passes them via -backend-config at tofu init. The empty block MUST
-  # stay: -backend-config without a backend block falls back to the LOCAL
+  # PARTIAL backend: the per-app args (secret_suffix/namespace/
+  # in_cluster_config) come from the ProviderConfig spec.backendFile: the
+  # provider writes them to crossplane.remote.tfbackend and passes them
+  # via -backend-config at tofu init. The empty block MUST stay:
+  # -backend-config without a backend block falls back to the LOCAL
   # backend (warning only), which reads an EMPTY state and plans a full
-  # duplicate create set: the adoption bar dies right there.
+  # duplicate create set.
   backend "kubernetes" {}
 }
 
@@ -65,9 +63,8 @@ data "authentik_flow" "authentication" {
   slug = "default-authentication-flow"
 }
 
-# Admins-group binding source, order-10 parity with the retired blueprint.
-# include_users=false keeps the group's member list out of the state
-# Secret.
+# Admins-group binding source. include_users=false keeps the group's
+# member list out of the state Secret.
 data "authentik_group" "admins" {
   name          = "admins"
   include_users = false
@@ -79,8 +76,7 @@ data "authentik_service_connection_kubernetes" "local" {
   name = "Local Kubernetes Cluster"
 }
 
-# Proxy provider: retired-blueprint parity; every value matches the live
-# row (verified in the authentik DB), so the gate import plans zero drift.
+# Proxy provider.
 resource "authentik_provider_proxy" "app" {
   name                = "tracearr-proxy-provider"
   mode                = "proxy"
@@ -91,22 +87,19 @@ resource "authentik_provider_proxy" "app" {
   internal_host = "http://tracearr.tracearr.svc.cluster.local:3000"
   external_host = "https://tracearr.gateway.services.apocrathia.com"
 
-  # FALSE is the blueprint-era live value: the TF resource default is
-  # TRUE, so an omitted attribute would PATCH the live row to true on the
-  # TRUE, so an omitted attribute would PATCH the live row to true.
+  # Sent explicitly: the TF resource default is TRUE, and omitting it
+  # would PATCH the row to true.
   intercept_header_auth = false
 
   # skip_path_regex omitted: live row is empty; an explicit value would
   # PATCH it on the first apply.
 
-  # hours=1 is the authentik model default the live row sits at: the TF
-  # resource default minutes=10 would PATCH the live row on the first
-  # apply, so it is always sent explicitly.
+  # hours=1 is the authentik model default; the TF resource default
+  # minutes=10 would PATCH the row, so it is always sent explicitly.
   access_token_validity = "hours=1"
 }
 
-# Application: retired-blueprint parity; protocol_provider replaces the
-# blueprint's provider FK.
+# Application; protocol_provider links it to the provider above.
 resource "authentik_application" "app" {
   name            = "Tracearr"
   slug            = "tracearr"
@@ -122,21 +115,19 @@ resource "authentik_application" "app" {
 }
 
 # IMMEDIATELY after the application: a proxy app without policies is open
-# to ALL authenticated users until this binding lands. Order-10 parity
-# with the retired blueprint. No count: the binding always
-# exists, so its state address carries no [0] index.
+# to ALL authenticated users until this binding lands. No count: the
+# binding always exists, so its state address carries no [0] index.
 resource "authentik_policy_binding" "admins" {
   target = authentik_application.app.uuid
   group  = data.authentik_group.admins.id
   order  = 10
 }
 
-# The outpost itself: retired-blueprint config parity, every key the
-# blueprint set; the parentRef list is the not-shared shape (main-gateway
-# only, no tailnet parentRef) and jsonencode key order is tofu-canonical
-# (sorted). The outpost provisions its own
-# HTTPRoute from kubernetes_httproute_parent_refs: no hand-written route
-# lives in this dir.
+# The outpost itself: the parentRef list is the not-shared shape
+# (main-gateway only, no tailnet parentRef) and jsonencode key order is
+# tofu-canonical (sorted). The outpost provisions its own HTTPRoute
+# from kubernetes_httproute_parent_refs: no hand-written route lives in
+# this dir.
 resource "authentik_outpost" "app" {
   name = "tracearr-outpost"
   type = "proxy"
@@ -215,24 +206,23 @@ variable "import_outpost_uuid" {
 }
 
 # Application import: UNGATED by design: applications import BY SLUG and
-# the slug is a static literal here, so no gate variable exists. At
-# steady state the target is already in tofu state and the block is a
-# no-op (tofu ignores import blocks for resources already in state); if
-# the state Secret is ever lost, this block re-adopts the application
-# row automatically on the next plan.
+# the slug is a static literal here, so no gate variable exists. Inert
+# while the target is in tofu state (tofu ignores import blocks for
+# in-state resources); if the state Secret is ever lost, this block
+# re-adopts the application row automatically on the next plan.
 import {
   to = authentik_application.app
   id = "tracearr"
 }
 
-# Generated-id imports ride GATED blocks, default off. Gating recipe
-# (proven on tofu 1.10.8, module-as-root): count is REJECTED on an
-# import block ("Unsupported argument"); an ungated import with an EMPTY
-# id is silently skipped by tofu and a fresh create is planned: the
-# validation above turns that into a loud failure instead. for_each is a
-# pure on/off gate (toset(["g"]) on, toset([]) off) with a STATIC to:
-# adoption=false at steady state yields zero import instances, and after
-# the gate the blocks are inert because state already holds the targets.
+# Generated-id imports ride GATED blocks, default off. count is
+# REJECTED on an import block ("Unsupported argument"); an ungated
+# import with an EMPTY id is silently skipped by tofu and a fresh create
+# is planned: the validation above turns that into a loud failure
+# instead. for_each is a pure on/off gate (toset(["g"]) on, toset([])
+# off) with a STATIC to: adoption=false at steady state yields zero
+# import instances, and the blocks are inert once state holds the
+# targets.
 import {
   for_each = var.adoption ? toset(["g"]) : toset([])
   to       = authentik_provider_proxy.app

@@ -8,8 +8,8 @@
 # module: "" placeholder), so the rendered module stays byte-identical to
 # this file. Never render this directory outside kustomize.
 #
-# FRESH CREATE: no live tfstate Secret and no blueprint-era objects. The
-# resources below are UNGATED: the first sync creates everything.
+# No adoption machinery: no gated imports, no adoption variables; tofu
+# owns every object below from creation.
 #
 # Proxy mode: provider + application + admins binding + outpost. NOT
 # shared: admins binding only (no users binding, no tailnet parentRef on
@@ -98,17 +98,17 @@ resource "authentik_provider_proxy" "app" {
 
   # Machine lane for the Music Assistant provider plugin (runs on the HA
   # host, outside the cluster, so it enters through the external URL and
-  # cannot complete an SSO login). Nitter skipPathRegex precedent. The
-  # five paths are the plugin's entire HTTP surface (client.py:
-  # /api/health, /api/clap/stats, /api/similar_tracks, /api/clap/search,
-  # /api/lyrics/search/text); every one except /api/health still requires
-  # the app's Bearer API token, so only the health check is truly open.
-  # The plugin is experimental upstream: if a Music Assistant update
-  # calls a new endpoint, widen this regex.
+  # cannot complete an SSO login). The five paths are the plugin's
+  # entire HTTP surface (client.py: /api/health, /api/clap/stats,
+  # /api/similar_tracks, /api/clap/search, /api/lyrics/search/text);
+  # every one except /api/health still requires the app's Bearer API
+  # token, so only the health check is truly open. The plugin is
+  # experimental upstream: if a Music Assistant update calls a new
+  # endpoint, widen this regex.
   #
   # TRANSITIONAL: this bypass dies at the OIDC cutover (upstream PR
-  # #1080): the plan is authentik_provider_oauth2 plus a hand-written
-  # HTTPRoute (immich shape) replacing the outpost-provisioned route.
+  # #1080): authentik_provider_oauth2 plus a hand-written HTTPRoute
+  # (immich shape) replaces the outpost-provisioned route.
   skip_path_regex = "^/api/(health|similar_tracks|clap/(stats|search)|lyrics/search/text)$"
 }
 
@@ -129,16 +129,16 @@ resource "authentik_application" "app" {
 
 # IMMEDIATELY after the application: a proxy app without policies is open
 # to ALL authenticated users until this binding lands. The window is
-# intra-apply (seconds, single apply): chaos-mesh precedent. No count: the
-# binding always exists, so its state address carries no [0] index.
+# intra-apply (seconds, single apply). No count: the binding always
+# exists, so its state address carries no [0] index.
 resource "authentik_policy_binding" "admins" {
   target = authentik_application.app.uuid
   group  = data.authentik_group.admins.id
   order  = 10
 }
 
-# The outpost itself: config parity with the other per-app proxy outposts;
-# the parentRef list is the not-shared shape (main-gateway only, no tailnet
+# The outpost itself: same shape as the other per-app proxy outposts; the
+# parentRef list is the not-shared shape (main-gateway only, no tailnet
 # parentRef) and jsonencode key order is tofu-canonical (sorted). The
 # outpost provisions its own HTTPRoute from
 # kubernetes_httproute_parent_refs: no hand-written route lives in this

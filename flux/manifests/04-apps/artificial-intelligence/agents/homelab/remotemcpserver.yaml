@@ -13,4 +13,4 @@ metadata:
 spec:
   protocol: STREAMABLE_HTTP
   url: "http://discord.mcp-discord.svc.cluster.local:8080/mcp"
-  description: "Discord — send/read messages, resolve channels (SaseQ/discord-mcp)"
+  description: "Discord: send/read messages, resolve channels (SaseQ/discord-mcp)"

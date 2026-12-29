@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Hourly self-improve iteration (the self-improvement agent itself, v2).
+"""Hourly self-improve iteration (the self-improvement agent itself).
 
 Pipeline: find-or-create the work-log issue -> collect board facts (GitLab
-REST) -> A2A iteration turns (homelab-agent runs the ported self-improve
-loop: find work, pick ONE AFK-safe item, implement, ship an MR) -> validate
+REST) -> A2A iteration turns (homelab-agent runs the self-improve loop:
+find work, pick ONE AFK-safe item, implement, ship an MR) -> validate
 the iteration JSON -> verify the claimed MR exists and is in the agent/*
 lane -> rewrite the work-log issue body in place. The agent authors MRs; it
 never merges, approves, or mutates the cluster.
@@ -364,12 +364,11 @@ def looks_like_tool_stub_text(text: str) -> bool:
 # accepted; retry after the session becomes available", ErrorInfo reason
 # KAGENT_SEND_NOT_ACCEPTED). Nothing was dispatched, so the same input may be
 # re-sent; kagent's own client retry contract keys on that reason. A
-# deadline-killed job leaves the session busy ~34 min while the orphaned
-# server-side task drains (2026-11-23 16:11Z tick: both pod attempts rejected,
-# job dead at 3m16s), so each turn send waits that drain out in-runner instead
-# of burning the pod backoffLimit on it.
+# deadline-killed job leaves the session busy while the orphaned
+# server-side task drains, so each turn send waits that drain out in-runner
+# instead of burning the pod backoffLimit on it.
 SESSION_WAIT_INTERVAL_S = 60.0  # re-attempt acceptance this often while busy
-SESSION_WAIT_BUDGET_S = 40 * 60.0  # observed drain ~34 min; the job deadline bounds the rest
+SESSION_WAIT_BUDGET_S = 40 * 60.0  # drains can run ~34 min; the job deadline bounds the rest
 _BUSY_REASON = "KAGENT_SEND_NOT_ACCEPTED"
 _BUSY_MESSAGE = "input was not accepted"
 
@@ -536,9 +535,7 @@ def parse_iteration_block(text: str) -> dict | None:
 
     The parsed text is every turn's reply joined together, so the block to
     take is the LAST fenced object, not the first: an earlier turn's draft
-    block must not shadow the final one (2026-11-23 19:11Z fire: both pod
-    attempts exited "no iteration json block" on replies that ended in a
-    valid-looking block). Fence info tags are tolerated in any case or
+    block must not shadow the final one. Fence info tags are tolerated in any case or
     spelling, and candidates are tried json-tagged fences first, then other
     tags, then bare fences (a bare fence is usually a closer).
     """
@@ -559,9 +556,8 @@ def parse_iteration_block(text: str) -> dict | None:
 def log_unparsed_reply(text: str) -> None:
     """Full reply at ERROR before the parse-failure exit.
 
-    The old 300-char window hid the actual breakage twice (2026-11-23
-    19:11Z fire, both pod attempts): the tails looked like valid json
-    endings while the real defect sat earlier in the joined reply.
+    Reply tails can look like valid json endings while the real defect
+    sits earlier in the joined text.
     """
     LOG.error("no iteration json block in agent reply (full reply, %d chars):\n%s", len(text), text)
 

@@ -33,12 +33,12 @@ fields to silence them is a content decision, not a test fix.
 The sigma rule constants are pinned by
 [`sigma-rules-constants.tql`](./sigma-rules-constants.tql): the
 k8s-audit pipeline's mapped event trips the homelab secret-created rule
-through `sigma rules=homelab::$sigma_rules` — the exact source shape
+through `sigma rules=homelab::$sigma_rules`, the exact source shape
 the sigma-detect pipeline loads. The fleet host inventory map is
 pinned by [`fleet-host-inventory.tql`](./fleet-host-inventory.tql).
 
-The raw_data contract — the original source document riding every
-mapped event, stamped before any projection — is pinned per feed by
+The raw_data contract (the original source document riding every
+mapped event, stamped before any projection) is pinned per feed by
 the `*-raw-data.tql` triplets (k8s audit, authentik, fleet osquery,
 trivy, tetragon, opencti/TAXII): each asserts the stamp survives
 derive + cast, parses back to the pre-map source document, and holds

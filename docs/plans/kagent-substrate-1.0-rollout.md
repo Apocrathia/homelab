@@ -43,7 +43,7 @@ intervention, convergence, and cleanup.
   (`conversion` unset = `None`), and kagent renamed its API group
   (`kagent.dev` -> `api.kagent.dev`). Old objects cannot be updated into the
   new APIs; the MR re-creates every CR. Without a served overlap there is
-  no conversion path — an outage window is inherent to this upgrade.
+  no conversion path: an outage window is inherent to this upgrade.
 - **The agent fleet consolidates into `kagent`.** v1alpha3 agent tools are
   same-namespace-only, so the six per-namespace custom agents and the seven
   vendored 0.10.x subchart agents all re-create in `kagent` (AgentTemplate +
@@ -51,7 +51,7 @@ intervention, convergence, and cleanup.
   namespaces delete with their Namespace CRs; `agent-home` and
   `agent-homelab` survive as bridge-only hosts. A2A URLs move to
   `/api/a2a/kagent/<agent>` (litellm, hermes, the CI job, both bridges are
-  rewired in this MR) — the 0.10.x route, which kagent 1.0.1 answers
+  rewired in this MR), the 0.10.x route, which kagent 1.0.1 answers
   200-empty; `938544c5f` later repointed every consumer at
   `/agents/kagent/<agent>`.
 - **substrate-crds is blocked by `status.storedVersions`.**
@@ -65,7 +65,7 @@ intervention, convergence, and cleanup.
 - **kagent-crds needs no storedVersions patch.** The 1.0.1 chart serves the
   renamed `api.kagent.dev` group; the old `kagent.dev` CRDs are simply
   absent from the new chart, so helm deletes them on upgrade. CRD deletion
-  has no storedVersions precondition and garbage-collects its objects —
+  has no storedVersions precondition and garbage-collects its objects,
   which is also what tears down the v1alpha2 fleet.
 - **Fleet outage is accepted and bounded.** It starts when the kagent-crds
   upgrade deletes the old CRDs (first reconcile after merge) and ends when
@@ -82,10 +82,10 @@ planes restarted, 1Password items created, and the MCPServer CRD annotated
 1Password items; the annotation only protects the 14 in-cluster MCP
 servers from a fleet bounce.
 
-- [x] 1. **Merge and let Flux run.** Expect this state — it is the plan,
+- [x] 1. **Merge and let Flux run.** Expect this state: it is the plan,
      not a broken deploy:
 
-     **Actual (2026-11-20):** merged ~13:47Z and executed by the operator —
+     **Actual (2026-11-20):** merged ~13:47Z and executed by the operator,
      but not as a quiet fail-loop. The CRD swap, old-fleet teardown, and
      Step-2 unblock ran; `apps-ai` was suspended (~14:30Z) to stop the churn.
      The kagent upgrade then raced the substrate rollout instead of waiting
@@ -96,15 +96,15 @@ servers from a fleet bounce.
     CRDs and prunes the old release manifest. The 8 `kagent.dev` CRDs are
     deleted; `mcpservers.kagent.dev` (in the old manifest via the deployed
     0.10.6 chart's `kmcp-crds` subchart) is skipped only because of the
-    precondition annotation. The v1alpha2 fleet — Agents,
-    AgentHarnesses, ModelConfigs, RemoteMCPServers, SandboxAgents — is
+    precondition annotation. The v1alpha2 fleet (Agents,
+    AgentHarnesses, ModelConfigs, RemoteMCPServers, SandboxAgents) is
     garbage-collected with the CRD deletions. Flux pruning of the
     git-tracked v1alpha2 CRs may land first (apps-ai prunes on its 10m
     interval); do not rely on it. CRD deletion waits for all custom
-    resources to clear — it does NOT bypass CR finalizers — so a
+    resources to clear (it does NOT bypass CR finalizers), so a
     finalizer-stuck object (e.g. `AgentHarness/openclaw`, broken for 115d;
     the version-skew issue that tracked it was superseded by this upgrade
-    and delete-on-ship'd — git history is the archive) keeps its CRD in
+    and delete-on-ship'd; git history is the archive) keeps its CRD in
     Terminating. Strip the finalizer and the CRD completes:
 
     ```bash
@@ -125,19 +125,19 @@ servers from a fleet bounce.
     Everything behind it (`substrate-podcert`, `substrate-atelet`,
     `substrate`) waits on dependsOn. Substrate 0.0.6 keeps running
     untouched in the meantime; the `substrate-postgres` CNPG cluster is a
-    plain CR and may come up early — that is fine.
+    plain CR and may come up early; that is fine.
 
   - The new `api.kagent.dev/v1alpha3` CRs apply once the new CRDs exist
     (transient `no matches for kind` until then). Flux also prunes the five
-    emptied `agent-*` Namespace CRs — namespace deletion cascades once the
+    emptied `agent-*` Namespace CRs; namespace deletion cascades once the
     CRs inside them are gone, so expect the `agent-{git,infrastructure,
 knowledge,media,search}` namespaces to terminate during convergence
     (the two bridge namespaces stay). The `kagent` HelmRelease
     upgrade itself fail-loops with the removed-API error below (the
     deployed release still tracks `kagent.dev/v1alpha2` objects, and their
-    kinds are now gone) — no 1.0.1 controller until the stub recovery in
+    kinds are now gone), so there is no 1.0.1 controller until the stub recovery in
     step 3. Once it does deploy, it cannot compile harnesses against the
-    old substrate 0.0.6 server — agents stay down until step 2 unblocks
+    old substrate 0.0.6 server; agents stay down until step 2 unblocks
     substrate.
 
 - [x] 2. **Unblock substrate-crds (the one required intervention):**
@@ -145,7 +145,7 @@ knowledge,media,search}` namespaces to terminate during convergence
   ```bash
   # The v1alpha1 object pinning v1alpha1 into storedVersions. Flux pruning
   # may already have deleted it (the pool moved to the kagent namespace in
-  # this MR) — check first.
+  # this MR); check first.
   kubectl get workerpool -n ate-system
   kubectl delete workerpool kagent-default -n ate-system
 
@@ -155,8 +155,8 @@ knowledge,media,search}` namespaces to terminate during convergence
   kubectl get sandboxconfigs.ate.dev -A
 
   # Drop the dead storage version. The status-subresource update is not
-  # validated against spec.versions — that check is exactly what rejects
-  # the chart upgrade — so this patch is safe while the old spec is still
+  # validated against spec.versions (that check is exactly what rejects
+  # the chart upgrade), so this patch is safe while the old spec is still
   # serving.
   kubectl patch crd workerpools.ate.dev --subresource=status --type=merge \
     -p '{"status":{"storedVersions":["v1"]}}'
@@ -167,11 +167,11 @@ knowledge,media,search}` namespaces to terminate during convergence
 
   The upgrade applies `workerpools.ate.dev` v1 and `sandboxconfigs.ate.dev`
   v1, creates `csidriverconfigs.ate.dev`, and deletes
-  `actortemplates.ate.dev` (dropped from the chart — the kagent 0.10.x
+  `actortemplates.ate.dev` (dropped from the chart; the kagent 0.10.x
   integration that created ActorTemplates is gone with this migration).
 
   **Actual (2026-11-20):** ran as written by the operator right after
-  merge — the one prediction that held exactly (substrate-crds Ready at
+  merge, the one prediction that held exactly (substrate-crds Ready at
   1.0.1, storedVersions `["v1"]`).
 
 - [x] 3. **Converge.** `substrate-podcert` and `substrate-atelet`
@@ -202,7 +202,7 @@ knowledge,media,search}` namespaces to terminate during convergence
   no matches for kind "ModelConfig" in version "kagent.dev/v1alpha2"
   ```
 
-  the deployed kagent release (0.10.4 — the 0.10.6 upgrade fails on the
+  the deployed kagent release (0.10.4; the 0.10.6 upgrade fails on the
   chart's substrate-disabled gate, so 0.10.4 is the last deployed
   revision) still tracks chart-created `kagent.dev/v1alpha2` objects
   (seven subchart `Agent`s, `ModelConfig/default-model-config`, and
@@ -219,7 +219,7 @@ knowledge,media,search}` namespaces to terminate during convergence
     kagent-crds/templates/kagent.dev_remotemcpservers.yaml
   flux reconcile helmrelease kagent -n kagent
   # Confirm the upgrade landed before dropping the stubs (STATUS: deployed,
-  # chart kagent-1.0.1, revision past 377) — deleting them mid-upgrade just
+  # chart kagent-1.0.1, revision past 377); deleting them mid-upgrade just
   # re-triggers the same removed-API failure.
   helm status kagent -n kagent
   kubectl delete crd agents.kagent.dev modelconfigs.kagent.dev remotemcpservers.kagent.dev
@@ -227,7 +227,7 @@ knowledge,media,search}` namespaces to terminate during convergence
 
 - [x] 4. **Verify.**
 
-  **Actual (2026-11-20):** verified live at ~22:10Z — 16/16 Agents Ready
+  **Actual (2026-11-20):** verified live at ~22:10Z; 16/16 Agents Ready
   (all conditions True), `apps-ai` resumed and Ready, substrate control
   plane healthy. First convergence (17:01Z) was helm-green but
   fleet-down: authz, the missing GoldenEgressPolicy gate, and two agent
@@ -248,7 +248,7 @@ knowledge,media,search}` namespaces to terminate during convergence
   If the 14 MCPServer CRs are missing: the `helm.sh/resource-policy=keep`
   precondition was not applied before the kagent-crds upgrade, so helm
   deleted `mcpservers.kagent.dev` with the old release manifest (ownership
-  annotations do not protect it — helm's delete path only checks
+  annotations do not protect it; helm's delete path only checks
   resource-policy). `flux reconcile helmrelease kmcp-crds -n kagent`
   re-creates the CRD, then `flux reconcile kustomization apps-ai` brings
   the CRs back from git.
@@ -315,7 +315,7 @@ knowledge,media,search}` namespaces to terminate during convergence
 
 ## Outcome
 
-Closed out 2026-11-20: converged and verified live (~22:10Z, read-only) —
+Closed out 2026-11-20: converged and verified live (~22:10Z, read-only):
 16/16 Agents Ready with all conditions True, `apps-ai` resumed and Ready,
 substrate control plane healthy. The rollout is complete, but it did not
 run the written sequence. Four findings the runbook did not anticipate
@@ -327,7 +327,7 @@ run the written sequence. Four findings the runbook did not anticipate
    controller hard-exits ~10s after start when it cannot dial
    `api.ate-system.svc:443`, so every upgrade that raced the substrate
    rollout failed helm's 5m `Deployment … InProgress` wait and
-   remediation rolled back — the loop ran 14:42–17:01Z, until the
+   remediation rolled back; the loop ran 14:42–17:01Z, until the
    api-server had ready endpoints (v390 deployed 17:01:03Z).
 2. **Schema-migrations one-way door.** The first 1.0.1 controller run
    (15:39:54Z) created `kagent.schema_migrations` (sql-migrate), which
@@ -341,8 +341,8 @@ run the written sequence. Four findings the runbook did not anticipate
    cannot walk through the door.
 3. **atelet name-collision prune.** The substrate 0.0.6→1.0.1 upgrade
    (v109, 16:52:11Z) pruned the `atelet` DaemonSet, SA, ClusterRole,
-   Role, and RoleBinding from its stored old manifest — the same names
-   the split-out `substrate-atelet` release had just created — taking
+   Role, and RoleBinding from its stored old manifest (the same names
+   the split-out `substrate-atelet` release had just created), taking
    the worker fleet down silently while `substrate-atelet` kept
    reporting in-sync (helm-controller never re-diffs live objects). The
    operator restored the DaemonSet ~17:11Z. One-time collision: the
@@ -357,15 +357,15 @@ run the written sequence. Four findings the runbook did not anticipate
 
 Where the fixes live now:
 
-- The live-fix values — `GoldenEgressPolicy` on both `substrate` and
+- The live-fix values (`GoldenEgressPolicy` on both `substrate` and
   `substrate-atelet`, the `bootstrapOwners` principal, plus the worker
-  labels/resources and NetworkPolicy carve-outs the fleet needed —
+  labels/resources and NetworkPolicy carve-outs the fleet needed)
   landed via the operator's direct push `5afa2dac2` ("fix(ai): converge
   git with the live 1.0.1 rollout"). MR !6137 carried the same substrate
   values and is redundant now (still open).
-- The prevention — `dependsOn` the substrate release on the kagent
-  HelmRelease — rides open MR !6143.
+- The prevention (`dependsOn` the substrate release on the kagent
+  HelmRelease) rides open MR !6143.
 
 Delete-on-ship: this plan stays in place until !6143 merges (the
 prevention it must record is still pending), then deletes per the ledger
-convention — git history is the archive.
+convention: git history is the archive.

@@ -25,12 +25,11 @@ spec:
       # Strix (usestrix/strix, Apache-2.0): autonomous AI pentesting. The
       # OSS distribution is a pip package (strix-agent) that spawns its
       # official sandbox image (ghcr.io/usestrix/strix-sandbox) through a
-      # Docker-compatible API — there is no orchestrator image to pin, so
+      # Docker-compatible API; there is no orchestrator image to pin, so
       # the main container is a plain python base and the init container
       # installs the CLI into a Longhorn-backed venv (artex
       # runtime-assembly pattern). The API is served by an unprivileged
-      # rootless podman Deployment (podman.yaml) instead of the privileged
-      # docker:dind Daemon this shipped first. Scans are launched by
+      # rootless podman Deployment (podman.yaml). Scans are launched by
       # exec'ing into the pod; the wrapper below serves the built-in web
       # viewer of the latest run.
       # renovate: datasource=docker registryUrl=https://public.ecr.aws depName=docker/library/python
@@ -40,8 +39,8 @@ spec:
         name: strix
         port: 8080
         env:
-          # Applies to the viewer wrapper AND to scan processes the operator
-          # starts with kubectl exec. The rootless podman service is the
+          # Applies to the viewer wrapper AND to scan processes started
+          # with kubectl exec. The rootless podman service is the
           # raw Deployment in podman.yaml (plain 2375, gated by
           # networkpolicy.yaml); strix's connect_docker() honors DOCKER_HOST
           # and leaves DOCKER_TLS_* unset for the plain-tcp endpoint.
@@ -53,9 +52,9 @@ spec:
           - name: STRIX_TELEMETRY
             value: "0"
           # Sandbox image is deliberately NOT pinned here: the pinned
-          # strix-agent version carries its own compatible default
-          # (1.3.0 for 1.7.0), and the CLI pulls it into the podman store on first
-          # scan. Override with STRIX_IMAGE if a specific sandbox is needed.
+          # strix-agent version carries its own compatible default, and
+          # the CLI pulls it into the podman store on first scan.
+          # Override with STRIX_IMAGE if a specific sandbox is needed.
           # Model string + provider key live in 1Password so switching
           # providers needs no git change.
           - name: STRIX_LLM
@@ -165,7 +164,7 @@ spec:
       podAntiAffinity:
         enabled: false # Single-replica toolbox
       # Root matches the artex precedent: the wrapper writes the
-      # /strix_runs symlink into the container rootfs, and operator exec
+      # /strix_runs symlink into the container rootfs, and exec
       # sessions run scan tooling that expects a writable HOME on /data.
       # No capabilities beyond the defaults; all drop-ALL keeps it minimal.
       securityContext:
@@ -194,7 +193,7 @@ spec:
         portName: http
       healthChecks:
         # The viewer serves the SPA index at / without a session token
-        # (verified in strix/interface/viewer/server.py); API routes stay
+        # (strix/interface/viewer/server.py); API routes stay
         # token-gated. No dedicated health endpoint exists upstream.
         startupProbe:
           enabled: true

@@ -14,8 +14,7 @@ metadata:
     # containerd's RuntimeDefault seccomp profile only allows the nested
     # user-namespace syscalls for containers with CAP_SYS_ADMIN in their
     # bounding set, and Pod Security baseline rejects caps beyond its
-    # default set (strix's podman pod hit the live baseline rejection right
-    # after its merge). The app pod itself is unprivileged (uid 100, caps
+    # default set. The app pod itself is unprivileged (uid 100, caps
     # dropped).
     pod-security.kubernetes.io/enforce: privileged
     pod-security.kubernetes.io/audit: privileged

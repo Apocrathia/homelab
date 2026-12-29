@@ -2,7 +2,7 @@
 name: integrate-upstream
 description: >-
   Pull changes from the shared agent core into a consuming project's existing
-  .agents/ tree — diff shared rules, skills, and scripts, reconcile layer 1 and
+  .agents/ tree: diff shared rules, skills, and scripts, reconcile layer 1 and
   2 changes, and preserve project-specific content. Use when the user says sync
   upstream, integrate upstream changes, pull updates from the core, or update
   .agents/ from the shared core.

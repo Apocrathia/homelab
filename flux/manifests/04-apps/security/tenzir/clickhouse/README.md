@@ -12,18 +12,17 @@ itself stays at the services root
 this layer is its own Flux Kustomization (`services-clickhouse-cluster`)
 gated on it.
 
-**The shape (fallback A, operator-ratified 2026-11-26)**: 3 shards x 1
-replica, plain `MergeTree` per shard on an **S3-only rustfs storage
-policy**, a `Distributed` front table per store, sharding key `rand()`.
-No replication, no Keeper, no ReplicatedMergeTree — one copy of every
-row lives in rustfs, durability is the object store's job, and the three
-shard pods spread query and ingest load. Why not the SMT
-(SharedMergeTree) shape the plan originally wanted: it does not exist in
-the open-source `clickhouse-server` build (Cloud-only engine; the scout
-engine-registry check at the v26.10.3.7-stable tag is the evidence
-and the operator's decision on it). The Kubernetes congruence is the
-point: a cloud provider bucket replaces rustfs in production, the NAS
-is the congruent lab backend, and compute scales without copying data.
+**The shape** (`shardsCount`/`replicasCount` in
+[`cluster.yaml`](./cluster.yaml)): 3 shards x 1 replica, plain
+`MergeTree` per shard on an **S3-only rustfs storage policy**, a
+`Distributed` front table per store, sharding key `rand()`. No
+replication, no Keeper, no ReplicatedMergeTree: one copy of every row
+lives in rustfs, durability is the object store's job, and the shard
+pods spread query and ingest load. No SharedMergeTree (SMT): that
+engine is Cloud-only, absent from the open-source `clickhouse-server`
+build. The Kubernetes congruence is the point: a cloud provider bucket
+replaces rustfs in production, the NAS is the congruent lab backend,
+and compute scales without copying data.
 
 > **Navigation**: [← Tenzir](../README.md) |
 > [config/](./config/README.md) |
@@ -53,29 +52,26 @@ placeholder keys in `cluster.yaml`, never render this directory outside
 kustomize. One operator-side macro runs over the stitched bytes before
 they land in a pod: the per-shard endpoint token in the storage policy
 (`spec.reconcile.macros.sections.files.enabled` in `cluster.yaml` gates
-it — ClickHouse itself does not expand server macros inside disk
+it; ClickHouse itself does not expand server macros inside disk
 endpoints, the operator does).
 
-There is no `keeper.yaml` anymore. Nothing is replicated, so nothing
-needs Keeper: the ClickHouseKeeperInstallation CR is deleted and Flux
-prunes it on merge (the operator chart at `03-services/clickhouse`
-still installs the keeper CRD — harmless, unused).
+No Keeper CR lives in this layer: nothing is replicated, so nothing
+needs it (the operator chart at `03-services/clickhouse` still installs
+the keeper CRD; harmless, unused).
 
-## Front door: the load-balanced service
+## Front door: the CR-level service
 
 Everything in-cluster dials `clickhouse-tenzir.tenzir.svc.cluster.local`
 (HTTP 8123 / native 9000), the CR-level Service the operator renders
 from the `serviceTemplates` block in
-[`cluster.yaml`](./cluster.yaml). The template pins it to a **real
-ClusterIP**: kube-proxy spreads every connection across the three
-shards (per-connection random), and a dead shard drops out of the
-endpoint list on its own. Before the template existed, the operator
-rendered the service headless, DNS returned all pod IPs, native
-drivers latched per-resolution, and the hourly record_integrity walks
-piled onto one pod (sustained ~1270m CPU while the siblings idled at
-~150m; found with a live walk query in `system.processes`). An INSERT
-landing on any shard is fine — the Distributed engine re-shards it by
-`rand()` to all three.
+[`cluster.yaml`](./cluster.yaml). The template pins it **headless**:
+the name resolves straight to the ready shard pod IPs, CoreDNS rotates
+the answers, a dead shard drops out on its own, and a client latches
+one shard until reconnect (fine at this writer count). Headless is
+deliberate: direct pod connections keep the writers off the Cilium
+service-translation layer, which intermittently dropped live flows. An
+INSERT landing on any shard is fine; the Distributed engine re-shards
+it by `rand()` to all shards.
 
 The operator's own maintenance contract rides this too: shard pods
 carry `clickhouse.altinity.com/ready: yes|no`, maintained on healthy
@@ -83,16 +79,17 @@ pods and flipped off on paused/failed ones, the documented mechanism
 for external load balancers to exclude unhealthy nodes (operator
 [CHANGELOG](https://github.com/Altinity/clickhouse-operator/blob/master/CHANGELOG.md)).
 The per-shard services (`chi-tenzir-ocsf-<shard>-<replica>`:
-`chi-tenzir-ocsf-0-0`, `-1-0`, `-2-0`) stay headless, the operator's
+`chi-tenzir-ocsf-0-0`, `-1-0`, `-2-0`) are headless too, the operator's
 own rendering, used when a specific shard is wanted.
 
 Operator docs: service templates are specified in
 [`custom_resource_explained.md`](https://github.com/Altinity/clickhouse-operator/blob/master/docs/custom_resource_explained.md)
 (`.spec.templates.serviceTemplates`, note the warning there: the
 template `spec` is not merged with operator defaults, so ports must be
-stated), and the operator-created services pattern (CHI-level
-load-balanced + per-shard) is shown in
-[`quick_start.md`](https://github.com/Altinity/clickhouse-operator/blob/master/docs/quick_start.md).
+stated), and the operator-created services pattern (CHI-level service
+
+- per-shard) is shown in
+  [`quick_start.md`](https://github.com/Altinity/clickhouse-operator/blob/master/docs/quick_start.md).
 
 ## Apply order
 
@@ -105,10 +102,9 @@ after its gates clear:
 - `services-clickhouse` - the Altinity operator itself (installs the
   CRD).
 - `apps-security` - the tenzir namespace plus the `tenzir-secrets`
-  OnePasswordItem render in
-  [`../secret.yaml`](../secret.yaml) that the CHI consumes (one render per
-  item since the store relocated into the tenzir namespace; this layer's
-  own `secret.yaml` is gone).
+  OnePasswordItem renders in
+  [`../secret.yaml`](../secret.yaml) that the CHI consumes (one render
+  per item).
 - `infrastructure-longhorn` - the CHI provisions Longhorn PVCs.
 
 This is the house pattern (services-tetragon-policies /
@@ -147,7 +143,7 @@ The vendor's own decision rule governs when to promote a typed column:
 The case plane currently filters, sorts, and aggregates on nothing
 beyond time, so the shape types nothing beyond time. When a real query
 path needs `metadata.correlation_uid` (say) as a typed column, promote
-it with an operator-led live `ALTER` in the same lap as the DDL edit
+it with a live `ALTER` in the same lap as the DDL edit
 (the pairing gate below).
 
 ### Attestations on every record
@@ -157,13 +153,13 @@ profile: `metadata.profiles` claims it, and `attestation_list[0]` holds
 a SHA-256 fingerprint over the record's canonical serialization,
 sorted-key strict JSON with null fields, null list elements, and
 emptied records/lists stripped (`serialization:
-"tenzir-sorted-json-snn"` — the round-trip-stable form). The
-fingerprint covers the record exactly as stored — minus exactly what
-the write path drops — so a reader can recompute it from the row
+"tenzir-sorted-json-snn"`, the round-trip-stable form). The
+fingerprint covers the record exactly as stored, minus exactly what
+the write path drops, so a reader can recompute it from the row
 alone. `raw_data` is the one deliberate content exclusion on top:
 its column expires at 30 days while the chain must verify for the
 row's full horizon, so both the stamp and the recompute null it out
-(the same treatment `prev_tail` gets) — after day 30 the row's
+(the same treatment `prev_tail` gets). After day 30 the row's
 `raw_data` is NULL and a fingerprint that hashed it in would flag
 `fingerprint_mismatch` on every expired row a full-store walk reads.
 The normalized event is the attested content; `raw_data` is
@@ -177,7 +173,7 @@ The generalized operators live in the homelab package
 the chain-scoping detail (per case on the investigations plane, per
 node on the detection plane), the honest limits (node-restart gaps,
 chain-tail deletions), and the verify-walk mechanics are the tenzir
-subtree's story — see [`../README.md`](../README.md). What matters
+subtree's story; see [`../README.md`](../README.md). What matters
 here: the chains are stamped upstream of the INSERT, `rand()` sharding
 scatters a chain's rows across shards, and every walk reads the whole
 scope through the Distributed table and reconstructs order in the query
@@ -199,28 +195,22 @@ aborts at boot and NOTHING gets created, including
 A table whose only typed column is `time` cannot diverge: envelope
 evolution and OCSF schema churn land inside the JSON where ClickHouse's
 JSON type absorbs them without DDL. `ocsf.events` keeps its tuned typed
-columns (the consolidation of the old per-class tables' query-hot
-columns — it pays the convergence tax for dashboard hot paths), and
-that is now ONE table's worth of tax instead of eleven. `raw_data` is
+columns for dashboard hot paths and pays the convergence tax for them;
+every other class rides the catch-all. `raw_data` is
 the one typed column that is not query-hot: it carries the original
 source document every feed map stamps before projection (the OCSF
-attribute's own definition — "the event data as received from the
+attribute's own definition, "the event data as received from the
 source"), in its own column because it is bulky, self-contained, and
-expires on its own clock (below). The old live
-convergence residue (per-class drift, the `null` stray, the flood-row
-prune) all died at the cutover (runbook below) — the fresh slate
-re-created both databases from this DDL; the tracking issue
-[`docs/issues/ocsf-live-monthly-cutover.md`](../../../../../../docs/issues/ocsf-live-monthly-cutover.md)
-is superseded by it.
+expires on its own clock (below).
 
 ## Storage layout
 
 ```mermaid
 flowchart LR
     subgraph SHARDS["CHI tenzir: 3 shards x 1 replica"]
-        S0["shard 0<br/>chi-tenzir-ocsf-0-0-0<br/>10Gi PVC: S3 metadata + cache"]
-        S1["shard 1<br/>chi-tenzir-ocsf-1-0-0<br/>10Gi PVC"]
-        S2["shard 2<br/>chi-tenzir-ocsf-2-0-0<br/>10Gi PVC"]
+        S0["shard 0<br/>chi-tenzir-ocsf-0-0-0<br/>PVC: S3 metadata + cache"]
+        S1["shard 1<br/>chi-tenzir-ocsf-1-0-0<br/>PVC"]
+        S2["shard 2<br/>chi-tenzir-ocsf-2-0-0<br/>PVC"]
     end
     subgraph RUSTFS["rustfs (NAS)"]
         B["tenzir bucket<br/>clickhouse/0/ 1/ 2/<br/>storage.services.apocrathia.com:9009"]
@@ -231,7 +221,7 @@ flowchart LR
 ```
 
 - **Bucket layout**: each shard writes its own prefix in the `tenzir`
-  rustfs bucket (`clickhouse/0/`, `clickhouse/1/`, `clickhouse/2/` —
+  rustfs bucket (`clickhouse/0/`, `clickhouse/1/`, `clickhouse/2/`;
   the endpoint's shard token is expanded per pod by the operator, see
   the stitch note above). Creds come from the `tenzir-secrets` item
   (`aws-access-key-id` / `aws-secret-access-key`, rendered by
@@ -239,30 +229,32 @@ flowchart LR
   nodes read). Per-shard prefixes keep parts disjoint by construction
   (no reliance on table-UUID luck) and make a shard's data addressable
   for inspection or reset.
-- **Single copy**: exactly one copy of every row exists, in rustfs.
-  The old shape uploaded three (each replica ran the tiered policy and
-  pushed its own copy) — the bucket now grows 1x the stream, not ~3x.
+- **Single copy**: exactly one copy of every row exists, in rustfs;
+  the bucket grows at 1x the stream.
 - **The PVC is a metadata + cache disk, not a data disk**: the S3-disk
   metadata (the part listings mapping this shard's rustfs objects,
   `/var/lib/clickhouse/disks/rustfs/`) and the bounded `rustfs_cache`
-  read cache (LRU, 5Gi) live on the 10Gi Longhorn PVC. Losing a shard's
-  PVC **orphans that shard's rustfs parts** — data is single-copy AND
-  its metadata pointer is node-local; that is the ratified trade. A
+  read cache (LRU, size in
+  [`config/00-storage-s3.xml`](./config/00-storage-s3.xml)) live on the
+  Longhorn PVC (size in
+  [`cluster.yaml`](./cluster.yaml)). Losing a shard's
+  PVC **orphans that shard's rustfs parts**: data is single-copy AND
+  its metadata pointer is node-local; that is the trade. A
   pod restart on the same PVC reattaches cleanly; there is no
   kopia/snapshot wiring on these PVCs by design.
 - **Retention** (`ocsf.events_local` only): per-class `DELETE` horizons
   via `TTL time + INTERVAL multiIf(class_uid = 4001, 90, 400) DAY
-DELETE` — 400 days on everything, 90 on Network Activity (netflow +
+DELETE`: 400 days on everything, 90 on Network Activity (netflow +
   tetragon flows). No hot-to-cold move exists (S3-only policy, no
   second volume). One column-level TTL rides on top: `raw_data` keeps
   the original source document for 30 days only
   (`TTL toDateTime(time) + INTERVAL 30 DAY`, the tutorial's
   expire-raw-early pattern), then expires to NULL via a part-rewrite
-  merge — honored under `ttl_only_drop_parts = 1` because that setting
+  merge, honored under `ttl_only_drop_parts = 1` because that setting
   only gates row-delete TTLs (ClickHouse `MergeTreeSettings.cpp`: "A
   column `TTL` can only be honoured by rewriting the part, so the
   merges that clear expired columns are still assigned when this
-  setting is enabled"). Operator-tunable: change the `INTERVAL`s in
+  setting is enabled"). Tunable: change the `INTERVAL`s in
   `config/10-startup-scripts.xml` for fresh installs, `ALTER TABLE ...
 MODIFY TTL` server-side for live tables.
   `investigations.records_local` has NO TTL by design, a case record
@@ -271,9 +263,9 @@ MODIFY TTL` server-side for live tables.
   Putting the class in the partition key keeps each partition uniform
   in its TTL horizon, so `ttl_only_drop_parts = 1` stays a cheap
   whole-partition drop despite the per-class `multiIf` TTL. Steady
-  state is ~a dozen partitions per class per shard — comfortably in
-  the hundreds overall (the tetragon node's 50,747-partition ENOSPC is
-  the fleet's measured lesson in partition bloat). Consequence to
+  state is ~a dozen partitions per class per shard, comfortably in
+  the hundreds overall (the fleet has a measured partition-bloat
+  lesson: a node at 50,747 partitions hit ENOSPC). Consequence to
   know: a `DELETE` horizon lands whole-month late at most.
 - **What is NOT here**: no ReplicatedMergeTree, no Keeper, no
   `TO VOLUME` moves, no per-class tables, no `ocsf.fleet_assets`
@@ -283,12 +275,12 @@ MODIFY TTL` server-side for live tables.
 ## raw_data: the original document, kept 30 days
 
 Every feed map stamps the original source document into `raw_data`
-before any projection consumes it — the k8s audit event JSON, the
+before any projection consumes it: the k8s audit event JSON, the
 authentik event JSON, the fleet osquery result row, the Fleet host row
 (stamped in the pull pipeline ahead of its projection), the trivy
 report document, the tetragon export event, and the OpenCTI TAXII
 bundle record (through `homelab::intel::ocsf::normalize`, a wrapper
-around the vendored stix map — vendored packages are never
+around the vendored stix map; vendored packages are never
 hand-edited). The OCSF attribute's own definition is the contract:
 "the event data as received from the source", unparsed, as a string.
 The stamping point is pinned per feed by the package tests
@@ -297,15 +289,15 @@ The stamping point is pinned per feed by the package tests
 The column is `Nullable(String)`; the tutorial's own table uses
 `String DEFAULT ''` instead, deliberately non-Nullable because token
 and n-gram indexes (`hasToken(raw_data, ...)`) only build on
-non-Nullable columns — flip the column (and add the index) in a
+non-Nullable columns; flip the column (and add the index) in a
 future lap if that search lane is wanted.
 
 The cost is the tutorial's exact trade: `raw_data` is usually the
 largest field of an event, and it duplicates the source on top of the
-normalized event. On this lake the flood classes pay it — the tetragon
-export event measured ~4.8 KB/event of raw source (live rate
-diagnosis, 2026-10-15), on Network Activity (90-day row horizon) and
-the process/file classes — and the tutorial's sample shows the same
+normalized event. On this lake the flood classes pay it: the tetragon
+export event runs ~4.8 KB/event of raw source, on Network Activity
+(90-day row horizon) and the process/file classes. The tutorial's
+sample shows the same
 shape (`raw_data` alone was 17.39 of ~25 MiB compressed; expiring it
 early shrank the table to 16 MiB). The 30-day column TTL is what
 makes the duplication affordable: past a month the column expires to
@@ -315,7 +307,7 @@ disk, not 400 days.
 
 **The netflow exception**: netflow events carry no `raw_data`. The
 UniFi collector emits parsed flow records and `read_netflow` consumes
-the binary UDP datagram directly — no wire-format line ever exists as
+the binary UDP datagram directly, so no wire-format line ever exists as
 a document in the pipeline, so there is nothing original to keep;
 re-serializing the parsed flow record would fake a source document
 that never was. The normalized record IS the source on that feed.
@@ -325,8 +317,7 @@ that never was. The normalized record IS the source on that feed.
 Canonical definition: `config/10-startup-scripts.xml`. Writers and
 readers dial the Distributed fronts (`ocsf.events`,
 `investigations.records`); each shard holds the `_local` MergeTree
-tables. Live tables were re-created wholesale at the cutover (runbook
-below) — fresh slate, data forfeit by plan.
+tables.
 
 ```mermaid
 erDiagram
@@ -362,7 +353,7 @@ Inventory Info (fleet).
 
 ### Adding a class
 
-No DDL needed — that is the point of the single table. Point a pipeline
+No DDL needed; that is the point of the single table. Point a pipeline
 at `ocsf.events` with the class as a value (`class_uid` +
 `class_name`); every other field rides the catch-all. Promote a typed
 column only when a real query path filters, sorts, or aggregates on it,
@@ -381,9 +372,8 @@ fresh PVC re-CREATEs its local tables under its own rustfs prefix.
   failing ocsf CREATE cannot starve `investigations.records` of its
   bootstrap (see the ORDERING comment in the XML).
 - **Pairing gate**: init scripts never ALTER existing tables.
-  Schema evolution is operator-led: a DDL edit ships its live `ALTER`s
-  in the same lap, or the next boot aborts the whole file (the trap
-  above).
+  A DDL edit ships its live `ALTER`s in the same lap, or the next boot
+  aborts the whole file (the trap above).
 - **Caveat**: `throw_on_error` stays false (a boot-time DDL failure
   does not block the server from serving reads), so verify after any
   apply:
@@ -420,20 +410,16 @@ initiator checks privileges on the table the client names:
 `GRANT INSERT, SELECT ON ocsf.*` covers `ocsf.events` (the Distributed
 front), so the `tenzir` user inserts fine. The shard-side leg is a
 separate story: without an inter-server `<secret>` in the cluster
-config (our shape — the CHI does not set one), ClickHouse connects to
+config (the CHI does not set one), ClickHouse connects to
 the sibling shards as the per-replica cluster user, which defaults to
 `default` with an empty password, and the shard executes the work as
-that user. That wire path was verified live on this cluster
-(2026-11-26, read-only probe: `clickhouse-client` from
-`chi-tenzir-ocsf-0-0-0` to the `chi-tenzir-ocsf-0-1` service as
-`default` — accepted, the operator's `host_regexp` network restriction
-covers sibling CH pods). Net effect: the grants gate the front door;
+that user. Net effect: the grants gate the front door;
 shard-side work runs as the operator's network-restricted `default`
 user, reachable only from this CHI's own pods. If identity forwarding
 is wanted later, the operator supports a per-cluster secret
 (`spec.configuration.clusters[].secret`, switches distributed
-processing to `initial_user` mode) — a deliberate non-goal of this
-rebuild, noted here so the next lap does not rediscover it.
+processing to `initial_user` mode); that is a deliberate non-goal,
+noted so a future lap does not rediscover it.
 
 ## In-cluster endpoints
 
@@ -441,7 +427,7 @@ The operator creates the Services; name prefixes are fixed by its
 namer:
 
 - `clickhouse-tenzir.tenzir.svc.cluster.local` - CR-level service,
-  load-balanced across the three shards (the front door, see above).
+  headless over the ready shard pods (the front door, see above).
   HTTP 8123 + native TCP 9000 (Grafana's datasource plugin and the
   Tenzir writers' `to_clickhouse`/`from_clickhouse` legs both dial it).
 - `chi-tenzir-ocsf-<shard>-<replica>` services - per-shard, headless
@@ -449,56 +435,50 @@ namer:
   targets when you need a specific shard (pods are
   `chi-tenzir-ocsf-0-0-0`, `-1-0-0`, `-2-0-0`).
 
-## Cutover runbook (operator-gated; never run from an agent lap)
+## Reset runbook (operator-gated; never run from an agent lap)
 
-Fresh slate, data forfeit by plan. Every step is a live mutation — the
+Fresh slate, data forfeit by plan. Every step is a live mutation; the
 operator runs it, this section only records the order. Read-only probes
 (`SHOW TABLES`, `SELECT`) are fine any time.
 
-1. **Stop the writers.** The v7 flip had the writer pipelines down
-   anyway; confirm nothing is inserting (the front door's
-   `system.processes` or the pipelines' own status).
-2. **Drop both databases on the old cluster** (1 shard x 3 replicas,
-   `ReplicatedMergeTree`: a `DROP DATABASE` is per-replica-local, so
-   hit every pod — this also deletes each replica's rustfs cold parts
-   and cleans the per-PVC S3-disk metadata):
+1. **Stop the writers.** Confirm nothing is inserting (the front
+   door's `system.processes` or the pipelines' own status).
+2. **Drop both databases on every shard pod** (plain `MergeTree` is
+   per-node local, so hit each pod; this also deletes each shard's
+   rustfs parts and cleans the per-PVC S3-disk metadata):
 
    ```bash
-   for p in chi-tenzir-ocsf-0-0-0 chi-tenzir-ocsf-0-1-0 chi-tenzir-ocsf-0-2-0; do
+   for p in chi-tenzir-ocsf-0-0-0 chi-tenzir-ocsf-1-0-0 chi-tenzir-ocsf-2-0-0; do
      kubectl exec -n tenzir "$p" -- clickhouse-client \
        --query "DROP DATABASE IF EXISTS ocsf SYNC; DROP DATABASE IF EXISTS investigations SYNC"
    done
    ```
 
-3. **Tear down the old CRs.** `kubectl delete chi -n tenzir tenzir`
-   (the operator removes its StatefulSets and services). The keeper CR
-   goes either via Flux prune on merge (this layer's Kustomization has
-   `prune: true` and `keeper.yaml` is gone from git) or explicitly:
-   `kubectl delete chk -n tenzir tenzir`.
-4. **Delete the leftover PVCs** — they survive CR deletion, the new
-   claim size is 10Gi (PVCs cannot shrink, and the surviving
-   shard-0-named PVC would carry old residue):
+3. **Tear down the CHI.** `kubectl delete chi -n tenzir tenzir`
+   (the operator removes its StatefulSets and services), or delete
+   this layer from git and let Flux prune it.
+4. **Delete the leftover PVCs**: they survive CR deletion, and a
+   surviving PVC would carry stale S3-disk metadata (PVCs cannot
+   shrink to a smaller claim either):
 
    ```bash
    kubectl -n tenzir delete pvc \
-     data-chi-tenzir-ocsf-0-0-0 data-chi-tenzir-ocsf-0-1-0 data-chi-tenzir-ocsf-0-2-0 \
-     keeper-data-chk-tenzir-ocsf-0-0 keeper-data-chk-tenzir-ocsf-0-1 keeper-data-chk-tenzir-ocsf-0-2
+     data-chi-tenzir-ocsf-0-0-0 data-chi-tenzir-ocsf-1-0-0 data-chi-tenzir-ocsf-2-0-0
    ```
 
-   (List first: `kubectl get pvc -n tenzir` — match the
-   `data-chi-*` / `keeper-data-chk-*` names actually present.)
+   (List first: `kubectl get pvc -n tenzir`; match the `data-chi-*`
+   names actually present.)
 
-5. **Wipe the old rustfs prefixes**: the whole `tenzir/clickhouse/`
-   prefix (stale 3x-era parts + any metadata orphans the drops missed —
-   the new layout writes `clickhouse/0/`, `1/`, `2/` from scratch) and
-   the retired `tenzir/ocsf/` parquet archive prefix. Whatever S3
+5. **Wipe the rustfs prefixes**: the whole `tenzir/clickhouse/`
+   prefix (parts + any metadata orphans the drops missed; the layout
+   rewrites `clickhouse/0/`, `1/`, `2/` from scratch). Whatever S3
    client the operator uses against rustfs
    (`storage.services.apocrathia.com:9009`) is fine; verify empty with
    a listing.
-6. **Apply the new CHI**: merge to main and let Flux reconcile, or
-   `kubectl apply -k` the kustomize render from the operator's
-   checkout. The three shard pods come up, each running the startup
-   scripts (idempotent, no Keeper dependency).
+6. **Re-apply the CHI**: merge to main and let Flux reconcile, or
+   `kubectl apply -k` the kustomize render. The shard pods come up,
+   each running the startup scripts (idempotent, no Keeper
+   dependency).
 7. **Verify** (all read-only):
 
    ```bash
@@ -510,7 +490,7 @@ operator runs it, this section only records the order. Read-only probes
      kubectl exec -n tenzir chi-tenzir-ocsf-$s-0 -- clickhouse-client \
        --query "SELECT hostName(), count() FROM clusterAllReplicas('ocsf', system.tables) WHERE database IN ('ocsf','investigations') GROUP BY hostName()"
    done
-   # one Distributed read + the cache layer the prototype never validated:
+   # one Distributed read + the cache layer:
    kubectl exec -n tenzir chi-tenzir-ocsf-0-0-0 -- clickhouse-client -h clickhouse-tenzir \
      --query "SELECT count() FROM ocsf.events; SELECT name, type, path FROM system.disks; SELECT * FROM system.storage_policies"
    ```
@@ -519,15 +499,14 @@ operator runs it, this section only records the order. Read-only probes
    `records_local` in `investigations`; three hostnames in the
    clusterAllReplicas read; `count() = 0`; `rustfs` (s3) +
    `rustfs_cache` (cache) disks and the `s3_only` policy on every
-   shard. The cache-disk layer is the one piece of this rebuild with
-   no prior prototype validation — if a shard fails to boot on it, the
+   shard. If a shard fails to boot on the cache disk, the
    symptom is a `BAD_ARGUMENTS` disk error in the pod logs and the
    fallback is dropping the `rustfs_cache` disk from
    `config/00-storage-s3.xml` (point the policy volume at `rustfs`
    directly), not a revert of the whole shape.
 
 8. **Resume the pipelines.** Writers dial the front door unchanged;
-   inserts shard by `rand()` across the three shards.
+   inserts shard by `rand()` across the shards.
 
 ## OCSF references
 
@@ -550,16 +529,15 @@ kustomize build flux/manifests/04-apps/security/tenzir/clickhouse > /dev/null
 xmllint --noout flux/manifests/04-apps/security/tenzir/clickhouse/config/*.xml
 helm repo add altinity https://helm.altinity.com
 helm template altinity-operator altinity/altinity-clickhouse-operator \
-  --version 0.27.4 -n clickhouse \
+  --version $(yq '.spec.chart.spec.version' \
+    flux/manifests/03-services/clickhouse/operator.yaml) -n clickhouse \
   -f <(yq '.spec.values' flux/manifests/03-services/clickhouse/operator.yaml)
 ```
 
-The CRs match the operator chart 0.27.4 CRD schemas. The S3 disk shape
+The CRs match the operator chart's CRD schemas (chart version pinned
+in `03-services/clickhouse/operator.yaml`). The S3 disk shape
 (endpoint + `from_env` creds), JSON types, dotted columns, and
-`startup_scripts` run live on the pinned `clickhouse-server:26.10.3.7`
-in this cluster; the sharded Distributed layout, the
+`startup_scripts` run live on the pinned `clickhouse-server` image in
+[`cluster.yaml`](./cluster.yaml); the sharded Distributed layout, the
 `spec.reconcile.macros` files substitution, and the cache-disk layer
-are new with this rebuild and got their first live validation at the
-cutover runbook's verify step (see step 7 for the cache-disk
-fallback). The pod-to-pod `default`-user wire path the Distributed
-engine depends on was probed live, read-only, 2026-11-26.
+run live on this cluster.

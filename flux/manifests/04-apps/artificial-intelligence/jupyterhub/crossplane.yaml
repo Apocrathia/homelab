@@ -5,9 +5,9 @@ metadata:
   name: authentik-terraform-token
   namespace: jupyterhub
 spec:
-  # Scoped Authentik service-account token. Never a bare managed Secret,
-  # the operator creates the 1Password item crossplane-terraform-secrets
-  # (vault "Secrets", field authentik-terraform-token), and the OnePassword
+  # Scoped Authentik service-account token. Never a bare managed Secret:
+  # the 1Password item crossplane-terraform-secrets (vault "Secrets",
+  # field authentik-terraform-token) is hand-created, and the OnePassword
   # Connect operator syncs it as the authentik-terraform-token Secret
   # consumed by the ProviderConfig in this file. Same item as every other
   # authentik-consumer copy (headlamp, chaos-mesh, misp, opencti, matrix,
@@ -83,8 +83,7 @@ spec:
     # import blocks in authentik.tf that stay inert while their variables
     # hold the defaults: plan reads No changes forever. The merge gate injects the witness varmap once at merge, then clears it.
     # Steady state resumes with no varmap and no provider restart (fresh workspaces
-    # born Inline). NO cleanup companion: every live object ADOPTS: the
-    # retired blueprint ConfigMap prunes away and the live objects
-    # survive for this workspace to take over.
+    # born Inline). NO cleanup companion: every live object ADOPTS and
+    # survives for this workspace to take over.
     source: Inline
     module: ""

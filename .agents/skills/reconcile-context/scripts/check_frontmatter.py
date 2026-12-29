@@ -9,8 +9,8 @@ rule), templates/agents/*.tmpl, and .agents/agents/ personas.
 
 Every skill must carry a flat YAML frontmatter block with `name` (matching
 the directory) and `description`. Harnesses render `description` into flat
-tables, so a literal block scalar (`|`) — which preserves internal newlines
-— silently breaks them; folded (`>`) and inline scalars are fine.
+tables, so a literal block scalar (`|`), which preserves internal newlines,
+silently breaks them; folded (`>`) and inline scalars are fine.
 
 Frontmatter findings warn by default so an adopting repo does not fail on
 day one; pass --strict to promote them to failures. Structural failures
@@ -18,7 +18,7 @@ day one; pass --strict to promote them to failures. Structural failures
 
 Parsing is a deliberate flat-mapping scan, stdlib only. Frontmatter in
 this protocol is a flat `key: value` mapping, so a full YAML parser adds
-nothing — and an `import yaml` has been observed to deadlock on system
+nothing; `import yaml` can deadlock on system
 Pythons with a broken user-site PyYAML, which no hook-safe script can
 afford.
 
@@ -66,7 +66,7 @@ def extract_frontmatter(content: str) -> tuple[bool, str, str]:
 
     Tolerant of UTF-8 BOM (via the utf-8-sig read) and CRLF. A file whose
     only `---` is the opening delimiter has no frontmatter block, same as
-    a file with none — the body is then the whole file.
+    a file with none; the body is then the whole file.
     """
     content = content.replace("\r\n", "\n").replace("\r", "\n")
     match = _FRONTMATTER_RE.match(content)

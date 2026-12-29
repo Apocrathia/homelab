@@ -24,10 +24,11 @@ spec:
       container:
         name: node
         port: 5858
-        # The chart renders env from app.container.env — the original MR
-        # nested it at app.env, so Helm dropped it and NODE_ENV never reached
-        # the process. Without NODE_ENV=production the server registers no
-        # static routes and no SPA catch-all: every non-API GET 404s.
+        # The chart renders env from app.container.env; nesting it
+        # elsewhere (e.g. app.env) makes Helm drop it and NODE_ENV never
+        # reaches the process. Without NODE_ENV=production the server
+        # registers no static routes and no SPA catch-all: every non-API
+        # GET 404s.
         env:
           - name: NODE_ENV
             value: production

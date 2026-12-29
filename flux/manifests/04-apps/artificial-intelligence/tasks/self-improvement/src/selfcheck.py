@@ -81,11 +81,10 @@ assert inv.parse_iteration_block("no json here") is None
 assert inv.parse_iteration_block("```json\n[1,2]\n```") is None  # list, not object
 print("ITERATION PARSE/VALIDATE CHECKS PASS")
 
-# --- reply-parse robustness (2026-11-23 19:11Z format-fail lessons) -----------
-# Both pod attempts exited "no iteration json block" on replies that ENDED in
-# a valid-looking block: the parsed text is every turn joined together, and
-# the old first-match fence regex let an earlier turn's draft shadow the
-# final block; tag-case variance and fences inside string values broke it too.
+# --- reply-parse edge cases (last fenced object wins) ---------------------------
+# The parsed text is every turn joined together, so an earlier turn's draft
+# must not shadow the final block; tag-case variance and fences inside
+# string values also break naive first-match parsing.
 
 final_obj = {
     "summary": "blocked: gitlab route dead, mirror reads only",
@@ -121,7 +120,7 @@ stale_draft = (
     + "\n```"
 )
 
-# an earlier turn's fenced draft — invalid json — must not shadow the final block
+# an earlier turn's fenced draft (invalid json) must not shadow the final block
 draft_shadow = (
     "Working the queue; draft so far:\n\n```json\n"
     '{"summary": "wip", "iteration": {"outcome": ..., "item": "x"},}\n```.\n\nTurn 8, final:\n\n' + final_block + "\n"
@@ -157,10 +156,10 @@ assert trailing is not None and inv.validate_iteration(trailing)["iteration"]["o
 # the robust shapes still feed the schema unchanged
 shadowed = inv.validate_iteration(inv.parse_iteration_block(draft_shadow))
 assert shadowed["iteration"]["item"] == "refresh the github mirror"
-# unfenced json stays a loud failure (the 18:11Z prose-dump class is a prompt bug, not a parser one)
+# unfenced json stays a loud failure (a prose dump is a prompt bug, not a parser one)
 assert inv.parse_iteration_block(json.dumps(final_obj)) is None
 
-# parse failure logs the FULL reply at ERROR (the 300-char window hid the defect twice)
+# parse failure logs the FULL reply at ERROR (a truncated window can miss the defect)
 buf = io.StringIO()
 handler = logging.StreamHandler(buf)
 handler.setFormatter(logging.Formatter("%(levelname)s %(message)s"))

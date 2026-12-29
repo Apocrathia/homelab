@@ -26,12 +26,12 @@ RefreshArtist (one full-root scan, ~25-35 min under load, waited out with a
 cancelled and the pass falls back to rename-only.
 
 After the rename loop, the pass updates the metadata written inside the audio
-files themselves with ONE library-wide `RetagArtist` command (the API behind
-the UI's "Write Metadata Tags"). Lidarr diffs each file's tags against its
-metadata server-side and writes only files that changed, so the command is
-idempotent across runs and needs no preview: the per-artist `/retag` preview
-re-reads every file's tags over SMB just to count diffs, which blew the 30s
-HTTP read timeout on the ten biggest catalogs in the 2026-11-25 run. The
+files themselves with ONE library-wide `RetagArtist` command. Lidarr diffs
+each file's tags against its metadata server-side and writes only files
+that changed, so the command is idempotent across runs and needs no
+preview: the per-artist `/retag` preview re-reads every file's tags over
+SMB just to count diffs and can exceed the 30s HTTP read timeout on
+large catalogs. The
 command is waited out with a 60-minute budget (`ARRSYNC_RETAG_TIMEOUT`,
 default 3600); on timeout it is cancelled and the run degrades loudly
 (`retag: incomplete` in the summary) without failing items, and the next run

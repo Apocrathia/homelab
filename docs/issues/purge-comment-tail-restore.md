@@ -56,5 +56,5 @@ narration.
 ## Notes
 
 The audit's other follow-ups (the two `--timeout=3600s` restorations in
-`helm/cnpg-data-restore/README.md`) are already fixed on main — do not redo.
+`helm/cnpg-data-restore/README.md`) are already fixed on main; do not redo.
 Durable refs: purge commit `01a742033`, pre-image `02c0c25af`.

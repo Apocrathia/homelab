@@ -9,9 +9,9 @@
 # cycle. Idempotent by design: misp-stix derives STIX ids from MISP uuids,
 # so re-pushed unchanged events are storage no-ops server-side. The
 # double-import question (the direct MISP connector already imports
-# everything into OpenCTI) is the operator's first-push gate: the default
-# scope pushes exactly ONE event pending that verdict - see the MISP_STIX_SCOPE
-# comment below. Mechanism and inline citations in misp_stix_push.py.
+# everything into OpenCTI) gates the first push: the default scope pushes
+# exactly ONE event pending that verdict; see the MISP_STIX_SCOPE comment
+# below. Mechanism and inline citations in misp_stix_push.py.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -58,24 +58,22 @@ spec:
               command: ["python", "/app/misp_stix_push.py"]
               env:
                 # In-cluster Service, same direct-to-Service path as the
-                # sibling misp cronjobs - no gateway hairpin, no TLS
+                # sibling misp cronjobs: no gateway hairpin, no TLS
                 # needed. The auth key header rides the pod network.
                 - name: MISP_URL
                   value: http://misp.misp.svc.cluster.local:8080
                 # Read-only MISP auth key (dedicated user, org Apocrathia;
                 # restSearch is a read, so the minimal role suffices). The
-                # operator mints the key and adds the `stix-push-key`
-                # field to the `misp-secrets` 1Password item post-merge
-                # (README); until it syncs, fired jobs wait on the missing
-                # key (CreateContainerConfigError), the same intended
-                # step-0 ordering as the prune-key pattern.
+                # key lives in the `misp-secrets` 1Password item, field
+                # `stix-push-key` (README); until it syncs, fired jobs
+                # wait on the missing key (CreateContainerConfigError).
                 - name: MISP_KEY
                   valueFrom:
                     secretKeyRef:
                       name: misp-secrets
                       key: stix-push-key
                 # OpenTAXII Service, direct-to-Service like the canary
-                # lane's push - no gateway hairpin, no TLS on the pod
+                # lane's push: no gateway hairpin, no TLS on the pod
                 # network. The POST is anonymous (the stix-feed collection
                 # has public write), so no OpenTAXII account or secret.
                 - name: TAXII_URL
@@ -89,10 +87,10 @@ spec:
                 - name: TAXII_COLLECTION
                   value: "952c801c-e4c8-4316-a565-5f97221e799f"
                 # First-push dedup gate (docs/issues/opentaxii-feed-sources.md):
-                # default `latest` pushes exactly ONE event - the most
-                # recently modified published one - so the operator can
-                # compare OpenCTI's import against the direct MISP
-                # connector before widening. Widen by editing this value:
+                # default `latest` pushes exactly ONE event, the most
+                # recently modified published one, so OpenCTI's import can
+                # be compared against the direct MISP connector before
+                # widening. Widen by editing this value:
                 # `window` (events modified within MISP_STIX_WINDOW) is the
                 # steady-state posture after the verdict, `all` the
                 # one-time backfill of every published event, `tag:<name>`
@@ -120,11 +118,9 @@ spec:
                 # Peak memory is one event's parsed STIX bundle plus its
                 # serialized envelope copies (per-event fetches, script
                 # never holds the whole corpus): the biggest live event is
-                # 12,126 attributes (~10 MB of STIX JSON, live-verified
-                # 2026-11-21), so 512Mi covers a several-times-larger event
-                # with margin - the same sizing rationale as
-                # misp-event-prune. Steady-state hourly runs touch one
-                # event or none.
+                # 12,126 attributes (~10 MB of STIX JSON), so 512Mi covers
+                # a several-times-larger event with margin. Steady-state
+                # hourly runs touch one event or none.
                 limits:
                   memory: 512Mi
               volumeMounts:

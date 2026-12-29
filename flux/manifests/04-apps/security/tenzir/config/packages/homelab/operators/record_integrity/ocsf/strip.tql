@@ -14,15 +14,15 @@ description: |
   WHAT IS STRIPPED, keyed on class_uid: the one artifact class that
   survives the canonical serialization. The canonical form
   ("tenzir-sorted-json-snn": print_json's strip=true) drops null
-  fields, null list elements, and emptied records/lists recursively —
-  the same bytes the write-side serializer keeps — so every NULLABLE
+  fields, null list elements, and emptied records/lists recursively,
+  the same bytes the write-side serializer keeps, so every NULLABLE
   common column's null artifact is fingerprint-invisible on its own
   (a null field and a missing field hash identically; the
   detection-verify-roundtrip test pins this for the events column
   set). Only a DEFAULT-bearing non-nullable column injects a non-null
   value the record never carried:
 
-  - 6003 API_Activity: severity_id == 0 — the k8s-audit pipeline never
+  - 6003 API_Activity: severity_id == 0; the k8s-audit pipeline never
     writes severity_id, so the Int8 DEFAULT 0 column materializes on
     every read-back row. Stripping fires only when the read-back
     value equals the artifact signature (0); a pipeline that WRITES
@@ -35,7 +35,7 @@ description: |
 
   NOT INVERTIBLE HERE: JSON-borne null-valued fields (non-column paths)
   are dropped by Tenzir's serializer on the write path and leave no
-  trace in the row — the tetragon maps' unmapped literals (policy_name,
+  trace in the row; the tetragon maps' unmapped literals (policy_name,
   pod.name, pod.namespace on non-kprobe/non-pod records) are
   irrecoverable, so those chains cannot verify from the row alone (the
   design fork,
@@ -46,7 +46,7 @@ description: |
 
 // Read-back records only: the walk's read operator calls this per
 // class before verify; the package tests drive it with round-trip
-// fixtures. Keyed on class_uid — ocsf.events read-backs only.
+// fixtures. Keyed on class_uid; ocsf.events read-backs only.
 match class_uid? {
   6003 => {
     // API Activity: the Int8 DEFAULT 0 artifact (k8s-audit pipeline never

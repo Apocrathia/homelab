@@ -18,4 +18,4 @@ two instances on one store is undefined behavior).
 4. `tenzir deployment tracker set --branch tetragon --auto-deploy true`.
 
 Pipeline content: [`../../config/deployments/tetragon/`](../../config/deployments/tetragon/).
-tetragon-ocsf (the export flood's OCSF mapping + attest), tetragon-ingest-http (the alloy exporter's OTLP listener), tetragon-attest-verify (the record_integrity walk). The deployment exists so the flood's CPU/memory behavior cannot starve the detection plane (the deployment is the isolation unit). Resources: 4 CPU / 12 Gi limits.
+tetragon-ocsf (the export flood's OCSF mapping + attest), tetragon-ingest-http (the alloy exporter's OTLP listener), tetragon-attest-verify (the record_integrity walk). The deployment exists so the flood's CPU/memory behavior cannot starve the detection plane (the deployment is the isolation unit; resources in [`helmrelease.yaml`](./helmrelease.yaml)).

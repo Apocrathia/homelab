@@ -5,9 +5,9 @@ metadata:
   name: authentik-terraform-token
   namespace: openhands
 spec:
-  # Scoped Authentik service-account token. Never a bare managed Secret,
-  # the operator creates the 1Password item crossplane-terraform-secrets
-  # (vault "Secrets", field authentik-terraform-token), and the OnePassword
+  # Scoped Authentik service-account token. Never a bare managed Secret:
+  # the 1Password item crossplane-terraform-secrets (vault "Secrets",
+  # field authentik-terraform-token) is hand-created, and the OnePassword
   # Connect operator syncs it as the authentik-terraform-token Secret
   # consumed by the ProviderConfig in this file. Same item as headlamp's and
   # chaos-mesh's copies; the namespace differs.

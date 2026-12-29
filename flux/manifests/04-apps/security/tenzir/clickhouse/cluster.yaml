@@ -4,9 +4,7 @@
 # plain MergeTree per shard on the S3-only rustfs policy, a Distributed
 # front table per store. No replication and no Keeper: one copy of every
 # row in rustfs, durability is the object store's job. Sharding key is
-# rand() (class_uid would pin the flood class onto one shard). Design
-# rationale: the OCSF store rebuild plan (delete-on-ship'd; git
-# history is the archive).
+# rand() (class_uid would pin the flood class onto one shard).
 #
 # In-cluster endpoints (operator-created Services; pattern prefixes are
 # fixed by the operator namer):
@@ -129,9 +127,9 @@ spec:
     # headless, so the name resolves straight to the ready shard pod
     # IPs (CoreDNS rotates the answers; a dead shard drops out on its
     # own; a client latches one shard until reconnect, fine at this
-    # writer count). Direct pod connections keep the writers off the
-    # Cilium service-translation layer, which intermittently dropped
-    # live flows (.scratch/tenzir-ch-killer/report.md). Any shard
+    # writer count). Headless is deliberate: the Cilium
+    # service-translation layer intermittently dropped live writer
+    # flows when connections rode a ClusterIP service. Any shard
     # serves: the Distributed table fans writes out server-side.
     # generateName keeps the rendered name the pipelines dial.
     # serviceTemplates[].spec is NOT merged with operator defaults -
@@ -150,7 +148,7 @@ spec:
     podTemplates:
       - name: clickhouse-pod
         spec:
-          # One shard per host: with 3 shards on 4 nodes a single node
+          # One shard per host: a single node
           # crash takes exactly one shard's availability (its data
           # survives in rustfs; the pod reschedules and reattaches).
           affinity:

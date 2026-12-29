@@ -66,7 +66,7 @@ drop_null_fields src_endpoint, dst_endpoint
 fork {
   metadata.uid = metadata.uid? if metadata.uid? != null else uuid()
   // ORDERING (same risk as the tetragon direct leg): the chain is
-  // stamped in (time, metadata.uid) order — the same key the verify
+  // stamped in (time, metadata.uid) order, the same key the verify
   // walk re-sorts on. A sort on the unbounded stream buffers
   // unbounded, so the direct leg BOUNDS the sort with a 60s
   // event-time tumbling window. The window boundaries partition

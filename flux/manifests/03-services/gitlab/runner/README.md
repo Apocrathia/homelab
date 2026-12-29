@@ -10,12 +10,12 @@ the shared rootless buildkitd service in the `buildkit` namespace
 ## Architecture
 
 - **Operator** ([`../runner-operator/`](../runner-operator/README.md)): upstream
-  `gitlab-runner-operator` v1.55.1 applied from the git tag via Flux
+  `gitlab-runner-operator` v1.56.0 applied from the git tag via Flux
   (CRD + RBAC) with a repo-owned manager Deployment, in
   `gitlab-runner-system`. Owns the `Runner` CRD and generates each runner's
   manager deployment, executor RBAC, and config.
-- **Runner CR** (`runner.yaml`): one runner `homelab`, concurrent 40,
-  glrt- token from 1Password, pinned alpine runner/helper images
+- **Runner CR** (`runner.yaml`): one runner `homelab` (concurrency set
+  there), glrt- token from 1Password, pinned alpine runner/helper images
   (19.6.1). The operator provisions the executor ServiceAccount and Role;
   job pods use the namespace default SA and need no API rights.
 - **Executor config** (`config.toml`, packaged as the generated
@@ -39,7 +39,7 @@ user-namespace work that unprivileged job pods (uid 1000, pod-security
 bounding-set SYS_ADMIN the user-namespace syscalls need (helper and
 service containers drop all caps; build containers drop only NET_RAW,
 the gitlab-runner default) - so jobs need only TCP connectivity and
-`BUILDKIT_HOST=tcp://buildkitd.buildkit.svc.cluster.local:1234` — the
+`BUILDKIT_HOST=tcp://buildkitd.buildkit.svc.cluster.local:1234`: the
 five-label FQDN, because job pods run `ndots=1` DNS with no explicit
 search domains.
 Registry credentials stay client-side; see the buildkit README for the CI
@@ -51,17 +51,6 @@ job shape.
 | --------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
 | `gitlab-runner-token`       | OnePasswordItem `vaults/Secrets/items/gitlab-runner-token` (`secret.yaml`), field `runner-token` | Runner authentication token (glrt-)                       |
 | `docker-io-imagepullsecret` | ESO from 1Password `docker-credentials` (`docker-externalsecret.yaml`)                           | Docker Hub auth for pod image pulls (injected by Kyverno) |
-
-## What was dropped (vs the old chart install)
-
-- buildah executor config with privileged build containers; image builds
-  moved to the shared [buildkitd](../buildkit/README.md) service
-- the Docker Hub secret volume mount in job pods (it existed for buildah
-  auth)
-- the chart's `HOME` and register workarounds (the operator generates the
-  manager config itself)
-- 4 replica chart managers at concurrent 10 each; now one manager at
-  concurrent 40
 
 ## Setup / token rotation
 

@@ -1,23 +1,15 @@
 # Hubble's Authentik stack: HCL half of the canonical file pair.
 #
-# Pair contract: crossplane.yaml carries the Crossplane objects
-# (OnePasswordItem + ProviderConfig + Workspace); authentik.tf is the
-# single source of truth for the HCL. kustomization.yaml stitches them at
-# build time: configMapGenerator packages this file and the replacements
-# rule copies its bytes into spec.forProvider.module (source: Inline,
-# module: "" placeholder), so the rendered module stays byte-identical to
-# this file. Never render this directory outside kustomize.
+# Pair contract: crossplane.yaml carries the Crossplane objects and this
+# file is the single source of truth for the HCL; kustomization.yaml
+# stitches them at build time, so never render this directory outside
+# kustomize.
 #
-# ADOPTION (not fresh create, not state parity): the live provider,
-# application, admins binding, and outpost are BLUEPRINT-CREATED (the
-# retired authentik-blueprint-hubble ConfigMap); this workspace takes
-# them over via the import blocks at the bottom of this file: uuids
-# intact, no recreate, nobody re-logs in. The witness ids (provider pk, binding uuid, outpost
-# uuid) ride the GATE-TIME varmap only and never appear in git: suspend
-# the tree pre-merge, apply the patched render ONCE with the adoption
-# varmap, confirm "N to import, 0 to add",
-# clear the varmap, resume. Steady state: varmap absent -> gated imports
-# inert -> plan reads No changes forever.
+# ADOPTION: the live objects are adopt-only (never create, never
+# delete); the gated import blocks at the bottom of this file take them
+# over with uuids intact. Witness ids ride the merge-gate varmap only,
+# never git; steady state (varmap absent) leaves the gated imports
+# inert and the plan reads No changes.
 #
 # Proxy mode: provider + application + admins binding + outpost. NOT
 # shared: live carries only the admins binding (no users binding, no
@@ -32,19 +24,15 @@ terraform {
     }
   }
 
-  # PARTIAL backend (the module's versions.tf shape): the per-app args
-  # (secret_suffix/namespace/in_cluster_config) come from the ProviderConfig
-  # spec.backendFile: the provider writes them to crossplane.remote.tfbackend
-  # and passes them via -backend-config at tofu init. The empty block MUST
-  # stay: -backend-config without a backend block falls back to the LOCAL
-  # backend (warning only), which reads an EMPTY state and plans a full
-  # duplicate create set: the adoption bar dies right there.
+  # Partial backend: per-app args come from the ProviderConfig
+  # spec.backendFile at tofu init. The empty block must stay: without it
+  # tofu falls back to a local backend, reads an empty state, and plans a
+  # full duplicate create set.
   backend "kubernetes" {}
 }
 
 provider "authentik" {
-  # House convention for in-cluster Authentik consumers (kagent, the
-  # tak LDAP outpost, the kube-apiserver OIDC issuer): the public
+  # House convention for in-cluster Authentik consumers: the public
   # gateway hostname. The provider appends /api/v3 itself.
   url = "https://auth.gateway.services.apocrathia.com"
 
@@ -66,9 +54,8 @@ data "authentik_flow" "authentication" {
   slug = "default-authentication-flow"
 }
 
-# Admins-group binding source, order-10 parity with the retired blueprint.
-# include_users=false keeps the group's member list out of the state
-# Secret.
+# Admins-group binding source. include_users=false keeps the group's
+# member list out of the state Secret.
 data "authentik_group" "admins" {
   name          = "admins"
   include_users = false
@@ -80,8 +67,7 @@ data "authentik_service_connection_kubernetes" "local" {
   name = "Local Kubernetes Cluster"
 }
 
-# Proxy provider: retired-blueprint parity; every value matches the live
-# row (verified in the authentik DB), so the gate import plans zero drift.
+# Proxy provider.
 resource "authentik_provider_proxy" "app" {
   name                = "hubble-proxy-provider"
   mode                = "proxy"
@@ -92,9 +78,9 @@ resource "authentik_provider_proxy" "app" {
   internal_host = "http://hubble-ui.cilium-system.svc.cluster.local:80"
   external_host = "https://hubble.gateway.services.apocrathia.com"
 
-  # FALSE is the blueprint-era live value: the TF resource default is
-  # TRUE, so an omitted attribute would PATCH the live row to true on the
-  # first apply after the gate.
+  # The live value is false and the TF resource default is TRUE, so an
+  # omitted attribute would PATCH the live row to true on the first
+  # apply after the gate.
   intercept_header_auth = false
 
   # skip_path_regex omitted: live row is empty; an explicit value would
@@ -106,8 +92,7 @@ resource "authentik_provider_proxy" "app" {
   access_token_validity = "hours=1"
 }
 
-# Application: retired-blueprint parity; protocol_provider replaces the
-# blueprint's provider FK.
+# Application.
 resource "authentik_application" "app" {
   name            = "Hubble"
   slug            = "hubble"
@@ -123,21 +108,19 @@ resource "authentik_application" "app" {
 }
 
 # IMMEDIATELY after the application: a proxy app without policies is open
-# to ALL authenticated users until this binding lands. Order-10 parity
-# with the retired blueprint. No count: the binding always
-# exists, so its state address carries no [0] index.
+# to ALL authenticated users until this binding lands. No count: the
+# binding always exists, so its state address carries no [0] index.
 resource "authentik_policy_binding" "admins" {
   target = authentik_application.app.uuid
   group  = data.authentik_group.admins.id
   order  = 10
 }
 
-# The outpost itself: retired-blueprint config parity, every key the
-# blueprint set; the parentRef list is the not-shared shape (main-gateway
-# only, no tailnet parentRef) and jsonencode key order is tofu-canonical
-# (sorted). The outpost provisions its own
-# HTTPRoute from kubernetes_httproute_parent_refs: the hand-written
-# httproute.yaml stays commented out on purpose.
+# The outpost itself. The parentRef list is the not-shared shape
+# (main-gateway only, no tailnet parentRef) and jsonencode key order is
+# tofu-canonical (sorted). The outpost provisions its own HTTPRoute from
+# kubernetes_httproute_parent_refs: the hand-written httproute.yaml stays
+# commented out on purpose.
 resource "authentik_outpost" "app" {
   name = "hubble-outpost"
   type = "proxy"
@@ -215,25 +198,21 @@ variable "import_outpost_uuid" {
   default     = ""
 }
 
-# Application import: UNGATED by design: applications import BY SLUG and
-# the slug is a static literal here, so no gate variable exists. At
+# Application import: UNGATED by design: applications import BY SLUG
+# and the slug is a static literal here, so no gate variable exists. At
 # steady state the target is already in tofu state and the block is a
-# no-op (tofu ignores import blocks for resources already in state); if
-# the state Secret is ever lost, this block re-adopts the application
-# row automatically on the next plan.
+# no-op; if the state Secret is ever lost, this block re-adopts the
+# application row automatically on the next plan.
 import {
   to = authentik_application.app
   id = "hubble"
 }
 
-# Generated-id imports ride GATED blocks, default off. Gating recipe
-# (tofu 1.10.8, module-as-root): count is REJECTED on an
-# import block ("Unsupported argument"); an ungated import with an EMPTY
-# id is silently skipped by tofu and a fresh create is planned; the
-# validation above turns that into a loud failure instead. for_each is a
-# pure on/off gate (toset(["g"]) on, toset([]) off) with a STATIC to:
-# adoption=false at steady state yields zero import instances, and after
-# the gate the blocks are inert because state already holds the targets.
+# Generated-id imports ride GATED blocks, default off: count is
+# rejected on import blocks, and an ungated import with an EMPTY id is
+# silently skipped by tofu and a fresh create planned; the validation
+# above turns that into a loud failure instead. for_each is a pure
+# on/off gate (toset(["g"]) on, toset([]) off) with a STATIC to.
 import {
   for_each = var.adoption ? toset(["g"]) : toset([])
   to       = authentik_provider_proxy.app

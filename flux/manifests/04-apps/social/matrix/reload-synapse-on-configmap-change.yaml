@@ -11,13 +11,13 @@ metadata:
     policies.kyverno.io/description: >-
       The generic-app chart ships the homeserver.yaml template in a
       ConfigMap but carries no checksum annotation on the Deployment pod
-      template, so ConfigMap-only changes never roll the pod — the
+      template, so ConfigMap-only changes never roll the pod: the
       render-config init container renders homeserver.yaml into /data
       only at pod start, so a config edit sits inert until a manual
       restart. When matrix-synapse-config is written, stamp a changing
       annotation on the synapse Deployment pod template to trigger a
-      rolling restart. Copied from reload-mas-on-configmap-change (same
-      chart gap); keep the two files structurally identical.
+      rolling restart. Same chart gap as reload-mas-on-configmap-change;
+      keep the two files structurally identical.
 spec:
   failurePolicy: Fail
   # Fires when the ConfigMap is written (admission); the mutate-existing
@@ -49,13 +49,11 @@ spec:
     namespaceSelector:
       matchLabels:
         kubernetes.io/metadata.name: matrix
-  # Resolve the target by API read instead of the legacy static
-  # mutate.targets entry: the CEL API can resolve targets from trigger
-  # variables, so the legacy "target must be static" caveat (kyverno#5546)
-  # no longer applies. Kept a fixed name/namespace anyway — there is exactly
-  # one synapse Deployment. A missing Deployment resolves to null (no
-  # targets), which skips the mutation instead of failing the ConfigMap
-  # write.
+  # Resolve the target by API read: the CEL API resolves targets from
+  # trigger variables. Kept a fixed name/namespace anyway: there is
+  # exactly one synapse Deployment. A missing Deployment resolves to
+  # null (no targets), which skips the mutation instead of failing the
+  # ConfigMap write.
   targetMatchConstraints:
     expression: 'resource.Get("apps/v1", "deployments", "matrix", "synapse")'
   # Trigger context reaches mutation expressions only through variables.

@@ -127,12 +127,12 @@ spec:
     # Application-specific values...
 ```
 
-The chart version is pinned in `helmrelease.yaml` (Renovate-managed OCI tag) — see the manifest for the current pin.
+The chart version is pinned in `helmrelease.yaml` (Renovate-managed OCI tag); see the manifest for the current pin.
 
 The HelmRelease contains the configuration that makes this demo app unique:
 
 ```yaml
-# Values passed to the generic-app Helm chart (v0.0.21+)
+# Values passed to the generic-app Helm chart
 app:
   name: demo-app
   # renovate: datasource=docker depName=nginx
@@ -172,8 +172,8 @@ secrets:
 authentik:
   # Chart-rendered provider-opentofu stack with chart-generated inline
   # HCL; the chart composes the HCL from these values (no module refs,
-  # no varmap in git). Adoption ids never enter git: the re-adopt
-  # runbook carries them as a gate-time varmap on the live Workspace.
+  # no varmap in git). Adoption ids never enter git; they ride a
+  # gate-time varmap on the live Workspace.
   enabled: true
   managedBy: terraform
   shared: true
@@ -209,7 +209,7 @@ httproute:
 - **URL**: `https://demo.gateway.services.apocrathia.com` (same hostname as the LAN)
 - **Authentication**: SSO through Authentik (routes to the demo-app outpost, same as the LAN route)
 - **TLS**: Wildcard certificate for `*.gateway.services.apocrathia.com` terminated at the tailnet gateway
-- **Routing**: The outpost-generated HTTPRoute `ak-outpost-demo-app-outpost` (ns `authentik`) dual-parents `main-gateway`/`https` and `tailnet-gateway`/`https-gateway-services`; the outpost route owns both doors; the app has no route manifest of its own. Background: [Tailnet DNS](../../03-services/tailnet-dns/README.md) and the "Tailnet split DNS for friends" plan (delete-on-ship'd; git history)
+- **Routing**: The outpost-generated HTTPRoute `ak-outpost-demo-app-outpost` (ns `authentik`) dual-parents `main-gateway`/`https` and `tailnet-gateway`/`https-gateway-services`; the outpost route owns both doors; the app has no route manifest of its own. Background: [Tailnet DNS](../../03-services/tailnet-dns/README.md)
 
 ### Internal Access
 
@@ -249,60 +249,6 @@ httproute:
 
 - **[Generic-App Chart](../../../../helm/generic-app/README.md)** - Helm chart documentation
 - **[Flux HelmRelease](https://fluxcd.io/flux/components/helm/helmreleases/)** - Flux Helm controller
-
-## Chart Version Compatibility
-
-This demo app is configured for **generic-app chart v0.0.21+**, which introduced significant changes to the volume structure:
-
-### Breaking Changes in v0.0.18+
-
-The chart moved from single-volume to multi-volume storage configuration:
-
-**Old Format (v0.0.17 and earlier):**
-
-```yaml
-storage:
-  longhorn:
-    enabled: true
-    capacity: 10Gi
-    mountPath: /app
-  smb:
-    enabled: true
-    source: "//storage.services.apocrathia.com/Library"
-    subDir: "Sites/Demo"
-    mountPath: /usr/share/nginx/html
-```
-
-**New Format (v0.0.18+):**
-
-```yaml
-app:
-  volumeMounts:
-    - name: data
-      mountPath: /app
-    - name: nginx-html
-      mountPath: /usr/share/nginx/html
-
-storage:
-  longhorn:
-    enabled: true
-    volumes:
-      - name: data
-        capacity: 10Gi
-  smb:
-    enabled: true
-    volumes:
-      - name: nginx-html
-        source: "//storage.services.apocrathia.com/Library"
-        subDir: "Sites/Demo"
-```
-
-### Volume Structure Changes
-
-- **Volume Mounts**: All mounts defined in `app.volumeMounts` array
-- **Storage Volumes**: Defined in `storage.{type}.volumes` arrays
-- **EmptyDir Volumes**: Defined in `app.volumes.emptyDir` array (names only)
-- **Volume Naming**: Volumes automatically prefixed with app name
 
 ## Best Practices
 

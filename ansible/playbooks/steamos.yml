@@ -6,10 +6,10 @@
 # Portables sleep or leave the LAN, and DNS/known_hosts staging happens
 # after the inventory add, so absent hosts must not fail CI. A single
 # play with ignore_unreachable is NOT enough: ignored hosts stay in the
-# play with no facts, and fact-based `when` conditionals then fail hard
-# (!6209 ansible-check). So: probe play keeps only SSH-reachable hosts;
-# the apply play runs against that subset with no error-swallowing — a
-# reachable-but-broken SteamOS host still fails the job.
+# play with no facts, and fact-based `when` conditionals then fail hard.
+# So: probe play keeps only SSH-reachable hosts; the apply play runs
+# against that subset with no error-swallowing: a reachable-but-broken
+# SteamOS host still fails the job.
 - name: Discover reachable SteamOS hosts
   hosts: steamos
   gather_facts: false
@@ -25,9 +25,9 @@
       check_mode: false
     - name: Keep only reachable hosts for the apply play
       # add_host in a multi-host play silently processes only the first
-      # host; every other host drops out of the task (verified against
-      # ansible-core 2.19: a reachable sibling of an unreachable host
-      # never reaches the apply play). group_by is per-host and safe.
+      # host; every other host drops out of the task (ansible-core 2.19: a
+      # reachable sibling of an unreachable host never reaches the apply
+      # play). group_by is per-host and safe.
       ansible.builtin.group_by:
         key: steamos_reachable
       when: steamos_probe.unreachable is not defined

@@ -7,9 +7,9 @@ metadata:
   namespace: pyrit
 spec:
   interval: 15m
-  # 0.0.91 installs need ~15m (init-container pip install + 5m startup
-  # probe); 4 consecutive 15m timeouts stalled the HR, the last pod
-  # turning Ready 4s after the timeout fired.
+  # installs need ~15m (init-container pip install + 5m startup
+  # probe); a 15m timeout can stall the HR with the pod turning Ready
+  # seconds after the timeout fires.
   timeout: 25m
   chart:
     spec:
@@ -80,7 +80,7 @@ spec:
           # pyrit 1.2.0 added a mandatory backend auth policy: startup fails
           # without PYRIT_AUTH_MODE. Authentik proxy SSO owns the auth
           # boundary (same pattern as prism), so the backend runs local mode
-          # with anonymous admin; 1.1.x predates the gate entirely.
+          # with anonymous admin.
           - name: PYRIT_AUTH_MODE
             value: "local"
           - name: PYRIT_ALLOW_UNAUTHENTICATED_ADMIN

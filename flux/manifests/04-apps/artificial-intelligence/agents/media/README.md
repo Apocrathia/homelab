@@ -11,7 +11,7 @@ Media management agent for Servarr (Sonarr/Radarr) integration.
 The behavior lives in the `AgentTemplate` CR (`agenttemplate.yaml`) in the
 `kagent` namespace (the consolidated agent fleet); `agent.yaml` is a thin
 `Agent` wrapper on the chart Harness. Model wiring in `modelconfig.yaml`; MCP
-tools via `remotemcpserver.yaml` — all in `kagent`. homelab-agent binds this
+tools via `remotemcpserver.yaml`, all in `kagent`. homelab-agent binds this
 agent as a same-namespace subAgent tool.
 
 ## Tools

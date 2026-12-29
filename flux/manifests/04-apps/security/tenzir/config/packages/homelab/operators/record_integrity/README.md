@@ -15,16 +15,16 @@ caller's.
 [`attest.tql`](./attest.tql): stamps `attestation_list[0]` with a
 SHA-256 fingerprint over the canonical serialization (sorted-key strict
 JSON with null fields, null list elements, and emptied records/lists
-stripped — `print_json`'s `strip=true`, the round-trip-stable form;
+stripped (`print_json`'s `strip=true`, the round-trip-stable form;
 `serialization: "tenzir-sorted-json-snn"`, proven
 insertion-order-independent by the investigations determinism test),
-covering the record exactly as stored upstream of the INSERT — minus
+covering the record exactly as stored upstream of the INSERT: minus
 exactly what the write path drops, and minus `raw_data` by deliberate
 exclusion (both stamp and recompute null it, the same treatment
 `prev_tail` gets: the ocsf.events column expires it at 30 days while
 the chain must verify for the row's full horizon, so a fingerprint
 that hashed it in would flag every expired row a full-store walk
-reads) — so the
+reads), so the
 verifier recomputes it from read-backs alone. The chain scope and
 linkage mode are parameters: `chain_uid` (per case on the
 investigations plane, per deployment (the chart-rendered identity),
@@ -54,10 +54,9 @@ documented restart case), and `chain`:
   last record); the hash input nulls it out on both sides, the
   verify recompute reproduces the same null, byte-for-byte.
 
-The mode split is load-bearing, not stylistic: a 100k-record
-live probe (v6.19.1 engine) showed the context-read chain
-mis-linking every record of a fast batch (the reads run engine-batches
-ahead of the writes), while the stream mode chains 99,999/99,999
+The mode split is load-bearing, not stylistic: against a fast batch
+the context reads run engine-batches ahead of the writes and every
+caller-mode link goes stale, while the stream mode chains the
 intra-batch links correctly with the first record seam-linked through
 the context.
 
@@ -82,14 +81,13 @@ reference a predecessor outside the window, its link checks are
 skipped, its fingerprint recompute is not); `link` selects the chain
 shape attest stamped (`caller`/`stream`).
 
-## The ocsf round trip (2026-11-05 write-outage lap)
+## The ocsf round trip
 
 The detection walks read the ocsf class tables back through
 [`ocsf/read.tql`](./ocsf/read.tql), the bounded sql-mode read (the
 window and the attestation prefilter ride INSIDE the executed query;
-the old table-mode + client-side `where time > now() - 90m` shape
-never reached the server, and every walk retried as an unbounded
-full-table scan that 30s-timeout'd the fleet's write plane), plus
+a table-mode read with a client-side `where time > now() - 90m` never
+reaches the server and degrades to an unbounded full-table scan), plus
 the per-table catch-all rebuild (lab-verified byte-identical to table
 mode) and the artifact strip
 ([`ocsf/strip.tql`](./ocsf/strip.tql)), which inverts the column
@@ -100,39 +98,31 @@ the stamp hashed. The strip's per-class matrix is evidence-anchored to
 the landed pipelines and pairs with the store's hand-DDL: a new typed
 column or a new pipeline re-audits its arm.
 
-**The design fork, closed by the 2026-11-22 canonical-form lap**
-(was: pinned by `tetragon-verify-roundtrip-fork`):
+The canonical form:
 Tenzir's own serializer, not ClickHouse, omits null object fields and
 null list elements recursively when writing JSON columns and the
-catch-all (the vendored `integrations/clickhouse.md` page, dropped
-upstream at the 568c838d refresh — delete-on-ship'd, git history is
-the archive — read: "Tenzir omits null object fields and null list
-elements recursively when serializing records"), irrecoverably, a
+catch-all (the vendored `integrations/clickhouse.md` page: "Tenzir
+omits null object fields and null list elements recursively when
+serializing records"), irrecoverably, a
 pre-INSERT record with
 JSON-borne null fields (the tetragon maps' unmapped literals, the
 netflow vendor map's fields, the trivy vulnerability lists,
 findings/stamp's subject nulls where they do not lift to columns, and
-— the one that made it universal — the k8s-audit map's nulls for
+the k8s-audit map's nulls for
 absent optional source fields: `unmapped.request_object` on every
 Request-level event, 100% of the pipeline's traffic) leaves no trace in
 the row, so no read-side inversion can reproduce its hash input. The
-parity probe (2026-11-22, `.scratch/ledger-clearout/
-tenzir-fingerprint-parity.md`) proved it universal: 0/134 normal
-k8s-audit rows verified, 134/134 reproduced exactly under
-map-null-restored reconstruction — the mismatch was never seam- or
-window-specific. The fix is the round-trip-stable canonical form:
-attest hashes `print_json(x.sort(), strip=true)` — the same shape the
-serializer's row keeps — versioned as
+fix is the round-trip-stable canonical form:
+attest hashes `print_json(x.sort(), strip=true)`, the same shape the
+serializer's row keeps, versioned as
 `serialization: "tenzir-sorted-json-snn"`; verify recomputes over the
-identical form. Rows stamped under the pre-cutover contract
+identical form. Rows stamped under the previous scheme's contract
 (`"tenzir-sorted-json"`) can never verify from the row and are
 skipped per-row, self-describing off the stored serialization string
 (no time-window hack), passing through marked `_skipped_orphan` for
 the walk pipelines' skipped-orphan metric (Mimir,
-`tenzir_attest_skipped_orphans`) — the ~15.7M already-stamped rows
-stay visible as an explicit exclusion instead of a
-~11.5M findings/day flood, decaying to zero as the rolling windows
-slide past the cutover. What the orphan cohort loses is the
+`tenzir_attest_skipped_orphans`), so the cohort stays an explicit
+exclusion instead of a findings flood. What the orphan cohort loses is the
 content-tamper verdict only: the chain adjacency checks compare
 stored fingerprints, scheme-independent, and still run
 (`detection-verify-skip` pins the skip, the marked pass-through, and
@@ -148,19 +138,16 @@ tolerance, the restart shape, and both break types
 `detection-verify-roundtrip` pins the round-trip parity proof, stamp
 the attest fixture, apply the store's write transforms (the JSON
 null-drop, the severity_id DEFAULT-0 artifact injection), strip, and
-verify to ZERO findings, the k8s-audit mass's exact chain — including
+verify to ZERO findings, the k8s-audit mass's exact chain, including
 a Request-level fixture WITHOUT the optional source fields
 (requestObject, userAgent, objectRef, user.uid all absent, the
-real-traffic shape whose map-written nulls broke 100% of the
-pipeline;
-the original fixtures were fully-populated best cases and let the
-null-drop slip);
-`tetragon-verify-roundtrip-fork` pins the design fork's CLOSURE on
-the same chain: the null-carrying records (the maps' unmapped nulls)
-now ride the same round trip clean, null-free and null-carrying
-alike;
+real-traffic shape whose map-written nulls break the naive
+round trip);
+`tetragon-verify-roundtrip-fork` pins the null-carrying records (the
+maps' unmapped nulls) riding the same round trip clean, null-free and
+null-carrying alike;
 `detection-verify-skip` pins the old-contract skip: a
-pre-cutover-serialization row does not flag (whatever its stored
+previous-scheme row does not flag (whatever its stored
 fingerprint), passes through marked `_skipped_orphan`, still serves
 as the chain predecessor, and an orphan with a real chain break
 still finds (computed_fingerprint honestly null);
@@ -179,12 +166,11 @@ two remaining deployments the same way:
 the 100k-record leg on the flood's own class) and
 `netflow-attest`/`-verify-clean`/`-verify-tamper` (the single-class
 chain with the same-timestamp v5 flow ties that make the (time, uid)
-tie-break the NORM on that pipeline). The netflow tamper fixture is the
-one that exposed the homogeneous-batch restart hole in the verify
-operator (schema unification typing the out-of-bounds link access as
-the empty string instead of null, a false `chain_link_mismatch` on
-every post-restart record; the structural length guard fixed it, and
-the tamper baseline now pins the restart silence). The narrative, the
+tie-break the NORM on that pipeline; the tamper baseline also pins the
+restart silence: schema unification would type the out-of-bounds link
+access as the empty string instead of null, a false
+`chain_link_mismatch` on every post-restart record, and the structural
+length guard in verify.tql prevents it). The narrative, the
 honest limits, and the cost math live in the datalake README's
 attestation section
 ([`../../../../../clickhouse/README.md`](../../../../../clickhouse/README.md)).

@@ -5,7 +5,6 @@ metadata:
   name: kagent-postgres
   namespace: kagent
 spec:
-  # PostgreSQL version
   # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/postgresql
   imageName: ghcr.io/cloudnative-pg/postgresql:18@sha256:899d3ed526b659d77935dde0e6bf2d69dbbf17d3d8c6486ca8cfd04bd3c18533
 
@@ -17,14 +16,12 @@ spec:
   # (flux/manifests/components/cnpg-backup); app-specific names and
   # destinationPath are patched in kustomization.yaml.
 
-  # Storage configuration
   storage:
     storageClass: longhorn
     size: 10Gi
 
-  # Resource limits to prevent OOM kills. 1Gi: the 512Mi limit OOMKilled the
-  # instance twice in 19h under agent-task load (205Mi idle, peaks over 512Mi
-  # during session/task churn; Exit 137 on 2026-11-27 and 2026-11-28).
+  # 1Gi limit: 512Mi OOMKilled the instance under agent-task load (205Mi
+  # idle, peaks over 512Mi during session/task churn).
   resources:
     requests:
       memory: "512Mi"
@@ -33,7 +30,6 @@ spec:
       memory: "1Gi"
       cpu: "500m"
 
-  # PostgreSQL-specific configuration
   postgresql:
     parameters:
       max_connections: "200"
@@ -41,7 +37,6 @@ spec:
       effective_cache_size: "512MB"
       maintenance_work_mem: "32MB"
 
-  # Bootstrap configuration
   bootstrap:
     initdb:
       database: kagent
@@ -51,7 +46,6 @@ spec:
 
   # Monitoring: exposes the instance-manager metrics endpoint (backup and
   # WAL health) scraped by the CNPG backup alerts under
-  # flux/manifests/03-services/observability/prometheus/cnpg/. kagent's
-  # 2026-11 backup-failure streak was invisible to Prometheus without it.
+  # flux/manifests/03-services/observability/prometheus/cnpg/.
   monitoring:
     enablePodMonitor: true

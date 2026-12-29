@@ -189,8 +189,7 @@ resource "authentik_application" "app" {
 
 # IMMEDIATELY after the application: a proxy app without policies is open
 # to ALL authenticated users until these bindings land. The window is
-# intra-apply (seconds, single apply); chaos-mesh/demo-app precedent.
-# Order-10 parity with the chart blueprint. No count: the binding always
+# intra-apply (seconds, single apply). No count: the binding always
 # exists (the application is ungated), so its import address carries no
 # [0] index.
 resource "authentik_policy_binding" "admins" {

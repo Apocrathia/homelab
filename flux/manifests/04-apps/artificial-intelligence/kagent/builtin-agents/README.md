@@ -5,7 +5,7 @@ The seven agents the kagent 0.10.x chart shipped as subcharts (`k8s-agent`,
 `cilium-manager-agent`, `cilium-debug-agent`). The 1.0.1 chart dropped every
 agent subchart, so the deployed 0.10.x definitions are vendored here as
 `api.kagent.dev/v1alpha3` `AgentTemplate` + thin `Agent` pairs in the `kagent`
-namespace — the same shape as `agents/investigator/`.
+namespace, the same shape as `agents/investigator/`.
 
 > **Navigation**: [← Back to kagent README](../README.md)
 
@@ -19,7 +19,7 @@ Vendoring keeps those edges without re-adding chart subcharts.
 ## Provenance and fidelity
 
 - Source: the deployed kagent 0.10.4 release (`helm get manifest kagent`),
-  which is the subchart output rendered with our values — not the raw chart
+  which is the subchart output rendered with our values, not the raw chart
   templates (helm conditionals already resolved).
 - `systemPrompt` is the deployed `systemMessage` byte-preserved, except:
   trailing whitespace stripped where the 0.10.x text carried it
@@ -55,5 +55,5 @@ Vendoring keeps those edges without re-adding chart subcharts.
 
 ## References
 
-- **[Agents README](../../agents/README.md)** — the custom fleet in the same namespace
-- **[kagent-dev/kagent 0.10.4 subcharts](https://github.com/kagent-dev/kagent)** — upstream source of the vendored definitions
+- **[Agents README](../../agents/README.md)** - the custom fleet in the same namespace
+- **[kagent-dev/kagent 0.10.4 subcharts](https://github.com/kagent-dev/kagent)** - upstream source of the vendored definitions

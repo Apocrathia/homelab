@@ -18,11 +18,10 @@ spec:
   failedJobsHistoryLimit: 3
   jobTemplate:
     spec:
-      # The first live iteration was deadline-killed at 30m mid-iteration
-      # (2026-11-23 15:41Z). A real find-implement-ship lap needs the full
-      # turn budget (8 x 600s) plus the runner's collect/write overhead;
-      # 90m covers it with margin. With the hourly :11 cadence + Forbid,
-      # a long run simply skips the next tick and resumes on the hour.
+      # A full find-implement-ship lap needs the turn budget (8 x 600s)
+      # plus the runner's collect/write overhead; 90m covers it with
+      # margin. With the hourly :11 cadence + Forbid, a long run skips
+      # the next tick and resumes on the hour.
       activeDeadlineSeconds: 5400
       backoffLimit: 1
       template:
@@ -93,12 +92,11 @@ spec:
                   value: /deps
                 - name: A2A_URL
                   value: http://kagent-controller.kagent.svc.cluster.local:8083/agents/kagent/homelab-agent/
-                # 8 turns x 600s exceeds the 30m deadline on purpose: the
-                # deadline is the real bound and a deadline kill costs only
-                # the log row (MRs are durable; the next tick re-derives the
-                # claim from the board). Implementation turns need minutes of
-                # MCP tool work each; 300s (the sweeps' judgment budget) cut
-                # them off mid-task.
+                # 8 turns x 600s can exceed the job deadline on purpose:
+                # the deadline is the real bound and a kill costs only the
+                # log row (MRs are durable; the next tick re-derives the
+                # claim). Implementation turns need minutes of MCP tool work
+                # each.
                 - name: MAX_TURNS
                   value: "8"
                 - name: HTTP_TIMEOUT_S

@@ -1,6 +1,6 @@
 ---
 # Nightly logical dump of the MISP MariaDB database into the rustfs bucket
-# `misp-mariadb-backups` (slice 1). Init container dumps+gzips via the same
+# `misp-mariadb-backups`. Init container dumps+gzips via the same
 # digest-pinned mariadb image the subchart runs; the main container PUTs the
 # dump with aws-cli and prunes to the newest 14 daily copies (parity with the
 # CNPG `retentionPolicy: 14d` house default). The bucket is the archive; the
@@ -11,7 +11,7 @@ metadata:
   name: misp-mariadb-backup
   namespace: misp
 spec:
-  # 22:30 America/Denver = 04:30 UTC during DST (05:30 UTC in winter) -
+  # 22:30 America/Denver = 04:30 UTC during DST (05:30 UTC in winter):
   # after the kopia 02:00 UTC volume window (see backup.yaml), before the
   # CNPG-style 05:00 UTC pocket.
   schedule: "30 22 * * *"
@@ -35,7 +35,7 @@ spec:
               type: RuntimeDefault
           initContainers:
             - name: dump
-              # Same digest pin as mariadb.image.tag in helmrelease.yaml -
+              # Same digest pin as mariadb.image.tag in helmrelease.yaml;
               # keep the two in sync so dump client and server versions
               # match.
               # renovate: datasource=docker depName=docker.io/bitnamilegacy/mariadb

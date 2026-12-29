@@ -37,7 +37,7 @@ except ValueError:
     sys.exit("TAXII_API_ROOT and TAXII_COLLECTION must be UUIDs")
 # gunicorn (the opentaxii image CMD) kills a worker at --timeout=300, so 330
 # lets the server's own verdict (202, or the killed-worker connection drop)
-# arrive instead of a client-side abort mid-write - the same discipline as
+# arrive instead of a client-side abort mid-write; the same discipline as
 # prune_events.py's 600 sitting above nginx's 300. Env-overridable only so the
 # behavior test can exercise the timeout path quickly; the manifest leaves it
 # at the default.
@@ -49,7 +49,7 @@ push_timeout = float(os.environ.get("TAXII_PUSH_TIMEOUT", "330"))
 # fails; alerts re-seen on a later run are storage no-ops (see the id comment
 # below). direction=forward plus limit=5000 (Loki's default
 # max_entries_limit_per_query) means a flood beyond 5000 alerts drops the
-# NEWEST this run - which stay inside the next run's window - whereas the
+# NEWEST this run (they stay inside the next run's window), whereas the
 # default backwards direction would strand the oldest outside every later
 # window.
 end = datetime.now(UTC)
@@ -84,7 +84,7 @@ with urllib.request.urlopen(  # nosemgrep
 # [{"stream": {...}, "values": [[<ts_ns>, <line>], ...]}]}}. A 20 min
 # single-namespace window is a small scan; 60 s rides out read-path queueing
 # on the SimpleScalable deployment, and a stuck query is better failed fast
-# than blocking the pod - the next run re-covers the same window.
+# than blocking the pod; the next run re-covers the same window.
 lines = [line for stream in payload["data"]["result"] for _, line in stream["values"]]
 print(f"attacker alerts (logtype >= 2000) in the last 20 min: {len(lines)}")
 
@@ -143,7 +143,7 @@ for line in lines:
         ),
     }
     # TAXII 2.1 envelope POST; the collection has is_public_write, so the
-    # request is anonymous - no Authorization header, no secret anywhere.
+    # request is anonymous: no Authorization header, no secret anywhere.
     post_req = urllib.request.Request(
         objects_url,
         data=json.dumps({"objects": [indicator]}).encode(),
@@ -159,9 +159,9 @@ for line in lines:
         ) as resp:
             job = json.load(resp)
         # The 202 body is the TAXII 2.1 status resource. OpenTAXII's sqldb
-        # add_objects completes the job before responding (verified in the
-        # 0.10.0b1 source), so "complete" with failure_count 0 is the success
-        # contract; anything else means the object may not be stored.
+        # add_objects completes the job before responding, so "complete"
+        # with failure_count 0 is the success contract; anything else
+        # means the object may not be stored.
         if job.get("status") != "complete" or job.get("failure_count"):
             failed += 1
             print(f"push job not clean for {stix_id}: {job}", file=sys.stderr)

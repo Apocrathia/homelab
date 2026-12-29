@@ -2,7 +2,7 @@
 # strix-podman listens on plain-HTTP 2375 (the Docker-compatible API has
 # no auth): restrict ingress to the strix app pod only. API access is
 # root-equivalent inside the rootless namespace, so nothing else in the
-# cluster may reach it. Egress stays open — the sandbox containers scan
+# cluster may reach it. Egress stays open: the sandbox containers scan
 # arbitrary authorized targets and pull the sandbox image from ghcr.io.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy

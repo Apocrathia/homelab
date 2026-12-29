@@ -4,7 +4,7 @@ Kustomization `tenzir-v7-platform` aggregating the platform's workload
 manifests. Four deployments in the `homelab` workspace on
 platform.tenzir.com, one pod each (`replicas: 1` is a contract: one
 live instance per S3 store prefix, `s3://tenzir/deployments/<name>`;
-the chart's Recreate rollout strategy honors it — a RollingUpdate
+the chart's Recreate rollout strategy honors it; a RollingUpdate
 surge would briefly run two pods on one store):
 
 | Deployment                           | Pod              | Branch           | Carries                                                                                                                                         |
@@ -21,22 +21,21 @@ from `tenzir-secrets`, the deployment-key secret mount, resources,
 preferred pod anti-affinity) plus the kustomize objects the chart
 cannot express:
 
-- `serviceaccount.yaml` — the deployment's SA, bound to the rendered
+- `serviceaccount.yaml`: the deployment's SA, bound to the rendered
   pod by a Flux `postRenderers` kustomize patch (the chart has no SA
   support; fleet set the precedent).
-- `service-ingest.yaml` (netflow) — the `tenzir-ingest-lb`
+- `service-ingest.yaml` (netflow): the `tenzir-ingest-lb`
   LoadBalancer on the shared ingest pool IP; the chart's
   loadbalancer block is a different mechanism (L2 announce + /32
   pool), so the pool-IP sharing scheme stays a kustomize object.
-- `networkpolicy.yaml` (investigations) — the agent-namespace ingress
+- `networkpolicy.yaml` (investigations): the agent-namespace ingress
   wall; generic-app has no NetworkPolicy template.
 
 The deployment is the isolation unit in v7: no per-pipeline subprocess
 walls or restart-on-error exist inside one deployment, so the flood and
 blast-radius splits stay as pod walls. The enrichment, intel, and
 introspection factory pipelines share the core deployment
-(low-frequency pulls and walks); the retired `nodes/`, `packages/`, and
-`detections/` trees are gone, and git history is the archive.
+(low-frequency pulls and walks).
 
 Senders reach the deployments through the chart-named Services
 (`core`, `tetragon`, `investigations`; the chart names its Service
@@ -47,8 +46,8 @@ after `app.name`) and the netflow `tenzir-ingest-lb` pool IP.
 One workspace API key drives the whole bootstrap (Settings -> API keys
 or `tenzir platform api-key create`; same permissions as the CLI, so
 it can create deployments, mint keys, and set trackers). The runtime
-credential stays per-deployment by platform design — a deployment's
-key is its identity; there is no shared deployment key — but one API
+credential stays per-deployment by platform design (a deployment's
+key is its identity; there is no shared deployment key), but one API
 key plus one pass produces all four.
 
 1. Create the four deployments (app: Deployments -> New deployment ->

@@ -1,4 +1,4 @@
-# macOS 27 (Golden Gate) CIS — Software Updates
+# macOS 27 (Golden Gate) CIS: Software Updates
 # Authored in-house, modeled on the ee/cis/macos-26 policy queries
 # Cross-checked against NIST mSCP (CIS Apple macOS 27 Golden Gate Benchmark v1.0.0, published;
 # aligned to mSCP main's post-release CIS mapping, October 2026)
@@ -48,7 +48,7 @@
       - Key: AutomaticActions.Download
       - Value: AlwaysOn
 
-    Note: on macOS 27 this control is DDM-enforced only — mSCP 27 audits the
+    Note: on macOS 27 this control is DDM-enforced only: mSCP 27 audits the
     DDM persistence state and its fix is the declaration. The System Settings
     toggle is not a remediation for the audit (a locally toggled setting does
     not populate SUCoreDDMDeclarationGlobalSettings), so no graphical method
@@ -78,7 +78,7 @@
       - Key: AutomaticActions.InstallOSUpdates
       - Value: AlwaysOn
 
-    Note: on macOS 27 this control is DDM-enforced only — mSCP 27 audits the
+    Note: on macOS 27 this control is DDM-enforced only: mSCP 27 audits the
     DDM persistence state and its fix is the declaration. The System Settings
     toggle is not a remediation for the audit (a locally toggled setting does
     not populate SUCoreDDMDeclarationGlobalSettings), so no graphical method
@@ -123,11 +123,11 @@
     -- graphical remediation (which can land in either domain) passes from
     -- whichever domain holds it, and a user-domain turn-off vetoes a
     -- host-domain on. The host domain is read directly from
-    -- /Library/Preferences/com.apple.commerce.plist — the preferences
+    -- /Library/Preferences/com.apple.commerce.plist: the preferences
     -- table without a username constraint enumerates fleetd's root
     -- context, not the any-user host domain, so the file is the
-    -- reliable source (verified live: the value reads there while the
-    -- unconstrained preferences lookup does not surface it).
+    -- reliable source (the unconstrained preferences lookup does not
+    -- surface it).
     -- The user-domain arms follow the foreground console session, not
     -- any logged-in session: with fast user switching, logged_in_users
     -- enumerates every utmpx entry and keeps a console row per session,
@@ -135,7 +135,7 @@
     -- veto the host domain. The kernel chowns /dev/console to the
     -- foreground session's user on login and on every switch, so the
     -- arms correlate to that device's owner. At the login window the
-    -- owner is root, which the arms exclude — a stale /var/root
+    -- owner is root, which the arms exclude; a stale /var/root
     -- commerce preference neither passes the control nor vetoes the
     -- host domain, and the evaluation falls back to the host-domain
     -- arm (matching the password-hint policy's gating).
@@ -224,7 +224,7 @@
       - Key: AutomaticActions.InstallSecurityUpdate
       - Value: AlwaysOn
 
-    Note: on macOS 27 this control is DDM-enforced only — mSCP 27 audits the
+    Note: on macOS 27 this control is DDM-enforced only: mSCP 27 audits the
     DDM persistence state and its fix is the declaration. The System Settings
     toggle is not a remediation for the audit (a locally toggled setting does
     not populate SUCoreDDMDeclarationGlobalSettings), so no graphical method

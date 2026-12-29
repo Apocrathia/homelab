@@ -14,8 +14,7 @@ spec:
   description: |
     Isolates MCP servers to only accept traffic from authorized namespaces.
     Allowed sources: namespaces with mcp-client=true label, same namespace, system namespaces.
-    (kagent and litellm are the mcp-client namespaces since the agent fleet
-    consolidated into kagent; the agent-* namespaces no longer exist.)
+    (kagent and litellm are the mcp-client namespaces.)
   # Target all pods in namespaces labeled as MCP servers
   endpointSelector:
     matchExpressions:

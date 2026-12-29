@@ -3,7 +3,7 @@
 # this install: its `postgres` policy selects pods by an `app=postgres` label
 # CNPG does not use, its ate-api policy allows only same-namespace clients,
 # and its observability policy (which selects every pod in the namespace)
-# opens only metric ports — leaving the objectstore plugin's S3 traffic to
+# opens only metric ports, leaving the objectstore plugin's S3 traffic to
 # ate-cache firewalled by the namespace's default-deny.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

@@ -6,15 +6,15 @@
 # byte-identical to this file; never render this directory outside
 # kustomize.
 #
-# The okta OAuth source (slug "okta") predates this unit and is never
-# tofu-created. The authentik API requires consumer_key/consumer_secret
-# at create time, and the retired blueprint omitted them, so the source
-# was created in the UI and adopted into state once at the merge gate.
-# The import machinery is since removed from this file; git history
-# holds it if state is ever lost. A fresh create would 409 on the slug.
+# The okta OAuth source (slug "okta") is never tofu-created: the
+# authentik API requires consumer_key/consumer_secret at create time and
+# they live only in 1Password, so the source was created in the UI and
+# adopted into state at the merge gate. The import machinery is removed
+# from this file; git history holds it if state is ever lost. A fresh
+# create would 409 on the slug.
 #
 # The reverse edge (authentik as SAML IdP for Okta-as-SP: keypair,
-# provider, application, binding) is tofu-created. Both of Okta's
+# provider, application, binding) is tofu-created: both of Okta's
 # endpoints are deterministic, so no adoption was needed.
 #
 # The login-page button binding lives in system/webauthn-mfa, which
@@ -43,12 +43,10 @@ terraform {
     }
   }
 
-  # Partial backend: the per-app args (secret_suffix, namespace,
-  # in_cluster_config) come from the ProviderConfig spec.backendFile,
-  # which the provider passes via -backend-config at tofu init. The
-  # empty block must stay: -backend-config without a backend block
-  # falls back to the local backend (warning only), which reads an
-  # empty state and plans a full duplicate create set.
+  # Partial backend: per-app args come from the ProviderConfig
+  # spec.backendFile at tofu init. The empty block must stay: without it
+  # tofu falls back to a local backend, reads an empty state, and plans a
+  # full duplicate create set.
   backend "kubernetes" {}
 }
 

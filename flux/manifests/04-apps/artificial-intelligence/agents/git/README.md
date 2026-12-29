@@ -9,9 +9,9 @@ Git platform agent for GitHub and GitLab repository management.
 ## Configuration
 
 The behavior lives in the `AgentTemplate` CR (`agenttemplate.yaml`) in the
-`kagent` namespace (the consolidated agent fleet); `agent.yaml` is a thin
+`kagent` namespace (the agent fleet); `agent.yaml` is a thin
 `Agent` wrapper on the chart Harness. Model wiring in `modelconfig.yaml`; MCP
-tools via `remotemcpserver.yaml` — all in `kagent`. homelab-agent binds this
+tools via `remotemcpserver.yaml`, all in `kagent`. homelab-agent binds this
 agent as a same-namespace subAgent tool.
 
 ## Tools
@@ -44,25 +44,21 @@ Dedicated CI-only agent for MR change summaries (same namespace, separate
 `Agent`/`ModelConfig`: `summary-agent.yaml` + `summary-modelconfig.yaml`).
 
 - **Purpose**: the GitLab CI job `mr-change-summary` invokes this agent directly
-  over A2A (kagent controller) with a pre-filtered diff — version-pin hunks,
-  changed-files list, numstat list — and it upserts the
+  over A2A (kagent controller) with a pre-filtered diff (version-pin hunks,
+  changed-files list, numstat list) and it upserts the
   `<!-- mr-change-summary -->` comment.
 - **Model**: `glm-5.3-prime` (same upstream as git-agent) with low reasoning
-  effort set natively on its ModelConfig (`spec.openAI.reasoningEffort: low`)
-  — cuts the CI job from 3-30 min of high-effort reasoning to minutes. No
+  effort set natively on its ModelConfig (`spec.openAI.reasoningEffort: low`),
+  cutting the CI job from 3-30 min of high-effort reasoning to minutes. No
   fallbacks; the job is `allow_failure`.
 - **Why separate from git-agent**: `git-agent` has four other consumers
   (dependency-review CronJob, homelab-agent, hermes-agent, the LiteLLM A2A
   proxy) that need its full prompt and default reasoning effort. This agent
   carries only the MR Change Summary skill and a trimmed tool whitelist.
 - **Not exposed**: deliberately absent from hermes-agent config and the
-  LiteLLM `agents:` A2A proxy list — CI talks to kagent directly.
+  LiteLLM `agents:` A2A proxy list; CI talks to kagent directly.
 - **Secrets**: reuses `kagent-secrets` (same LiteLLM API key); see
   [Secrets](#secrets) below.
-
-> **Deploy-order note**: until Flux deploys these manifests, the
-> `mr-change-summary` job on the introducing MR itself will 404 on the new
-> A2A URL; `allow_failure: true` absorbs it.
 
 ## Secrets
 
@@ -81,18 +77,18 @@ every call to github-mcp (the MCP server itself stores no PAT).
 | `authorization` | GitHub PAT **including the `Bearer ` prefix** (e.g. `Bearer ghp_...`) |
 
 The gitlab-mcp RemoteMCPServer authenticates to LiteLLM with
-`kagent-secrets`/`litellm-mcp-authorization` — the full
+`kagent-secrets`/`litellm-mcp-authorization`: the full
 `Authorization` header value (`Bearer ` + the LiteLLM master key), because
 `headersFrom` injects verbatim and LiteLLM's MCP endpoint requires the Bearer
 scheme (the bare `litellm-api-key` the ModelConfigs use gets
 401 `authentication_required` here; their OpenAI client adds the prefix
 itself). kagent holds no GitLab credential: the fine-grained PAT lives in
 `litellm-secrets` (`gitlab-mcp-pat`, wired as `GITLAB_MCP_PAT`). Operator
-prerequisites outside git (both landed 2026-11-28): the top-level group
+prerequisites outside git: the top-level group
 `apocrathia-labs` carries the MCP client-access gate (user namespaces like
 Apocrathia have no such setting), and the fine-grained PAT (MCP tool
-resource, Execute) is minted into `litellm-secrets`stream
-(403 insufficient_scope from gitlab.com).
+resource, Execute) is minted into `litellm-secrets` (else gitlab.com
+returns 403 insufficient_scope).
 
 ## Troubleshooting
 

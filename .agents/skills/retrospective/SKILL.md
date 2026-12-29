@@ -3,7 +3,7 @@ name: retrospective
 description: >-
   Structured post-work retrospective: review outcomes, mine git history for
   context-relevant changes outside the session, extract lessons, classify them,
-  and route improvements — local context edits, rule/skill/enforcement proposals,
+  and route improvements: local context edits, rule/skill/enforcement proposals,
   or upstream contributions to the shared agent core. Use when the user says retro,
   /retrospective, what did we learn, or at work-close / session-end after a lap.
 disable-model-invocation: true

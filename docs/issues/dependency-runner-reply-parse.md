@@ -20,9 +20,9 @@ until !6269 (commit `2a0134d596`, merged 2026-11-23) fixed it. Both runners
 join a multi-turn A2A reply and take the FIRST fenced JSON array, so an
 earlier turn's draft shadows the final verdict block.
 
-- `tasks/dependency-review/src/invoke.py:327-342` — `parse_agent_verdicts`:
+- `tasks/dependency-review/src/invoke.py:327-342`: `parse_agent_verdicts`:
   `_JSON_BLOCK.search` with a lazy `(\[.*?\])` capture.
-- `tasks/dependency-merge/src/invoke.py:195-212` — `parse_agent_json`:
+- `tasks/dependency-merge/src/invoke.py:195-212`: `parse_agent_json`:
   `_JSON_BLOCK.search` with `(\[[^`]\*?\])` (also breaks on backticks inside
   string values).
 
@@ -35,8 +35,8 @@ inside JSON string values truncating the lazy capture, fence-tag variants
 Blast radius:
 
 - `dependency-merge` (invoke.py:310-318): a parse miss empties `decisions` and
-  every merge candidate is skipped as "no decision" — the sweep stalls, fails
-  safe. A stale-valid draft drives merge/skip decisions from stale data —
+  every merge candidate is skipped as "no decision"; the sweep stalls, fails
+  safe. A stale-valid draft drives merge/skip decisions from stale data;
   fails dangerous.
 - `dependency-review` (invoke.py:588): a miss drops all agent verdicts for the
   sweep's MRs.
@@ -75,7 +75,7 @@ decoder from `{` to `[`. Keep each runner's parse function signature.
 ## Notes
 
 Flagged out-of-scope in the !6269 MR body: "The sibling runners
-(dependency-review/merge) carry the same fragile first-match pattern — the
+(dependency-review/merge) carry the same fragile first-match pattern; the
 same fix applies when wanted." Runners: CronJobs `dependency-review-sweep`
 (`23 */6 * * *`) and `dependency-merge-sweep` (`47 */6 * * *`), `agent-tasks`
 namespace. Failure evidence: the 2026-11-23 self-improvement format-fail

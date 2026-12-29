@@ -13,8 +13,7 @@
              table UUIDs under its own rustfs endpoint prefix, so it
              never collides with another shard's parts.
 
-             Table strategy per the OCSF store rebuild plan
-             (delete-on-ship'd; git history is the archive):
+             Table strategy:
              ONE ocsf.events table (class is a value, not a DDL object) -
              dashboard-hot typed columns, unmapped JSON, and a
              tenzir:catch_all JSON column absorbing every other field
@@ -29,7 +28,7 @@
              verify-walk queries (ORDER BY), never from storage
              locality.
 
-             TTL (operator-tunable): DELETE-only horizons on
+             TTL (tunable): DELETE-only horizons on
              ocsf.events_local - multiIf(class_uid = 4001, 90, 400) DAY.
              There is no TO VOLUME move: the policy is S3-only, no
              second volume exists. ttl_only_drop_parts stays 1 - a

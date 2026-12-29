@@ -14,8 +14,8 @@
 # nodeenv Prettier ships (musl cannot relocate the glibc Node binary).
 generate:
   stage: pre-commit
-  # Same fail-fast bound the old monolithic job carried (default is 1h):
-  # generate is a seconds-long parse, but it does run pip over the network.
+  # Fail-fast bound (the CI default is 1h): generate is a seconds-long
+  # parse, but it does run pip over the network.
   timeout: 15m
   image:
     # renovate: datasource=docker depName=python
@@ -35,10 +35,10 @@ generate:
       - pre-commit-jobs.yml
 
 # Bridge to the generated child pipeline: one job per repo, running its
-# hooks (`pre-commit run <hook-id> --all-files` per hook) with its own 15m timeout (normal
-# runtime ~4m total when the shared job ran serially; per-hook leaves
-# cold-cache headroom while still failing fast on a stuck hook) and its
-# own hook-env cache slice (prefix pre-commit-bookworm-<repo-slug>), so cold
+# hooks (`pre-commit run <hook-id> --all-files` per hook) with its own 15m
+# timeout (per-hook jobs leave cold-cache headroom while still failing
+# fast on a stuck hook) and its own hook-env cache slice (prefix
+# pre-commit-bookworm-<repo-slug>), so cold
 # pipelines pay the slowest single env build, not the sum.
 hooks:
   stage: pre-commit

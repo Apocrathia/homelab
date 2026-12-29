@@ -10,8 +10,8 @@ adoption=false). Witness ids never enter git: the gate-time varmap on
 the live Workspace carries them once, then clears. Outpost adoption is
 the separate render-time authentik.outpostAdopt key (proxy mode only);
 an armed import resolves the baked outpost name through a data-source
-lookup. managedBy: blueprint is the retired lane (no authentik docs
-render); the values default is terraform.
+lookup. managedBy: blueprint renders no authentik docs; the values
+default is terraform.
 */}}
 {{- if and .Values.authentik.enabled (eq (default "blueprint" .Values.authentik.managedBy) "terraform") }}
 {{- $a := .Values.authentik }}
@@ -118,8 +118,8 @@ metadata:
   namespace: {{ $ns }}
 spec:
   # Scoped Authentik service-account token. Never a bare managed Secret -
-  # the operator creates the 1Password item crossplane-terraform-secrets
-  # (vault "Secrets", field authentik-terraform-token), and the OnePassword
+  # The 1Password item crossplane-terraform-secrets (vault "Secrets",
+  # field authentik-terraform-token) is maintained by hand; the OnePassword
   # Connect operator syncs it as the authentik-terraform-token Secret
   # consumed by the ProviderConfig in this file. Same item as every other
   # authentik-consumer copy; the namespace differs.
@@ -146,8 +146,8 @@ spec:
     # 1Password-backed Secret key the app consumes materializes as the
     # oidc-client-id file in the tofu workdir, so the generated HCL's
     # client_id = trimspace(file("oidc-client-id")) reads the live
-    # blueprint-minted client_id - the value NEVER appears in git, and
-    # tofu and the app stay in lockstep on it.
+    # client_id - the value NEVER appears in git, and tofu and the app
+    # stay in lockstep on it.
     - filename: oidc-client-id
       source: Secret
       secretRef:
@@ -250,8 +250,8 @@ provider "authentik" {
      fine). */}}
 {{- define "generic-app.authentik.tofuData" -}}
 {{- if ne .mode "bookmark" -}}
-# Blueprint !Find lookups become data sources. authentik ships these flows
-# with every install, so they pre-exist any apply. In oidc mode the
+# authentik ships these flows with every install, so they pre-exist any
+# apply. In oidc mode the
 # authentication flow stays unreferenced (module-shape parity keeps the
 # address set; unreferenced data sources are fine).
 data "authentik_flow" "provider-authorization" {
@@ -267,8 +267,8 @@ data "authentik_flow" "authentication" {
 }
 
 {{ end -}}
-# Admins-group binding source, order-10 parity with the chart blueprint.
-# include_users=false keeps the group's member list out of the state Secret.
+# Admins-group binding source. include_users=false keeps the group's
+# member list out of the state Secret.
 data "authentik_group" "admins" {
   name          = "admins"
   include_users = false
@@ -285,8 +285,7 @@ data "authentik_group" "users" {
 {{/* Proxy provider (mode proxy): provider plus the per-app outpost in
      the tofuOutpost define below. */}}
 {{- define "generic-app.authentik.tofuProxy" -}}
-# Proxy provider, chart-blueprint parity; every value composes from the
-# authentik values.
+# Proxy provider; every value composes from the authentik values.
 resource "authentik_provider_proxy" "app" {
   name                = {{ include "generic-app.authentik.hclQuote" (printf "%s-proxy-provider" .app) }}
   mode                = "proxy"
@@ -313,9 +312,8 @@ resource "authentik_provider_proxy" "app" {
 }
 {{- end -}}
 
-{{/* Outpost (mode proxy): chart-blueprint config parity; every key the
-     blueprint set, values from the same authentik values. The outpost
-     provisions its own HTTPRoute from kubernetes_httproute_parent_refs
+{{/* Outpost (mode proxy): every key composes from the authentik values.
+     The outpost provisions its own HTTPRoute from kubernetes_httproute_parent_refs
      (main-gateway always; tailnet-gateway when tailnet.enabled, the
      shared shape), so ExternalDNS reads the route hostname for DNS and
      proxy apps render no route of their own. */}}
@@ -326,9 +324,9 @@ data "authentik_service_connection_kubernetes" "local" {
   name = {{ include "generic-app.authentik.hclQuote" .serviceConnection }}
 }
 
-# Outpost, chart-blueprint config parity. The outpost provisions its
-# own HTTPRoute from kubernetes_httproute_parent_refs; ExternalDNS reads
-# the route hostname for DNS; proxy apps render no route of their own.
+# Outpost. The outpost provisions its own HTTPRoute from
+# kubernetes_httproute_parent_refs; ExternalDNS reads the route hostname
+# for DNS; proxy apps render no route of their own.
 resource "authentik_outpost" "app" {
   name               = {{ include "generic-app.authentik.hclQuote" (printf "%s-outpost" .app) }}
   type               = "proxy"
@@ -418,8 +416,8 @@ data "authentik_property_mapping_provider_scope" "{{ $s }}" {
 {{ include "generic-app.authentik.tofuOidcCustom" . }}
 
 {{ end }}
-# The OIDC provider - chart-blueprint parity. client_id comes from exactly
-# one lane (the render guard fails on both/neither): the file lane reads
+# The OIDC provider. client_id comes from exactly one lane (the render
+# guard fails on both/neither): the file lane reads
 # the oidc-client-id file the ProviderConfig materializes from the SAME
 # 1Password-backed Secret key the app consumes (the value never enters
 # git), or the static-literal lane pins it inline (misp/opencti style,
@@ -428,8 +426,7 @@ data "authentik_property_mapping_provider_scope" "{{ $s }}" {
 resource "authentik_provider_oauth2" "app" {
   name = {{ include "generic-app.authentik.hclQuote" (printf "%s-oidc-provider" .app) }}
 
-  # No authentication_flow - the chart blueprint omits it too (Optional,
-  # no TF default: null is never sent).
+  # No authentication_flow (Optional, no TF default: null is never sent).
   authorization_flow = data.authentik_flow.provider-authorization.id
   invalidation_flow  = data.authentik_flow.invalidation.id
 
@@ -446,9 +443,8 @@ resource "authentik_provider_oauth2" "app" {
 
 {{- if .customScopeMappings }}
 
-  # Standard (non-shadowed) scope lookups + the custom mappings - chart
-  # blueprint parity (a custom mapping with the same scope_name shadows the
-  # standard lookup).
+  # Standard (non-shadowed) scope lookups + the custom mappings (a custom
+  # mapping with the same scope_name shadows the standard lookup).
   property_mappings = concat(
     [
 {{- range $s := .scopes }}
@@ -461,7 +457,7 @@ resource "authentik_provider_oauth2" "app" {
   )
 {{- else }}
 
-  # Standard scope lookups - chart blueprint parity.
+  # Standard scope lookups.
   property_mappings = [
 {{- range $s := .scopes }}
     data.authentik_property_mapping_provider_scope.{{ $s }}.id,
@@ -500,16 +496,14 @@ resource "authentik_provider_oauth2" "app" {
 }
 {{- end -}}
 
-{{/* Application (all modes): blueprint parity; protocol_provider replaces
-     the blueprint's provider FK; tile (bookmark) stays provider-less. */}}
+{{/* Application (all modes): protocol_provider links the provider
+     resource; tile (bookmark) stays provider-less. */}}
 {{- define "generic-app.authentik.tofuApplication" -}}
 {{- if eq .mode "bookmark" -}}
-# Application - chart-blueprint parity. NO protocol_provider: the tile is
-# the dashboard launchpad shape (the authentik-bookmark-blueprint parity);
-# the provider-less application stays provider-less.
+# Application. NO protocol_provider: the tile is the dashboard launchpad
+# shape; the provider-less application stays provider-less.
 {{- else -}}
-# Application - chart-blueprint parity; protocol_provider replaces the
-# blueprint's provider FK.
+# Application; protocol_provider links the provider resource.
 {{- end }}
 resource "authentik_application" "app" {
   name            = {{ include "generic-app.authentik.hclQuote" .displayName }}
@@ -542,9 +536,8 @@ resource "authentik_application" "app" {
 {{/* Policy bindings: admins (order 10, always) + users (order 20, shared). */}}
 {{- define "generic-app.authentik.tofuBindings" -}}
 # IMMEDIATELY after the application: an app without policies is open to ALL
-# authenticated users until this binding lands. Order-10 parity with the
-# chart blueprint. No count: the binding always exists, so its state
-# address carries no [0] index.
+# authenticated users until this binding lands. No count: the binding
+# always exists, so its state address carries no [0] index.
 resource "authentik_policy_binding" "admins" {
   target = authentik_application.app.uuid
   group  = data.authentik_group.admins.id
@@ -552,9 +545,8 @@ resource "authentik_policy_binding" "admins" {
 }
 {{- if .shared }}
 
-# Order-20 parity: the users binding IS the shared tag - friends reach the
-# app through the tailnet door (the render guard requires
-# tailnet.enabled).
+# The users binding IS the shared tag - friends reach the app through the
+# tailnet door (the render guard requires tailnet.enabled).
 resource "authentik_policy_binding" "users" {
   target = authentik_application.app.uuid
   group  = data.authentik_group.users.id

@@ -75,7 +75,7 @@ spec:
       # Root alone is NOT sufficient to read the audit log: Talos 1.14's
       # apiserver runs as uid 65534 and writes /var/log/audit/kube as
       # 0700-dir/0600-file owned by 65534. Root without caps cannot cross
-      # that DAC barrier (live-verified: Permission denied with drop-ALL).
+      # that DAC barrier.
       # Scope of privilege: one read-only hostPath volume, the single
       # DAC_READ_SEARCH cap (file reads only: no write/kill/sys overrides),
       # no privilege escalation, read-only root filesystem.

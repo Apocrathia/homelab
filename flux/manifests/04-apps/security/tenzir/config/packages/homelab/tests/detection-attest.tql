@@ -75,7 +75,7 @@ merge {
 // fixtures keep the baseline deterministic (the investigations-test
 // precedent), and the same-second audit pair arrives in REVERSE uid
 // order above so the sort proves the (time, metadata.uid) tie-break
-// that the 22M-row bus needs — input order must lose to uid order.
+// that the 22M-row bus needs; input order must lose to uid order.
 if unmapped?.audit_id? == "det-0001" {
   metadata.uid = "core-det-audit-a1"
 }
@@ -93,11 +93,11 @@ if class_uid? == 2004 and time == 2026-10-17T09:10:00Z {
 }
 // The core node's archive-rule shape (nodes/core/pipelines/
 // ocsf-archive.tql): the (time, uid) sort, then the attest leg with the
-// intra-batch chain plumbing — the batch chains via lag (the fork's
+// intra-batch chain plumbing; the batch chains via lag (the fork's
 // context_update races a fast batch, so the tail rides the stream, not
 // the context; the context only stitches batch seams), and attest
-// consumes prev_tail either way. No context_enrich here — a node
-// context is not fixture-testable — so the first record rides as
+// consumes prev_tail either way. No context_enrich here (a node
+// context is not fixture-testable), so the first record rides as
 // genesis, exactly like a fresh node's first archive pass.
 sort time, metadata.uid
 // The archive leg's attest call, verbatim (nodes/core/pipelines/

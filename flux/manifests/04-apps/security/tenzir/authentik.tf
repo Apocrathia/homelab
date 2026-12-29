@@ -9,12 +9,10 @@
 # this file. Never render this directory outside kustomize.
 #
 # FRESH CREATE: the state Secret (tfstate-tenzir-authentik-tenzir) starts
-# empty; the retired blueprint lane kept no tofu state, and nothing here
-# is imported. The first apply creates the role, permission, user, and
-# token below; the blueprint-imported duplicates stay inert in authentik
-# until the operator prunes them. There are NO import blocks: tofu owns
-# what it created, and if the state Secret is ever lost, re-adopt via
-# manual tofu import (ids from the live DB).
+# empty and nothing here is imported. The first apply creates the role,
+# permission, user, and token below. There are NO import blocks: tofu
+# owns what it created, and if the state Secret is ever lost, re-adopt
+# via manual tofu import (ids from the live DB).
 #
 # tenzir's lane: read-only events pull. Role + permission, service
 # account, and the events API token; no OAuth app, no provider, no
@@ -68,7 +66,7 @@ resource "authentik_user" "tenzir" {
 }
 
 # Events API token. Authentik generates the key; it never appears in git
-# or state (retrieve_key stays default false). The operator copies the key
+# or state (retrieve_key stays default false). The key is copied by hand
 # once from the authentik UI (Directory -> Users -> ak-tenzir -> Tokens)
 # into the 1Password item tenzir-secrets (field authentik-events-token)
 # after the first apply.

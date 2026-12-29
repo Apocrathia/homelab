@@ -12,20 +12,19 @@ This deployment includes:
 - **Invidious Companion** for video stream retrieval from YouTube (required for playback)
 - Video playback without Google cookies or account requirements
 - All video traffic proxied through the instance (`local: true`)
-- Comprehensive API for third-party integration
+- API for third-party integration
 - PostgreSQL database for caching and optional user accounts
 
-## Why the previous deployment failed (do not reintroduce)
+## Do not set `public_url` on `invidious_companion`
 
-The 2025-12 deployment set `public_url` on `invidious_companion` in
-`INVIDIOUS_CONFIG`. When `public_url` is set, Invidious sets
-`builtin_proxy = false` and hands browsers **direct** video URLs pointing at
-`public_url`, which requires a reverse proxy with separate routes for
-`/companion/*`. Authentik's proxy provider is single-backend: everything
-forwards to Invidious, nothing serves `/companion`. Result: the frontend,
-search, and thumbnails worked, but every video stream 404'd.
+When `public_url` is set, Invidious sets `builtin_proxy = false` and hands
+browsers **direct** video URLs pointing at `public_url`, which requires a
+reverse proxy with separate routes for `/companion/*`. Authentik's proxy
+provider is single-backend: everything forwards to Invidious, nothing
+serves `/companion`, so every video stream 404s while the frontend, search,
+and thumbnails keep working.
 
-**Fix**: `public_url` is omitted. Invidious then defaults it to `/companion`
+`public_url` is therefore omitted. Invidious defaults it to `/companion`
 with `builtin_proxy = true` and proxies all video traffic to the sidecar
 itself (the documented simple setup). See `src/invidious/config.cr` in
 iv-org/invidious for the load-time logic.
@@ -49,9 +48,8 @@ Create a 1Password item:
 Companion runs as a pod sidecar. The image is pinned by tag and
 manifest-list digest in `helmrelease.yaml` (Renovate bumps
 `quay.io/invidious/invidious-companion`; companion publishes date-versioned
-tags like `2026.09.05-6386b18`). Digests here are the **multi-arch manifest
-list** digests, resolved via the quay.io registry API, arch-neutral, so no
-Apple Silicon arm64 pitfall. PO token refresh runs hourly via
+tags). Digests here are the **multi-arch manifest list** digests, resolved
+via the quay.io registry API, arch-neutral. PO token refresh runs hourly via
 `JOBS_YOUTUBE_SESSION_FREQUENCY`. If YouTube blocks cluster egress, set
 sidecar env `PROXY` per [companion networking config](https://github.com/iv-org/invidious-companion/blob/master/config/config.example.toml).
 
@@ -98,7 +96,7 @@ Authentication is handled through Authentik SSO:
 1. **Video streams fail but the UI works**
 
    Check `INVIDIOUS_CONFIG`: `public_url` must NOT be set on
-   `invidious_companion` (see "Why the previous deployment failed" above).
+   `invidious_companion` (see "Do not set `public_url`" above).
 
 2. **PostgreSQL Connection Issues**
 

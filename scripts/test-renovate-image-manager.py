@@ -8,8 +8,8 @@ Asserts every image-ref extraction carries a :tag or @sha256 digest. A bare
 value means the matchStrings were widened again: a bare version tag
 (v4.95.0) then parses as an image repository, and Renovate's
 autoReplaceStringTemplate writes <old>:latest@<digest> on the next digest
-pin, which Kubernetes rejects as InvalidImageName (fleet helmrelease,
-2026-12-03).
+pin, which Kubernetes rejects as InvalidImageName (seen on a fleet
+helmrelease).
 """
 
 import json

@@ -247,7 +247,7 @@ insert_var("quality_level", "20", "library:LIBRARY_ID", db)
 
 ### Variable migration script
 
-Run this inside the tdarr-server pod to wipe the old One-Flow variables and insert the new ones. Replace `LIBRARY_ID` placeholders with actual IDs from the library ID query above.
+Run this inside the tdarr-server pod to wipe the existing variables and insert the new ones. Replace `LIBRARY_ID` placeholders with actual IDs from the library ID query above.
 
 ```python
 import sqlite3

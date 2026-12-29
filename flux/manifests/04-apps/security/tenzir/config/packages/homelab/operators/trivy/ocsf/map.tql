@@ -3,7 +3,7 @@
 // carry no `kind` field of their own): vulnerability reports map to
 // Vulnerability Finding (2002) with the full CVE list, exposed-secret
 // reports to Detection Finding (2004). Report files are fixed-filename
-// rescans — every emit is the current scan state of one workload container,
+// rescans; every emit is the current scan state of one workload container,
 // so the findings stream is update-shaped. The CR metadata moves aside
 // first: `metadata` is OCSF real estate, and the source record rides in
 // `unmapped` for provenance. The full report document (metadata + report +
@@ -13,7 +13,7 @@
 raw_data = print_ndjson(this)
 trivy_meta = move metadata
 
-// v7.0.0 GA: read_json no longer infers types, so updateTimestamp
+// v7.0.0 GA: read_json does not infer types, so updateTimestamp
 // arrives as a string; time() is the no-op cast on rc.8's inferred
 // input (the same contract the vulnerability dates below rely on).
 time = time(report?.updateTimestamp?)
@@ -23,7 +23,7 @@ match report_kind? {
   "vulnerability_report" => {
     category_uid = ocsf_category_uid("Findings")
     class_uid = ocsf_class_uid("Vulnerability Finding")
-    activity_id = 2 // Update — the fixed filename is rewritten on every rescan
+    activity_id = 2 // Update: the fixed filename is rewritten on every rescan
     finding_info = {
       uid: trivy_meta?.name?,
       title: f"trivy: {trivy_meta.labels?["trivy-operator.resource.kind"]?}/{trivy_meta.labels?["trivy-operator.resource.name"]?}",
@@ -52,7 +52,7 @@ match report_kind? {
   "secret_report" => {
     category_uid = ocsf_category_uid("Findings")
     class_uid = ocsf_class_uid("Detection Finding")
-    activity_id = 1 // Create — each rescan's exposed-secret state
+    activity_id = 1 // Create: each rescan's exposed-secret state
     finding_info = {
       uid: trivy_meta?.name?,
       title: f"trivy secrets: {trivy_meta.labels?["trivy-operator.resource.kind"]?}/{trivy_meta.labels?["trivy-operator.resource.name"]?}",
