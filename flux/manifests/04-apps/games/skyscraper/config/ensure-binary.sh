@@ -22,8 +22,6 @@ fi
 echo "Building Skyscraper ${SKYSCRAPER_VERSION} (PREFIX=${PREFIX})..."
 
 export DEBIAN_FRONTEND=noninteractive
-# Pod netns has no IPv6 route; AAAA-only DNS answers then kill apt
-# (2026-12-27: security.ubuntu.com -> "Network is unreachable", exit 100).
 echo 'Acquire::ForceIPv4 "true";' >/etc/apt/apt.conf.d/99force-ipv4
 apt-get update
 apt-get install -y --no-install-recommends \
