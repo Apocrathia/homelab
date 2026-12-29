@@ -81,6 +81,7 @@ spec:
                 - |
                   set -euo pipefail
                   export DEBIAN_FRONTEND=noninteractive
+                  echo 'Acquire::ForceIPv4 "true";' >/etc/apt/apt.conf.d/99force-ipv4
                   # Root only for apt; binary runs unprivileged afterward.
                   apt-get update
                   # Ubuntu 26.04 (resolute) dropped the t64 transitional names.
