@@ -20,7 +20,7 @@ spec:
     app:
       name: materialious
       # renovate: datasource=docker depName=docker.io/wardpearce/materialious-full
-      image: docker.io/wardpearce/materialious-full:1.19.20@sha256:8e5e033eb02a30279ebbdf8835de3ce53c8986bef62be6bec0e4e68962ddaec6
+      image: docker.io/wardpearce/materialious-full:1.19.20@sha256:ddc88e9fb51655979991eee99552559762332a54bee130ea2aaea559017ce986
       container:
         name: materialious
         port: 3000
