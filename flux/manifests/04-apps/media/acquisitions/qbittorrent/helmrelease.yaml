@@ -95,10 +95,9 @@ spec:
       healthChecks:
         livenessProbe:
           enabled: true
-          httpGet:
-            path: /
-            port: 8080
-            scheme: HTTP
+          # The WebUI thread blocks during big session restores; probe the BT listener instead
+          tcpSocket:
+            port: 6881
           initialDelaySeconds: 60
           periodSeconds: 30
           timeoutSeconds: 5
@@ -186,7 +185,7 @@ spec:
               value: "720h"
             # Firewall Configuration
             - name: FIREWALL_INPUT_PORTS
-              value: "8080" # Allow qBittorrent web UI
+              value: "8080,6881" # Web UI + BT port (kubelet liveness probe)
             - name: FIREWALL_OUTBOUND_SUBNETS
               value: "10.69.0.0/16" # Allow service subnet
             # DNS Configuration - Use plain DNS to avoid DoT timeout issues with K8s search domains
