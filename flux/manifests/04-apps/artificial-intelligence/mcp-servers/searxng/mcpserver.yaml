@@ -17,7 +17,7 @@ spec:
     targetPort: 8080
   deployment:
     # renovate: datasource=docker registryUrl=https://docker.io depName=isokoliuk/mcp-searxng
-    image: docker.io/isokoliuk/mcp-searxng:2.15@sha256:9f56c367369f23de8261293f6443c1b1cd00f62d6c7254ba8a3d3dc4cc82d815
+    image: docker.io/isokoliuk/mcp-searxng:2.16@sha256:7d7f87aee513f5a9fdd8018a5fc2e3286383a23fd613159459db1cacea940f04
     port: 8080
     cmd: node
     args:
