@@ -43,7 +43,7 @@ spec:
           env:
             # renovate: datasource=github-releases depName=zerobuck3d/benchup versioning=semver
             - name: BENCHUP_VERSION
-              value: "v0.8.4"
+              value: "v0.9.0"
           volumeMounts:
             - name: data
               mountPath: /usr/share/nginx/html
