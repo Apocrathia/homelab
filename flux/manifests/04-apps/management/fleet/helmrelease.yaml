@@ -214,8 +214,6 @@ spec:
       primary:
         persistence:
           enabled: true
-          # 8Gi -> 20Gi (Dec 2026): 6.34Gi used / 7.78Gi (81.5%) at ~100MiB/day
-          # growth — 13 days to full. Longhorn PVCs expand online, no restart.
           size: 20Gi
           storageClass: longhorn
 
